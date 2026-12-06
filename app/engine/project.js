@@ -273,7 +273,7 @@
   function localSeparatorNote() { return sepWhy; }
   function bytesOf(file) {
     if (file && typeof file.arrayBuffer === 'function') return asPromise(file.arrayBuffer());
-    if (file && file.bytes) return Promise.resolve(file.bytes);
+    if (file && file.bytes && typeof file.bytes !== 'function') return Promise.resolve(file.bytes);
     if (file && (file instanceof ArrayBuffer || ArrayBuffer.isView(file))) return Promise.resolve(file);
     return Promise.reject(new Error('the file\'s bytes cannot be read here'));
   }

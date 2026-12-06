@@ -597,7 +597,8 @@ function section6() {
       ok(!hasSampler || vox === 2, 'the sampler plays the loaded buffer (' + (hasSampler ? vox + ' voices in one bar of mainA' : 'no sampler instrument yet') + ')');
       return Promise.all([
         lh.loadAudio({ name: 'Snare.wav', arrayBuffer: function () { return Promise.resolve(new ArrayBuffer(96)); } }),
-        lh.loadAudio({ name: 'Snare.wav', arrayBuffer: function () { return Promise.resolve(new ArrayBuffer(96)); } }),
+        // as a browser File is today: arrayBuffer() and also a bytes() method, which is not the shell's bytes field
+        lh.loadAudio({ name: 'Snare.wav', arrayBuffer: function () { return Promise.resolve(new ArrayBuffer(96)); }, bytes: function () { return Promise.resolve(new Uint8Array(96)); } }),
         lh.loadAudio('https://samples.test/a/Hat%20One.wav'),
         lh.loadAudio(raw),
         lh.loadAudio(new Uint8Array([255, 0, 0, 0])).then(function () { return 'ok'; }, function (e) { return e.message; }),
@@ -606,7 +607,7 @@ function section6() {
       ]);
     }).then(function (r) {
       var A = lh.document().audio;
-      ok(r[0] === 'snare' && r[1] === 'snare_2' && r[2] === 'hat_one' && A.hat_one.src === 'https://samples.test/a/Hat%20One.wav' && A.hat_one.name === 'Hat One.wav', 'Blob-like and URL sources; ids from file names, unique (' + r.slice(0, 4).join(', ') + ')');
+      ok(r[0] === 'snare' && r[1] === 'snare_2' && r[2] === 'hat_one' && A.hat_one.src === 'https://samples.test/a/Hat%20One.wav' && A.hat_one.name === 'Hat One.wav', 'Blob-like (one with a bytes() method, as browser Files have) and URL sources; ids from file names, unique (' + r.slice(0, 4).join(', ') + ')');
       ok(r[3] === 'audio' && decoded.indexOf(raw) < 0 && raw.byteLength === 480, 'an ArrayBuffer is copied before decoding (the caller keeps it)');
       ok(/could not decode/.test(r[4]) && /could not load/.test(r[5]) && /unsupported/.test(r[6]) && Object.keys(A).length === 6, 'bad data, a 404 and an unsupported source reject without touching the document');
       ok(lh.unloadAudio('snare_2') && !A.snare_2 && lh.buffer('snare_2') === null && lh.unloadAudio('snare_2') === false, 'unloadAudio drops an unused file from the table and the document');

@@ -573,7 +573,7 @@
     function sourceInfo(src, o) {
       var name = null, path = null, sh = (o && o.shell) || root.RecutShell || null;
       if (typeof src === 'string') { name = baseName(src); path = src; }
-      else if (src && !isBuf(src) && !isView(src) && src.bytes != null) { name = src.name || baseName(src.path); path = src.path || null; }
+      else if (src && !isBuf(src) && !isView(src) && hasBytes(src)) { name = src.name || baseName(src.path); path = src.path || null; }
       else if (src && !isBuf(src) && !isView(src) && typeof src === 'object') {
         name = src.name || null;
         try { path = (sh && typeof sh.pathForFile === 'function' && sh.pathForFile(src)) || src.path || null; } catch (e) { path = src.path || null; }
@@ -581,10 +581,14 @@
       name = String((o && o.name) || name || 'audio');
       return { name: name, src: String((o && o.src) || path || name) };
     }
+    // {name, path, bytes} as the shell gives a file: its bytes field holds the data. A browser File or Blob is not that:
+    // newer browsers give every Blob a bytes() METHOD, which must not be mistaken for the field (it made every picked
+    // file an "unsupported source").
+    function hasBytes(src) { return !!src && typeof src === 'object' && src.bytes != null && typeof src.bytes !== 'function'; }
     function readBytes(src) {
       if (isBuf(src)) return Promise.resolve(src.slice(0));                     // decodeAudioData detaches its input
       if (isView(src)) return Promise.resolve(src.buffer.slice(src.byteOffset, src.byteOffset + src.byteLength));
-      if (src && typeof src === 'object' && src.bytes != null) return readBytes(src.bytes);
+      if (hasBytes(src)) return readBytes(src.bytes);
       if (src && typeof src.arrayBuffer === 'function') return Promise.resolve(src.arrayBuffer());
       if (src && typeof root.FileReader === 'function' && typeof root.Blob === 'function' && src instanceof root.Blob) {
         return new Promise(function (resolve, reject) {
@@ -800,7 +804,7 @@
         if (!getProgram(o.program)) return Promise.reject(new Error('Host.addSampler: no program ' + o.program));
         return Promise.resolve(addSamplerTrack(o.name || getProgram(o.program).name || o.program, programParams(o.program), o));
       }
-      if (isArr(source) || (source && typeof source === 'object' && !isBuf(source) && !isView(source) && source.bytes == null && typeof source.arrayBuffer !== 'function' && !(typeof root.Blob === 'function' && source instanceof root.Blob))) {
+      if (isArr(source) || (source && typeof source === 'object' && !isBuf(source) && !isView(source) && !hasBytes(source) && typeof source.arrayBuffer !== 'function' && !(typeof root.Blob === 'function' && source instanceof root.Blob))) {
         return host.mapFiles(source, o).then(function (pid) { return addSamplerTrack(o.name || getProgram(pid).name || pid, programParams(pid), o); });
       }
       return host.loadAudio(source, o.id ? { id: o.id, name: o.fileName, src: o.src } : { name: o.fileName, src: o.src }).then(function (id) {
@@ -909,7 +913,7 @@
       if (typeof x === 'string') return Promise.resolve(x);
       if (x && typeof x.text === 'string') return Promise.resolve(x.text);
       if (x && typeof x.text === 'function') return Promise.resolve(x.text());
-      if (x && x.bytes != null) x = x.bytes;
+      if (hasBytes(x)) x = x.bytes;
       if (isBuf(x) || isView(x)) {
         var u = isBuf(x) ? new Uint8Array(x) : new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
         if (typeof root.TextDecoder === 'function') return Promise.resolve(new root.TextDecoder('utf-8').decode(u));
