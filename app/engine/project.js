@@ -256,15 +256,21 @@
   }
   // ---- separation from a browser: the server that served the page (tools/serve.js on this computer) runs the same
   // separator the desktop shell runs. localSeparator() resolves true when it answers; the answer is asked once per page.
-  var sepProbe = null;
+  var sepProbe = null, sepWhy = '';
   function localSeparator() {
     if (sepProbe) return sepProbe;
     if (typeof root.fetch !== 'function' || !root.location || !/^https?:$/.test(root.location.protocol || '')) return (sepProbe = Promise.resolve(false));
     var p;
     try { p = root.fetch('/api/separate', { cache: 'no-store' }); } catch (e) { p = Promise.reject(e); }
-    sepProbe = Promise.resolve(p).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (j) { return !!(j && j.available === true); }, function () { return false; });
+    sepProbe = Promise.resolve(p).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (j) {
+      sepWhy = j && typeof j.why === 'string' ? j.why : '';
+      if (!(j && j.available === true)) sepProbe = null;          // not set up yet: ask again next time
+      return !!(j && j.available === true);
+    }, function () { sepProbe = null; return false; });
     return sepProbe;
   }
+  // why the local separator is or is not usable, as its server said at the last probe ('' when there is no such server)
+  function localSeparatorNote() { return sepWhy; }
   function bytesOf(file) {
     if (file && typeof file.arrayBuffer === 'function') return asPromise(file.arrayBuffer());
     if (file && file.bytes) return Promise.resolve(file.bytes);
@@ -272,8 +278,8 @@
     return Promise.reject(new Error('the file\'s bytes cannot be read here'));
   }
   // upload -> {id, input}; then follow(id, ...) polls until the stems are there: [{name, source: <url>}] plus .model, .log, .residual
-  function sepUpload(file, fname, model) {
-    return bytesOf(file).then(function (ab) {
+  function sepUpload(bytes, fname, model) {
+    return Promise.resolve(bytes).then(function (ab) {
       return root.fetch('/api/separate?name=' + encodeURIComponent(fname) + (model ? '&model=' + encodeURIComponent(model) : ''), { method: 'POST', body: ab, headers: { 'Content-Type': 'application/octet-stream' } });
     }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j || !j.id) throw new Error((j && j.error) || ('the separation service answered ' + r.status)); return j; }); });
   }
@@ -324,23 +330,31 @@
     try { host.loadDocument(doc); } catch (e) { return Promise.reject(e); }
     prog('decode', 0, 1, fname);
     // In a browser with no stems given and no shell: when the page's own server offers separation (tools/serve.js), the
-    // file is stored there first, so the reference and the stems are files that server can serve again when the project
-    // is reopened. o.separate === false skips it.
+    // decoded file is sent there as a float WAV (so the separator needs no decoder of its own for mp3, m4a and the
+    // like), and the reference then points at that stored copy: the server can serve it and the stems again when the
+    // project is reopened. o.separate === false skips it.
     var webJob = null;
-    var pre = (!(o.stems && o.stems.length) && !fn(sh, 'separate') && o.separate !== false)
-      ? localSeparator().then(function (yes) {
-          if (!yes) return null;
-          prog('separate', 0, 1, 'sending ' + fname + ' to the separator');
-          return sepUpload(file, fname, o.model).then(function (j) { webJob = j; return j; }, function (e) { unverified.push('separation could not start (' + ((e && e.message) || e) + '): the analysis read the mix'); return null; });
-        })
-      : Promise.resolve(null);
-    return pre.then(function () {
-      gate();
-      return host.loadAudio(file, webJob && webJob.input ? { analyze: false, name: fname, src: webJob.input } : { analyze: false });
-    }).then(function (id) {
+    var useWeb = !(o.stems && o.stems.length) && !fn(sh, 'separate') && o.separate !== false;
+    return host.loadAudio(file, { analyze: false }).then(function (id) {
       gate();
       refId = id;
       prog('decode', 1, 1, fname);
+      if (!useWeb) return null;
+      return localSeparator().then(function (yes) {
+        if (!yes) return null;
+        var b = host.buffer(refId), wav = null;
+        try { wav = typeof host.wav === 'function' && b ? host.wav(b, { bitDepth: 32 }) : null; } catch (e) { wav = null; }
+        prog('separate', 0, 1, 'sending ' + fname + ' to the separator');
+        return (wav ? Promise.resolve(wav) : bytesOf(file)).then(function (bytes) {
+          return sepUpload(bytes, wav ? fname.replace(/\.[A-Za-z0-9]{1,5}$/, '') + '.wav' : fname, o.model);
+        }).then(function (j) {
+          webJob = j;
+          var d = host.document();                     // the reference now has a place it can be loaded from again
+          if (j.input && d && d.audio && d.audio[refId]) d.audio[refId].src = j.input;
+        }, function (e) { unverified.push('separation could not start (' + ((e && e.message) || e) + '): the analysis read the mix'); });
+      });
+    }).then(function () {
+      gate();
       if (webJob) {
         prog('separate', 0, 1, 'separating ' + fname);
         return sepFollow(webJob.id, function (p) { prog('separate', p.done == null ? 0 : p.done, p.total == null ? 1 : p.total, p.note || p.message || ''); }, sig).then(function (j) {
@@ -617,7 +631,7 @@
     try { return asPromise(sh.appDataPath()).then(function (p) { return p || null; }, function () { return null; }); } catch (e) { return Promise.resolve(null); }
   }
 
-  root.Project = { localSeparator: localSeparator, exportAudio: exportAudio, hashBytes: hashBytes, saveBundle: saveBundle, openBundle: openBundle, BUNDLE_FILE: BUNDLE_FILE, serialize: serialize, parse: parse, savedAt: savedAt, save: save, open: open, pickAudio: pickAudio, pickFiles: pickFiles, importProgram: importProgram, importTrack: importTrack, missing: missing, autosave: autosave, restore: restore,
+  root.Project = { localSeparator: localSeparator, localSeparatorNote: localSeparatorNote, exportAudio: exportAudio, hashBytes: hashBytes, saveBundle: saveBundle, openBundle: openBundle, BUNDLE_FILE: BUNDLE_FILE, serialize: serialize, parse: parse, savedAt: savedAt, save: save, open: open, pickAudio: pickAudio, pickFiles: pickFiles, importProgram: importProgram, importTrack: importTrack, missing: missing, autosave: autosave, restore: restore,
                    restoreAsync: restoreAsync, clearAutosave: clearAutosave, appDataPath: appDataPath, fileName: fileName,
                    EXT: EXT, AUTOSAVE_KEY: AUTOSAVE_KEY, FORMAT: FORMAT };
 })();

@@ -719,7 +719,9 @@
       } else {
         content.appendChild(el('h3', 'iv-step', 'Stems (optional)'));
         content.appendChild(el('p', null, 'If you separated this track already, drop its stem files here or pick them. Each file’s role comes from its name (drums, bass, other, vocals); change it below. Or skip and analyse the mix.'));
-        if (sep.why) content.appendChild(el('p', 'iv-why', sep.why + ' In the browser, separate with tools/separate.py and add the stems here.'));
+        var localWhy = P0 && isFn(P0.localSeparatorNote) ? safe(function () { return P0.localSeparatorNote(); }, '') : '';
+        if (localWhy) content.appendChild(el('p', 'iv-why', 'Separation on this computer is not set up: ' + localWhy));
+        else if (sep.why) content.appendChild(el('p', 'iv-why', sep.why + ' In the browser, separate with tools/separate.py and add the stems here.'));
         var stems = [];
         var zone = el('div', 'iv-drop', null, { tabindex: '0', role: 'button', 'aria-label': 'Drop stem files here, or press Enter to pick them' });
         zone.appendChild(el('span', null, 'Drop stem files here'));

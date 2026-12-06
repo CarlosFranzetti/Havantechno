@@ -6,7 +6,7 @@
  *
  * It also answers the app's separation requests, so a browser can split a file into stems on this computer without the
  * desktop shell (the browser cannot run Python). Loopback clients only, and only pages this server itself served:
- *   GET    /api/separate              -> {available: true, busy}
+ *   GET    /api/separate              -> {available, why, busy}   (available: Python and the packages are in place)
  *   POST   /api/separate?name=&model= -> the body is the audio file; {id, input: <url of the stored copy>}; 409 while one runs
  *   GET    /api/separate/<id>         -> {state: running|done|failed|cancelled, progress, error, model, log, stems: [{name, url}], residual}
  *   DELETE /api/separate/<id>         -> cancels a running job
@@ -47,6 +47,37 @@ var SEP_DIR = path.join(ROOT, 'tools', 'out', 'separation');
 var AUDIO_EXT = /\.(wav|wave|mp3|ogg|oga|opus|flac|m4a|aac|aif|aiff|webm)$/i;
 var MAX_UPLOAD = 2 * 1024 * 1024 * 1024;
 var jobs = {}, runner = null;
+// The Python that tools/setup-separation.sh installs (a virtual environment in the user's home folder) is used when
+// RECUT_PYTHON is not set.
+(function () {
+  if (process.env.RECUT_PYTHON) return;
+  var home = require('os').homedir();
+  var cands = [path.join(home, '.recut', 'venv', 'bin', 'python'), path.join(home, '.recut', 'venv', 'Scripts', 'python.exe')];
+  for (var i = 0; i < cands.length; i++) { try { if (fs.statSync(cands[i]).isFile()) { process.env.RECUT_PYTHON = cands[i]; return; } } catch (e) {} }
+})();
+// Is the separator usable? Asked of tools/separate.py --check (no audio is read); the answer is kept for a few seconds.
+var sepState = { at: 0, ready: false, why: 'not checked yet', python: null, pending: null };
+function checkSeparator() {
+  if (sepState.pending) return sepState.pending;
+  if (Date.now() - sepState.at < (sepState.ready ? 60000 : 4000)) return Promise.resolve(sepState);
+  var py = process.env.RECUT_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  sepState.pending = new Promise(function (resolve) {
+    var done = function (ready, why) { sepState = { at: Date.now(), ready: ready, why: why, python: py, pending: null }; resolve(sepState); };
+    var child, outText = '';
+    try { child = require('child_process').spawn(py, ['-u', path.join(ROOT, 'tools', 'separate.py'), '--check', '--model', 'htdemucs'], { windowsHide: true }); }
+    catch (e) { return done(false, 'Python could not be started (' + py + '). Run tools/setup-separation.sh once.'); }
+    child.stdout.on('data', function (c) { outText += c; });
+    child.on('error', function () { done(false, 'Python was not found (' + py + '). Run tools/setup-separation.sh once.'); });
+    child.on('close', function () {
+      var info = null;
+      try { info = JSON.parse(outText.slice(outText.indexOf('{'))); } catch (e) { info = null; }
+      if (!info) return done(false, 'The separator did not answer its self-check (' + py + '). Run tools/setup-separation.sh once.');
+      if (info.missing && info.missing.length) return done(false, 'The separator needs these Python packages: ' + info.missing.join(', ') + '. Run tools/setup-separation.sh once.');
+      done(true, 'HT-Demucs with Python ' + info.python + (info.htdemucsCached ? '' : ' (the model, about 80 MB, is downloaded on first use)'));
+    });
+  });
+  return sepState.pending;
+}
 function json(res, code, obj) { send(res, code, JSON.stringify(obj), 'application/json; charset=utf-8'); }
 function getRunner() {
   if (!runner) runner = require(path.join(ROOT, 'app', 'shell', 'separation.js')).createRunner({ userData: SEP_DIR, script: path.join(ROOT, 'tools', 'separate.py') });
@@ -74,7 +105,7 @@ function api(req, res, pathname) {
   if (!loopback(req)) return json(res, 403, { error: 'separation is offered to this computer only' });
   if (!sameOrigin(req)) return json(res, 403, { error: 'separation is offered to pages from this server only' });
   var parts = pathname.split('/').filter(Boolean);            // ['api', 'separate', id?]
-  if (parts.length === 2 && req.method === 'GET') return json(res, 200, { available: true, busy: !!(runner && runner.busy()) });
+  if (parts.length === 2 && req.method === 'GET') return void checkSeparator().then(function (st) { json(res, 200, { available: st.ready, why: st.why, busy: !!(runner && runner.busy()) }); });
   if (parts.length === 2 && req.method === 'POST') {
     var q = {};
     String(req.url.split('?')[1] || '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) { try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); } catch (e) {} } });
@@ -152,4 +183,5 @@ server.on('error', function (e) {
 server.listen(PORT, function () {
   console.log('Recut static server, root ' + ROOT);
   console.log('App: http://localhost:' + PORT + '/app/index.html');
+  checkSeparator().then(function (st) { console.log('Stem separation: ' + (st.ready ? 'ready, ' : 'not set up. ') + st.why); });
 });

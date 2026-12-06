@@ -94,12 +94,41 @@ model names only), or plain controls, or an editor. Settings decide which comes 
 
 ### Import and A/B
 
-**Import…** takes an audio file (and its stems, if you have them). The app analyses each part and writes a report:
-whether a sound looks like a synth or a sample, mono or poly, FM or subtractive, an 808 or a 909, how much reverb, and
-which of its own instruments it suggests. These are guesses with confidence levels, tested on the app's own renders
-only. In the desktop app the file can be split into stems first (this needs Python 3 and the separation packages; the
-app's message names what is missing). The imported song stays on a **reference lane**; **Ref** switches between it and
-the recreation, and **Match** sets the two to the same loudness before you compare.
+**Import…** takes an audio file, splits it into stems, and puts each stem on the timeline as an audio track, lined up
+to the tempo it reads from the file:
+
+1. Press **Import…** and pick a song (WAV, mp3, m4a, flac and the like).
+2. Choose **Separate into stems** (drums, bass, other, vocals; a few minutes) or **Analyse the mix** to place the
+   file as one track. If you already have stems, drop them in instead.
+3. The app reads the tempo and the first downbeat, makes one section as long as the song, and adds a track per stem
+   with its waveform (`stem_drums`, `stem_bass`, `stem_other`, `stem_vocals`), plus `residual`: whatever the
+   separator left out of every stem, so that the tracks together add up to the file. The song itself stays on a
+   **reference lane** above them; **Ref** switches between the original and the tracks, and **Match** sets the two to
+   the same loudness.
+4. The master effects start switched off in an imported project, so the stems sound as they are. Mute, solo, cut and
+   move the clips; switch master units on in their windows when you want them.
+
+The analysis also writes a **Report**: whether a part looks like a synth or a sample, mono or poly, an 808 or a 909,
+and which of the app's instruments it suggests. These are first guesses with confidence levels, tested only on the
+app's own renders. No instrument track is built from them unless you tick the box in the import dialog.
+
+**Separation needs a one-time set-up on your computer** (it runs there, not on a server). In the repository folder:
+
+```
+tools/setup-separation.sh
+```
+
+This makes a Python environment in `~/.recut/venv` and installs the separator (HT-Demucs) and what it needs: 1 to 3 GB
+of downloads. It needs Python 3.9 or newer (`python3 --version`; on a Mac, `xcode-select --install` or the installer
+from python.org provides it). Then start the app with `node tools/serve.js` as in the quick start: the terminal prints
+"Stem separation: ready", and the import dialog offers **Separate into stems**. Without the set-up the dialog says
+what is missing and still lets you place the mix or drop stems you made elsewhere. The script has been run on Linux
+only; nobody has run it on a Mac yet. The desktop app uses the same separator through its own bridge.
+
+Limits of this first pass: audio before the first downbeat is not placed; clips are not time-stretched, so if the
+tempo was read slightly wrong the grid drifts against the audio while the stems stay in step with each other; a song
+whose tempo changes gets one tempo; the stems are as good as the separator, which was scored only on the app's own
+synthetic material.
 
 | | |
 |---|---|
