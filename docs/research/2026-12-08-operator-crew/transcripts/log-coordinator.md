@@ -126,3 +126,7 @@ Open, from A3: the slide as a 22 ms lag in log-frequency (JC303) against Open303
 - A5's ranking for the HVT-D's engine: first make the ladder's feedback loop delay-free so the two empirical tuning patches can go; then set the mixer's drive from the circuit's own ratios; keep 4x oversampling; shaper tables and per-stage offsets only on evidence from A6. Costs are unknown.
 
 **State of the suite as the agents report it:** every check exit 0 except `tools/synths-check.js` (1 of 169: "app synths with default parameters == archived synths", after D1's change to `synths.js`; D1 is still at work and has been told) and, in A5's run only, `tools/views-check.js` (1 of 182; U3's file, U3 still at work). I run the whole suite myself when D1 and U3 have handed back.
+
+## 2026-12-08 20:12 EST (01:12 UTC) — wave 3 dispatched
+
+Four agents, written into BRIEF.md: B3 (Opus; the 303's open points in the worklet, then the HVT-D's ladder and mixer), P2 (Sonnet; the HVT-D's panel and page against A4's table), A7 (Sonnet; the Juno-106's documents), A8 (Sonnet; open Juno emulations). With D1, U3 and A6 that makes seven at work. Rulings given to them: B1's files pass to B3 and U1's to P2; the 303's draft tier stays the default; a constant of the HVT-D changes only on evidence that names its source; nothing from the Model D's unread service manual counts as read.

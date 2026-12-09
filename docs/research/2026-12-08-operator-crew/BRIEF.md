@@ -68,3 +68,16 @@ Dispatched while A2, B1 and D1 are still at work on wave 1. The rules above hold
 | A6 (Opus) | The Model D's circuit: part values of the oscillator, mixer, ladder filter, VCA and contour circuits read from the schematic; ngspice decks; reference tables as data, in the layout A2 used for the 303. | `tools/spice/modeld/**`, `transcripts/A6-D-circuit.md` |
 
 Findings 1, 2, 3, 4 and 8 also touch D1's files (`system-editor.js`, `import-view.js`, `sequencer.js`, `host.js`): those parts wait for D1, who is asked on the channel. A U agent that needs a change there asks D1 and codes behind a feature test.
+
+## Wave 3 (8 December 2026, later in the evening ET): the HVT-D's engine and panel, the 303's open points, the HVT-106's research
+
+Dispatched after B1, B2, U1, U2, U4, A2, A4 and A5 handed back; D1, U3 and A6 are still at work. The rules above hold unchanged. B1's files pass to B3 and U1's to P2.
+
+| Id (model) | Task | Owns |
+|---|---|---|
+| B3 (Opus) | First the 303's open points in the worklet (slide as the circuit has it, the accent's behaviour, what B2 asked of the engine); then the HVT-D's ladder with a delay-free loop and its mixer drive, measured against A6's tables as they arrive. | `app/engine/worklets/classics-processor.js`, `app/engine/classics.js`, `tools/tb303-bench.js`, `tools/juno-bench.js`, `tools/classics-check.js`, a new `tools/modeld-bench.js` |
+| P2 (Sonnet) | The HVT-D's panel and page against A4's table of what the manual says the instrument does: what is missing, what is marked differently; each gap closed or listed. | `app/solo/**`, `app/ui/panels.js`, `app/ui/panels.css`, `tools/panels-check.js`, `tools/solo-check.js` |
+| A7 (Sonnet) | The Juno-106's owner's manual and service notes: the specification with page references, every IC with its designator, what the panel does control by control, against the present HVT-106. | `transcripts/A7-106-documents.md` |
+| A8 (Sonnet) | Open Juno-106 and Juno-60 emulations and published analyses (the DCO, the 80017A filter and VCA module and the chips inside it, the chorus and its bucket-brigade chips), each with its licence and what it models. | `transcripts/A8-106-emulations.md` |
+
+Rulings carried into this wave: the 303's draft filter tier stays the default; nothing about the Model D's filter, contour or supply boards counts as read from a document until the service manual has been read (A4 could not reach it); a constant of the HVT-D changes only on evidence that names its source.
