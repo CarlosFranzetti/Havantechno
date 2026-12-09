@@ -97,3 +97,32 @@ Open, from A3: the slide as a 22 ms lag in log-frequency (JC303) against Open303
 - **Ruling:** the owner is asked for the service manual (a PDF upload, or the hosts allowed in the environment's settings). Until then nothing about the Model D's filter, contours or supply is written as read from a document. The HVT-D's engine work starts from A5's survey and A6's oscillator board, and the manual-derived differences above wait for a second reader before any constant changes.
 
 **THIRD_PARTY.md.** Row added for the JC303 port (B1's text from the channel). I read the licence lines myself in both agents' scratch clones of `midilab/jc303` at commit 93bf58f: lines 1 and 2 of `dfl_DiodeLadderFilter.h`, `.cpp` and `dfl_TB303OutputNetwork.h` are the AGPL-3.0-or-later identifier and the author's copyright line; the repository's top-level LICENSE file is the GNU GPL version 3. Both fit this project's licence; the row says both.
+
+## 2026-12-08 20:12 EST (01:12 UTC) — B1, U4, U1 and A5 handed back
+
+**B1 (the HVT-303's second filter tier), handed back.** Files: `app/engine/worklets/classics-processor.js`, `app/engine/classics.js`, `tools/tb303-bench.js`, `tools/classics-check.js`.
+
+- Built: a "circuit" tier (`filterModel: 'circuit'`), a port of JC303's diode ladder and output network, beside the existing filter, which stays as the "draft" tier and the default. Stage 1 uses the schematic's 18 nF where JC303 uses half of the other capacitors' value.
+- Checked by me: `node tools/classics-check.js` 161 checks, exit 0 (was 151). `node tools/tb303-bench.js --only ref`, exit 0: against A2's simulated reference the draft tier passes 2 of 84 passband rows, 1 of 49 peak-height rows and 10 of 49 peak-frequency rows; the circuit tier passes 17 of 84, 39 of 49 and 47 of 49 (tolerances fixed beforehand by B1: 0.5 dB, 1 dB, 2 percent). These are the counts B1 reported. Against Stinchcombe's published figures the circuit tier passes 6 of 15, 0 of 9 and 0 of 9: it follows A2's model, not that analysis. For the claim that the draft tier is unchanged I ran the bench's nine voice sections from a separate copy of `main` (commit 14d2544) and from the working tree on the draft tier: the two printouts differ only in the header line and the closing lines, every measured figure is the same.
+- Not checked by me: B1's cost and aliasing figures (live 17 against 103 microseconds per block for one instance; aliasing 18 to 28 dB worse on a high resonant note). B1 measured them on this loaded machine.
+- **Ruling:** the draft tier stays the default, as B1 recommends. The circuit tier ships as a switch on the panel, labelled as what it is: closer to one simulation of the circuit, three to six times the cost, more aliasing, never compared with a real unit and never listened to. Its open points go to the next 303 pass: the 256 µA rows near the top of the 4x core's band, the transistor-gain question A2 could not source, and the aliasing.
+
+**U4 (Mixer and export dialog), handed back.** Files: `app/ui/mixer-view.js`, `app/ui/export-dialog.js`, `tools/export-check.js`.
+
+- Checked by me: `node tools/export-check.js` 66 checks, exit 0 (was 51). My own screenshot of the Mixer at 1280 by 800: groups DRUMS (6), BASS (2), OTHER (3), FX (2) in the System Editor's names and order (hat_closed before hat_open), every strip and the Master in view, no horizontal page scroll, and the note under the Master meter reads as help. In the export dialog the First bar and Last bar fields are no longer disabled.
+- Not checked by me: the progress line while an export runs (U4 saw "bar 4 of 6 · 56% · 0:02 elapsed" on a 6-bar export; the percentage counts the 2 s tail, so it leads the bar count on short exports), a whole-song export, and the several-files case.
+- Reported, not changed: mute and solo are session state by the contract (`app/CONTRACT.md`, Host section). Saving them needs a document field and a ruling; it stays as it is for now.
+
+**U1 (the five instrument pages and the panels), handed back.** Files: `app/solo/solo.js`, `solo.css`, `303.html`, `303.js`, `drums-solo.js`, `app/ui/panels.js`, `tools/solo-check.js`, `tools/panels-check.js`.
+
+- Checked by me: `node tools/solo-check.js` 243 checks, exit 0 (was 160); `node tools/panels-check.js` 250 checks, exit 0 (was 233). In headless Chromium on a server of my own, on each of the five pages: the transport button goes Stop, Play, Stop on two presses of Space, with no page errors; at the iPhone 13 profile the layout is 390 px wide and the panel starts at 153 (303), 200 (D), 217 (106), 149 (808) and 148 (909) px, where C1 measured about 780 px of bar before it. My screenshots of the 303 page at both sizes: the bar no longer repeats tempo and patterns, "Backing kick: off" replaces "Kick off", pattern keys 7 and 8 draw as empty, the phone bar is Stop, Backing kick, Drive, Undo, Redo and one Presets button; HAVANTECHNO and HVT-303 only, no maker's mark.
+- Not checked by me: Space with a button focused, the octave readout's new meaning in each mode, other browsers.
+- Decided by U1 and kept: STEP mode does not advance after a note (the manual has the advancing entry in PITCH mode, which does advance; STEP is this project's own editor). CLEAR still has no confirmation; one undo takes it back.
+
+**A5 (open Model D emulations and published analyses), handed back.** File: `transcripts/A5-D-emulations.md` (159 lines). No code changed.
+
+- Checked by me: in A5's scratch clone of `idlefoundry/ca-72` (commit bd7f5ad, 1 December 2026) `Cargo.toml` line 22 reads `license = "GPL-3.0-or-later"` and `LICENSE` is the GNU GPL version 3 text. That fits this project's licence.
+- Not read by anyone: the papers. Every host that carries them is refused or does not resolve from this session, so each paper in the file is cited from search summaries and marked so.
+- A5's ranking for the HVT-D's engine: first make the ladder's feedback loop delay-free so the two empirical tuning patches can go; then set the mixer's drive from the circuit's own ratios; keep 4x oversampling; shaper tables and per-stage offsets only on evidence from A6. Costs are unknown.
+
+**State of the suite as the agents report it:** every check exit 0 except `tools/synths-check.js` (1 of 169: "app synths with default parameters == archived synths", after D1's change to `synths.js`; D1 is still at work and has been told) and, in A5's run only, `tools/views-check.js` (1 of 182; U3's file, U3 still at work). I run the whole suite myself when D1 and U3 have handed back.

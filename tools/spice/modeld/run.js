@@ -2,7 +2,7 @@
 /* tools/spice/modeld/run.js - regenerate every Minimoog Model D reference table in tools/spice/modeld/ref/ from the
  * ngspice decks. A6, Operator Crew, 2026-12-09. Layout and plumbing follow tools/spice/303/run.js (A2).
  *
- * Usage:   node tools/spice/modeld/run.js [--only filter-ac,filter-selfosc,filter-step,filter-dist,filter-input,expo,osc] [--quick]
+ * Usage:   node tools/spice/modeld/run.js [--only filter-ac,filter-selfosc,filter-step,filter-dist,filter-input,expo,osc,mixer] [--quick]
  *          node tools/spice/modeld/run.js --deck filter [--param ICTL=100u,REMPH=5k]   print a standalone deck and exit
  * Env:     NGSPICE (default: ngspice on the PATH)
  * Exit:    0 every table written and every hand check within its tolerance; 1 a hand check failed;
@@ -99,6 +99,7 @@ function harmonics(y, dt, f, nh) { // DFT at k*f over uniform samples spanning w
 }
 var want = function (k) { return !ONLY || ONLY.indexOf(k) >= 0; };
 function fc(i) { return i / (8 * Math.PI * VT * CL); } // single-stage corner of the transistor ladder, see README hand check 1
+function A_(i) { return A(i); }
 function A(i) { return (i * 1e6).toPrecision(4) + 'u'; }
 function R(r) { return r >= 1e9 ? '1e9' : String(r); }
 
@@ -349,6 +350,42 @@ function osc() {
   });
 }
 
+
+// ------------------------------------------------------------------ mixer into the filter (second-hand values, see mixer.cir)
+function mixDrive() {
+  var checks = [], LG = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], ROSC = 1830, rows = [];
+  LG.forEach(function (L) {
+    var r = sim('mixer', { LEV: L, ROSC: ROSC }, 'ac lin 1 1000 1000\nlet g = mag(v(inb))\nlet gb = mag(v(bus))', ['g', 'gb']);
+    rows.push({ level: L, knob: L * 10, pin4_over_source: r4(r[1][0]), q29_base_over_source: r4(r[0][0]), db: r2(20 * Math.log10(Math.max(r[0][0], 1e-12))) });
+  });
+  // hand: bus load Rb = 33K || 33K || 470 (C27 a short at 1 kHz); pot at full: top loaded by 25K || (33K + Rb)
+  var Rb = 1 / (2 / 33e3 + 1 / 470), Rl = 1 / (1 / 25e3 + 1 / (33e3 + Rb)), hand = Rl / (ROSC + Rl) * Rb / (33e3 + Rb);
+  checks.push(check('mixer: Q29 base over the source at level 10 (ratio)', hand, rows[10].q29_base_over_source, 0.01, 'hand: 25K||(33K + Rb)/(ROSC + that) x Rb/(33K + Rb), Rb = 33K||33K||470'));
+  // oscillator-equivalent levels: a sine with the peak of N in-phase early-board saws (osc.json, saw_7b at 110 Hz)
+  var o = JSON.parse(fs.readFileSync(path.join(REF, 'osc.json'), 'utf8')).waves[0].saw_7b;
+  var A = (Math.max.apply(null, o) - Math.min.apply(null, o)) / 2, F = 220, cases = [];
+  var IG = QUICK ? [100e-6] : [100e-6, 1e-3];
+  IG.forEach(function (I) { [1, 0.5].forEach(function (L) { [1, 2, 3].forEach(function (N) {
+    var ratio = rows.filter(function (r) { return r.level === L; })[0].pin4_over_source, V = N * A * ratio;
+    var P = 1 / F, dt = P / 400, T0 = 0.03, T = T0 + 4 * P;
+    var r = sim('filter', { ICTL: A_(I), REMPH: '1e9', VINAC: 0, VSIN: r4(V), FSIN: F }, 'tran ' + dt + ' ' + T + ' 0 ' + dt + '\nlinearize v(out)', ['v(out)']);
+    var y = [], t = r.x; for (var k = 0; k < t.length; k++) if (t[k] >= T0 - 1e-12 && y.length < 1600) y.push(r[0][k]);
+    var h = harmonics(y, dt, F, 10), thd = Math.sqrt(h.slice(1).reduce(function (s, v) { return s + v * v; }, 0)) / h[0];
+    cases.push({ ictl: I, fc_hz: r2(fc(I)), oscillators: N, knob: L * 10, pin4_peak_v: r4(V), out_fund_peak_v: r4(h[0]), gain_db: r2(20 * Math.log10(h[0] / V)),
+      harmonics_db_re_fund: h.slice(1).map(function (v) { return r2(20 * Math.log10(Math.max(v, 1e-12) / h[0])); }), thd_pct: r4(thd * 100) });
+  }); }); });
+  write('mixer.json', {
+    what: 'Minimoog Model D mixer into the filter input (ngspice AC) and the filter\'s distortion at levels equivalent to one, two and three oscillators at VOLUME 10 and 5 (ngspice transient)',
+    deck: 'tools/spice/modeld/mixer.cir and filter.cir', models: 'tools/spice/modeld/models.lib',
+    second_hand: 'The mixer values (25K linear VOLUME pots, 33K per channel) are NOT from a drawing A6 read: they are a third party\'s transcription (idlefoundry/ca-72 docs/circuit/board4.md, commit bd7f5ad, GPL-3.0-or-later; from the service manual\'s Figure 9-17 and Moog dwg 1446). The oscillator level is the EARLY board\'s sawtooth output (osc.json), not the production board\'s.',
+    span: 'transfer: the source VO (behind ROSC = 1830 ohm, the early board\'s sawtooth output resistance R525 || (R526 || R527)) to pin 4 (pin4_over_source) and to Q29\'s base (q29_base_over_source) at 1 kHz; drive cases: VIN at pin 4 to v(out) as in filter-dist.json',
+    transfer: rows, oscillator_peak_v: r4(A),
+    drive_cases: cases, drive_note: 'Each case is a 220 Hz sine whose peak equals N in-phase sawtooth peaks (' + r2(A) + ' V each) through the mixer at that knob: an upper bound on the peak a real mix of detuned saws reaches, and a sine, not a saw. Emphasis off.',
+    hand_checks: checks,
+    limits: 'The pot law is taken as linear (the third party measured a different law on its reference: not used). Real oscillators at different pitches sum to a lower and wandering peak.'
+  });
+}
+
 // ------------------------------------------------------------------ main
 console.log('tools/spice/modeld/run.js: ngspice ' + ngVersion() + (QUICK ? ' (quick grids)' : ''));
 if (want('filter-ac')) filterAC();
@@ -358,6 +395,7 @@ if (want('filter-dist')) filterDist();
 if (want('filter-input')) filterInput();
 if (want('expo')) expo();
 if (want('osc')) osc();
+if (want('mixer')) mixDrive();
 fs.rmSync(TMP, { recursive: true, force: true });
 console.log(runs + ' ngspice runs in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 if (failures.length) { console.log('hand checks failed: ' + failures.join('; ')); process.exit(1); }

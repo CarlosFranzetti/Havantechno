@@ -206,7 +206,7 @@ async function shellChecks(page) {
   if (nbOk) pass('New button with a tooltip', '[data-action="new"]');
   else fail('New button with a tooltip', 'no #frame [data-action="new"] with a title naming the new song (owner U3, app.js)');
   await ev(() => { try { RecutApp.host.transport.stop(); } catch (e) { /* ignore */ } });
-  if (nbOk) await nb.click();
+  if (nbOk) await nb.click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(400);
   let m = await modalCount();
   const nd = await ev(() => { const d = RecutApp.host.document(); return { names: d.tracks.map((t) => t.name).join(), bpm: d.bpm, steps: JSON.stringify(d.tracks.map((t) => t.variants)).split('vel').length - 1, dirty: App.isDirty() }; });
@@ -217,7 +217,7 @@ async function shellChecks(page) {
   const edit = () => ev(() => { const h = RecutApp.host; h.editor().setStepInSection('loop', 'kick', 0, { vel: 0.9 }); h.commit(); return App.isDirty(); });
   const kickSteps = () => ev(() => JSON.stringify(RecutApp.host.document().tracks[0].variants).split('vel').length - 1);
   const dirty = await edit();
-  await nb.click().catch(() => {});
+  await nb.click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(300);
   m = await modalCount();
   const q = m ? await page.locator('.ap-dlg').textContent() : '';
@@ -232,11 +232,11 @@ async function shellChecks(page) {
   else fail('the question takes the keys', 'focus ' + JSON.stringify(focusIn) + ', playing ' + playingInQ);
   // Space above may have pressed Save first (a download): wait for it to settle, then make the song unsaved again
   await page.waitForTimeout(600);
-  if (!(await modalCount())) { await edit(); await nb.click().catch(() => {}); await page.waitForTimeout(300); }
-  await page.locator('.ap-dlg [data-choice="cancel"]').click().catch(() => {});
+  if (!(await modalCount())) { await edit(); await nb.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(300); }
+  await page.locator('.ap-dlg [data-choice="cancel"]').click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(200);
   const afterCancel = [await modalCount(), await kickSteps(), await ev(() => App.isDirty())];
-  await nb.click().catch(() => {});
+  await nb.click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(250);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
@@ -247,17 +247,17 @@ async function shellChecks(page) {
   let chooser = false;
   const onChooser = () => { chooser = true; };
   page.on('filechooser', onChooser);
-  await page.locator('#frame button:text-is("Open")').click().catch(() => {});
+  await page.locator('#frame button:text-is("Open")').click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(300);
   const mOpen = await modalCount();
-  await page.locator('.ap-dlg [data-choice="cancel"]').click().catch(() => {});
+  await page.locator('.ap-dlg [data-choice="cancel"]').click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(300);
   page.off('filechooser', onChooser);
   if (mOpen === 1 && !chooser) pass('Open with edits asks first', 'question shown, Cancel opened no file chooser');
   else fail('Open with edits asks first', 'modal ' + mOpen + ', file chooser ' + chooser);
-  await nb.click().catch(() => {});
+  await nb.click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(250);
-  await page.locator('.ap-dlg [data-choice="replace"]').click().catch(() => {});
+  await page.locator('.ap-dlg [data-choice="replace"]').click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(400);
   const afterRep = [await modalCount(), await kickSteps(), await ev(() => App.isDirty())];
   if (afterRep[0] === 0 && afterRep[1] === 0 && afterRep[2] === false) pass('Replace makes the new song', 'no steps, not dirty');
@@ -279,10 +279,10 @@ async function shellChecks(page) {
   await page.keyboard.press('Control+2');           // start from the Step View, so landing on the System Editor is seen
   await page.waitForTimeout(300);
   await edit();
-  await page.locator('#frame button:text-is("Import…")').click().catch(() => {});
+  await page.locator('#frame button:text-is("Import…")').click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(300);
   const mImp = await modalCount();
-  await page.locator('.ap-dlg [data-choice="replace"]').click().catch(() => {});
+  await page.locator('.ap-dlg [data-choice="replace"]').click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(600);
   const land = await ev(() => ({ view: App.viewId(), name: RecutApp.host.document().name, report: (([...document.querySelectorAll('#frame button')].find((x) => x.textContent === 'Report') || {}).getAttribute || (() => null)).call([...document.querySelectorAll('#frame button')].find((x) => x.textContent === 'Report'), 'aria-pressed'),
     toast: document.querySelector('.ap-toast').textContent, btn: !!([...document.querySelectorAll('.ap-toast button')].find((b) => b.textContent === 'Report')) }));
@@ -312,7 +312,7 @@ async function shellChecks(page) {
   await ev(() => { try { Windows.closeAll(); } catch (e) { /* ignore */ } });
 
   // shortcuts still work: Space plays and pauses, Ctrl+Z undoes the last add
-  await page.locator('#view').click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await page.locator('#view').click({ position: { x: 5, y: 5 }, timeout: 2000 }).catch(() => {});
   await page.keyboard.press('Space');
   await page.waitForTimeout(300);
   const p1 = await ev(() => RecutApp.host.transport.playing);
@@ -351,7 +351,7 @@ async function phoneChecks(browser, url) {
     });
     if (r.sw <= 390 && r.mark && r.play && r.stop) pass('phone 390 px: no sideways scroll; RECUT, Play, Stop visible', 'scrollWidth ' + r.sw + ', innerWidth ' + r.iw);
     else fail('phone 390 px: no sideways scroll; RECUT, Play, Stop visible', JSON.stringify(r) + ' (owner U3, app.js toolbar CSS)');
-    await page.locator('#frame .ap-more').click().catch(() => {});
+    await page.locator('#frame .ap-more').click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(300);
     const r2 = await page.evaluate(() => {
       const nb = document.querySelector('#frame [data-action="new"]'), b = nb ? nb.getBoundingClientRect() : null;

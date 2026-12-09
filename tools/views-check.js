@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Check for the Pressing Crew V2 interface files in Node with a small fake DOM:
  *   app/ui/settings.js (Settings), mixer-view.js (MixerView), clip-view.js (ClipView), export-dialog.js (ExportDialog).
- *   node tools/views-check.js
+ *   node tools/views-check.js            (VIEWS_CHECK_APP=<folder> checks another copy of app/)
  * Part 1 drives every control against a stub host that implements the BRIEF's frozen calls (exportAudio, addAudioTrack,
  * audioOptions, setAudioOptions, outputDevices; Project.exportAudio; RecutShell.pickDirectory, writeFile, joinPath,
  * appVersion, readAppData, writeAppData) and against a bare host without them (every such control must disable itself
@@ -11,7 +11,7 @@
  */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
-var APP = path.join(__dirname, '..', 'app');
+var APP = process.env.VIEWS_CHECK_APP ? path.resolve(process.env.VIEWS_CHECK_APP) : path.join(__dirname, '..', 'app');   // VIEWS_CHECK_APP: test another copy of app/
 
 var passed = 0, failed = 0;
 function ok(cond, what) { if (cond) passed++; else { failed++; console.log('FAIL: ' + what); } }

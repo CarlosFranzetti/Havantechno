@@ -8,3 +8,4 @@
 - 20:01: fixed two line references in the document.
 - No repository file other than my two transcripts was touched; no commits.
 - tools/run-checks.sh started once at ~20:00 ET; result recorded below.
+- 20:1x ET: run-checks once: all exit 0 except tools/synths-check.js (FAILED 1 of 169) and tools/views-check.js (1 failed, 181 passed), both files I do not own, not investigated; drums-score exit 1 at its baseline (86 pass, 19 fail). Tree is shared and moving, so these may not be caused by anything of mine (I changed no code).
