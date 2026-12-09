@@ -2003,6 +2003,7 @@
   }
 
   // ------------------------------------------------------------------ HVT-303
+  var LETTERS303 = 'ABCDEFGH';
   var C303 = { cheek: '#121212', panel: '#c7cace', panelLo: '#b4b7bc', ink: '#161616', orange: '#e8671a', led: '#ff4a1a', ledOff: '#55301c',
     key: '#2a2a2c', keyInk: '#ecebe6', white: '#e9e9e4', black: '#1c1c1e', btn: '#3a3a3d' };
   // Two arrangements of the same controls, after P1's second pass (P1-303-second-pass.md section 3, the procedure card's
@@ -2120,7 +2121,7 @@
       });
 
       // band 3: the info line, the sixteen step keys (a screen's addition), then the keys on the black bar
-      var st = { sel: 0, oct: 36, sig: '', vw: null, cur: -2, playing: null, cont: [], mode: 'step', pi: 0, plist: null, pkey: '', msg: '' };
+      var st = { sel: 0, oct: 36, sig: '', vw: null, cur: -2, playing: null, cont: [], mode: 'step', pi: 0, plist: null, pkey: '', msg: '', latch: 0, pend: null };
       P.el('line', { x1: px, x2: W - px, y1: L.row.y, y2: L.row.y, stroke: '#8d9095', 'stroke-width': 1.2 }, svg);
       P.el('rect', { x: L.info[0], y: L.info[1], width: L.info[2], height: L.info[3], rx: 2, fill: '#2b2b2d' }, svg);
       var info = P.text(svg, L.info[0] + 12, L.info[1] + L.info[3] / 2 + L.info[4] * 0.36, '', { 'text-anchor': 'start', fill: '#f0efe9', 'font-size': L.info[4], 'font-weight': 600, 'class': 'pn-info' });
@@ -2192,7 +2193,7 @@
       var patBtn = [];
       for (var pj = 0; pj < 8; pj++) (function (j) {
         var b = P.button(svg, { x: R.pat[0] + j * (R.pat[1] + R.pat[2]), y: patY, w: R.pat[1], h: R.bh, rx: 4, label: String(j + 1), size: 12, fill: RC.btn, ink: RC.ink,
-          aria: 'Pattern ' + (j + 1) + ' (' + LETTERS303.charAt(j) + ')', role: 'radio', cls: 'pn-pat', onClick: function () { selectPattern(j); } });
+          aria: 'Pattern ' + (j + 1) + ' (' + LETTERS303.charAt(j) + ')', role: 'radio', cls: 'pn-pat', onClick: function (e) { selectPattern(j, e); } });
         b.led = P.el('circle', { cx: R.pat[0] + j * (R.pat[1] + R.pat[2]) + R.pat[1] - 7, cy: patY + 7, r: 3, fill: C.ledOff, 'pointer-events': 'none' }, svg);
         patBtn.push(b);
       })(pj);
@@ -2241,7 +2242,15 @@
           if (time[i] === 'note') {
             var p = plist[k] || (plist[k] = { note: st.oct, acc: false, slide: false }), L = 1, j = i + 1;
             k++;
-            while (j < n && time[j] === 'tie') { L++; j++; }
+            for (;;) {
+              while (j < n && time[j] === 'tie') { L++; j++; }
+              // a slide into the same pitch is a tie (A3, from the firmware study quoted in jc303's sequencer notes): the second
+              // note joins the first and keeps the first's accent and slide
+              if (p.slide && j < n && time[j] === 'note' && plist[k] && plist[k].note === p.note) { plist.splice(k, 1); time[j] = 'tie'; continue; }
+              break;
+            }
+            var nx = j < n ? j : 0;                // the step that plays next (the pattern's first step at its end)
+            if (p.slide && time[nx] === 'rest') p.slide = false;                  // a slide into a rest loses its flag (A3, same source)
             var c = cells[i], patch = c && isNum(c.note) ? {} : { vel: DEFAULT_VEL };
             patch.note = p.note; patch.acc = p.acc ? true : null; patch.slide = p.slide ? true : null; patch.len = L > 1 ? L : null;
             var same = c && c.note === patch.note && !!c.acc === p.acc && !!c.slide === p.slide && Math.max(1, Math.round(c.len || 1)) === L;
@@ -2255,12 +2264,14 @@
         syncPitches();
         P.editCells(null, function (cells) {
           var time = timeOf(cells, n);
-          if (v === 'tie' && (i === 0 || time[i - 1] === 'rest')) { st.msg = 'a tie needs a note before it: written as a rest'; v = 'rest'; }
+          if (v === 'tie' && i === 0) { st.msg = 'a tie on the first step is written as a note'; v = 'note'; }     // A1 2.4 item 19
+          else if (v === 'tie' && time[i - 1] === 'rest') { st.msg = 'a tie after a rest holds nothing: written as a rest'; v = 'rest'; }
           time[i] = v;
           for (var j = i + 1; j < n && time[j] === 'tie' && v === 'rest'; j++) time[j] = 'rest';   // a tie after a new rest has nothing to hold
           return flow(cells, time, st.plist);
         });
         st.sel = (i + 1) % n; st.sig = '';
+        if (i + 1 >= n) { st.mode = 'step'; st.sel = 0; st.msg = 'time written: back to STEP'; }     // A1 2.4 item 20: back to normal after the last step
       }
       function writePitch(patchFn) {              // PITCH mode: change pitch st.pi; it sounds where its note step is
         var pl = syncPitches(), k = st.pi, p = pl[k] ? { note: pl[k].note, acc: pl[k].acc, slide: pl[k].slide } : { note: st.oct, acc: false, slide: false };
@@ -2280,10 +2291,10 @@
       function setNote(semi) {
         if (st.mode === 'time') { audition(clamp(st.oct + semi, 0, 127)); return; }
         if (st.mode === 'pitch') {
-          var pl = syncPitches(), cur = pl[st.pi], base = cur ? Math.floor(cur.note / 12) * 12 : st.oct;
-          st.oct = base;
-          var p = writePitch(function (q) { q.note = clamp(base + semi, 0, 127); });
-          audition(p.note);
+          var lt = st.latch;                       // DOWN or UP held for this key (A1 2.3 item 13); a rewritten pitch loses its accent and slide (item 16)
+          var p = writePitch(function (q) { q.note = clamp(st.oct + semi + lt, 0, 127); q.acc = false; q.slide = false; });
+          st.latch = 0; audition(p.note);
+          st.pi = Math.min(STEPS - 1, st.pi + 1); st.sig = '';
           return;
         }
         var c = cellAt(st.sel), base2 = c && isNum(c.note) ? Math.floor(c.note / 12) * 12 : st.oct, n = clamp(base2 + semi, 0, 127), i = st.sel;
@@ -2307,7 +2318,11 @@
         st.sig = '';
       }
       // ---- pattern keys 1..8 = the track's variants A..H in the section being viewed (one undo entry; a new letter starts empty)
-      function selectPattern(j) {
+      function selectPattern(j, e) {
+        if (e && e.shiftKey) { if (isFn(P.opts.chain)) return chainTo(j); st.msg = 'in a song, the arrangement chains patterns (one per section)'; st.sig = ''; return false; }
+        if (isFn(P.opts.chain) && chainOn()) { safe(function () { P.opts.chain([LETTERS303.charAt(j)]); }); st.plist = null; st.sig = ''; return true; }
+        if (safe(function () { return host.transport.playing; }, false) && !st.pendNow) { st.pend = j; st.msg = 'pattern ' + (j + 1) + ' starts with the next measure'; st.sig = ''; return true; }
+        st.pendNow = false;
         var Lt = LETTERS303.charAt(j), vw = st.vw || P.stepView(null);
         if (!P.canEdit() || !vw) return false;
         var ed = safe(function () { return host.editor(); }, null); if (!ed) return false;
@@ -2322,6 +2337,23 @@
         st.sel = 0; st.pi = 0; st.plist = null; st.sig = '';
         return true;
       }
+      // two keys of one block (1-4 or 5-8) chain the patterns between them, lower to higher (A1 2.9 items 41, 42): Shift-click
+      // (Shift+Enter) the second key. The page that hosts the panel plays the chain (opts.chain(letters)); in a song the
+      // arrangement does this, so a device window shows a note instead.
+      function chainTo(j) {
+        var d = safe(function () { return host.document(); }, null), s0 = d && d.sections && d.sections[0], cur = s0 ? LETTERS303.indexOf(variantName(s0, P.device.track)) : -1;
+        if (cur < 0 || Math.floor(cur / 4) !== Math.floor(j / 4) || cur === j) { st.msg = 'a chain runs from a lower to a higher key of the same block (1-4 or 5-8)'; st.sig = ''; return false; }
+        var a = Math.min(cur, j), b = Math.max(cur, j), list = [];
+        for (var q = a; q <= b; q++) list.push(LETTERS303.charAt(q));
+        st.plist = null; st.sig = '';
+        safe(function () { P.opts.chain(list); });
+        return true;
+      }
+      function chainOn() { var d = safe(function () { return host.document(); }, null); return !!(d && d.sections && d.sections.length > 1); }
+      function chainList() {
+        if (!isFn(P.opts.chain) || !chainOn()) return [];
+        return host.document().sections.map(function (x) { return variantName(x, P.device.track); });
+      }
       // ---- length and triplet: need the engine's variant timing (feature-tested); a variant of one bar only
       function timingReason() {
         var ed = safe(function () { return host.editor(); }, null), vw = st.vw;
@@ -2331,13 +2363,14 @@
         if (vw.bars > 1) return 'a pattern of more than one bar';
         return '';
       }
-      function setTiming(patch) {
+      function setTiming(patch, also) {          // also(e, vw, letter): more edits in the same undo entry
         if (timingReason()) return false;
         var vw = st.vw, ed = host.editor(), ok = false;
         var run = function (e) {
           var Lt = vw.variant;
           if (isFn(e.variantUsage) && e.variantUsage(vw.track, Lt).length > 1 && isFn(e.forkVariant)) { var f = e.forkVariant(vw.track, Lt); if (f) { e.setPlay(vw.section, vw.track, f); Lt = f; } }
           ok = e.setVariantTiming(vw.track, Lt, patch) !== false;
+          if (also) also(e, vw, Lt);
           return ok;
         };
         if (isFn(ed.group)) ed.group(run); else run(ed);
@@ -2345,29 +2378,31 @@
         st.sig = '';
         return ok;
       }
+      // A1 2.7: up to 16 steps in sixteenths, 15 in triplets; triplet mode sets 12 steps and only CLEAR returns to sixteenths
       function setLength(d) {
-        var t = st.vw && st.vw.timing || { steps: STEPS }, n = clamp(t.steps + d, 1, STEPS);
+        var t = st.vw && st.vw.timing || { steps: STEPS, div: 16 }, max = t.div === 12 ? 15 : STEPS, n = clamp(t.steps + d, 1, max);
         if (n === t.steps) return;
         setTiming({ steps: n === STEPS ? null : n });
         if (st.sel >= n) st.sel = n - 1;
-        if (st.pi >= n) st.pi = n - 1;
       }
-      function setTriplet() { var t = st.vw && st.vw.timing || { div: 16 }; setTiming({ div: t.div === 12 ? null : 12 }); }
+      function setTriplet() {
+        var t = st.vw && st.vw.timing || { div: 16 };
+        if (t.div === 12) { st.msg = 'back to sixteenths: CLEAR the pattern (as the machine)'; st.sig = ''; return; }
+        setTiming({ div: 12, steps: 12 });
+        if (st.sel >= 12) st.sel = 11;
+      }
       function cmd(k) {
         var c = cellAt(st.sel), i = st.sel, n = len();
         if (k === 'next' || k === 'back') {
-          if (st.mode === 'pitch') st.pi = (st.pi + (k === 'next' ? 1 : STEPS - 1)) % STEPS;
+          if (st.mode === 'pitch') { st.pi = (st.pi + (k === 'next' ? 1 : STEPS - 1)) % STEPS; var pp0 = syncPitches()[st.pi]; if (pp0) audition(pp0.note); }
           else st.sel = (st.sel + (k === 'next' ? 1 : n - 1)) % n;
           st.sig = ''; return;
         }
         if (st.mode === 'time' && (k === 'note' || k === 'tie' || k === 'rest')) { writeTime(k); return; }
         if (st.mode === 'pitch' && (k === 'down' || k === 'up' || k === 'accent' || k === 'slide')) {
-          var p = writePitch(function (q) {
-            if (k === 'down' || k === 'up') q.note = clamp(q.note + (k === 'up' ? 12 : -12), 0, 127);
-            else if (k === 'accent') q.acc = !q.acc; else q.slide = !q.slide;
-          });
-          st.oct = Math.floor(p.note / 12) * 12;
-          if (k === 'down' || k === 'up') audition(p.note);
+          if (k === 'down' || k === 'up') { var want = k === 'up' ? 12 : -12; st.latch = st.latch === want ? 0 : want; st.sig = ''; return; }
+          if (!(syncPitches()[st.pi])) { st.msg = 'pitch ' + (st.pi + 1) + ' is not written yet'; st.sig = ''; return; }
+          writePitch(function (q) { if (k === 'accent') q.acc = !q.acc; else q.slide = !q.slide; });
           return;
         }
         if (k === 'down' || k === 'up') {
@@ -2402,9 +2437,11 @@
             if (cells[i]) out.push([i, null]);
             return out;
           });
-        } else if (k === 'clear') {
-          P.editCells(null, function (cells) { var out = []; cells.forEach(function (c2, j) { if (c2) out.push([j, null]); }); return out; });
-          st.plist = []; st.pi = 0;
+        } else if (k === 'clear') {               // A1 2.2 item 8: clearing also sets sixteenth steps and 16 steps
+          var vt = st.vw && st.vw.timing, reset = vt && (vt.steps !== STEPS || vt.div !== 16) && !timingReason();
+          if (reset) setTiming({ steps: null, div: null }, function (e, vw, Lt) { for (var j = 0; j < STEPS; j++) if (vw.cells[j]) e.setStep(vw.track, Lt, j, null); });
+          else P.editCells(null, function (cells) { var out = []; cells.forEach(function (c2, j) { if (c2) out.push([j, null]); }); return out; });
+          st.plist = []; st.pi = 0; st.sel = 0;
         }
         st.sig = '';
       }
@@ -2425,7 +2462,7 @@
         var vw = st.vw, edit = P.canEdit() && !!vw, n = len(), pm = st.mode === 'pitch', tm = st.mode === 'time';
         if (st.sel >= n) st.sel = n - 1;
         var tr = timingReason(), tmg = (vw && vw.timing) || { steps: STEPS, div: 16 };
-        var sig = (vw ? vw.si + ':' + vw.variant + ':' + vw.bar + ':' + JSON.stringify(vw.cells) + ':' + tmg.steps + '/' + tmg.div : 'none') + '|' + st.sel + '|' + st.oct + '|' + edit + '|' + st.mode + '|' + st.pi + '|' + tr + '|' + st.msg;
+        var sig = (vw ? vw.si + ':' + vw.variant + ':' + vw.bar + ':' + JSON.stringify(vw.cells) + ':' + tmg.steps + '/' + tmg.div : 'none') + '|' + st.sel + '|' + st.oct + '|' + edit + '|' + st.mode + '|' + st.pi + '|' + tr + '|' + st.msg + '|' + st.pend + '|' + st.latch + '|' + chainList().join('');
         if (sig !== st.sig) {
           st.sig = sig;
           var cells = vw ? vw.cells : [], cont = tiesOf(cells), pl = pm ? syncPitches() : null, used = 0;
@@ -2468,6 +2505,7 @@
           fbtn.accent.led.setAttribute('fill', (pm ? pp && pp.acc : c && c.acc) ? C.led : C.ledOff);
           fbtn.slide.led.setAttribute('fill', (pm ? pp && pp.slide : c && c.slide) ? C.led : C.ledOff);
           fbtn.tie.led.setAttribute('fill', !pm && selTied ? C.led : C.ledOff);
+          fbtn.down.rect.setAttribute('fill', pm && st.latch < 0 ? RC.on : C.btn); fbtn.up.rect.setAttribute('fill', pm && st.latch > 0 ? RC.on : C.btn);
           ['down', 'up', 'accent', 'slide'].forEach(function (k) { fbtn[k].setDisabled(!edit || tm); });
           ['note', 'rest', 'tie'].forEach(function (k) { fbtn[k].setDisabled(!edit || pm); });
           fbtn.clear.setDisabled(!edit);
@@ -2475,12 +2513,13 @@
           fbtn.next.txt.textContent = tm || pm ? 'WRITE / NEXT' : 'NEXT';
           tbtn.forEach(function (b) { b.setDisabled(!edit); });
           modeBtn.forEach(function (b) { var on = b.mode === st.mode; b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : RC.btn); b.setDisabled(!P.canEdit()); });
-          var curL = vw && vw.variant ? vw.variant : null;
+          var curL = vw && vw.variant ? vw.variant : null, chl = chainList();
           patBtn.forEach(function (b, j) {
-            var Lt = LETTERS303.charAt(j), on = curL === Lt, has_ = !!(vw && vw.tr && vw.tr.variants && vw.tr.variants[Lt]);
-            b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : RC.btn);
+            var Lt = LETTERS303.charAt(j), on = curL === Lt, has_ = !!(vw && vw.tr && vw.tr.variants && vw.tr.variants[Lt]), inCh = chl.indexOf(Lt) >= 0, pend = st.pend === j;
+            b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : inCh ? '#8a4a22' : RC.btn);
+            b.rect.setAttribute('stroke', pend ? RC.on : 'rgba(0,0,0,.5)'); b.rect.setAttribute('stroke-width', pend ? 3 : 1);
             b.led.setAttribute('fill', has_ ? C.led : C.ledOff);
-            b.g.setAttribute('aria-label', 'Pattern ' + (j + 1) + ' (' + Lt + (has_ ? '' : ', empty') + ')');
+            b.g.setAttribute('aria-label', 'Pattern ' + (j + 1) + ' (' + Lt + (has_ ? '' : ', empty') + (inCh ? ', in the chain' : '') + (pend ? ', next' : '') + ')');
             b.setDisabled(!P.canEdit() || !vw);
           });
           lenTxt.textContent = String(tmg.steps);
@@ -2501,6 +2540,7 @@
           info.textContent = t;
         }
         var step = curStep();
+        if (st.pend != null && (step === 0 && st.cur !== 0 || !safe(function () { return host.transport.playing; }, false))) { var pj = st.pend; st.pend = null; st.pendNow = true; selectPattern(pj); }
         if (step !== st.cur) { st.cur = step; keys.forEach(function (k, i) { k.cur.setAttribute('display', i === step ? 'inline' : 'none'); k.led.setAttribute('stroke', i === step ? '#fff' : 'none'); }); }
         var pl2 = step >= 0 || !!safe(function () { return host.transport.playing; }, false);
         if (pl2 !== st.playing) { st.playing = pl2; fbtn.run.led.setAttribute('fill', pl2 ? C.led : C.ledOff); }

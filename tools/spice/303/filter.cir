@@ -56,7 +56,9 @@ Q21L c21l b21l e21 QGEN
 Q21R c21r b21r e21 QGEN
 R111 vtop c21l 22k
 R110 vtop c21r 22k
-* Q19 emitter follower from R110's collector, R96 10K emitter load, C14 1u out
+* Q19 emitter follower, R96 10K emitter load, C14 1u out. The drawing puts Q19's base on one collector of Q21; which side
+* (with C25/C27 crossing to the ladder) could not be traced with certainty, so the side is the one that makes the
+* resonance loop negative at low frequency (the other gives no resonance peak and a loop that would latch).  See README.
 Q19 vtop c21l e19 QGEN
 R96 e19 0 10k
 C14 e19 vout 1u
@@ -73,4 +75,5 @@ Q18 vcc b18 e18 QGEN
 R94 e18 0 10k
 C23 e18 n23 1u
 R97 n23 b12r 10k
+
 

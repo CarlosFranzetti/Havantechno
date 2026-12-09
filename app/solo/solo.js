@@ -184,7 +184,7 @@
       if (panel && lay === layout) { fit(); return; }
       if (panel) { try { panel.dispose(); } catch (e) { /* ignore */ } panel = null; }
       layout = lay;
-      panel = root.Panels.render(device, host, Object.assign({ layout: lay || undefined, rec: true }, o.panelOpts || {}));
+      panel = root.Panels.render(device, host, Object.assign({ layout: lay || undefined, rec: true, chain: machine ? undefined : chain }, o.panelOpts || {}));
       S.panel.textContent = '';
       S.panel.appendChild(panel.el);
       fit();
@@ -205,10 +205,42 @@
     var rzT = 0;
     root.addEventListener('resize', function () { if (rzT) clearTimeout(rzT); rzT = setTimeout(function () { rzT = 0; mount(); }, 120); });
 
+    // ---- a chain of patterns (the panel's Shift-click on a second key of the same block; A1 2.9): one section per pattern,
+    // named section, section2, ...; the song loops over all of them. One undo entry. chain([letter]) goes back to one section.
+    function chain(letters) {
+      if (!letters || !letters.length) return false;
+      var ed = host.editor(), d = host.document();
+      var run = function (e) {
+        var first = e.doc.sections[0];
+        e.setPlay(first.name, dev, letters[0]);                 // the undo snapshot for the whole change
+        var base = clone(e.doc.sections[0]);
+        e.doc.sections = letters.map(function (L, i) {
+          var s = clone(base), t = e.track(dev), v = t && t.variants[L];
+          s.name = i ? section + (i + 1) : section; s.play = clone(base.play); s.play[dev] = L; s.bars = v ? v.bars : 1;
+          if (i) { delete s.set; delete s.ramp; delete s.fx; }
+          return s;
+        });
+        return true;
+      };
+      if (ed.group) ed.group(run); else run(ed);
+      host.commit();
+      if (host.transport.playing) host.transport.loop(loopRef());
+      paintBar();
+      return true;
+    }
+    function chainedNow() {                                      // the letters of the chain the document holds, else null
+      if (o.sections && o.sections.length) return null;
+      var secs = host.document().sections;
+      return secs.length > 1 ? secs.map(function (x) { return x.play && x.play[dev]; }) : null;
+    }
+    api.chain = chain; api.chained = chainedNow;
+    function loopRef() { return chainedNow() ? null : section; }
+
     // ---- bar: play, patterns, tempo, kick, drive, undo
     function current() { var s = host.document().sections[0]; return (s.play && s.play[dev]) || 'A'; }
     function selectPattern(i) {
       var p = api.patterns[i]; if (!p) return;
+      if (chainedNow() && !machine) { chain([LETTERS[i]]); return; }
       var ed = host.editor(), L = LETTERS[i], names = p.voices ? Object.keys(p.voices) : [dev];
       var run = function (e) { names.forEach(function (tn) { if (e.track(tn)) e.setPlay(section, tn, L); }); return true; };
       if (ed.group) ed.group(run); else run(ed);
@@ -242,7 +274,7 @@
     if (S.play) S.play.addEventListener('click', function () {
       if (!started) return;
       if (host.transport.playing) host.transport.stop();
-      else { host.transport.loop(section); host.transport.play(); }
+      else { host.transport.loop(loopRef()); host.transport.play(); }
       paintBar();
     });
     function setBpm(v) { v = Math.max(40, Math.min(300, Math.round(+v || o.bpm || 120))); host.setParam('bpm', v); paintBar(); }
@@ -257,7 +289,7 @@
     });
     function undo(redo) {
       var ed = host.editor();
-      if (redo ? ed.redo() : ed.undo()) host.commit();
+      if (redo ? ed.redo() : ed.undo()) { host.commit(); if (host.transport.playing) host.transport.loop(loopRef()); }
       paintBar();
     }
     if (S.undo) S.undo.addEventListener('click', function () { undo(false); });
@@ -376,7 +408,7 @@
         else status('Approximate fallback engine: the AudioWorklet did not load, so this is not the accurate ' + o.title + ' sound', 'fallback');
         api.engine = kind;
         mount();
-        host.transport.loop(section);
+        host.transport.loop(loopRef());
         host.transport.play();
         paintBar();
         if (o.onStart) { try { o.onStart(api); } catch (e) { if (root.console) console.error(e); } }

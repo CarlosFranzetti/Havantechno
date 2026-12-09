@@ -119,7 +119,7 @@ function cellsOf(host, name) { var d = host.document(), L = d.sections[0].play[n
 function undoN(host) { return host.editor()._undo.length; }
 
 // ================================================================= HVT-303 (its own markup)
-var P303 = { title: 'HVT-303', global: 'HVT303', device: 'tb303', panel: 'hvt303', patterns: 6, bars: 1, drive: true, js: '303.js', land: '0 0 1200 640', port: '0 0 560 1188' };
+var P303 = { title: 'HVT-303', global: 'HVT303', device: 'tb303', panel: 'hvt303', patterns: 6, bars: 1, drive: true, js: '303.js', land: '0 0 1200 710', port: '0 0 560 1338' };
 files('303.html', P303);
 var g3 = boot('303.html', 1280, ['so-status', 'so-play', 'so-patterns', 'so-bpm', 'so-drum', 'so-drive', 'so-panel', 'so-gate', 'so-gate-note', 'so-slower', 'so-faster', 'so-start']);
 var r3 = common(g3, P303), vs3 = r3.host.document().tracks[0].variants;

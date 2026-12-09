@@ -396,7 +396,7 @@ ok(!r3.el.find(function (n) { return /\d+\s*ms\b/.test(n._text || ''); }).length
 // the portrait arrangement has the same controls
 var r3p = P.render(d303, host, { layout: 'portrait' });
 everyRow(r3p, d303.spec, 'HVT-303 portrait');
-ok(r3p.el.children[0].attrs.viewBox === '0 0 560 1188' && ['TIE', 'REST', 'CLEAR', 'NEXT', 'BACK'].every(function (t) { return r3p.el.find(function (n) { return n._text === t; }).length === 1; }), 'portrait: 560 x 1188 with TIE, REST, CLEAR, NEXT, BACK');
+ok(r3p.el.children[0].attrs.viewBox === '0 0 560 1338' && ['TIE', 'REST', 'CLEAR', 'NEXT', 'BACK'].every(function (t) { return r3p.el.find(function (n) { return n._text === t; }).length === 1; }), 'portrait: 560 x 1338 with TIE, REST, CLEAR, NEXT, BACK');
 r3p.dispose();
 var L3 = LIVE.n; r3.dispose();
 ok(r3.listenerCount() === 0 && listenersUnder(r3.el) === 0 && LIVE.n < L3, 'HVT-303 dispose removes its listeners');
