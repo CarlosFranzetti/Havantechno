@@ -2398,10 +2398,10 @@
   {
    "name": "accent: C13 charge time constant, steady 8 V drive, RES=1 (s)",
    "hand": 0.067523,
-   "simulated": 0.20152,
-   "error_pct": 198.44,
+   "simulated": 0.068194,
+   "error_pct": 0.99408,
    "tolerance_pct": 10,
-   "ok": false,
+   "ok": true,
    "note": "hand: (R46 + VR4b) || (R63 + R71) times C13, VR7 at full (its 50k source adds 12.5k at mid-track; at full it is 0)"
   }
  ],

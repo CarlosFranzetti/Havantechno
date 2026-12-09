@@ -35,3 +35,23 @@ Draft tier unchanged: two 4.3 s patterns (defaults; resonance 0.9 / square) give
 of the samples with the old and the new processor.
 
 Posted on the channel: the tier runs (to all), the row name and range (to B2).
+
+## 2026-12-08 19:43 EST (00:43 UTC): measurement rules, written before any comparison with A2's tables
+
+The bench's new section (10) measures the filter alone: `Classics.create(ctx, 'tb303', {_filterTest: true})` gives a node whose
+input replaces the oscillator; the cutoff parameter is the filter's fc in Hz (no envelope, accent, VCA; the circuit tier keeps
+C14, the node A2 calls vout). Excitation: an impulse of 1e-3, 2^18 samples, magnitude of the FFT.
+
+Rules, fixed now (the S09 rows were run once at 01:00 UTC under the same rules, before A2's tables were read):
+- One gain offset per model, reference and cutoff: the mean of (reference - model) in dB over the passband points at
+  resonance 0. Passband points: 40, 60, 100, 150, 250, 400 Hz, those at or under 0.3 fc.
+- Passband row: max |model - reference| over the passband points, at every resonance; pass within 0.5 dB.
+- Peak rows (resonance 0.5 and up): the maximum over 0.3 fc to 3 fc (capped at 20 kHz), parabolic on the dB values; height pass
+  within 1 dB, frequency within 2 %.
+- A2's filter-ac.json is driven by a current, not a knob. Mapping, from the circuit (decided before running): a rung of two
+  diodes at ICTL / 2 each is a conductance ICTL / (4 VT) across 33 nF, so the stage rate is 2 pi fpole (A2's fpole_hz); the
+  processor's stages 2 to 4 run at 2 pi fc / sqrt(2) (both tiers: the draft's b0 and JC303's g = sqrt(2) tan(pi fc / fs)), so
+  fc = sqrt(2) fpole. A2's res is the pot position; the processor's resonance knob is compared at the same value (for the
+  circuit tier it is the pot; the draft applies Open303's skew to it). Currents whose fc lies in 200 Hz to 20 kHz (4 to 256 uA),
+  all twelve resonance values. The reference's dB is interpolated linearly in log frequency between its 288 points.
+- Every row printed, pass or fail; no tolerance changed after a result.

@@ -182,6 +182,8 @@ ok(rows.length === 13, 'thirteen track rows (got ' + rows.length + ')');
 var heads = mountEl.find(function (n) { return hasClass(n, 'se-gtoggle'); });
 ok(heads.length === 4, 'four stem group headers (got ' + heads.length + ')');
 ok(/DRUMS/.test(heads[0].textContent) && /BASS/.test(heads[1].textContent) && /OTHER/.test(heads[2].textContent) && /FX/.test(heads[3].textContent), 'group order DRUMS BASS OTHER FX');
+// Operator Crew D1: the group heads no longer say 'stem lane: empty' (seen on 9 December over an import's stem tracks)
+ok(mountEl.find(function (n) { return hasClass(n, 'se-gstem') && /empty/.test(n.textContent); }).length === 0, 'no group head claims an empty stem lane');
 var secs = host.document().sections;
 var blocks = mountEl.find(function (n) { return hasClass(n, 'se-blk'); });
 ok(blocks.length === secs.length, 'one ruler block per section (' + blocks.length + ')');

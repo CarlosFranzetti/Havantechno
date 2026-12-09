@@ -12,7 +12,9 @@ VREF vref 0 5.333
 R95 vcc vtop 100
 C28 vtop 0 47u
 * ---- input: the waveform switch drives R62 220K; C17 1u couples into Q12's left base (R70 2.2K to the bias node).
-VIN vin 0 DC {VINDC} AC {VINAC} SIN(0 {VSIN} {FSIN}) PULSE(0 {VSTEP} 1m 1u 1u 1 2)
+* two sources in series: one sine (and the AC stimulus), one step at 1 ms (ngspice takes one waveform per source)
+VIN vin vin2 DC {VINDC} AC {VINAC} SIN(0 {VSIN} {FSIN})
+VSTP vin2 0 PULSE(0 {VSTEP} 1m 1u 1u 1 2)
 R62 vin n62 220k
 C17 n62 b12l 1u
 R70 b12l nbias 2.2k

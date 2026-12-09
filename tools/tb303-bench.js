@@ -325,6 +325,7 @@ async function main() {
   }
   var xdflt = await R({}, pat, 0.02 + 33 * STEP);
   res.outputPeak.defaultsPattern = r3(peak(xdflt.out, 0, xdflt.out.length));
+  res.outputPeak.defaultsRms = r3(rms(xdflt.out, 0, xdflt.out.length));
 
   // 9. the tuning error (A3): measured key offsets against the seed's prediction
   var fmix = function (h) { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
@@ -346,7 +347,9 @@ async function main() {
 function pad(s, n) { s = String(s); while (s.length < n) s += ' '; return s; }
 function printTable(r) {
   var k;
-  console.log('tb303 bench (worklet path, Chromium, 44.1 kHz, ' + r.meta.excitation + ')');
+  console.log('tb303 bench (worklet path, Chromium, 44.1 kHz, ' + r.meta.excitation + '; sections 1-9 on the ' + r.meta.tier + ' tier)');
+  printNew(r);
+  if (!r.response) return;
   console.log('\nResponse re passband (dB) at 0.5/1/2/4 x fc; resonance peak dB @ Hz (x fc); inter-harmonic line dB');
   for (k in r.response) { var v = r.response[k]; console.log('  cutoff ' + pad(v.cutoffKnob, 5) + 'res ' + pad(v.resonance, 4) + 'fc ' + pad(v.fcHz, 6) + pad([v.at0_5, v.at1, v.at2, v.at4].join(' / '), 26) + 'peak ' + pad(v.peakDb, 6) + '@ ' + pad(v.peakHz, 6) + '(' + v.peakOverFc + ')  inter ' + v.interHarmonicDb); }
   console.log('  after release at resonance 1: tail rms ' + r.selfOscillation.tailRmsAfterRelease.toExponential(2));
@@ -366,6 +369,175 @@ function printTable(r) {
   console.log('Saw / square: rms ' + r.wave.sawRms + ' / ' + r.wave.squareRms + ' (' + r.wave.squareOverSawDb + ' dB), peak ' + r.wave.sawPeak + ' / ' + r.wave.squarePeak);
   if (r.tuning) console.log('Tuning error (A3), tuneError ' + r.tuning.tuneError + ' ct, keys ' + r.tuning.keys.join(' ') + ': seed 1 ' + r.tuning.seed1.measuredCt.join(' ') + ' ct (predicted ' + r.tuning.seed1.predictedCt.join(' ') + '), seed 2 ' + r.tuning.seed2.measuredCt.join(' ') + ' ct (predicted ' + r.tuning.seed2.predictedCt.join(' ') + '); same seed identical: ' + r.tuning.sameSeedIdentical);
   console.log('Output peak, 2-bar accent/slide pattern: defaults ' + r.outputPeak.defaultsPattern + ', grid max ' + r.outputPeak.max + ' at ' + JSON.stringify(r.outputPeak.maxAt));
+  if (r.outputPeak.defaultsRms != null) console.log('Output rms, the same pattern at the defaults: ' + r.outputPeak.defaultsRms);
+}
+
+// ------------------------------------------------------------------ (10) to (13), Operator Crew B1
+var TIERS = ['draft', 'circuit'];
+var REF_CUT = [314, 1000, 2394], REF_RES = [0, 0.25, 0.5, 0.75, 0.9], PB_PTS = [40, 60, 100, 150, 250, 400];
+var TOL = { passbandDb: 0.5, peakDb: 1, peakFreq: 0.02 };   // the strategy's proposed tolerances (C3), fixed before any run
+// complex helpers for the analytic reference
+function cx(re, im) { return { re: re, im: im }; }
+function cmul(a, b) { return cx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re); }
+function cadd(a, b) { return cx(a.re + b.re, a.im + b.im); }
+function cscale(a, k) { return cx(a.re * k, a.im * k); }
+// Stinchcombe's function (S09), magnitude in dB; s in rad/s, omega_c = 2 pi fc / 2^(1/4), k = resonance
+function s09Db(f, fc, k) {
+  var s = cx(0, 2 * Math.PI * f), wc = 2 * Math.PI * fc / Math.pow(2, 0.25), x = cscale(s, 1 / wc);
+  var x2 = cmul(x, x), x3 = cmul(x2, x), x4 = cmul(x3, x);
+  var L = cadd(cadd(cadd(cadd(x4, cscale(x3, Math.pow(2, 2.75))), cscale(x2, 10 * Math.SQRT2)), cscale(x, Math.pow(2, 3.25))), cx(1, 0));
+  var fa = function (a) { return cadd(s, cx(a, 0)); }, s3 = cmul(cmul(s, s), s);
+  var num = cscale(cmul(cmul(cmul(s3, fa(109.9)), fa(34)), fa(7.41)), 1.06);
+  var P6 = [97.5, 38.5, 4.45, 578.1, 20, 7.41].reduce(function (acc, a) { return cmul(acc, fa(a)); }, cx(1, 0));
+  var den = cadd(cmul(L, P6), cscale(cmul(cmul(cmul(s3, s), fa(46.5)), fa(4.4)), 18.7 * k));
+  return 10 * Math.log10((num.re * num.re + num.im * num.im) / (den.re * den.re + den.im * den.im));
+}
+// A2's small-signal table (tools/spice/303/ref/filter-ac.json, ngspice AC analysis of tools/spice/303/filter.cir): freqs_hz
+// and cases {ictl, res, fpole_hz, db[]}, db = v(vout) / VIN. A current drives it, not the knob: fc = sqrt(2) fpole (log-B1.md,
+// the rule written before the first comparison); res is the pot position, compared at the same knob value.
+function loadA2() {
+  var file = path.join(ROOT, 'tools', 'spice', '303', 'ref', 'filter-ac.json'), out = { file: null, cases: [] };
+  var j; try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return out; }
+  out.file = path.relative(ROOT, file); out.generated = j.generated; out.freqs = j.freqs_hz;
+  out.cases = j.cases.map(function (c) { return { ictl: c.ictl, res: c.res, fpole: c.fpole_hz, fc: Math.SQRT2 * c.fpole_hz, db: c.db }; })
+    .filter(function (c) { return c.fc >= 200 && c.fc <= 20000; });
+  return out;
+}
+function a2Db(a2, c) {   // the case's dB at f, linear in log f between the table's points
+  var F = a2.freqs, L = F.map(Math.log);
+  return function (f) {
+    var x = Math.log(f), i = 0;
+    if (x <= L[0]) return c.db[0];
+    if (x >= L[L.length - 1]) return c.db[c.db.length - 1];
+    while (L[i + 1] < x) i++;
+    return c.db[i] + (c.db[i + 1] - c.db[i]) * (x - L[i]) / (L[i + 1] - L[i]);
+  };
+}
+function magDb(y, amp, f) {   // |FFT| at f of an impulse response of an impulse of height amp (bins of n = y.length)
+  var n = y.length, re = new Float64Array(n), im = new Float64Array(n), i;
+  for (i = 0; i < n; i++) re[i] = y[i] / amp;
+  fft(re, im);
+  return function (fq) { var b = fq * n / SR, i0 = Math.floor(b), t = b - i0, m0 = Math.hypot(re[i0], im[i0]), m1 = Math.hypot(re[i0 + 1], im[i0 + 1]); return db(m0 + t * (m1 - m0)); };
+}
+// the maximum of a dB function over [a, b] on a grid of ratio 1.001, refined by a parabola through three grid points
+function maxOf(F, a, b) {
+  var best = -Infinity, bf = a, f;
+  for (f = a; f <= b; f *= 1.001) { var v = F(f); if (v > best) { best = v; bf = f; } }
+  var l = F(bf / 1.001), c = F(bf), r = F(bf * 1.001), den = l - 2 * c + r, d = den < 0 ? 0.5 * (l - r) / den : 0;
+  return { db: c - 0.25 * (l - r) * d, hz: bf * Math.pow(1.001, d) };
+}
+async function refSection(page) {
+  var N = 1 << 18, AT = Math.round(0.05 * SR), AMP = 1e-3, a2 = loadA2(), out = { tolerances: TOL, a2: { file: a2.file, generated: a2.generated, cases: a2.cases.length }, rows: [] }, m = {};
+  var render = async function (t, fc, rz) {
+    var key = t + fc + '_' + rz;
+    if (m[key]) return m[key];
+    var b64 = await page.evaluate(function (a) { return window.__ft(a); }, { tier: t, cutoff: Math.min(2394, Math.max(314, fc)), fc: fc, resonance: rz, n: N + AT, at: AT, amp: AMP });
+    var y = decode(b64).subarray(AT, AT + N);
+    return (m[key] = magDb(Float64Array.from(y), AMP));
+  };
+  // the references: S09 on the knob grid; A2 on its own currents and pot positions
+  var sets = [{ ref: 'S09', cut: REF_CUT, res: REF_RES, R: function (fc, rz) { return function (f) { return s09Db(f, fc, rz); }; } }];
+  if (a2.cases.length) {
+    var fcs = [], rss = [];
+    a2.cases.forEach(function (c) { if (fcs.indexOf(c.fc) < 0) fcs.push(c.fc); if (rss.indexOf(c.res) < 0) rss.push(c.res); });
+    sets.push({ ref: 'A2', cut: fcs, res: rss, R: function (fc, rz) { var c = a2.cases.filter(function (q) { return q.fc === fc && q.res === rz; })[0]; return c ? a2Db(a2, c) : null; } });
+  }
+  for (var si = 0; si < sets.length; si++) for (var t of TIERS) for (var fc of sets[si].cut) {
+    var rn = sets[si].ref, refs = {}; refs[rn] = sets[si].R;
+    var pts = PB_PTS.filter(function (f) { return f <= 0.3 * fc; }), R0 = refs[rn](fc, 0), M0 = await render(t, fc, 0);
+    var off = pts.reduce(function (acc, f) { return acc + R0(f) - M0(f); }, 0) / pts.length;
+    for (var rz of sets[si].res) {
+      var Rf = refs[rn](fc, rz), Mf = await render(t, fc, rz), Mo = (function (Mf) { return function (f) { return Mf(f) + off; }; })(Mf);
+      if (!Rf) continue;
+      var pb = pts.map(function (f) { return r2(Mo(f) - Rf(f)); }), pbMax = Math.max.apply(null, pb.map(Math.abs));
+      var row = { ref: rn, tier: t, cutoff: fc, resonance: rz, passbandPts: pts, passbandErrDb: pb, passbandMaxDb: r2(pbMax), passbandPass: pbMax <= TOL.passbandDb };
+      if (rz >= 0.5) {
+        var pr = maxOf(Rf, 0.3 * fc, Math.min(20000, 3 * fc)), pm = maxOf(Mo, 0.3 * fc, Math.min(20000, 3 * fc));
+        row.refPeakDb = r2(pr.db); row.refPeakHz = r1(pr.hz); row.peakDb = r2(pm.db); row.peakHz = r1(pm.hz);
+        row.peakErrDb = r2(pm.db - pr.db); row.peakFreqErr = r3(pm.hz / pr.hz - 1);
+        row.peakPass = Math.abs(pm.db - pr.db) <= TOL.peakDb; row.freqPass = Math.abs(pm.hz / pr.hz - 1) <= TOL.peakFreq;
+      }
+      if (4 * fc < 20000) { row.slope2to4Db = r1(Mf(4 * fc) - Mf(2 * fc)); row.refSlope2to4Db = r1(Rf(4 * fc) - Rf(2 * fc)); }
+      row.gainOffsetDb = r2(off);
+      if (rn === 'A2') row.ictl = a2.cases.filter(function (q) { return q.fc === fc; })[0].ictl;
+      out.rows.push(row);
+    }
+  }
+  out.summary = {};
+  sets.forEach(function (st) { TIERS.forEach(function (tt) {
+    var rows = out.rows.filter(function (r) { return r.tier === tt && r.ref === st.ref; }), c = { passband: [0, 0], peak: [0, 0], freq: [0, 0] };
+    rows.forEach(function (r) { c.passband[1]++; if (r.passbandPass) c.passband[0]++; if (r.peakPass != null) { c.peak[1]++; c.freq[1]++; if (r.peakPass) c.peak[0]++; if (r.freqPass) c.freq[0]++; } });
+    out.summary[st.ref + ' ' + tt] = c;
+  }); });
+  return out;
+}
+function aliasOf(x, from, n, g) {
+  var re = new Float64Array(n), im = new Float64Array(n), i, a0 = 0.35875, a1 = 0.48829, a2 = 0.14128, a3 = 0.01168;
+  for (i = 0; i < n; i++) { var p = 2 * Math.PI * i / (n - 1); re[i] = (x[from + i] || 0) * (a0 - a1 * Math.cos(p) + a2 * Math.cos(2 * p) - a3 * Math.cos(3 * p)); }
+  fft(re, im);
+  var df = SR / n, line = 0, al = 0, al5 = 0, maxL = 0, maxA = 0, maxAf = 0;
+  for (i = Math.ceil(20 / df); i <= Math.floor(20000 / df); i++) {
+    var f = i * df, d = Math.abs(f - g * Math.round(f / g)), pw = re[i] * re[i] + im[i] * im[i];
+    if (d <= 3) { line += pw; if (pw > maxL) maxL = pw; }
+    else if (d > 4) { al += pw; if (f < 5000) al5 += pw; if (pw > maxA) { maxA = pw; maxAf = f; } }
+  }
+  return { aliasDb: r1(10 * Math.log10(al / line + 1e-30)), alias5kDb: r1(10 * Math.log10(al5 / line + 1e-30)), worstLineDb: r1(10 * Math.log10(maxA / maxL + 1e-30)), worstAtHz: Math.round(maxAf) };
+}
+async function aliasSection(R) {
+  var out = {};
+  for (var t of TIERS) for (var mi of [72, 84]) {
+    var x = await R({ filterModel: t, cutoff: 2394, resonance: 0.9, envMod: 0, decay: 2000 }, [{ t: 0.02, midi: 0, dur: 0.1, step: 0 }, { t: 0.02 + 0.119, midi: mi, dur: 2.2, step: 1 }], 2.0);
+    out[t + '_' + mi] = aliasOf(x.out, Math.round(0.3 * SR), 65536, 440 * Math.pow(2, (mi - 69) / 12));
+  }
+  return out;
+}
+async function cpuSection(R, pat, STEP) {
+  var out = {}, long = [], q;
+  for (q = 0; q < 168; q++) { var e = {}, k; for (k in pat[q % 32]) e[k] = pat[q % 32][k]; e.t = 0.02 + q * STEP; e.step = q; long.push(e); }
+  for (var t of TIERS) {
+    var best = Infinity, x = null;
+    for (var rep = 0; rep < 3; rep++) { x = await R({ filterModel: t, resonance: 0.7, envMod: 0.6 }, long, 20); best = Math.min(best, x.ms); }
+    out[t] = { renderMs20s: Math.round(best), realtimeFraction: r3(best / 20000) };
+  }
+  out.circuitOverDraft = r2(out.circuit.renderMs20s / out.draft.renderMs20s);
+  return out;
+}
+async function liveSection(page, pat, STEP) {
+  var out = {}, BLOCK_MS = 128 / SR * 1000, notes = [], q;
+  for (q = 0; q < 48; q++) { var e = {}, k; for (k in pat[q % 32]) e[k] = pat[q % 32][k]; e.t = q * STEP; e.step = q; notes.push(e); }
+  for (var t of TIERS) for (var nI of [1, 8]) {
+    var best = null, runs = [];
+    for (var lr = 0; lr < 3; lr++) {
+      var lv = await page.evaluate(function (a) { return window.__live(a); }, { n: nI, seconds: 6, opts: { filterModel: t, resonance: 0.7, envMod: 0.6 }, notes: notes });
+      var tot = 0, blk = 0; lv.stats.forEach(function (st) { if (st) { tot += st.ms; blk += st.n; } });
+      var per = blk ? tot / blk * nI : null;
+      var row = { msPerBlockAll: per == null ? null : r3(per), usPerBlockPerInstance: per == null ? null : Math.round(per / nI * 1000), budgetFraction: per == null ? null : r3(per / BLOCK_MS),
+                  blocks: blk / nI, underruns: lv.underruns, clockOverWall: r3(lv.clockOverWall) };
+      runs.push(row.usPerBlockPerInstance);
+      if (!best || (row.msPerBlockAll != null && row.msPerBlockAll < best.msPerBlockAll)) best = row;
+    }
+    best.runsUs = runs;
+    out[t + '_n' + nI] = best;
+  }
+  return out;
+}
+function r2(v) { return Math.round(v * 100) / 100; }
+function printNew(r) {
+  var k;
+  if (r.ref) {
+    console.log('\n(10) The filter alone against the references (impulse, small signal). Tolerances: passband +-' + TOL.passbandDb + ' dB, peak +-' + TOL.peakDb + ' dB, peak frequency +-' + (TOL.peakFreq * 100) + ' %');
+    console.log('  A2: ' + (r.ref.a2.file ? r.ref.a2.file + ', ' + r.ref.a2.cases + ' cases (' + JSON.stringify(r.ref.a2.generated) + ')' : 'no table in tools/spice/303/ref/'));
+    r.ref.rows.forEach(function (w) {
+      var s = '  ' + pad(w.ref, 4) + pad(w.tier, 8) + 'fc ' + pad(Math.round(w.cutoff), 6) + (w.ictl ? pad('(' + Math.round(w.ictl * 1e6) + ' uA)', 9) : '') + 'res ' + pad(w.resonance, 5) + 'passband max ' + pad(w.passbandMaxDb, 6) + pad(w.passbandPass ? 'PASS' : 'FAIL', 6);
+      if (w.peakDb != null) s += ' peak ' + pad(w.peakDb + ' / ' + w.refPeakDb, 15) + pad(w.peakPass ? 'PASS' : 'FAIL', 6) + ' at ' + pad(w.peakHz + ' / ' + w.refPeakHz, 17) + pad((w.peakFreqErr * 100).toFixed(1) + ' %', 8) + (w.freqPass ? 'PASS' : 'FAIL');
+      if (w.slope2to4Db != null) s += '  slope 2-4 fc ' + w.slope2to4Db + ' / ' + w.refSlope2to4Db;
+      console.log(s);
+    });
+    for (k in r.ref.summary) { var sm = r.ref.summary[k]; console.log('  ' + pad(k, 12) + 'passband ' + sm.passband[0] + ' of ' + sm.passband[1] + ', peak height ' + sm.peak[0] + ' of ' + sm.peak[1] + ', peak frequency ' + sm.freq[0] + ' of ' + sm.freq[1] + ' pass'); }
+  }
+  if (r.alias) { console.log('\n(11) Aliasing, held saw, cutoff 2394, resonance 0.9: alias / line power dB (under 5 kHz), worst alias bin re the strongest line'); for (k in r.alias) console.log('  ' + pad(k, 14) + r.alias[k].aliasDb + ' (' + r.alias[k].alias5kDb + ')  worst ' + r.alias[k].worstLineDb + ' at ' + r.alias[k].worstAtHz + ' Hz'); }
+  if (r.cpu) console.log('\n(12) Offline render of 20 s (resonance 0.7, envMod 0.6), best of 3: draft ' + r.cpu.draft.renderMs20s + ' ms, circuit ' + r.cpu.circuit.renderMs20s + ' ms (x' + r.cpu.circuitOverDraft + ')');
+  if (r.live) { console.log('\n(13) Live AudioContext, us per block per instance (budget fraction all instances), underruns, best of 3'); for (k in r.live) { var l = r.live[k]; console.log('  ' + pad(k, 12) + pad(l.usPerBlockPerInstance + ' us', 9) + pad('(' + l.budgetFraction + ')', 9) + 'underruns ' + l.underruns + '  clock/wall ' + l.clockOverWall + '  runs ' + l.runsUs.join(' ')); } }
 }
 function flat(o, pre, out) {
   out = out || {};

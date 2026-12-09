@@ -592,7 +592,7 @@
         var head = make('div', 'se-ghead'), tg = make('button', 'se-gtoggle');
         attr(tg, 'aria-expanded', !S.collapsed[g.id]); attr(tg, 'aria-label', g.label + ' group');
         tg.textContent = (S.collapsed[g.id] ? '▸ ' : '▾ ') + g.label + '  (' + g.tracks.length + ')';
-        head.appendChild(tg); head.appendChild(make('div', 'se-gstem', 'stem lane: empty'));
+        head.appendChild(tg); head.appendChild(make('div', 'se-gstem', ''));      // the group's lane area (it used to say 'stem lane: empty', which misread an import's stem tracks)
         body.appendChild(head);
         var rowEls = [];
         g.tracks.forEach(function (tn) {

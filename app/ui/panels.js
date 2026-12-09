@@ -2557,6 +2557,8 @@
     }
   });
 
+  Panels.b3 = true;                     // the HVT-303 draws B1's filterModel row (FILTER DRAFT / CIRCUIT on the sequencer row)
+
   // ------------------------------------------------------------------ step sequencer for the HVT-D (mono) and HVT-106 (poly)
   // On the panel in the manner of current analogue monos: up to 32 steps (the variant's bars, 1 or 2) shown 16 at a time with a
   // PAGE key; per step a note (mono) or a chord of up to six notes (poly: cell.notes, cell.note = the lowest), rest, tie (the note

@@ -1486,7 +1486,56 @@ function section14() {
   return Promise.resolve();
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(function () {
+// ------------------------------------------------------------------ 15. Operator Crew (D1): an import in a browser keeps
+// its files where a reload finds them. Found in the first run through the real dialog (9 December): 'Analyse the mix'
+// saved the reference as a bare file name, which a browser cannot open again. tools/serve.js now keeps a copy
+// (POST /api/store) when GET /api/separate says store: true, and the document points at it.
+function section15() {
+  console.log('15. browser import: picked files kept on the local server');
+  var loop = synthLoop(125, 0.05, 8, SR10);
+  function setup(store) {
+    var sb = sandbox(); load(sb); loadHost(sb); loadImport(sb);
+    var posts = [], gets = [];
+    sb.location = { protocol: 'http:' };
+    function bytes(k) { var u = new Uint8Array(8); u[0] = k; return u.buffer; }
+    sb.fetch = function (url, o) {
+      url = String(url);
+      var reply = function (j, okk) { return Promise.resolve({ ok: okk !== false, status: okk === false ? 500 : 200, json: function () { return Promise.resolve(j); } }); };
+      if (url === '/api/separate') return reply({ available: false, why: 'no python here', busy: false, store: store || undefined });
+      if (url.indexOf('/api/store?name=') === 0) { posts.push({ url: url, body: o && o.body }); return reply({ id: 'x', url: '/tools/out/separation/uploads/' + posts.length + '/' + decodeURIComponent(url.split('=')[1]) }); }
+      gets.push(url);
+      return Promise.resolve({ ok: true, status: 200, arrayBuffer: function () { return Promise.resolve(bytes(/drums/.test(url) ? 22 : 11)); } });
+    };
+    var ctx = new FakeContext(SR10), od = ctx.decodeAudioData, bank = { 11: loop.L, 22: loop.L };
+    ctx.decodeAudioData = function (ab, a, b) { var self = this, k = new Uint8Array(ab)[0]; if (!bank[k]) return od.call(this, ab, a, b); return Promise.resolve().then(function () { var buf = fakeBuf(self, bank[k]); if (a) a(buf); return buf; }); };
+    var file = function (name, k) { return { name: name, type: 'audio/wav', arrayBuffer: function () { return Promise.resolve(bytes(k)); } }; };
+    var shell = { saveFile: function (o) { return Promise.resolve({ path: '/songs/' + o.name }); } };   // saving only: no readFile, as in a browser
+    return { sb: sb, P: sb.Project, h: sb.Host.create({ context: ctx }), posts: posts, gets: gets, file: file, shell: shell };
+  }
+  var A = setup(true), B = setup(false), C = setup(true);
+  return A.h.start().then(function () {
+    var mix = A.file('my song.wav', 11);
+    return A.P.importTrack({ file: mix, host: A.h, shell: A.shell, separate: false, maxSeconds: 4 }).then(function (r) {
+      var d = A.h.document(), ref = d.audio[A.h.reference().id];
+      ok(A.posts.length === 1 && A.posts[0].body === mix && /name=my%20song\.wav$/.test(A.posts[0].url) && ref.src === '/tools/out/separation/uploads/1/my song.wav' && r.saved,
+        'Analyse the mix in a browser: the picked file is sent to /api/store and the reference points at the copy (' + ref.src + ')');
+    });
+  }).then(function () { return B.h.start(); }).then(function () {
+    return B.P.importTrack({ file: B.file('mix.wav', 11), host: B.h, shell: B.shell, separate: false, maxSeconds: 4 }).then(function () {
+      var ref = B.h.document().audio[B.h.reference().id];
+      ok(B.posts.length === 0 && ref.src === 'mix.wav', 'a server that does not offer store: nothing is sent and the reference keeps the file name, as before');
+    });
+  }).then(function () { return C.h.start(); }).then(function () {
+    var st = [C.file('song-drums.wav', 22), C.file('song-bass.wav', 11)];
+    return C.P.importTrack({ file: C.file('song.wav', 11), stems: st, host: C.h, shell: C.shell, maxSeconds: 4 }).then(function () {
+      var d = C.h.document(), srcs = Object.keys(d.audio).map(function (k) { return d.audio[k].src; }).sort();
+      ok(C.posts.length === 3 && srcs.length === 3 && srcs.every(function (x) { return /^\/tools\/out\/separation\/uploads\/\d\//.test(x); }) && C.gets.length === 2,
+         'stems picked in a browser are kept on the server too and load from there (' + srcs.join(', ') + ')');
+    });
+  });
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

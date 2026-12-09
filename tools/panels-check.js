@@ -320,6 +320,15 @@ ok(d303 && dD && P.for(d303, host) === 'hvt303' && P.for(dD, host) === 'hvtd', '
 var r3 = P.render(d303, host);
 ok(/HVT-303/.test(r3.el.textContent) && !/Roland|TB-303/.test(r3.el.textContent), 'HVT-303 drawn, no maker marks');
 everyRow(r3, d303.spec, 'HVT-303');
+ok(!d303.spec.filterModel || (sb.Panels.b3 === true && q(r3, function (n) { return n.attrs['data-param'] === 'filterModel' && n.attrs.role === 'radiogroup'; }).length === 1),
+  'HVT-303: B1\'s filterModel row, when the engine has it, is a DRAFT / CIRCUIT switch and Panels.b3 says so (' + (d303.spec.filterModel ? 'row present' : 'row absent') + ')');
+if (d303.spec.filterModel) {
+  var fCirc = q(r3, function (n) { return n.attrs['aria-label'] === 'Filter tier CIRCUIT'; })[0];
+  fCirc.fire('click', {}); r3.update();
+  ok(host.getParam('tb303.filterModel') === 'circuit' && fCirc.attrs['aria-checked'] === 'true', 'the CIRCUIT key writes filterModel circuit');
+  q(r3, function (n) { return n.attrs['aria-label'] === 'Filter tier DRAFT'; })[0].fire('click', {});
+  ok(host.getParam('tb303.filterModel') === 'draft', 'DRAFT writes it back');
+}
 function q(r, pred) { return r.el.find(pred); }
 function ctl(r, p) { return q(r, function (n) { return n.attrs['data-param'] === p; })[0]; }
 calls.hold = []; calls.set = [];

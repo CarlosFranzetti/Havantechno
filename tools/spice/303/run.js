@@ -2,13 +2,13 @@
 /* tools/spice/303/run.js - regenerate every TB-303 reference table in tools/spice/303/ref/ from the ngspice decks.
  * A2, Operator Crew, 2026-12-08.
  *
- * Usage:   node tools/spice/303/run.js [--only filter-ac,filter-step,filter-dist,env,accent,vco,vca] [--quick]
+ * Usage:   node tools/spice/303/run.js [--only filter-ac,filter-step,filter-dist,env,accent,vco,vca,slide] [--quick]
  *          node tools/spice/303/run.js --deck filter [--param ICTL=64u,RES=0.9]   print a standalone deck and exit
  * Env:     NGSPICE (default: ngspice on the PATH)
  * Exit:    0 every table written and every hand check within its tolerance; 1 a hand check failed;
  *          2 ngspice missing or a simulation failed (its log is printed).
  *
- * Each deck (filter.cir, env.cir, accent.cir, vco.cir, vca.cir) holds the circuit and one `.param` line; this script
+ * Each deck (filter.cir, ladder.cir, env.cir, accent.cir, vco.cir, vca.cir, slide.cir) holds the circuit and one `.param` line; this script
  * rewrites that line, appends a .control block, runs `ngspice -b` and reads the vectors it writes with wrdata.
  * Every table carries its deck, its parameters, its units and the hand check made on it. --quick runs a reduced grid
  * (for a smoke test); the tables in the repository are written without it.
@@ -221,7 +221,7 @@ function csolve(A, b) {
 }
 
 function filterStep() {
-  var cases = [], dt = 5e-6, T = 0.03;
+  var cases = [], dt = 10e-6, T = 0.03;
   var IG = QUICK ? [64e-6] : [8e-6, 32e-6, 128e-6];
   var RG = QUICK ? [0, 0.9] : [0, 0.5, 0.9, 1.0];
   var LV = QUICK ? [1] : [1, 6.5];
@@ -233,13 +233,16 @@ function filterStep() {
     for (var s = 0; s * dt <= T; s++) { var tt = 1e-3 + s * dt; while (j + 1 < t.length && t[j + 1] < tt) j++;
       var v = j + 1 < t.length ? y[j] + (y[j + 1] - y[j]) * (tt - t[j]) / (t[j + 1] - t[j]) : y[j]; out.push(Math.round((v - y0) * 1e5) / 1e5); }
     var pk = 0; out.forEach(function (v) { if (Math.abs(v) > Math.abs(pk)) pk = v; });
-    cases.push({ ictl: I, res: R, step_v: L, peak_v: pk, dv: out });
+    var last = out.slice(out.length - 500), m = last.reduce(function (a, b) { return a + b; }, 0) / last.length, zc = 0;
+    for (var q = 1; q < last.length; q++) if ((last[q - 1] - m) * (last[q] - m) < 0) zc++;
+    cases.push({ ictl: I, res: R, step_v: L, peak_v: pk, last5ms_pp_v: r4(Math.max.apply(null, last) - Math.min.apply(null, last)), last5ms_crossings: zc, dv: out });
   }); }); });
   write('filter-step.json', {
     what: 'TB-303 VCF step response (ngspice transient): VIN steps from 0 to step_v at t = 1 ms with 1 us edges',
     deck: 'tools/spice/303/filter.cir', models: 'tools/spice/303/models.lib',
     input: 'VIN at the far end of R62, volts (6.5 V is the VCO saw\'s full swing per the drawing: 5.5 V to 12 V)',
     output: 'dv: v(vout) minus its value before the step, volts, sampled every dt_s from the step', dt_s: dt,
+    last5ms: 'last5ms_pp_v and last5ms_crossings: the swing and the number of crossings of its mean in the last 5 ms; no case rings on (no self-oscillation in this model, RES=1 included)',
     cases: cases,
     limits: 'The AC couplings (C17, C25/C27, C14, C15/C23) make every step response return to zero; a 6.5 V step drives the input pair into its nonlinear range.'
   });
@@ -404,6 +407,34 @@ function vca() {
     limits: 'No BA662A datasheet was found: the OTA is the textbook tanh law. Its load and the VCA envelope topology are low certainty (README). Not a reference for B1\'s tolerances.' });
 }
 
+
+// ------------------------------------------------------------------ slide (pitch D/A and C35)
+function slide() {
+  var rows = [], checks = [];
+  var MOVES = QUICK ? [[24, 36]] : [[24, 25], [24, 36], [36, 24], [12, 36], [0, 63]];
+  function bits(n, tag) { var o = {}; for (var b = 0; b < 6; b++) o['B' + b + tag] = ((n >> b) & 1) ? 5.333 : 0; return o; }
+  MOVES.forEach(function (mv) { [0, 1].forEach(function (sl) {
+    var prm = Object.assign({ SLIDE: sl }, bits(mv[0], 'A'), bits(mv[1], 'B'));
+    var r = sim('slide', prm, 'tran 20u 0.2 0 50u\nlinearize v(cv)', ['v(cv)']);
+    var t = r.x, v = r[0], i0 = 0; while (t[i0] < 9.5e-3) i0++;
+    var va = v[i0], vb = v[v.length - 1], d = vb - va;
+    var t10 = interpX(t, v, va + 0.1 * d, i0, +1), t90 = interpX(t, v, va + 0.9 * d, i0, +1), t63 = interpX(t, v, va + 0.632 * d, i0, +1);
+    rows.push({ from_note: mv[0], to_note: mv[1], slide: sl, cv_from_v: r4(va), cv_to_v: r4(vb), semitones_per_v: r4((mv[1] - mv[0]) / d),
+      t10_90_ms: t90 === null ? null : r4((t90 - t10) * 1e3), tau_ms: t63 === null ? null : r4((t63 - 10e-3) * 1e3),
+      cv: v.filter(function (_, k) { return k % 10 === 0; }).map(function (x) { return Math.round(x * 1e4) / 1e4; }) });
+  }); });
+  var oct = rows.filter(function (r) { return r.from_note === 24 && r.to_note === 36 && r.slide === 1; })[0];
+  checks.push(check('slide: time constant, one octave up (ms)', 100e3 * 0.22e-6 * 1e3, oct.tau_ms, 0.05, 'hand: R-2R output resistance R = 100k (two 200K in parallel) x C35 0.22 uF; the Devil Fish manual states the same pair (P1 1.7)'));
+  checks.push(check('slide: one semitone of CV (V)', 5.333 / 64, (oct.cv_to_v - oct.cv_from_v) / 12, 0.01, 'hand: 5.333 V / 64 per LSB'));
+  write('slide.json', {
+    what: 'TB-303 pitch CV (IC11b output) when the note changes at t = 10 ms, slide off and on (ngspice transient)',
+    deck: 'tools/spice/303/slide.cir',
+    columns: { cv: 'v(cv) every 0.5 ms from t = 0 (the change is at 10 ms)', tau_ms: 'time from the change to 63.2 % of the move', t10_90_ms: '10 % to 90 % of the move' },
+    rows: rows, hand_checks: checks,
+    limits: 'The CPU\'s timing (when the slide switch closes relative to the gate) is not in this deck: A1 and A3 have it from the manual and Whittle. IC11b is ideal.'
+  });
+}
+
 // ------------------------------------------------------------------ main
 fs.mkdirSync(REF, { recursive: true });
 if (arg('--deck')) {
@@ -418,6 +449,7 @@ try {
   if (want('accent')) accent();
   if (want('vco')) vco();
   if (want('vca')) vca();
+  if (want('slide')) slide();
 } finally { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {} }
 console.log(runs + ' ngspice runs in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 if (failures.length) { console.log('FAILED hand checks: ' + failures.join('; ')); process.exit(1); }
