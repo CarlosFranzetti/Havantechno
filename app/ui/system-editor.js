@@ -57,9 +57,16 @@
   }
 
   var CSS = [
-    '.se{--se-left:520px;position:relative;display:block;box-sizing:border-box;width:100%;height:100%;overflow:auto;background:var(--bg,#0e0f12);color:var(--fg,#e6e8ec);font:12px/1.3 system-ui,sans-serif;padding:0 0 8px}',
+    // C1 finding 2: the track list (.se-tracks) and the device row scroll on their own; the device row is docked at the
+    // bottom (40 % of the height, --se-dev-h, set by dragging the bar between them), so a knob and its track row stay
+    // on screen together at 1280x800 and 1440x900
+    '.se{--se-left:520px;--se-dev-h:40%;position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;overflow:hidden;background:var(--bg,#0e0f12);color:var(--fg,#e6e8ec);font:12px/1.3 system-ui,sans-serif}',
     '.se *{box-sizing:border-box}',
+    '.se-tracks{flex:1 1 0;min-height:60px;overflow:auto}',
     '.se-inner{min-width:880px;display:flex;flex-direction:column;gap:2px}',
+    '.se-split{flex:0 0 6px;cursor:row-resize;background:var(--line,#262a32);touch-action:none}',
+    '.se-split:hover,.se-split:focus-visible,.se-split.drag{background:var(--fam-ink,var(--dim,#8a8f99))}',
+    '.se>.se-devrow{flex:0 0 var(--se-dev-h);margin-top:0;overflow:auto;min-height:120px;max-height:85%}',
     '.se-band{display:grid;grid-template-columns:var(--se-left) minmax(0,1fr);align-items:stretch}',
     '.se-bandl{display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--dim,#8a8f99);font-size:10px;letter-spacing:.08em;min-height:20px}',
     '.se-area{position:relative;display:grid;min-height:20px}',
@@ -204,9 +211,55 @@
     };
 
     var rootEl = make('div', 'se');
+    var tracksEl = make('div', 'se-tracks');
     var inner = make('div', 'se-inner');
-    rootEl.appendChild(inner);
+    tracksEl.appendChild(inner);
+    rootEl.appendChild(tracksEl);
+    var splitEl = splitter();
+    rootEl.appendChild(splitEl);
+    S.devRowEl = make('div', 'se-devrow'); attr(S.devRowEl, 'aria-label', 'Device row');
+    rootEl.appendChild(S.devRowEl);
     el.appendChild(rootEl);
+
+    // ---------------------------------------------------------------- the bar between the track list and the device row
+    // drag it (or focus it and press the up and down arrows) to share the height; double-click puts it back at 40 %.
+    // The share is kept per browser (hv.se.devh).
+    function setDevShare(f, keep) {
+      f = Math.max(0.15, Math.min(0.8, +f || 0.4));
+      S.devShare = f;
+      safe(function () { rootEl.style.setProperty('--se-dev-h', pct(f)); });
+      attr(splitEl, 'aria-valuenow', Math.round(f * 100));
+      if (keep) safe(function () { root.localStorage.setItem('hv.se.devh', String(Math.round(f * 1000) / 1000)); });
+    }
+    function splitter() {
+      var b = make('div', 'se-split');
+      attr(b, 'role', 'separator'); attr(b, 'aria-orientation', 'horizontal'); attr(b, 'tabindex', '0');
+      attr(b, 'aria-label', 'Height of the device row'); attr(b, 'aria-valuemin', 15); attr(b, 'aria-valuemax', 80);
+      attr(b, 'title', 'Drag to share the height between the tracks and the devices (double-click: back to 40 %)');
+      var drag = null;
+      function at(e) {
+        var r = safe(function () { return rootEl.getBoundingClientRect(); }, null);
+        if (!r || !(r.height > 0)) return;
+        setDevShare((r.bottom - e.clientY) / r.height, false);
+      }
+      on(b, 'pointerdown', function (e) {
+        drag = true; toggleClass(b, 'drag', true);
+        safe(function () { b.setPointerCapture(e.pointerId); });
+        if (e.preventDefault) e.preventDefault();
+      });
+      on(b, 'pointermove', function (e) { if (drag) at(e); });
+      var end = function () { if (!drag) return; drag = null; toggleClass(b, 'drag', false); setDevShare(S.devShare, true); };
+      on(b, 'pointerup', end); on(b, 'pointercancel', end); on(b, 'lostpointercapture', end);
+      on(b, 'dblclick', function () { setDevShare(0.4, true); });
+      on(b, 'keydown', function (e) {
+        var k = e && e.key, d = k === 'ArrowUp' ? 0.05 : k === 'ArrowDown' ? -0.05 : 0;
+        if (!d) return;
+        if (e.preventDefault) e.preventDefault();
+        setDevShare((S.devShare || 0.4) + d, true);
+      });
+      return b;
+    }
+    setDevShare(+safe(function () { return root.localStorage.getItem('hv.se.devh'); }, null) || 0.4, false);
 
     // ---------------------------------------------------------------- host access
     function document_() { return host.document(); }
@@ -1096,8 +1149,6 @@
       S.refLane = (root.ImportView && isFn(root.ImportView.lane)) ? safe(function () { return root.ImportView.lane(host); }, null) : null;
       if (S.refLane && S.refLane.el) inner.appendChild(S.refLane.el);
       var bodyEl = buildBody(d); wireDrop(bodyEl); inner.appendChild(bodyEl);
-      S.devRowEl = make('div', 'se-devrow'); attr(S.devRowEl, 'aria-label', 'Device row');
-      inner.appendChild(S.devRowEl);
       if (!S.sel || !findTrack(d, S.sel)) S.sel = S.rowOrder[0] || (d.tracks[0] && d.tracks[0].name) || null;
       markSel();
       syncLoop();
