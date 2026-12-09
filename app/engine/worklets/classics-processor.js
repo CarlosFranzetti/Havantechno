@@ -167,7 +167,7 @@ var T303 = {
 // at that code's default character settings (drive 0 dB, bias, bite, tension and warmth 0, clip and sharpness 0.5, rail
 // unlimited, Filter Feedback 79 Hz = Q21 beta 300, trim 1, lowpass mode, no bass compensation), which make every one of
 // those controls drop out. Its own notes say it is calibrated to its author's SPICE netlist of the VCF, not to a unit.
-//   - Four TPT stages, rates 1, 0.5, 0.5, 0.5 x g with g = sqrt(2) tan(pi fc / fs) (fc = the core's 180-degree frequency,
+//   - Four TPT stages, rates 0.917 (C26 / C18 / 2; JC303: 1), 0.5, 0.5, 0.5 x g with g = sqrt(2) tan(pi fc / fs) (fc = the core's 180-degree frequency,
 //     where it sings, as for the draft tier); every diode pair passes tanh(0.5 dv) / 0.5; the input pair Q12 and the
 //     output pair Q21 are tanh pairs at the same scale; the Q21 load (C27 / C25 on the top rung) as an extra conductance
 //     with its own lowpass. Two Newton steps per sample from a linear extrapolation, 4 x 4 Jacobian by Cramer's rule.
@@ -183,6 +183,10 @@ var T303 = {
 var T303C = {
   h: 0.5,                                              // headroomBias: the tanh scale of every pair (2 VT per unit)
   kappa: 0.1e-6 / (2 * 33e-9),                         // LOAD_KAPPA = C27 / (2 C26)
+  // the bottom stage's rate re g: C26 / C18 / 2. JC303 takes C18 as half of C26 (1); the drawing has C18 0.018 uF, C19, C24
+  // and C26 0.033 uF (A2, read on the service notes' MAIN BOARD sheet; A2's hand check of the core uses them). Changed by B1
+  // after the first comparison with A2's simulation, see log-B1.md: it moves the core's 180-degree frequency down 2.15 %.
+  stage1: 0.033 / 0.018 / 2,
   fbHz: 79, netPole: [578.1, 97.5, 20.0, 7.41, 38.5], shelfZero: 46.5,
   inHz: 1 / (2 * Math.PI * 1e-6 * 222.2e3),            // C17 into R62 + R70
   CN: [300, 500, 800, 1000, 2000, 3000, 5000, 8000, 12000, 16000, 20000], AN: [0, 0.2, 0.4, 0.6, 0.8, 0.9, 1],
@@ -205,12 +209,13 @@ function tanhR(x) {
              (1 + u * (0.46724189029648822 + u * (0.025921489787934984 + u * (0.00033048538750465151 + u * 7.8871635569881668e-07))));
 }
 function tpt(hz, fs) { var g = Math.tan(Math.PI * Math.min(hz, 0.45 * fs) / fs); return g / (1 + g); }
-function Diode303(fs) {
+function Diode303(fs, fbHz) {
   this.fs = fs; this.fc = -1; this.pot = -1; this.g = 0; this.K = 0;
   this.netA = new Float64Array(5); this.ns = new Float64Array(5);
-  for (var i = 0; i < 5; i++) { var p = T303C.netPole[i] * (i === 0 ? T303C.fbHz / 115 : 1); var gn = Math.tan(Math.min(0.5 * p / fs, 1.4)); this.netA[i] = gn / (1 + gn); }
+  var fb = fbHz || T303C.fbHz;                       // fbHz: the bench's diagnostic only (JC303's Filter Feedback, Q21 beta); K's cap stays at 79
+  for (var i = 0; i < 5; i++) { var p = T303C.netPole[i] * (i === 0 ? fb / 115 : 1); var gn = Math.tan(Math.min(0.5 * p / fs, 1.4)); this.netA[i] = gn / (1 + gn); }
   this.shelf = T303C.shelfZero / T303C.netPole[4];
-  this.couplingHz = T303C.netPole[0] / (2 * Math.PI) * T303C.fbHz / 115;
+  this.couplingHz = T303C.netPole[0] / (2 * Math.PI) * fb / 115;
   this.loadA = tpt(this.couplingHz, fs); this.gl = Math.tan(Math.PI * Math.min(this.couplingHz, 0.45 * fs) / fs);
   this.inA = tpt(T303C.inHz, fs);
   this.z = new Float64Array(4); this.yp = new Float64Array(4); this.yp2 = new Float64Array(4); this.y = new Float64Array(4);
@@ -242,7 +247,7 @@ Diode303.prototype.run = function (vco) {
   // C17 coupling (one-pole TPT high-pass at 0.72 Hz)
   var vi = (vco - this.inS) * this.inA, li = vi + this.inS; this.inS = li + vi;
   var vIn = vco - li;
-  var h = T303C.h, g = this.g, K = this.K;
+  var h = T303C.h, g = this.g, g0 = g * T303C.stage1, K = this.K;
   var aL = this.loadA, sw = this.loadS, lamA = this.loadKR * (1 - aL), lamW = lamA * sw;
   var c0 = 1 - nA[0], s0 = ns[0], netG = 1, netS = 0, i, it;
   for (i = 1; i < 5; i++) {
@@ -259,11 +264,11 @@ Diode303.prototype.run = function (vco) {
     var t12 = tanhR(h * (y[0] - y[1])), t23 = tanhR(h * (y[1] - y[2])), t34 = tanhR(h * (y[2] - y[3])), t4 = tanhR(h * y[3]);
     var T12 = t12 / h, T23 = t23 / h, T34 = t34 / h, T4 = t4 / h;
     var d12 = 1 - t12 * t12, d23 = 1 - t23 * t23, d34 = 1 - t34 * t34, d4 = 1 - t4 * t4;
-    var b0 = -(y[0] - z[0] - g * (un - T12));
+    var b0 = -(y[0] - z[0] - g0 * (un - T12));
     var b1 = -(y[1] - z[1] - g * 0.5 * (T12 - T23));
     var b2 = -(y[2] - z[2] - g * 0.5 * (T23 - T34));
     var b3 = -(y[3] - z[3] - g * (0.5 * (T34 - T4) - lamA * y[3] + lamW));
-    var a00 = 1 + g * d12, a01 = -g * d12, a03 = -g * dun;
+    var a00 = 1 + g0 * d12, a01 = -g0 * d12, a03 = -g0 * dun;
     var a10 = -0.5 * g * d12, a11 = 1 + 0.5 * g * (d12 + d23), a12 = -0.5 * g * d23;
     var a21 = -0.5 * g * d23, a22 = 1 + 0.5 * g * (d23 + d34), a23 = -0.5 * g * d34;
     var a32 = -0.5 * g * d34, a33 = 1 + 0.5 * g * (d34 + d4) + g * lamA;
@@ -355,7 +360,7 @@ class Tb303Processor extends AudioWorkletProcessor {
     // filter test (tools/tb303-bench.js only, not a parameter): input 0 replaces the oscillator (held for the 4 sub-samples),
     // the cutoff knob is the filter's fc in Hz (no envelope, accent or tracking), no VCA and no output network
     this.ftest = !!(options && options.processorOptions && options.processorOptions.filterTest);
-    this.tier = 0; this.lad = new Diode303(fo); this.onet = new Out303(fs);
+    this.tier = 0; this.lad = new Diode303(fo, this.ftest && options.processorOptions.fbHz); this.onet = new Out303(fs);
     this.port.onmessage = (e) => { if (e.data === 'stop') this.alive = false; };
     this.lastTrig = 0; this.gateOn = false; this.idle = true; this.quiet = 0;
     this.pitchNow = 36; this.freq = 65.4; this.phase = 0;

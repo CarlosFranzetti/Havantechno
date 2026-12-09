@@ -249,7 +249,7 @@
 
   // ------------------------------------------------------------------ instrument base (as drums.js, no drive stage)
   function makeInst(ctx, type, spec, opts, build) {
-    var inst = { type: type, ctx: ctx, out: null, pre: null, _live: [], engine: ctx ? 'fallback' : 'none', _probe: !!(opts && opts._probe), _filterTest: !!(opts && opts._filterTest), _seed: seedOf(type, opts), _os: opts && (opts._os === 1 || opts._os === 4) ? opts._os : 0 };
+    var inst = { type: type, ctx: ctx, out: null, pre: null, _live: [], engine: ctx ? 'fallback' : 'none', _probe: !!(opts && opts._probe), _filterTest: opts && opts._filterTest ? (typeof opts._filterTest === 'object' ? opts._filterTest : {}) : null, _seed: seedOf(type, opts), _os: opts && (opts._os === 1 || opts._os === 4) ? opts._os : 0 };
     K.defineParams(inst, spec, function (name, v, o) {
       if (!ctx) return;
       var at = (o && typeof o.at === 'number') ? o.at : ctx.currentTime;
@@ -374,7 +374,7 @@
     // opts._probe (tools/tb303-bench.js only; not a parameter): a second node output with cutoff, frequency, VCA gain and the accent wiper voltage
     // opts._filterTest (the bench only): the node takes an input that replaces the oscillator, see the processor's filterTest
     var nopt = inst._probe ? { numberOfOutputs: 2, outputChannelCount: [1, 4], processorOptions: { probe: true } } : null;
-    if (inst._filterTest) nopt = { numberOfInputs: 1, processorOptions: { filterTest: true } };
+    if (inst._filterTest) nopt = { numberOfInputs: 1, processorOptions: { filterTest: true, fbHz: inst._filterTest.fbHz || 0 } };
     var ctx = inst.ctx, pl = planner(), node = root.Worklets ? root.Worklets.node(ctx, PROC.tb303, nopt) : null;
     inst._plan = pl;
     if (node) {

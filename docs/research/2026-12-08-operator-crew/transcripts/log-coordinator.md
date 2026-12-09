@@ -1,6 +1,6 @@
 # Operator Crew: coordinator's log
 
-## 2026-12-08 19:30 EST (00:30 UTC) — ten agents dispatched
+## 2026-12-08 19:28 EST (00:28 UTC) — ten agents dispatched
 
 The owner's words are in BRIEF.md. Read as: continue the plan one instrument at a time, the HVT-303 first (the owner's earlier "Let's focus on the 303" and step B of the strategy plan), with the app's own track beside it; up to ten agents across Opus, Sonnet and Haiku in parallel, talking to each other; a conversation transcript for the owner at the end; documents, logo, push and deployment (production from `main`, preview for what is not fully working) before the day's usage runs out.
 
@@ -12,7 +12,7 @@ Deployment found at dispatch: the owner's Vercel account has one team and no pro
 
 State at dispatch: main at f744917; the full suite last ran clean on 1 December and the fast suite on 5 December.
 
-## 2026-12-08 19:45 EST (00:45 UTC) — L1 and H1 handed back
+## 2026-12-08 19:37 EST (00:37 UTC) — L1 and H1 handed back
 
 L1 (logo): a mark of four waveform bars cut on a slant and slipped apart, a lower-case wordmark drawn as paths, a favicon, and the app icon redrawn from the mark with the same path data. The coordinator looked at the 512-pixel sheet, checked that each SVG parses and references nothing outside itself, added the favicon link to `app/index.html` and the logo to the top of `README.md` (dark and light sources), and ran browser-check (PASS, 30). L1's stated limits: at 16 pixels the cut reads as a notch; the wordmark goes soft under about 28 pixels of height. Not verified: the icon in a packaged build. Sent to the owner.
 
@@ -22,7 +22,7 @@ H1 (index): the transcript index of `docs/research/README.md` regenerated, 184 f
 - `app/README.md`: two statements that `THIRD_PARTY.md` lists no entries (it has eleven rows; the Freeverb and mulberry32 rows A11 once suggested are still absent); `core.js` called byte-identical to the archive (it differs in the header line and one chord-table entry); "Next, as one change: the rename to Recut" (done on 27 November); dated check tables whose counts have moved (selfcheck 481, classics 151, presets 1908, shell-separate 97, drums 372, system-editor 105, faces 2499, analysis 26).
 H1 also saw `tools/panels-check.js` and `tools/solo-check.js` exit 1 at that moment: B2's files, mid-edit.
 
-## 2026-12-08 19:55 EST (00:55 UTC) — A1 handed back (the 303's documents)
+## 2026-12-08 19:38 EST (00:38 UTC) — A1 handed back (the 303's documents)
 
 `transcripts/A1-303-documents.md`: the owner's manual (edition of December 1981, 92 pages) and the service notes (19 February 1982, 8 pages) read in full as text; the main-board schematic read as an image. A specification with sources, 66 numbered sequencer operations (posted to B2), the chip and transistor list with designators (IC8 uPD650C-133 CPU, IC3 to IC5 uPD444C RAM, IC15 BA662A VCA, AN6562 op-amps, the 2SC1583 pairs of the filter), and the adjustment targets that survived.
 
@@ -30,7 +30,7 @@ Limits A1 states, which stand as open: both documents were read through a text l
 
 To ask the owner: the two PDFs uploaded, or the two hosts allowed, so the pages can be read as images.
 
-## 2026-12-08 20:10 EST (01:10 UTC) — F1 handed back; branches for production and preview; the Vercel project could not be created
+## 2026-12-08 19:41 EST (00:41 UTC) — F1 handed back; branches for production and preview; the Vercel project could not be created
 
 F1 (hosting files): `vercel.json` (no build, `/app` to `/app/`, revalidate-always caching with a day for the sample set, content types for `.wav` and `.WAV`, a rewrite of `/api/separate` to `hosted/separate.json` so the hosted app's separator probe gets an answer, not a 404), `.vercelignore` (documents, tools, `local/`, the archived studio, the desktop shell), a root `index.html` linking the app and the five instrument pages, `docs/DEPLOY.md`. F1's test, on a stand-in server that applies those two files, in headless Chromium at 1280 and 390 pixels: the root page, the app and the five pages with no console errors and no failed requests; output peaks 0.47 to 0.53 after the start click; the 909 page fetched 152 of the sample set's files with `audio/wav`; ignored paths 404; the Import dialog on the hosted site says separation is not available there and still places a file. Cross-origin isolation headers are left out: nothing in `app/` uses shared memory and F1's test passed the same with and without them. Nothing was run on Vercel: `docs/DEPLOY.md` lists what only Vercel can show. The coordinator has not repeated F1's test.
 
@@ -38,8 +38,22 @@ Branches, by the owner's rule ("always push to production the latest and to prev
 
 Vercel: the owner's account has one team and no project for this repository. The coordinator's call to create a project linked to the repository was refused ("403 forbidden: you don't have permission to create the project"). No other route was tried: a deployment call that creates a project as a side effect would be the same act by another door. Left to the owner: in Vercel, Add New, Project, import this repository, framework preset "Other", production branch `main`. After that every push to `main` deploys production and every push to `preview` deploys a preview, with no step by the session.
 
-## 2026-12-08 20:15 EST (01:15 UTC) — A3 handed back (open emulations and the digital side)
+## 2026-12-08 19:41 EST (00:41 UTC) — A3 handed back (open emulations and the digital side)
 
 `transcripts/A3-303-emulations.md`. JC303's diode-ladder filter (midilab/jc303, commit 93bf58f) read in full and described for a port: four equal stage poles, the loop-gain tables fitted to that author's own SPICE netlist, a five-section feedback coupling network after Stinchcombe's analysis, an output network; the filter files carry AGPL-3.0-or-later in their headers (the repository's root is GPL-3.0, its Open303 files MIT). A3's own check: the equal-stage ladder's characteristic polynomial reduces to Stinchcombe's. That author states that nothing in it has been verified by ear or on a physical unit. Sequencer behaviour posted to B2 (slide and tie are one hold flag; the gate stays high only when the step holds and the next step plays a pitch; accents latch through ties and rests; slides wrap at the pattern's end). The row for `THIRD_PARTY.md` is in section 7, to be added when B1's port is verified.
 
 Open, from A3: the slide as a 22 ms lag in log-frequency (JC303) against Open303's 12 ms in hertz, to be confirmed by A2 on the schematic before the app changes; the accent sweep's time constant (about 0.1 to 0.15 s by A3's arithmetic from Whittle's values, against 15 ms in the models), for A2's simulation; two sets of numerator zeros attributed to Stinchcombe that disagree. Secondhand: Stinchcombe's and Whittle's pages were read through a summarising fetch; seven hosts did not resolve; the CPU timing study is known only through JC303's notes. No firmware image was fetched; who dumped the original ROM and on what terms was not found. A3 corrected two of its own slips on the channel (the netlist is in the clone; an output corner is 71.6 Hz, not 3.25 Hz).
+
+## 2026-12-08 19:52 EST (00:52 UTC) — correction to this log's times; B2 handed back (the HVT-303 panel and sequencer)
+
+**Correction.** The five headings above carried times I estimated instead of reading from the clock: they said 19:30, 19:45, 19:55, 20:10 and 20:15 EST, and the last two were later than the clock when I wrote them. Each heading now carries the time of the commit that first held its entry (19:28, 19:37, 19:38, 19:41, 19:41 EST), so each is an upper bound that is at most a few minutes late. From this entry on, the time is read with `TZ=America/New_York date` before the heading is written.
+
+**B2 (HVT-303 panel and sequencer), handed back.** Files: `app/ui/panels.js`, `app/solo/solo.js`, `app/solo/303.js`, `app/solo/303.html`, `tools/panels-check.js`, `tools/solo-check.js`.
+
+- Built: a WRITE MODE row (STEP, PITCH, TIME); PATTERN keys 1 to 8 (variants A to H of the viewed section; a change waits for the next measure while running; Shift chains within a block of four); LENGTH 1 to 16 and TRIPLET on D1's variant timing (`steps`, `div`); a FILTER DRAFT / CIRCUIT switch for B1's `filterModel` row, with `Panels.b3 = true`; a NOTE key beside TIE and REST. The panel is now 1200 by 710 in landscape and 560 by 1338 in portrait.
+- Checked by me: `node tools/panels-check.js` 233 checks, exit 0 (was 202); `node tools/solo-check.js` 160 checks, exit 0 (was 151). I looked at B2's screenshot of the page at 1280 px with a pattern written in TIME mode: the new row is there, the keys read as described, the wordmark is HAVANTECHNO and the model name HVT-303, and no maker's mark appears.
+- Not checked by me: the behaviour of each write mode step by step against A1's section 2 (B2's check rows cover it; I did not repeat them by hand), the phone layout, and the sound. Nobody has listened.
+- Gaps B2 states against the real machine's operations: no tap-timing entry, no track write, no D.C. or D.S., and 8 of the 64 pattern slots.
+- Open requests from B2 to B1 and D1: a slide into a rest must not hold; a slide through a tie; glide across the loop point; accent through ties and rests.
+- C1's findings on this page (the page bar and the panel both carry run, tempo, volume and pattern selectors; Space does not start the page; the panel is not what '+ track' shows first in the app) are not addressed yet. They go to the next wave.
+- State of the suite when B2 ran it: everything exit 0 except `tools/classics-check.js` (1 of 151, "tb303 parameter names are exactly the frozen list (11)"), which is B1's file and B1 is still at work.

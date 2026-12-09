@@ -136,7 +136,7 @@ function pageHelper() {
   window.__ft = async function (a) {
     var n = a.n, octx = new OfflineAudioContext(1, n, 44100);
     if (!(await Worklets.load(octx))) throw new Error('worklet did not load');
-    var inst = Classics.create(octx, 'tb303', { filterModel: a.tier, cutoff: a.cutoff, resonance: a.resonance, _filterTest: true });
+    var inst = Classics.create(octx, 'tb303', { filterModel: a.tier, cutoff: a.cutoff, resonance: a.resonance, _filterTest: { fbHz: a.fbHz || 0 } });
     if (inst.engine !== 'worklet') throw new Error('not on the worklet path');
     var P = {}; inst._node.parameters.forEach(function (p, k) { P[k] = p; });
     P.cutoff.value = a.fc; P.resonance.value = a.resonance;     // the processor's own values: fc in Hz, the knob 0..1
@@ -374,6 +374,9 @@ function printTable(r) {
 
 // ------------------------------------------------------------------ (10) to (13), Operator Crew B1
 var TIERS = ['draft', 'circuit'];
+// a diagnostic, not a tier and not counted for the recommendation: the circuit tier with its Q21 coupling corner moved to A2's
+// transistor beta (250; JC303's default is 300 = 63.2 Hz, its law corner ~ 1 / beta gives 73.6 Hz = Filter Feedback 92)
+var DIAG = 'circ-b250', DIAG_FB = 92;
 var REF_CUT = [314, 1000, 2394], REF_RES = [0, 0.25, 0.5, 0.75, 0.9], PB_PTS = [40, 60, 100, 150, 250, 400];
 var TOL = { passbandDb: 0.5, peakDb: 1, peakFreq: 0.02 };   // the strategy's proposed tolerances (C3), fixed before any run
 // complex helpers for the analytic reference
@@ -431,7 +434,7 @@ async function refSection(page) {
   var render = async function (t, fc, rz) {
     var key = t + fc + '_' + rz;
     if (m[key]) return m[key];
-    var b64 = await page.evaluate(function (a) { return window.__ft(a); }, { tier: t, cutoff: Math.min(2394, Math.max(314, fc)), fc: fc, resonance: rz, n: N + AT, at: AT, amp: AMP });
+    var b64 = await page.evaluate(function (a) { return window.__ft(a); }, { tier: t === DIAG ? 'circuit' : t, fbHz: t === DIAG ? DIAG_FB : 0, cutoff: Math.min(2394, Math.max(314, fc)), fc: fc, resonance: rz, n: N + AT, at: AT, amp: AMP });
     var y = decode(b64).subarray(AT, AT + N);
     return (m[key] = magDb(Float64Array.from(y), AMP));
   };
@@ -440,9 +443,9 @@ async function refSection(page) {
   if (a2.cases.length) {
     var fcs = [], rss = [];
     a2.cases.forEach(function (c) { if (fcs.indexOf(c.fc) < 0) fcs.push(c.fc); if (rss.indexOf(c.res) < 0) rss.push(c.res); });
-    sets.push({ ref: 'A2', cut: fcs, res: rss, R: function (fc, rz) { var c = a2.cases.filter(function (q) { return q.fc === fc && q.res === rz; })[0]; return c ? a2Db(a2, c) : null; } });
+    sets.push({ ref: 'A2', tiers: TIERS.concat([DIAG]), cut: fcs, res: rss, R: function (fc, rz) { var c = a2.cases.filter(function (q) { return q.fc === fc && q.res === rz; })[0]; return c ? a2Db(a2, c) : null; } });
   }
-  for (var si = 0; si < sets.length; si++) for (var t of TIERS) for (var fc of sets[si].cut) {
+  for (var si = 0; si < sets.length; si++) for (var t of (sets[si].tiers || TIERS)) for (var fc of sets[si].cut) {
     var rn = sets[si].ref, refs = {}; refs[rn] = sets[si].R;
     var pts = PB_PTS.filter(function (f) { return f <= 0.3 * fc; }), R0 = refs[rn](fc, 0), M0 = await render(t, fc, 0);
     var off = pts.reduce(function (acc, f) { return acc + R0(f) - M0(f); }, 0) / pts.length;
@@ -464,7 +467,7 @@ async function refSection(page) {
     }
   }
   out.summary = {};
-  sets.forEach(function (st) { TIERS.forEach(function (tt) {
+  sets.forEach(function (st) { (st.tiers || TIERS).forEach(function (tt) {
     var rows = out.rows.filter(function (r) { return r.tier === tt && r.ref === st.ref; }), c = { passband: [0, 0], peak: [0, 0], freq: [0, 0] };
     rows.forEach(function (r) { c.passband[1]++; if (r.passbandPass) c.passband[0]++; if (r.peakPass != null) { c.peak[1]++; c.freq[1]++; if (r.peakPass) c.peak[0]++; if (r.freqPass) c.freq[0]++; } });
     out.summary[st.ref + ' ' + tt] = c;
