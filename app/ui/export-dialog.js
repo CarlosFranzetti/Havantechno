@@ -60,6 +60,46 @@
     setTimeout(function () { try { doc.body.removeChild(a); root.URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 2000);
   }
 
+  // ------------------------------------------------------------------ progress text (pure; checked in tools/export-check.js)
+  // st: {fraction: 0..1 of the whole export, file: 0..1 of the current file, index, total (files), bars (span length),
+  //      barSeconds, tail (s), elapsed (s)}. Returns {bar, of, pct, elapsed, eta, text}: "bar 41 of 200 · 21% · 1:12 elapsed
+  // · about 4:30 left". The bar counts inside the span (the tail is not a bar); the estimate waits for 5 % and 3 s.
+  function clock(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    var m = Math.floor(sec / 60), r = sec % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function progressInfo(st) {
+    st = st || {};
+    var f = typeof st.fraction === 'number' && isFinite(st.fraction) ? Math.max(0, Math.min(1, st.fraction)) : null;
+    var ff = typeof st.file === 'number' && isFinite(st.file) ? Math.max(0, Math.min(1, st.file)) : f;
+    var n = st.bars > 0 ? Math.floor(st.bars) : 0, bar = null;
+    if (n && ff != null) {
+      var span = n * (st.barSeconds > 0 ? st.barSeconds : 0), tail = st.tail > 0 && span > 0 ? st.tail : 0;
+      var inSpan = span > 0 ? Math.min(1, ff * (span + tail) / span) : ff;
+      bar = Math.max(1, Math.min(n, Math.ceil(inSpan * n - 1e-9)));
+    }
+    var parts = [];
+    if (bar != null) parts.push('bar ' + bar + ' of ' + n);
+    var pct = f != null ? Math.round(f * 100) : null;
+    if (pct != null) parts.push(pct + '%');
+    var el_ = typeof st.elapsed === 'number' && isFinite(st.elapsed) ? st.elapsed : null;
+    if (el_ != null) parts.push(clock(el_) + ' elapsed');
+    var eta = null;
+    if (el_ != null && f != null && f >= 0.05 && el_ >= 3 && f < 1) { eta = el_ * (1 - f) / f; parts.push('about ' + clock(eta) + ' left'); }
+    return { bar: bar, of: n || null, pct: pct, elapsed: el_, eta: eta, text: parts.join(' · ') };
+  }
+
+  function injectStyle() {
+    if (!doc || !doc.head || doc.getElementById('xd-style-u4')) return;
+    var st = el('style'); st.id = 'xd-style-u4';
+    st.textContent = [
+      '.xd-prog { margin: 8px 0 0; font: 600 12px/1.4 var(--font-mono, monospace); font-variant-numeric: tabular-nums; color: var(--fg); }',
+      '.xd-line[data-idle="true"] .hvs-num, .xd-line[data-idle="true"] .hvs-select { opacity: .6; }'
+    ].join('\n');
+    doc.head.appendChild(st);
+  }
+
   function available(host) {
     if (root.Project && isFn(root.Project.exportAudio)) return { ok: true, why: '', via: 'project' };
     if (host && isFn(host.exportAudio)) return { ok: true, why: '', via: 'host' };
@@ -121,6 +161,7 @@
     if (!total) sections.forEach(function (s) { total = Math.max(total, (s.start || 0) + (s.bars || 0)); });
     var song = cleanName(safe(function () { return host.document().name; }, '')) || 'recut';
 
+    injectStyle();
     var prev = doc.activeElement;
     var overlay = el('div', 'hvs-modal');
     var dlg = el('div', 'hvs-dlg xd-dlg', null, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'xd-title' });
@@ -149,6 +190,7 @@
     function finish(result) {
       if (R.done) return;
       R.done = true;
+      stopProg();
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
       D = null;
       if (prev && isFn(prev.focus)) safe(function () { prev.focus(); });
@@ -158,6 +200,7 @@
       if (!R.running) { finish(R.result || null); return; }
       if (R.cancelled) return;
       R.cancelled = true;
+      stopProg();
       if (R.abort) safe(function () { R.abort.abort(); });
       say('Cancelled. Nothing is saved; the engine may finish its current render in the background.');
       setFoot([btn('xd-close', 'Close', 'Close')]);
@@ -237,6 +280,11 @@
     var secRow = el('div', 'xd-line'); secRow.appendChild(sSec.el); secRow.appendChild(secSel); fsSpan.appendChild(secRow);
     var barRow = el('div', 'xd-line'); barRow.appendChild(sBars.el); barRow.appendChild(fromIn); barRow.appendChild(el('span', 'hvs-hint', 'to')); barRow.appendChild(toIn); fsSpan.appendChild(barRow);
     if (!sections.length) { sSec.input.disabled = true; secSel.disabled = true; }
+    // the fields are always live: clicking or typing into one chooses its radio (they used to be disabled and dead
+    // until Bars was chosen); while the radio is not chosen they are dimmed
+    function choose(r) { if (r.input.disabled || r.input.checked) return; r.input.checked = true; sync(); }
+    [fromIn, toIn].forEach(function (i) { on(i, 'focus', function () { choose(sBars); }); on(i, 'input', function () { choose(sBars); }); on(i, 'mousedown', function () { choose(sBars); }); });
+    on(secSel, 'focus', function () { choose(sSec); }); on(secSel, 'mousedown', function () { choose(sSec); }); on(secSel, 'change', function () { choose(sSec); });
     body.appendChild(fsSpan);
 
     // format
@@ -260,8 +308,9 @@
       pickBox.hidden = w !== 'pick';
       master.disabled = w === 'mix';
       masterHint.textContent = w === 'mix' ? 'The mix always goes through the master chain.' : 'Off: each stem is the track’s channel output, and the stems add up to the mix before the master chain.';
-      secSel.disabled = !sSec.input.checked || !sections.length;
-      fromIn.disabled = toIn.disabled = !sBars.input.checked;
+      secSel.disabled = !sections.length;
+      secRow.setAttribute('data-idle', sSec.input.checked ? 'false' : 'true');
+      barRow.setAttribute('data-idle', sBars.input.checked ? 'false' : 'true');
     }
     [wMix, wStems, wPick, sSong, sSec, sBars].forEach(function (r) { on(r.input, 'change', sync); on(r.input, 'click', sync); });
     sync();
@@ -279,25 +328,36 @@
       }
       var tail = Number(tailIn.value); if (!(tail >= 0)) tail = 0; tail = Math.min(30, tail);
       var sr = Number(rateSel._val()) || undefined;
-      return { err: err, opts: { scope: scope, what: whatOpt, bitDepth: Number(bitSel._val()), sampleRate: sr, tailSeconds: tail, master: w === 'mix' ? true : !!master.checked } };
+      var spanBars = scope === 'song' ? total : scope.section ? ((sections.filter(function (x) { return x.name === scope.section; })[0] || {}).bars || 0) : (scope.to - scope.from);
+      return { err: err, spanBars: spanBars, opts: { scope: scope, what: whatOpt, bitDepth: Number(bitSel._val()), sampleRate: sr, tailSeconds: tail, master: w === 'mix' ? true : !!master.checked } };
     }
 
     // ---- run
     var bar = el('div', 'xd-bar', null, { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', 'aria-label': 'Export progress' });
     var fill = el('i'); bar.appendChild(fill);
+    var prog = el('p', 'xd-prog');
+    var P = { t0: 0, f: null, file: null, bars: 0, barSeconds: 0, tail: 0, timer: 0, last: '' };
+    function paintProg() {
+      var t = progressInfo({ fraction: P.f, file: P.file, bars: P.bars, barSeconds: P.barSeconds, tail: P.tail, elapsed: (now_() - P.t0) / 1000 }).text;
+      if (t !== P.last) { P.last = t; prog.textContent = t; }
+    }
+    function now_() { return Date.now(); }
+    function stopProg() { if (P.timer) { clearInterval(P.timer); P.timer = 0; } }
     function progress(p) {
       if (R.cancelled) return;
-      var f = null, text = '';
-      if (typeof p === 'number') f = p;
+      var f = null, text = '', file = null;
+      if (typeof p === 'number') { f = p; file = p; }
       else if (p && typeof p === 'object') {
         f = typeof p.fraction === 'number' ? p.fraction : typeof p.progress === 'number' ? p.progress : (p.total > 0 && p.done != null ? p.done / p.total : null);
+        file = f;
         if (p.index != null && p.total > 0 && f != null) f = (p.index + Math.max(0, Math.min(1, f))) / p.total;     // host.exportAudio: per file
         var stage = p.stage === 'render' ? 'Rendering' : p.stage === 'encode' ? 'Encoding' : p.stage === 'done' ? 'Saved' : p.stage === 'skipped' ? 'Skipped (silent)' : p.stage;
         text = [stage, p.name || p.track].filter(Boolean).join(': ');
         if (p.index != null && p.total) text += ' (' + (p.index + 1) + ' of ' + p.total + ')';
       }
-      if (f != null && isFinite(f)) { var pc = Math.round(Math.max(0, Math.min(1, f)) * 100); fill.style.width = pc + '%'; bar.setAttribute('aria-valuenow', String(pc)); }
+      if (f != null && isFinite(f)) { var pc = Math.round(Math.max(0, Math.min(1, f)) * 100); fill.style.width = pc + '%'; bar.setAttribute('aria-valuenow', String(pc)); P.f = f; P.file = file; }
       if (text) say(text + '…');
+      paintProg();
     }
     function run() {
       var o2 = options();
@@ -308,6 +368,12 @@
       R.abort = isFn(AC) ? new AC() : null;
       if (R.abort) opts.signal = R.abort.signal;
       opts.onProgress = progress;
+      P.t0 = now_(); P.f = null; P.file = null; P.last = ''; P.bars = o2.spanBars || 0; P.tail = opts.tailSeconds || 0;
+      var bpm = safe(function () { return Number(host.document().bpm); }, 0);
+      P.barSeconds = bpm > 0 ? 240 / bpm : 0;
+      stopProg(); prog.textContent = '0:00 elapsed';
+      P.timer = setInterval(paintProg, 1000);
+      body.insertBefore(prog, status);
       Array.prototype.forEach.call(body.children, function (c) { if (c !== status) c.hidden = true; });
       body.insertBefore(bar, status);
       say('Rendering…');
@@ -357,6 +423,8 @@
       });
     }
     function showResult(list) {
+      stopProg();
+      if (prog.parentNode) prog.parentNode.removeChild(prog);
       if (bar.parentNode) bar.parentNode.removeChild(bar);
       if (list) {
         var t = el('table', 'xd-res');
@@ -430,5 +498,5 @@
     }, function (e) { toast('Could not open a file: ' + msg(e)); return []; });
   }
 
-  root.ExportDialog = { open: open, available: available, importAudio: importAudio, isOpen: isOpen, close: close, fileName: fileName };
+  root.ExportDialog = { open: open, available: available, importAudio: importAudio, isOpen: isOpen, close: close, fileName: fileName, progressInfo: progressInfo };
 })();

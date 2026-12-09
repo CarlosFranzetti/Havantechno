@@ -199,7 +199,9 @@ var T303C = {
   KNC79: [30.769, 24.833, 21.745, 20.754, 18.835, 18.214, 17.722, 17.448, 17.295, 17.219, 17.172],   // threshold at 79 Hz
   kMargin: 0.98,
   potR: 50e3, wiperLoad: 96e3, tapAR: 220e3, tapBR: 100e3, tapC: 10e-9, otaR: 2.2e3, postHz: [1.25, 4.75, 8.25],
-  outGain: 0.27                                        // calibration (B1): set from the bench, see tools/tb303-bench.js
+  outGain: 0.4533                                      // calibration (B1, 2026-12-09): the hot patch of tools/classics-check.js
+                                                       // (res 0.8, envMod 0.7, accent 0.7) peaks as the draft's (0.863); at
+                                                       // the defaults the circuit tier is then 2.1 dB under the draft in rms
 };
 // tanh(x) as x P(x^2) / Q(x^2), max error 5.8e-8 on |x| <= 9, clamped beyond (JC303 tanhRational)
 function tanhR(x) {

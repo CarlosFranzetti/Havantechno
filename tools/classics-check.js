@@ -99,7 +99,7 @@ function loadProcs(sr) {
 var PROCS = loadProcs(44100);
 
 var FROZEN = {
-  tb303: ['tune', 'wave', 'cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTime', 'level', 'tuneError'],   // tuneError: A3 (T2, 2026-11-27)
+  tb303: ['tune', 'wave', 'cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTime', 'level', 'tuneError', 'filterModel'],   // tuneError: A3 (T2, 2026-11-27); filterModel: B3 (Operator Crew B1, 2026-12-09)
   modeld: ['tune', 'glide', 'glideOn', 'modMix', 'modAmount', 'oscMod', 'filterMod', 'osc1Range', 'osc1Wave', 'osc2Range', 'osc2Wave', 'osc2Detune',
            'osc3Range', 'osc3Wave', 'osc3Detune', 'osc3Keys', 'mixOsc1', 'mixOsc2', 'mixOsc3', 'mixNoise', 'noiseType', 'mixFeedback',
            'cutoff', 'emphasis', 'contour', 'keyTrack1', 'keyTrack2', 'fAttack', 'fDecay', 'fSustain', 'attack', 'decay', 'sustain',
@@ -168,6 +168,17 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   ok(sb._warns.filter(function (w) { return /Worklets/.test(w); }).length === 1, 'the fallback is reported once in the console');
   var threwNull = false; try { await sb.Worklets.load(null); sb.Worklets.ready(null); sb.Worklets.node(null, 'x'); } catch (e) { threwNull = true; }
   ok(!threwNull, 'Worklets never throws on a null context');
+  var fm = C.spec('tb303').filterModel;
+  ok(fm && fm.value === 'draft' && JSON.stringify(fm.options) === '["draft","circuit"]' && fm.basis === 'source' && C.numeric('tb303', 'filterModel', 'circuit') === 1 && C.numeric('tb303', 'filterModel', 'draft') === 0,
+     'B3: tb303 filterModel row, options draft / circuit, default draft (0), circuit writes 1');
+  sb.Panels = {};
+  var hidB = !('filterModel' in C.spec('tb303'));
+  sb.Panels = { b3: true };
+  var shownB = 'filterModel' in C.spec('tb303') && !('tuneError' in C.spec('tb303'));
+  sb.Panels = { a3: true, b3: true };
+  var bothB = 'filterModel' in C.spec('tb303') && 'tuneError' in C.spec('tb303');
+  delete sb.Panels;
+  ok(hidB && shownB && bothB, 'B3: on a page with panels.js the filterModel row is hidden until Panels.b3 === true (independent of Panels.a3)');
 
   // ------------------------------------------------------------------ 4. FALLBACK path on the fake context
   console.log('4. fallback path (fake context, plain nodes)');
@@ -177,6 +188,7 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
     ok(sb._warns.some(function (w) { return /fallback/.test(w) && /Classics/.test(w); }), 'Classics reports the fallback in the console');
     ok(i303.set('cutoff', 99999) && i303.params.cutoff === 2394 && i303.set('resonance', -1) && i303.params.resonance === 0 && i303.set('nope', 1) === false && i303.set('cutoff', 'x') === false, 'clamping and rejection');
     ok(i303.set('wave', 'square') && i303.params.wave === 'square', 'wave takes a string');
+    ok(i303.set('filterModel', 'circuit') && i303.params.filterModel === 'circuit' && i303.set('filterModel', 'draft'), 'B3: the fallback takes filterModel (and ignores it: one filter on plain nodes)');
     i303.set('cutoff', 600);
     var st = 0.125, d = st * 0.95 - 0.01;
     i303.trigger(1, { midi: 36, dur: d, step: 0 });
@@ -409,6 +421,31 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   var mdl = run('hvt-modeld', 4.5, mb, dm);
   ok(peakOf(hot, 0, hot.length) <= 0.9 && peakOf(def3, 0, def3.length) <= 0.9 && peakOf(hot, 0, hot.length) > 0.5, 'tb303 output: resonance 0.8 / envMod 0.7 / accent 0.7 with six accents peaks ' + peakOf(hot, 0, hot.length).toFixed(3) + ', defaults with accents ' + peakOf(def3, 0, def3.length).toFixed(3) + ' (<= 0.9)');
   ok(peakOf(mdl, 0, mdl.length) <= 0.9 && peakOf(mdl, 0, mdl.length) > 0.5, 'modeld output: the default patch\'s eighth-note bass line peaks ' + peakOf(mdl, 0, mdl.length).toFixed(3) + ' (<= 0.9)');
+
+  // B3 (Operator Crew B1, 2026-12-09): the second filter tier. filterModel 0 = draft (the filter above, unchanged), 1 = circuit
+  function fnvOf(x) { var u = new Uint8Array(x.buffer, x.byteOffset, x.byteLength), h = 2166136261; for (var i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619) >>> 0; } return h; }
+  function ssOf(x) { var s = 0; for (var i = 0; i < x.length; i++) s += x[i] * x[i]; return s; }
+  var e8s = { trig: e8.trig, gate: e8.gate, pitch: e8.pitch, acc: e8.acc, slide: [] };
+  for (q = 0; q < 32; q++) e8s.slide.push([0.05 + q * sd8, [4, 8, 12].indexOf(q % 16) >= 0 ? 1 : 0]);
+  var dr0 = run('hvt-tb303', 4.3, e8s, {}), dr1 = run('hvt-tb303', 4.3, e8s, { filterModel: 0 });
+  ok(fnvOf(dr0) === 3592284978 && ssOf(dr0) === 1229.7142435146884 && peakOf(dr0, 0, dr0.length) === 0.7629093527793884 && fnvOf(dr1) === 3592284978,
+     'B3: the draft tier (the default, and filterModel 0) is bit-identical to the engine before B3 on a 4.3 s accent/slide pattern (FNV ' + fnvOf(dr0) + ', sum of squares ' + ssOf(dr0) + ')');
+  var c1 = run('hvt-tb303', 0.6, ev, { filterModel: 1 }), c2 = run('hvt-tb303', 0.6, ev, { filterModel: 1 }), sameC = true;
+  for (q = 0; q < c1.length; q++) if (c1[q] !== c2[q]) { sameC = false; break; }
+  ok(c1.every(isFinite) && peakOf(c1, 0, 4410) === 0 && peakOf(c1, 4410, 9000) > 0.05 && sameC, 'B3: the circuit tier is silent before the first trig, sounds after it, finite, identical on two runs');
+  ok(peakOf(c1, 9922, 12600) > 1.8 * peakOf(c1, 4410, 9000), 'B3: on the circuit tier an accented note is louder (' + (peakOf(c1, 9922, 12600) / peakOf(c1, 4410, 9000)).toFixed(2) + 'x)');
+  var chot = run('hvt-tb303', 4.3, e8, { resonance: 0.8, envMod: 0.7, accent: 0.7, filterModel: 1 }), cdef = run('hvt-tb303', 4.3, e8, { filterModel: 1 });
+  var cr1 = run('hvt-tb303', 4.3, e8, { resonance: 1, envMod: 1, accent: 1, cutoff: 2394, wave: 1, filterModel: 1 });
+  var rmsD = Math.sqrt(ssOf(def3) / def3.length), rmsC = Math.sqrt(ssOf(cdef) / cdef.length);
+  console.log('  B3 levels: circuit hot peak ' + peakOf(chot, 0, chot.length).toFixed(3) + ', defaults peak ' + peakOf(cdef, 0, cdef.length).toFixed(3) + ' rms ' + rmsC.toFixed(4) + ' (draft rms ' + rmsD.toFixed(4) + ', hot peak ' + peakOf(hot, 0, hot.length).toFixed(3) + ', defaults peak ' + peakOf(def3, 0, def3.length).toFixed(3) + '), all knobs up peak ' + peakOf(cr1, 0, cr1.length).toFixed(3));
+  ok(peakOf(chot, 0, chot.length) <= 0.9 && peakOf(cdef, 0, cdef.length) <= 0.9 && peakOf(chot, 0, chot.length) > 0.5, 'B3: circuit tier output, the hot patch peaks ' + peakOf(chot, 0, chot.length).toFixed(3) + ', the defaults ' + peakOf(cdef, 0, cdef.length).toFixed(3) + ' (<= 0.9)');
+  ok(Math.abs(20 * Math.log10(rmsC / rmsD)) <= 3, 'B3: circuit tier level at the defaults within 3 dB of the draft (' + (20 * Math.log10(rmsC / rmsD)).toFixed(2) + ' dB rms)');
+  ok(cr1.every(isFinite) && peakOf(cr1, Math.round(4.05 * 44100), cr1.length) < 1e-3, 'B3: circuit tier with resonance, envMod, accent and cutoff all at maximum stays finite and has no tail after the last gate (no self-oscillation, as in A2\'s SPICE deck)');
+  var sw1 = run('hvt-tb303', 2.2, e8, { filterModel: 0, resonance: 0.9 }); // the tier switched every 0.3 s while notes play
+  var swE = { filterModel: [] }; for (q = 1; q < 7; q++) swE.filterModel.push([q * 0.3, q % 2]);
+  Object.keys(e8).forEach(function (kq) { swE[kq] = e8[kq]; });
+  var sw2 = run('hvt-tb303', 2.2, swE, { resonance: 0.9 });
+  ok(sw2.every(isFinite) && peakOf(sw2, 0, sw2.length) < 1.2 && peakOf(sw2, 0, sw2.length) > 0.05 && sw1.every(isFinite), 'B3: switching the tier every 0.3 s while notes play stays finite and bounded (peak ' + peakOf(sw2, 0, sw2.length).toFixed(3) + ')');
 
   // juno processor
   var je = { trig0: [[0.05, 1]], gate0: [[0.05, 1], [0.6, 0]], pitch0: [[0, 57]], trig1: [[0.05, 1]], gate1: [[0.05, 1], [0.6, 0]], pitch1: [[0, 61]] };

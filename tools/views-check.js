@@ -73,6 +73,7 @@ var fakeDoc = {
   head: head, body: body, documentElement: html, activeElement: null,
   createElement: function (t) { return new FakeNode(t); },
   createElementNS: function (ns, t) { return new FakeNode(t); },
+  createTextNode: function (s) { var n = new FakeNode('#text'); n._text = String(s); return n; },
   getElementById: function (id) { var r = null; body.walk(function (n) { if (!r && n.id === id) r = n; }); return r; },
   addEventListener: function (t, fn) { (docListeners[t] = docListeners[t] || []).push(fn); },
   removeEventListener: function (t, fn) { var l = docListeners[t] || [], i = l.indexOf(fn); if (i >= 0) l.splice(i, 1); }

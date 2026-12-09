@@ -48,6 +48,31 @@
   }
   function now() { return Date.now(); }
 
+  // U4: the strip groups, their labels and the track order come from the System Editor's own table (SystemEditor.GROUPS:
+  // DRUMS, BASS, OTHER, FX, each with its fixed track order), so the two views cannot drift apart. SystemEditor.groupsFor
+  // (a document -> groups function) is used when D1 exports it; until then the same rule is applied here on the Host's
+  // track list: known names go in the table's order, any other track goes under the group of its family (samplers and
+  // audio tracks default to drums, as there). Without the System Editor loaded the old family grouping stays.
+  var FAM_GROUP = { drums: 0, bass: 1, keys: 2, fx: 3 };
+  function groupTracks(tracks) {
+    var SE = root.SystemEditor, table = SE && SE.GROUPS;
+    if (!table || !table.length) return null;
+    var byName = {}, known = {}, out = [], i, j;
+    tracks.forEach(function (t) { byName[t.name] = t; });
+    for (i = 0; i < table.length; i++) {
+      var g = { id: table[i].id, label: table[i].label, tracks: [] };
+      for (j = 0; j < table[i].tracks.length; j++) if (has(byName, table[i].tracks[j])) { g.tracks.push(byName[table[i].tracks[j]]); known[table[i].tracks[j]] = true; }
+      out.push(g);
+    }
+    tracks.forEach(function (t) {
+      if (known[t.name]) return;
+      var fam = t.family || (t.sampler ? 'drums' : 'keys');
+      var k = has(FAM_GROUP, fam) && FAM_GROUP[fam] < out.length ? FAM_GROUP[fam] : Math.min(2, out.length - 1);
+      out[k].tracks.push(t);
+    });
+    return out.filter(function (g) { return g.tracks.length; });
+  }
+
   // dB <-> linear gain (the engine's channel gain is linear, 0..2)
   function dbToGain(db) { return db <= DB_MIN ? 0 : Math.min(2, Math.pow(10, db / 20)); }
   function gainToDb(g) { return !(g > 0.001) ? DB_MIN : Math.max(DB_MIN, Math.min(DB_MAX, 20 * Math.log(g) / Math.LN10)); }
@@ -97,6 +122,27 @@
     };
   }
 
+  // styles this file owns (views.css is U3's): compact strips for narrow windows, the master's help note
+  function injectStyle() {
+    if (!doc || !doc.head || doc.getElementById('mx-style-u4')) return;
+    var st = el('style'); st.id = 'mx-style-u4';
+    st.textContent = [
+      '.mx-view[data-compact="true"] .mx-strip { width: 62px; padding: 0 2px 6px; }',
+      '.mx-view[data-compact="true"] .mx-kl { max-width: 60px; }',
+      '.mx-view[data-compact="true"] .mx-strip .mx-name { font-size: 10px; }',
+      '.mx-view[data-compact="true"] .mx-master { width: 132px; }',
+      '.mx-view[data-compact="true"] .mx-grow { gap: 2px; }',
+      '.mx-view[data-compact="true"] .mx-ms { gap: 2px; }',
+      '.mx-view[data-compact="true"] .mx-ms .ap-btn { min-width: 26px; padding: 2px 3px; }',
+      '.mx-view[data-compact="true"] .mx-byp { font-size: 10px; }',
+      '.mx-scroll { scrollbar-width: thin; }',
+      '.mx-scroll[data-overflow="true"] { box-shadow: inset -14px 0 10px -10px var(--line); }',
+      '.mx-note { margin: 2px 0 0; padding: 6px; font-size: 10px; line-height: 1.35; color: var(--dim); text-align: left; border-top: 1px solid var(--line); width: 100%; box-sizing: border-box; }',
+      '.mx-note b { color: var(--fg); font-weight: 600; }'
+    ].join('\n');
+    doc.head.appendChild(st);
+  }
+
   // ------------------------------------------------------------------ the view
   function mount(container, host) {
     var W = root.Widgets;
@@ -104,12 +150,13 @@
     var rootEl = el('section', 'mx-view', null, { role: 'region', 'aria-label': 'Mixer' });
     var head = el('div', 'mx-head');
     head.appendChild(el('h2', 'mx-title', 'Mixer'));
-    head.appendChild(el('p', 'mx-help', 'Faders and knobs: drag, arrow keys (Shift = fine), double-click resets. Each move is one undo step. M and S are not saved with the song.'));
+    head.appendChild(el('p', 'mx-help', 'Faders and knobs: drag, arrow keys (Shift = fine), double-click resets. Each move is one undo step. M and S last for this session only: they are not saved with the song.'));
     var body = el('div', 'mx-body');
     var scroll = el('div', 'mx-scroll', null, { role: 'group', 'aria-label': 'Track strips' });
     var masterBox = el('div', 'mx-masterbox', null, { role: 'group', 'aria-label': 'Returns and master' });
     body.appendChild(scroll); body.appendChild(masterBox);
     rootEl.appendChild(head); rootEl.appendChild(body);
+    injectStyle();
     container.appendChild(rootEl);
 
     function openDevice(id) {
@@ -261,9 +308,13 @@
       s.meter = makeMeter('Master meter', S.len);
       s.meterId = 'master';
       fm.appendChild(s.meter.el);
-      fm.appendChild(el('span', 'mx-none', 'The engine has no master volume: set track faders, or the limiter’s ceiling in its window.'));
       strip.appendChild(fm);
       strip.appendChild(s.meter.readout);
+      // help, not a control: it sits under the meter and says what to use instead of a master fader
+      var note = el('p', 'mx-note');
+      note.appendChild(el('b', null, 'No master fader. '));
+      note.appendChild(doc.createTextNode('Set the track faders, or the limiter’s ceiling (click Master).'));
+      strip.appendChild(note);
       return s;
     }
 
@@ -279,6 +330,16 @@
       var r = safe(function () { return rootEl.getBoundingClientRect(); }, null), hgt = r && r.height > 0 ? r.height : 0;
       return hgt ? Math.max(140, Math.min(320, Math.round(hgt - 560))) : FADER_LEN;
     }
+    // the strips are 80 px; when the row would be wider than the room beside the returns and master, they go compact
+    // (64 px) so a laptop width shows every group; if that is still too wide the row scrolls and the strip area says so
+    function fitWidth() {
+      rootEl.removeAttribute('data-compact');
+      scroll.removeAttribute('data-overflow');
+      if (scroll.scrollWidth > scroll.clientWidth + 1) {
+        rootEl.setAttribute('data-compact', 'true');
+        if (scroll.scrollWidth > scroll.clientWidth + 1) scroll.setAttribute('data-overflow', 'true');
+      }
+    }
     function build() {
       S.len = fitLength();
       var tracks = isFn(host.tracks) ? safe(function () { return host.tracks(); }, []) : [];
@@ -289,22 +350,27 @@
       while (scroll.firstChild) scroll.removeChild(scroll.firstChild);
       while (masterBox.firstChild) masterBox.removeChild(masterBox.firstChild);
       S.strips = []; S.byTrack = {};
-      var groups = {}, order = [];
-      tracks.forEach(function (t) {
-        var f = t.family || 'utility';
-        if (!groups[f]) { groups[f] = []; order.push(f); }
-        groups[f].push(t);
-      });
-      order.sort(function (a, b) {
-        var ia = FAM_ORDER.indexOf(a), ib = FAM_ORDER.indexOf(b);
-        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-      });
+      var list = groupTracks(tracks);
+      if (!list) {
+        var groups = {}, order = [];
+        tracks.forEach(function (t) {
+          var f = t.family || 'utility';
+          if (!groups[f]) { groups[f] = []; order.push(f); }
+          groups[f].push(t);
+        });
+        order.sort(function (a, b) {
+          var ia = FAM_ORDER.indexOf(a), ib = FAM_ORDER.indexOf(b);
+          return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+        });
+        list = order.map(function (f) { return { id: f, label: FAM_LABEL[f] || f.toUpperCase(), tracks: groups[f] }; });
+      }
+      S.groups = list.map(function (g) { return { id: g.id, label: g.label, tracks: g.tracks.map(function (t) { return t.name; }) }; });
       if (!tracks.length) scroll.appendChild(el('p', 'mx-empty', 'This song has no tracks yet.'));
-      order.forEach(function (f) {
-        var g = el('div', 'mx-group', null, { 'data-fam': f });
-        g.appendChild(el('div', 'mx-ghead', (FAM_LABEL[f] || f.toUpperCase()) + ' (' + groups[f].length + ')'));
+      list.forEach(function (gr) {
+        var g = el('div', 'mx-group', null, { 'data-fam': gr.tracks[0].family || 'utility', 'data-group': gr.id });
+        g.appendChild(el('div', 'mx-ghead', gr.label + ' (' + gr.tracks.length + ')'));
         var row = el('div', 'mx-grow');
-        groups[f].forEach(function (t) { var s = trackStrip(t, sends); S.strips.push(s); S.byTrack[t.name] = s; row.appendChild(s.el); });
+        gr.tracks.forEach(function (t) { var s = trackStrip(t, sends); S.strips.push(s); S.byTrack[t.name] = s; row.appendChild(s.el); });
         g.appendChild(row);
         scroll.appendChild(g);
       });
@@ -322,6 +388,7 @@
       mg.appendChild(el('div', 'mx-ghead', 'MASTER'));
       mg.appendChild(m.el);
       masterBox.appendChild(mg);
+      fitWidth();
       scroll.scrollLeft = keepScroll;
       if (S.selected) mark(S.selected);
       refreshStates(true);
@@ -388,7 +455,7 @@
     build();
     if (isFn(host.on)) { host.on('document', onDocument); host.on('bypass', onBypass); }
     var resizeT = 0;
-    function onResize() { if (resizeT) clearTimeout(resizeT); resizeT = setTimeout(function () { resizeT = 0; if (!S.disposed && Math.abs(fitLength() - S.len) >= 16) build(); }, 200); }
+    function onResize() { if (resizeT) clearTimeout(resizeT); resizeT = setTimeout(function () { resizeT = 0; if (S.disposed) return; if (Math.abs(fitLength() - S.len) >= 16) build(); else fitWidth(); }, 200); }
     if (isFn(root.addEventListener)) root.addEventListener('resize', onResize);
     return {
       el: rootEl,
@@ -396,6 +463,7 @@
       select: select,
       refresh: build,
       strips: function () { return S.strips; },
+      groups: function () { return S.groups || []; },
       dispose: function () {
         S.disposed = true;
         if (isFn(root.removeEventListener)) root.removeEventListener('resize', onResize);
