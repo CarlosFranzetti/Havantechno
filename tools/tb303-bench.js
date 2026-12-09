@@ -20,7 +20,7 @@
  * the offset the seed predicts (the same deviate as app/engine/classics.js: MurmurHash3's fmix32, public domain).
  * Added by Operator Crew B1 (strategy B3, 2026-12-09), the two filter tiers (filterModel 'draft' | 'circuit'):
  * --tier draft|circuit  runs sections 1 to 9 on that tier (default draft, which is the engine before B3).
- * --only a,b            sections: voice (1 to 9), ref, alias, cpu, live (default: all).
+ * --only a,b            sections: voice (1 to 9), ref, alias, cpu, live, a2v (default: all).
  * (10) ref: the filter alone (Classics opts._filterTest: the node's input replaces the oscillator, the cutoff knob is fc in Hz,
  *      no envelope, VCA or output network; the circuit tier's C14 is kept, A2's node vout). An impulse of 1e-3 at 0.05 s,
  *      2^18 samples from it, magnitude of the FFT over the impulse. Against each reference:
@@ -38,6 +38,18 @@
  * (13) live: n instances (1, 8) on a LIVE AudioContext playing the pattern for 6 s, per tier: Date.now() around every
  *      process() call (the served processor's hvt-tb303 is wrapped, as juno-bench does), playbackStats underruns, the
  *      context clock against the wall clock. Best (lowest) of three runs.
+ * Added by Operator Crew B3 (2026-12-09), section a2v: the voice against A2's other 303 tables (tools/spice/303/ref/), rules
+ * fixed before the first comparison (log-B3.md, 20:17 EST):
+ * (14) slide.json: the five intervals of A2's table, slideTime 60; the probe's oscillator frequency in octaves, normalised to the
+ *      move; t63 and t10-90 from the slid-into note's trigger; pass within 3 % of A2's tau and 10-90 for every interval; the
+ *      first sample after the trigger within 0.05 semitone of the note before (a slide starts from the present pitch).
+ * (15) accent-sweep.json, shape only: the accent network's wiper (probe channel 4) per step, 16 accents (run16) and accents on
+ *      odd steps (alt) at 120 BPM, accent knob 0.5 and 1, resonance 0 / 0.25 / 0.5 / 0.75 / 1. (a) run16 peak n / peak 1 for
+ *      n = 2, 3, 5, 16; (b) alt: plain step 2 / step 1 and accent step 3 / step 1; (c) knob 0.5 / knob 1 of the first peak;
+ *      each within 10 % (relative) of A2's q10_base_peak_mv ratios. (d) the first peak against resonance: printed, not counted
+ *      (A2's VR4b routing is the uncertain part of the table).
+ * (16) env-decay.json: the MEG's time constant from log2(cutoff) (accent knob 0, so the sweep is off), normal and accented, at
+ *      the decay knob's ends (200 and 2000 ms); ratios printed beside A2's t10 ratios at VR6 0 and 1 (not counted).
  */
 'use strict';
 var http = require('http'), fs = require('fs'), path = require('path');
@@ -213,6 +225,7 @@ async function main() {
   if (want('alias')) res.alias = await aliasSection(R);
   if (want('cpu')) res.cpu = await cpuSection(R, pat, STEP);
   if (want('live')) res.live = await liveSection(page, pat, STEP);
+  if (want('a2v')) res.a2v = await a2VoiceSection(R);
   res.meta.seconds = r1((Date.now() - t0) / 1000);
   res.meta.pageErrors = errors.length;
   await browser.close(); server.close();
@@ -524,9 +537,81 @@ async function liveSection(page, pat, STEP) {
   }
   return out;
 }
+// (14) to (16): the voice against A2's slide, accent-sweep and env-decay tables (see the header)
+var TOL_A2V = { slidePct: 3, slideStartSt: 0.05, accentRel: 0.10 };   // fixed 20:17 EST, log-B3.md
+function loadJson(name) { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'spice', '303', 'ref', name), 'utf8')); } catch (e) { return null; } }
+async function a2VoiceSection(R) {
+  var out = { tolerances: TOL_A2V, slide: [], accent: [], decay: {} }, STEP126 = 60 / 126 / 4, q, i;
+  // (14) slide
+  var sl = loadJson('slide.json'), rows = sl ? sl.rows.filter(function (r) { return r.slide === 1; }) : [];
+  for (var r of rows) {
+    var t1 = 0.02 + STEP126, x = await R({ slideTime: 60, cutoff: 2394, envMod: 0 }, [{ t: 0.02, midi: r.from_note, dur: STEP126 * 0.95 - 0.01, step: 0, slide: true }, { t: t1, midi: r.to_note, dur: 4 * STEP126, step: 1 }], t1 + 0.25);
+    var s1 = S(t1), lf = function (j) { return Math.log2(x.f[j]); }, a = Math.log2(440 * Math.pow(2, (r.from_note - 69) / 12)), b = Math.log2(440 * Math.pow(2, (r.to_note - 69) / 12));
+    var fr = function (j) { return (lf(j) - a) / (b - a); }, cross = function (lv) { for (var j = s1; j < x.f.length; j++) if (fr(j) >= lv) { var f0 = fr(j - 1); return (j - 1 - s1 + (lv - f0) / (fr(j) - f0)) / SR * 1000; } return null; };
+    var t63 = cross(1 - Math.exp(-1)), t10 = cross(0.1), t90 = cross(0.9), start = 12 * (lf(s1) - a);
+    // the same glide measured in Hz (as section 5 does), to show which domain it is exponential in
+    var hz10 = null, hz90 = null, fa = Math.pow(2, a), fb = Math.pow(2, b);
+    for (i = s1; i < x.f.length; i++) { var h = (x.f[i] - fa) / (fb - fa); if (hz10 == null && h >= 0.1) hz10 = (i - s1) / SR * 1000; if (hz90 == null && h >= 0.9) { hz90 = (i - s1) / SR * 1000; break; } }
+    var row = { from: r.from_note, to: r.to_note, refTauMs: r.tau_ms, ref1090Ms: r.t10_90_ms, t63Ms: r3(t63), t1090Ms: r3(t90 - t10), hzT1090Ms: hz10 == null || hz90 == null ? null : r3(hz90 - hz10), startOffsetSt: r3(start) };
+    row.tauPass = Math.abs(t63 / r.tau_ms - 1) * 100 <= TOL_A2V.slidePct; row.t1090Pass = Math.abs((t90 - t10) / r.t10_90_ms - 1) * 100 <= TOL_A2V.slidePct;
+    row.startPass = Math.abs(start) <= TOL_A2V.slideStartSt;
+    out.slide.push(row);
+  }
+  // (15) accent shape
+  var ac = loadJson('accent-sweep.json'), ST = 0.125, refOf = {}, wip = {};
+  (ac ? ac.cases : []).forEach(function (c) { refOf[c.pattern + '_' + c.res + '_' + c.accent_knob] = c.notes.map(function (n) { return n.q10_base_peak_mv; }); });
+  for (var pat of ['run16', 'alt']) for (var rs of [0, 0.25, 0.5, 0.75, 1]) for (var kn of [0.5, 1]) {
+    var ns = [];
+    for (q = 0; q < 16; q++) ns.push({ t: 0.02 + q * ST, midi: 36, dur: ST * 0.95 - 0.01, step: q, accent: pat === 'run16' || q % 2 === 0 });
+    var xa = await R({ resonance: rs, accent: kn }, ns, 0.02 + 16.5 * ST), pk = [];
+    for (q = 0; q < 16; q++) { var b0 = S(0.02 + q * ST), vm = 0; for (i = b0; i < b0 + S(ST); i++) vm = Math.max(vm, xa.vw[i]); pk.push(vm); }
+    wip[pat + '_' + rs + '_' + kn] = pk;
+  }
+  var rel = function (m, rf) { return Math.abs(m / rf - 1) <= TOL_A2V.accentRel; };
+  for (var key in wip) {
+    var pk2 = wip[key], rf2 = refOf[key], parts = key.split('_'), row2 = { pattern: parts[0], resonance: +parts[1], knob: +parts[2], ratios: [] };
+    if (!rf2) continue;
+    var idx = parts[0] === 'run16' ? [1, 2, 4, 15] : [1, 2];
+    idx.forEach(function (n) { var m = pk2[0] > 0 ? pk2[n] / pk2[0] : null, rr = rf2[n] / rf2[0]; row2.ratios.push({ step: n + 1, model: m == null ? null : r3(m), ref: r3(rr), pass: m != null && rel(m, rr) }); });
+    if (+parts[2] === 0.5) { var k1 = wip[parts[0] + '_' + parts[1] + '_1'], r1k = refOf[parts[0] + '_' + parts[1] + '_1']; var mk = k1[0] > 0 ? pk2[0] / k1[0] : null, rk = rf2[0] / r1k[0]; row2.knobRatio = { model: mk == null ? null : r3(mk), ref: r3(rk), pass: mk != null && rel(mk, rk) }; }
+    if (+parts[2] === 1) { var z = wip[parts[0] + '_0_1'], rz0 = refOf[parts[0] + '_0_1']; row2.resRatioInfo = { model: z[0] > 0 ? r3(pk2[0] / z[0]) : null, ref: r3(rf2[0] / rz0[0]) }; }
+    row2.firstPeak = r3(pk2[0]);
+    out.accent.push(row2);
+  }
+  var cnt = { slide: [0, 0], accent: [0, 0] };
+  out.slide.forEach(function (w) { ['tauPass', 't1090Pass', 'startPass'].forEach(function (k) { cnt.slide[1]++; if (w[k]) cnt.slide[0]++; }); });
+  out.accent.forEach(function (w) { w.ratios.forEach(function (z) { cnt.accent[1]++; if (z.pass) cnt.accent[0]++; }); if (w.knobRatio) { cnt.accent[1]++; if (w.knobRatio.pass) cnt.accent[0]++; } });
+  out.counts = cnt;
+  // (16) decay: the MEG time constant from log2(cutoff), accent knob 0 (no sweep)
+  var ed = loadJson('env-decay.json');
+  for (var acc of [false, true]) for (var dk of [200, 2000]) {
+    var n2 = [{ t: 0.02, midi: 0, dur: STEP126 * 0.95 - 0.01, step: 0 }, { t: 0.02 + STEP126, midi: 36, dur: 3.5, step: 1, accent: acc }];
+    var xd = await R({ cutoff: 600, envMod: 0.5, resonance: 0, decay: dk, accent: 0 }, n2, 4);
+    var st0 = S(0.02 + STEP126), L = function (j) { return Math.log2(Math.max(1, xd.fc[j])); }, pkI = st0;
+    for (i = st0; i < st0 + S(0.05); i++) if (L(i) > L(pkI)) pkI = i;
+    var dtF = Math.min(0.8, Math.max(0.05, (acc ? 200 : dk) / 1000 * 0.6)), i0 = pkI + S(0.03), L0 = L(i0), L1 = L(i0 + S(dtF)), L2 = L(i0 + S(2 * dtF));
+    out.decay[(acc ? 'accent_' : 'normal_') + dk] = Math.round(1000 * dtF / Math.log((L1 - L0) / (L2 - L1)));
+  }
+  if (ed) {
+    var pick = function (a, k, f) { return ed.rows.filter(function (w) { return w.accent === a && w.decay_knob === k; })[0][f]; };
+    out.decay.ref = { env: { accentOverNormal_knob0: r3(pick(1, 0, 't10_env_s') / pick(0, 0, 't10_env_s')), accentOverNormal_knob1: r3(pick(1, 1, 't10_env_s') / pick(0, 0, 't10_env_s')), normalMaxOverMin: r3(pick(0, 1, 't10_env_s') / pick(0, 0, 't10_env_s')) },
+                      c62: { accentOverNormal_knob0: r3(pick(1, 0, 't10_c62_s') / pick(0, 0, 't10_c62_s')), accentOverNormal_knob1: r3(pick(1, 1, 't10_c62_s') / pick(0, 0, 't10_c62_s')), normalMaxOverMin: r3(pick(0, 1, 't10_c62_s') / pick(0, 0, 't10_c62_s')) } };
+    out.decay.model = { accentOverNormal_knob0: r3(out.decay.accent_200 / out.decay.normal_200), accentOverNormal_knob1: r3(out.decay.accent_2000 / out.decay.normal_200), normalMaxOverMin: r3(out.decay.normal_2000 / out.decay.normal_200) };
+  }
+  return out;
+}
+function printA2v(v) {
+  console.log('\n(14) Slide against A2 slide.json (slideTime 60), in octaves: t63 / ref tau, t10-90 / ref, start offset (st); Hz-domain t10-90 for comparison. Tolerance ' + v.tolerances.slidePct + ' %');
+  v.slide.forEach(function (w) { console.log('  ' + pad(w.from + '->' + w.to, 8) + pad(w.t63Ms + ' / ' + w.refTauMs, 18) + pad(w.tauPass ? 'PASS' : 'FAIL', 6) + pad(w.t1090Ms + ' / ' + w.ref1090Ms, 18) + pad(w.t1090Pass ? 'PASS' : 'FAIL', 6) + pad(w.startOffsetSt, 8) + pad(w.startPass ? 'PASS' : 'FAIL', 6) + 'Hz 10-90 ' + w.hzT1090Ms); });
+  console.log('\n(15) Accent sweep shape against A2 accent-sweep.json (wiper peak ratios; model / ref). Tolerance ' + (v.tolerances.accentRel * 100) + ' % relative');
+  v.accent.forEach(function (w) { console.log('  ' + pad(w.pattern, 6) + 'res ' + pad(w.resonance, 5) + 'knob ' + pad(w.knob, 4) + w.ratios.map(function (z) { return 's' + z.step + ' ' + z.model + '/' + z.ref + (z.pass ? ' ok' : ' FAIL'); }).join('  ') + (w.knobRatio ? '  knob ' + w.knobRatio.model + '/' + w.knobRatio.ref + (w.knobRatio.pass ? ' ok' : ' FAIL') : '') + (w.resRatioInfo ? '  (res/res0 ' + w.resRatioInfo.model + '/' + w.resRatioInfo.ref + ', not counted)' : '')); });
+  console.log('  counted: slide ' + v.counts.slide[0] + ' of ' + v.counts.slide[1] + ' pass, accent ' + v.counts.accent[0] + ' of ' + v.counts.accent[1] + ' pass');
+  if (v.decay.model) console.log('\n(16) MEG decay (ms, time constant): normal 200 ' + v.decay.normal_200 + ', normal 2000 ' + v.decay.normal_2000 + ', accent at 200 ' + v.decay.accent_200 + ', accent at 2000 ' + v.decay.accent_2000 + '\n  ratios model ' + JSON.stringify(v.decay.model) + '\n  A2 env node ' + JSON.stringify(v.decay.ref.env) + '\n  A2 C62      ' + JSON.stringify(v.decay.ref.c62));
+}
 function r2(v) { return Math.round(v * 100) / 100; }
 function printNew(r) {
   var k;
+  if (r.a2v) printA2v(r.a2v);
   if (r.ref) {
     console.log('\n(10) The filter alone against the references (impulse, small signal). Tolerances: passband +-' + TOL.passbandDb + ' dB, peak +-' + TOL.peakDb + ' dB, peak frequency +-' + (TOL.peakFreq * 100) + ' %');
     console.log('  A2: ' + (r.ref.a2.file ? r.ref.a2.file + ', ' + r.ref.a2.cases + ' cases (' + JSON.stringify(r.ref.a2.generated) + ')' : 'no table in tools/spice/303/ref/'));

@@ -2873,11 +2873,23 @@
       var big = Object.assign({}, ks, { capR: 0.58 }), N10 = ['0', '2', '4', '6', '8', '10'], N5 = ['-5', '-3', '-1', '+1', '+3', '+5'];
       var wedgeSt = { skirt: '#151515', wedge: '#1d1d1d', pointer: C.ivory, ticks: 6, tick: C.line, label: C.ink, shine: false };
       var K = function (x, y, p, cap, o) { o = o || {}; return P.knob(G, Object.assign({ x: x, y: y, r: o.r || 22, param: p, label: cap.toLowerCase(), caption: cap, captionY: -(o.r || 22) - 24, captionSize: 9.5, style: o.st || ks, numbers: o.numbers || N10 }, o.extra || {})); };
-      var R = function (x, y, p, cap, colour, values) {
-        var t = P.toggle(G, { x: x, y: y, w: 18, h: 30, param: p, label: cap.toLowerCase(), values: values, draw: rocker(colour) });
-        if (t) P.text(G, x, y + 30, cap, { fill: C.ink, 'font-size': 8.5, 'font-weight': 700 });
+      var R = function (x, y, p, cap, colour, values, aria) {
+        var t = P.toggle(G, { x: x, y: y, w: 18, h: 30, param: p, label: aria || cap.toLowerCase(), values: values, draw: rocker(colour) });
+        if (t && cap) P.text(G, x, y + 30, cap, { fill: C.ink, 'font-size': 8.5, 'font-weight': 700 });
         return t;
       };
+      // Printed scales as the reissue manual shows them (RM p.16, p.28, read in the page images by A4). Only the printing: the rows
+      // and the engine's laws are untouched. The cutoff dial prints -4..+4 across the whole travel of the row, whatever its range
+      // (a row of -5..+5 prints mark x 4/5), so the numbers stay right if the row is rescaled.
+      var cutE = P.voice(null).entry('cutoff'), cutMax = cutE && isNum(cutE.max) && cutE.max > 0 ? cutE.max : 5, cutK = cutMax / 4;
+      function cutPrinted(v) { var p = Math.round(v / cutK * 10) / 10; return (p > 0 ? '+' : '') + p.toFixed(1); }
+      var CUT_AT = [-4, -2, 0, 2, 4].map(function (m) { return [m * cutK, String(m)]; });
+      var SECS = '#e8a460';                         // the seconds half of the contour dials is printed apart from the milliseconds
+      var TIME_AT = [[1, '10'], [2, '200'], [4, '600'], [6, '1', SECS], [8.5, '5', SECS], [10, '10', SECS]];   // M-SEC then SEC, where the engine reads them (timePts)
+      var GLYPH = { tri: 'M-6 3 L-3 -3 L0 3 L3 -3 L6 3', shark: 'M-6 3 L-2 -3 L0 3 L4 -3 L6 3', revsaw: 'M-6 -3 L0 3 L0 -3 L6 3', saw: 'M-6 3 L0 -3 L0 3 L6 -3',
+        square: 'M-6 3 V-3 H0 V3 H6 V-3', wide: 'M-6 3 V-3 H-2 V3 H6', narrow: 'M-6 3 V-3 H-4 V3 H6' };
+      function glyph(v) { return GLYPH[v] || null; }
+      var WNAME = { tri: 'Triangle', shark: 'Triangle / sawtooth', revsaw: 'Reverse sawtooth', saw: 'Sawtooth', square: 'Square (pulse 1)', wide: 'Wide rectangle (pulse 2)', narrow: 'Narrow rectangle (pulse 3)' };
       function section(x0, x1, title) {
         P.el('line', { x1: x0 + 8, x2: x1 - 8, y1: 444, y2: 444, stroke: C.line, 'stroke-width': 1 }, G);
         P.el('line', { x1: x0 + 8, x2: x0 + 8, y1: 436, y2: 444, stroke: C.line, 'stroke-width': 1 }, G);
@@ -2888,11 +2900,11 @@
       }
       // CONTROLLERS
       group('ctrl'); section(62, 236, 'CONTROLLERS');
-      K(120, 92, 'tune', 'TUNE', { numbers: N5 });
+      K(120, 92, 'tune', 'TUNE', { numbers: ['-2', '-1', '0', '1', '2'], st: Object.assign({}, ks, { ticks: 9 }) });
       K(120, 212, 'glide', 'GLIDE');
       K(120, 332, 'modMix', 'MOD MIX', { numbers: ['OSC3', '', '', '', '', 'NOISE'] });
-      R(198, 120, 'oscMod', 'OSC MOD', C.orange);
-      R(198, 240, 'filterMod', 'FILT MOD', C.orange);
+      R(198, 120, 'oscMod', 'OSC MOD', C.orange, null, 'oscillator modulation');
+      R(198, 240, 'filterMod', 'FILT MOD', C.orange, null, 'filter modulation');
       R(198, 340, 'priority', 'LOW/LAST', C.ivory, P.options(null, 'priority', ['low', 'last']).slice(0, 2));   // note priority (engine row added 26 Nov)
       // OSCILLATOR BANK
       group('osc'); section(236, 600, 'OSCILLATOR BANK');
@@ -2902,31 +2914,55 @@
         var y = 96 + j * 118;
         P.text(G, 248, y - 44, 'OSC ' + n, { 'text-anchor': 'start', fill: C.ink, 'font-size': 9.5, 'font-weight': 700 });
         P.choice(G, { x: 300, y: y, r: 20, param: 'osc' + n + 'Range', options: ['lo', '32', '16', '8', '4', '2'], labels: RL, label: 'oscillator ' + n + ' range', style: wedgeSt, sweep: 220, legendR: 17, legendSize: 8 });
-        if (n > 1) K(418, y, 'osc' + n + 'Detune', 'FREQUENCY', { r: 25, st: big, numbers: ['-7', '', '', '0', '', '', '+7'], extra: { label: 'oscillator ' + n + ' frequency' } });
-        else R(418, y, 'osc3Keys', 'OSC 3 CTRL', C.blue);
-        P.choice(G, { x: 536, y: y, r: 20, param: 'osc' + n + 'Wave', options: n === 3 ? ['tri', 'revsaw', 'saw', 'square', 'wide', 'narrow'] : ['tri', 'shark', 'saw', 'square', 'wide', 'narrow'], labels: WL, label: 'oscillator ' + n + ' waveform', style: wedgeSt, sweep: 220, legendR: 17, legendSize: 8 });
+        if (n > 1) K(418, y, 'osc' + n + 'Detune', 'FREQUENCY', { r: 25, st: Object.assign({}, big, { ticks: 15, numSize: 7.5 }), numbers: ['-7', '-5', '-3', '-1', '1', '3', '5', '7'], extra: { label: 'oscillator ' + n + ' frequency' } });
+        else R(418, y, 'osc3Keys', 'OSC 3 CONTROL', C.blue, null, 'oscillator 3 control');
+        P.choice(G, { x: 536, y: y, r: 20, param: 'osc' + n + 'Wave', options: n === 3 ? ['tri', 'revsaw', 'saw', 'square', 'wide', 'narrow'] : ['tri', 'shark', 'saw', 'square', 'wide', 'narrow'], labels: WL, names: WNAME, glyph: glyph, label: 'oscillator ' + n + ' waveform', style: wedgeSt, sweep: 220, legendR: 17, legendSize: 8 });
       });
       // MIXER
       group('mix'); section(600, 850, 'MIXER');
-      [['mixOsc1', 'OSC 1'], ['mixFeedback', 'EXT IN'], ['mixOsc2', 'OSC 2'], ['mixNoise', 'NOISE'], ['mixOsc3', 'OSC 3']].forEach(function (m, j) {
-        var y = 62 + j * 78;
-        if (K(680, y + 8, m[0], '', { r: 18, numbers: [], extra: { label: m[1].toLowerCase() + ' level' } })) P.text(G, 725, y + 12, m[1], { 'text-anchor': 'start', fill: C.ink, 'font-size': 9.5, 'font-weight': 700 });
+      // As the manual lays it out (RM p.26): the three oscillators down the left, the external input and the noise on the right with
+      // the overload lamp and the white / pink switch below; each source has a volume (0 to 10) and an ON/OFF rocker that keeps the
+      // knob where it is. The rockers appear when the engine has the row (mixOsc1On ... mixFeedbackOn), the lamp lights when the
+      // instrument reports overload (device.ref.overload); until then the rockers are not drawn and the lamp is drawn dim.
+      var mkn = Object.assign({}, ks, { numR: 14, numSize: 7 });
+      [['mixOsc1', 'OSC 1', 'mixOsc1On', 646, 100, 'oscillator 1'], ['mixOsc2', 'OSC 2', 'mixOsc2On', 646, 200, 'oscillator 2'], ['mixOsc3', 'OSC 3', 'mixOsc3On', 646, 300, 'oscillator 3'],
+       ['mixFeedback', 'EXT INPUT', 'mixFeedbackOn', 756, 100, 'external input'], ['mixNoise', 'NOISE', 'mixNoiseOn', 756, 200, 'noise']].forEach(function (m) {
+        if (K(m[3], m[4], m[0], '', { r: 17, st: mkn, extra: { label: m[5] + ' level' } })) {
+          P.text(G, m[3], m[4] - 36, m[1], { fill: C.ink, 'font-size': 9.5, 'font-weight': 700 });
+          P.toggle(G, { x: m[3] + 54, y: m[4], w: 18, h: 30, param: m[2], label: m[5] + ' on/off', draw: rocker(C.blue) });
+        }
       });
-      R(806, 296, 'noiseType', 'WHITE/PINK', C.ivory, P.options(null, 'noiseType', ['white', 'pink']).slice(0, 2));
+      var ovLamp = P.el('circle', { 'class': 'pn-lamp', 'data-lamp': 'overload', cx: 756, cy: 258, r: 6, fill: '#3a1510', stroke: '#000', 'stroke-width': 1 }, G);
+      P.text(G, 756, 278, 'OVERLOAD', { fill: C.ink, 'font-size': 8, 'font-weight': 700 });
+      var ovTitle = P.el('title', null, ovLamp);
+      P.onUpdate(function () {
+        var d = P.device, ov = d && d.ref ? d.ref.overload : undefined, live = typeof ov === 'number' || typeof ov === 'boolean', lit = live && Number(ov) > 0;
+        if (ovLamp.__live === live && ovLamp.__lit === lit) return;
+        ovLamp.__live = live; ovLamp.__lit = lit;
+        ovLamp.setAttribute('fill', lit ? '#ff3b22' : '#3a1510'); ovLamp.setAttribute('opacity', live ? '1' : '0.4');
+        ovLamp.setAttribute('data-live', live ? 'true' : 'false');
+        ovTitle.textContent = live ? 'Overload: lit while the mixer is driven into overload' : 'Overload lamp: the engine does not report overload yet';
+      });
+      R(756, 310, 'noiseType', 'WHITE/PINK', C.ivory, P.options(null, 'noiseType', ['white', 'pink']).slice(0, 2), 'noise white / pink');
       // MODIFIERS
       group('mod'); section(850, 1214, 'MODIFIERS');
       P.text(G, 1032, 40, 'FILTER', { fill: C.ink, 'font-size': 10, 'font-weight': 700, 'letter-spacing': 1 });
-      K(930, 104, 'cutoff', 'CUTOFF', { r: 26, st: big, numbers: N5 });
+      K(930, 104, 'cutoff', 'CUTOFF', { r: 26, st: Object.assign({}, big, { ticks: 9 }), numbers: [], extra: { numbersAt: CUT_AT, format: cutPrinted } });
       K(1040, 104, 'emphasis', 'EMPHASIS', { r: 22 });
-      K(1150, 104, 'contour', 'CONTOUR AMT', { r: 22 });
-      R(868, 186, 'keyTrack1', 'KBD 1', C.blue); R(902, 186, 'keyTrack2', 'KBD 2', C.blue);
+      K(1150, 104, 'contour', 'AMOUNT OF CONTOUR', { r: 22 });
+      R(868, 186, 'keyTrack1', 'KBD 1', C.blue, null, 'keyboard control 1 (1/3 tracking)'); R(902, 186, 'keyTrack2', 'KBD 2', C.blue, null, 'keyboard control 2 (2/3 tracking)');
       P.text(G, 1032, 196, 'FILTER CONTOUR', { fill: C.ink, 'font-size': 9.5, 'font-weight': 700, 'letter-spacing': 1 });
-      K(960, 252, 'fAttack', 'ATTACK'); K(1060, 252, 'fDecay', 'DECAY'); K(1160, 252, 'fSustain', 'SUSTAIN');
+      var TK = { numbers: [], extra: { numbersAt: TIME_AT } };
+      K(960, 252, 'fAttack', 'ATTACK', TK); K(1060, 252, 'fDecay', 'DECAY', TK); K(1160, 252, 'fSustain', 'SUSTAIN');
       P.text(G, 1032, 316, 'LOUDNESS CONTOUR', { fill: C.ink, 'font-size': 9.5, 'font-weight': 700, 'letter-spacing': 1 });
-      K(960, 372, 'attack', 'ATTACK'); K(1060, 372, 'decay', 'DECAY'); K(1160, 372, 'sustain', 'SUSTAIN');
+      K(960, 372, 'attack', 'ATTACK', TK); K(1060, 372, 'decay', 'DECAY', TK); K(1160, 372, 'sustain', 'SUSTAIN');
+      P.text(G, 1032, 438, 'DIAL TIMES: M-SEC, THEN SEC', { fill: '#77756e', 'font-size': 7.5, 'letter-spacing': 1 });
       // OUTPUT
       group('out'); section(1214, 1338, 'OUTPUT');
       K(1276, 104, 'level', 'VOLUME', { r: 26, st: big });
+      // MAIN OUTPUT and A-440 (RM p.33): drawn when the engine has the rows (mainOn, a440); the manual's PHONES jack, its own volume and the
+      // POWER switch have no engine behind them (one output, no jacks in a browser) and are not drawn
+      R(1250, 200, 'mainOn', 'MAIN OUT', C.ivory, null, 'main output on/off'); R(1302, 200, 'a440', 'A-440', C.ivory, null, 'A-440 reference tone');
       P.text(G, 1276, 300, 'HVT-D', { fill: C.ink, 'font-size': 30, 'font-weight': 300, 'letter-spacing': 2 });
 
       // the step sequencer
