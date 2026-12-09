@@ -130,6 +130,22 @@ lab(r3.panel.el, /^Step 1:/)[0].fire('click', { shiftKey: true });
 ok(undoN(r3.host) === u3 + 1, 'HVT-303: a panel step edit is one undo entry');
 g3.reg['so-undo'].fire('click');
 ok(undoN(r3.host) === u3, 'HVT-303: the Undo button takes it back');
+// Operator Crew B2: chaining from the panel (Shift on a second key of the same block, A1 2.9), played as one section per pattern
+var h3 = r3.host, uC = undoN(h3);
+lab(r3.panel.el, /^Pattern 3 \(/)[0].fire('click', { shiftKey: true });
+var secs3 = h3.document().sections;
+ok(secs3.length === 3 && secs3.map(function (x) { return x.play.tb303; }).join('') === 'ABC' && secs3[0].name === 'loop' && undoN(h3) === uC + 1, 'HVT-303: Shift on pattern key 3 chains A, B, C as three sections, one undo entry');
+ok(g3.sb.HVT303.chained() && g3.sb.HVT303.chained().join('') === 'ABC' && h3.document().sections.every(function (x) { return x.play.bd909 === 'A'; }), 'HVT-303: the page reports the chain and the kick plays in every section of it');
+g3.reg['so-patterns'].children[1].fire('click');
+ok(h3.document().sections.length === 1 && h3.document().sections[0].play.tb303 === 'B' && !g3.sb.HVT303.chained(), 'HVT-303: a pattern button on the bar ends the chain and plays that pattern');
+lab(r3.panel.el, /^Pattern 1 \(/)[0].fire('click', {});
+ok(h3.document().sections.length === 1 && h3.document().sections[0].play.tb303 === 'A', 'HVT-303: pattern key 1 on the panel (stopped) plays A at once');
+lab(r3.panel.el, /^Pattern 2 \(/)[0].fire('click', { shiftKey: true }); g3.reg['so-undo'].fire('click');
+ok(h3.document().sections.length === 1 && !g3.sb.HVT303.chained(), 'HVT-303: undo takes a chain back');
+ok(lab(r3.panel.el, /^(Write|Pitch|Time) mode/).length === 3 && lab(r3.panel.el, /^Time: make the selected step a note/).length === 1, 'HVT-303: the page panel has the write modes and the NOTE time key');
+var pr3 = g3.sb.Panels.render(h3.device('track:tb303'), h3, { layout: 'portrait' });
+ok(lab(pr3.el, /^Pattern \d \(/).length === 8 && lab(pr3.el, /^(Write|Pitch|Time) mode/).length === 3 && lab(pr3.el, /^Pattern length one step/).length === 2 && lab(pr3.el, /^Triplet/).length === 1, 'HVT-303 portrait: pattern keys, write modes, length and triplet');
+pr3.dispose();
 
 // ================================================================= HVT-D (chrome built by the framework)
 var PD = { title: 'HVT-D', global: 'HVTD', device: 'modeld', panel: 'hvtd', patterns: 6, bars: 2, drive: true, js: 'd.js', land: '0 0 1400 908', port: '0 0 560 2082' };

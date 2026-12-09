@@ -80,12 +80,26 @@
     for (k in c) if (has(c, k) && c[k] != null) { o[k] = (k === 'locks') ? clone(c[k]) : c[k]; any = true; }
     return any ? o : null;
   }
+  // a variant's timing (Operator Crew, B2's request): steps (1..cells.length, the loop length in steps) and div (12 or 16
+  // steps per bar; 12 is three steps a beat, the triplet setting). Both optional: absent, or equal to the default
+  // (steps = cells.length, div 16), the field is dropped and the variant plays exactly as before. Copies valid fields
+  // of src onto v, and returns v.
+  var DIVS = { 12: 1, 16: 1 };
+  function timing(v, src) {
+    delete v.steps; delete v.div;
+    var st = src && src.steps, dv = src && src.div;
+    if (typeof st === 'number' && st === Math.floor(st) && st >= 1 && st < v.cells.length) v.steps = st;
+    if (typeof dv === 'number' && DIVS[dv] && dv !== STEPS) v.div = dv;
+    return v;
+  }
+  function hasTiming(v) { return !!v && (v.steps != null || v.div != null); }
   // anything -> variant: a string or string array (pattern, or melody when kind is 'melody'), or {bars, cells}.
   function parseVariant(src, kind) {
     if (src && typeof src === 'object' && !isArr(src) && src.cells) {
       var n = src.bars ? (src.bars | 0) : Math.ceil(src.cells.length / STEPS), v = emptyVariant(n);
       for (var i = 0; i < v.cells.length; i++) v.cells[i] = normalizeCell(src.cells[i]);
       if (src.from) v.from = src.from;
+      timing(v, src);
       return v;
     }
     return kind === 'melody' ? parseMelody(src) : parsePattern(src);
@@ -113,11 +127,13 @@
     var out = { bars: v.bars, cells: [] };
     for (var i = 0; i < v.cells.length; i++) out.cells.push(normalizeCell(v.cells[i]));
     if (v.from) out.from = v.from;
+    if (v.steps != null) out.steps = v.steps;
+    if (v.div != null) out.div = v.div;
     return out;
   }
   // variant -> readable string(s) when plain, else the {bars, cells} object.
   function formatVariant(v, kind) {
-    var i, b, plain = true, lines = [];
+    var i, b, plain = !hasTiming(v), lines = [];
     if (kind === 'melody') {
       for (i = 0; i < v.cells.length && plain; i++) plain = isPlainMelodyCell(v.cells[i]);
       if (!plain) return compact(v);
@@ -335,6 +351,27 @@
       v.cells[index] = normalizeCell(cell);
       return v.cells[index];
     };
+    // a variant's timing (B2): patch {steps, div}; a field left out stays, null clears it (back to the default). Refused
+    // (no undo entry, returns null) for an unknown track or variant or an invalid value: steps an integer 1..cells.length,
+    // div 12 or 16. Returns {steps, div} as stored (null = the default) after one undo step.
+    ed.setVariantTiming = function (track, variant, patch) {
+      var tr = ed.track(track), v = tr && tr.variants[variant];
+      if (!v || !patch || typeof patch !== 'object') return null;
+      var want = { steps: v.steps, div: v.div };
+      if (has(patch, 'steps')) {
+        if (patch.steps == null) want.steps = undefined;
+        else if (typeof patch.steps === 'number' && patch.steps === Math.floor(patch.steps) && patch.steps >= 1 && patch.steps <= v.cells.length) want.steps = patch.steps;
+        else return null;
+      }
+      if (has(patch, 'div')) {
+        if (patch.div == null) want.div = undefined;
+        else if (DIVS[patch.div] && typeof patch.div === 'number') want.div = patch.div;
+        else return null;
+      }
+      snap();
+      timing(v, want);
+      return { steps: v.steps == null ? null : v.steps, div: v.div == null ? null : v.div };
+    };
     ed.forkVariant = function (track, from) {
       var tr = ed.track(track); if (!tr || !tr.variants[from]) return null;
       // a free letter: not a variant of the track, and not named by any section for it (a section may name a missing
@@ -525,7 +562,7 @@
     return ed;
   }
 
-  root.SongDoc = { STEPS: STEPS, parsePattern: parsePattern, parseMelody: parseMelody, parseVariant: parseVariant, formatVariant: formatVariant,
+  root.SongDoc = { STEPS: STEPS, TIMING: true, parsePattern: parsePattern, parseMelody: parseMelody, parseVariant: parseVariant, formatVariant: formatVariant,
                    emptyVariant: emptyVariant, fromLegacy: fromLegacy,
                    isSampler: isSampler, isAudioTrack: isAudioTrack, normClip: normClip, normAudio: normAudio, normPrograms: normPrograms, MAX_REGIONS: MAX_REGIONS, toLegacy: toLegacy, save: save, load: load, createEditor: createEditor };
 })();

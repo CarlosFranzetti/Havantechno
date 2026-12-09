@@ -1,0 +1,75 @@
+{
+ "what": "TB-303 VCO saw and square (waveshaper Q8) against CV (ngspice transient)",
+ "deck": "tools/spice/303/vco.cir",
+ "models": "tools/spice/303/models.lib",
+ "columns": {
+  "freq_hz": "from the saw's period",
+  "square_duty": "fraction of the period the square spends above its midpoint"
+ },
+ "drawing_says": "saw 12 V to 5.5 V (falling ramp, reset up); square 5 V to 8 V, 9 ms period at key A; TUNE 110 Hz at CV 2.75 V; WIDTH 1 oct/V",
+ "rows": [
+  {
+   "cv_v": 0.75,
+   "freq_hz": 27.745,
+   "saw_min_v": 5.5003,
+   "saw_max_v": 11.943,
+   "square_low_v": 5.3083,
+   "square_high_v": 8.474,
+   "square_duty": 0.53437
+  },
+  {
+   "cv_v": 1.75,
+   "freq_hz": 55.481,
+   "saw_min_v": 5.5009,
+   "saw_max_v": 11.944,
+   "square_low_v": 5.3083,
+   "square_high_v": 9.0701,
+   "square_duty": 0.45505
+  },
+  {
+   "cv_v": 2.75,
+   "freq_hz": 110.94,
+   "saw_min_v": 5.5004,
+   "saw_max_v": 11.943,
+   "square_low_v": 5.3045,
+   "square_high_v": 9.0366,
+   "square_duty": 0.41147
+  },
+  {
+   "cv_v": 3.75,
+   "freq_hz": 221.85,
+   "saw_min_v": 5.5019,
+   "saw_max_v": 11.941,
+   "square_low_v": 5.3021,
+   "square_high_v": 8.9624,
+   "square_duty": 0.35122
+  },
+  {
+   "cv_v": 4.75,
+   "freq_hz": 442.06,
+   "saw_min_v": 5.5009,
+   "saw_max_v": 11.962,
+   "square_low_v": 5.2961,
+   "square_high_v": 8.14,
+   "square_duty": 0.11249
+  }
+ ],
+ "hand_checks": [
+  {
+   "name": "vco: frequency at CV 2.75 V (Hz)",
+   "hand": 110,
+   "simulated": 110.94,
+   "error_pct": 0.85455,
+   "tolerance_pct": 2,
+   "ok": true,
+   "note": "drawing: TUNE 110 Hz with CV OUT 2.75 V (A key); the core current is set to give it, so this checks the reset and the period arithmetic: f = I/(C33 dV) with dV = 6.5 V"
+  }
+ ],
+ "limits": "The exponential converter (Q26, IC11a) and the reset comparator (Q24, Q25, Q27) are behavioural in vco.cir; only the timing capacitor C33, the buffer Q28 and the waveshaper Q8 with its parts are circuit level.",
+ "generated": {
+  "by": "tools/spice/303/run.js",
+  "ngspice": "42",
+  "date": "2026-12-09",
+  "quick": false
+ }
+}

@@ -1,0 +1,12 @@
+* TB-303 VCA (IC15 BA662A) input network and a behavioural OTA. No BA662A datasheet was found (A1, C1 of the Circuit
+* Crew): the OTA is the textbook law Iout = IABC tanh(vd / 2VT). A2, Operator Crew, 2026-12-08. README.md.
+* Input: R121 220K then C21 .01u into pin 3, R124 2.2K from pin 3 to the C37-decoupled bias, pin 2 on R125 2.2K to the
+* same bias (AC ground here). Load: R127 47K (low certainty). The second input R122 100K + C22 .01u is left open.
+.param IABC=0.5m VSIN=1 FSIN=1000
+VIN in 0 SIN(0 {VSIN} {FSIN})
+R121 in n121 220k
+C21 n121 p3 0.01u
+R124 p3 0 2.2k
+R125 p2 0 2.2k
+GOTA 0 out cur = {IABC}*tanh((v(p3)-v(p2))/(2*0.025852))
+R127 out 0 47k

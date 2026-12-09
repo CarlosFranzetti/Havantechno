@@ -51,7 +51,9 @@
     slideTime: P(0, 200, 60, 'ms', 'source', 'slide RC on the pitch in semitones, tau = 22 ms x slideTime / 60: the default 60 is the stock 22 ms (100k x 0.22 uF; 60 ms is the audible time, Devil Fish manual)'),
     // A3 (Selector Crew T2, 2026-11-27)
     tuneError: P(0, 50, 0, 'ct', 'prior', 'tuning error per key: every MIDI note gets its own fixed offset of sd x z cents, z near-normal and fixed by the instrument\'s seed (|z| <= 3.46, so at sd 5 every key is within 17.3 ct); two seeds give two different keyboards. 0 = equal temperament, the default, so every measured row of the engine stays as it was. No unit has been measured for this project: the size is the owner\'s to set'),
-    level: P(0, 1.5, 1, '', 'prior', 'output gain')
+    level: P(0, 1.5, 1, '', 'prior', 'output gain'),
+    // B3 (Operator Crew B1, 2026-12-09): the filter tier
+    filterModel: E('draft', ['draft', 'circuit'], 'source', 'filter tier. draft: the Open303 ladder with the second-pass corrections (the engine before 2026-12-09, sample for sample). circuit: the four-stage diode ladder with every diode pair, the input pair and the output pair as tanh pairs, the Q21 load, the coupling-capacitor network in the resonance loop, a loop gain fitted to a SPICE model of the VCF, and the output network into the VCA (ported from JC303, AGPL-3.0-or-later, its author\'s SPICE calibration; tools/tb303-bench.js measures both against a circuit simulation)')
   };
   var RANGES = ['lo', '32', '16', '8', '4', '2'];
   var WAVES = ['tri', 'shark', 'saw', 'square', 'wide', 'narrow'];
@@ -226,7 +228,7 @@
   // the 303's key offset in semitones (tuneError cents x the key's deviate)
   function keyOff(inst, midi) { var e = Number(inst.params.tuneError) || 0; return e > 0 ? e * gz(inst._seed, 303, Math.round(midi)) / 100 : 0; }
   var ENUMS = {
-    tb303: { wave: ['saw', 'square'] },
+    tb303: { wave: ['saw', 'square'], filterModel: ['draft', 'circuit'] },
     modeld: { osc1Range: RANGES, osc2Range: RANGES, osc3Range: RANGES, osc1Wave: WAVES, osc2Wave: WAVES, osc3Wave: WAVES3,
               noiseType: ['white', 'pink'], priority: ['low', 'last'] },
     juno: { voiceMode: ['poly', 'unison'], pwmMode: ['lfo', 'manual', 'env'], vcaMode: ['env', 'gate'] }
@@ -247,7 +249,7 @@
 
   // ------------------------------------------------------------------ instrument base (as drums.js, no drive stage)
   function makeInst(ctx, type, spec, opts, build) {
-    var inst = { type: type, ctx: ctx, out: null, pre: null, _live: [], engine: ctx ? 'fallback' : 'none', _probe: !!(opts && opts._probe), _seed: seedOf(type, opts), _os: opts && (opts._os === 1 || opts._os === 4) ? opts._os : 0 };
+    var inst = { type: type, ctx: ctx, out: null, pre: null, _live: [], engine: ctx ? 'fallback' : 'none', _probe: !!(opts && opts._probe), _filterTest: !!(opts && opts._filterTest), _seed: seedOf(type, opts), _os: opts && (opts._os === 1 || opts._os === 4) ? opts._os : 0 };
     K.defineParams(inst, spec, function (name, v, o) {
       if (!ctx) return;
       var at = (o && typeof o.at === 'number') ? o.at : ctx.currentTime;
@@ -370,7 +372,10 @@
   var BUILD = {};
   BUILD.tb303 = function (inst) {
     // opts._probe (tools/tb303-bench.js only; not a parameter): a second node output with cutoff, frequency, VCA gain and the accent wiper voltage
-    var ctx = inst.ctx, pl = planner(), node = root.Worklets ? root.Worklets.node(ctx, PROC.tb303, inst._probe ? { numberOfOutputs: 2, outputChannelCount: [1, 4], processorOptions: { probe: true } } : null) : null;
+    // opts._filterTest (the bench only): the node takes an input that replaces the oscillator, see the processor's filterTest
+    var nopt = inst._probe ? { numberOfOutputs: 2, outputChannelCount: [1, 4], processorOptions: { probe: true } } : null;
+    if (inst._filterTest) nopt = { numberOfInputs: 1, processorOptions: { filterTest: true } };
+    var ctx = inst.ctx, pl = planner(), node = root.Worklets ? root.Worklets.node(ctx, PROC.tb303, nopt) : null;
     inst._plan = pl;
     if (node) {
       var W = buildWorklet(inst, node);
@@ -682,7 +687,13 @@
   // specs without them (the processor's own defaults for them are 0, the engine before A3); everywhere else (Node checks,
   // benches, pages without panels) they are in.
   var A3ROWS = { tb303: ['tuneError'], juno: ['voiceTune', 'voiceCutoff', 'voiceEnv', 'driftTune', 'driftCutoff'] };
-  function hidden(type, name) { var Pn = root.Panels; return !!(Pn && Pn.a3 !== true && A3ROWS[type] && A3ROWS[type].indexOf(name) >= 0); }
+  // the same for the B3 row (Operator Crew B1, 2026-12-09): filterModel waits for `Panels.b3 === true`
+  var B3ROWS = { tb303: ['filterModel'] };
+  function hidden(type, name) {
+    var Pn = root.Panels;
+    if (!Pn) return false;
+    return !!((Pn.a3 !== true && A3ROWS[type] && A3ROWS[type].indexOf(name) >= 0) || (Pn.b3 !== true && B3ROWS[type] && B3ROWS[type].indexOf(name) >= 0));
+  }
   function specOf(t) {
     if (!SPEC[t]) return null;
     var o = {}; for (var k in SPEC[t]) if (SPEC[t].hasOwnProperty(k) && !hidden(t, k)) o[k] = SPEC[t][k];

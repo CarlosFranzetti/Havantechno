@@ -2229,6 +2229,7 @@
       }
       function samePitch(a, b) { return !!a && !!b && a.note === b.note && a.acc === b.acc && a.slide === b.slide; }
       function syncPitches() {                    // the document's pitches first, then the panel's spare ones
+        st.vw = view();
         var vw = st.vw, key = vw ? vw.track + ':' + vw.variant : '', cells = vw ? vw.cells : [], have = pitchesOf(cells, len());
         if (key !== st.pkey || !st.plist) { st.pkey = key; st.plist = have; return st.plist; }
         var tail = st.plist.slice(have.length);
@@ -2236,7 +2237,7 @@
         return st.plist;
       }
       // the cells for a time list and a pitch list; returns [[index, patch|null], ...] for editCells
-      function flow(cells, time, plist, rebuild) {   // rebuild: a time edit (the quirks of a rebuilt list apply)
+      function flow(cells, time, plist, rebuild) {   // rebuild: a time edit at step rebuild (the quirks of a rebuilt list apply up to it)
         var out = [], k = 0, n = time.length;
         for (var i = 0; i < n; i++) {
           if (time[i] === 'note') {
@@ -2246,11 +2247,11 @@
               while (j < n && time[j] === 'tie') { L++; j++; }
               // a slide into the same pitch is a tie (A3, from the firmware study quoted in jc303's sequencer notes): the second
               // note joins the first and keeps the first's accent and slide
-              if (rebuild && p.slide && j < n && time[j] === 'note' && plist[k] && plist[k].note === p.note) { plist.splice(k, 1); time[j] = 'tie'; continue; }
+              if (rebuild != null && p.slide && j < n && j <= rebuild && time[j] === 'note' && plist[k] && plist[k].note === p.note) { plist.splice(k, 1); time[j] = 'tie'; continue; }
               break;
             }
             var nx = j < n ? j : 0;                // the step that plays next (the pattern's first step at its end)
-            if (rebuild && p.slide && time[nx] === 'rest') p.slide = false;                  // a slide into a rest loses its flag (A3, same source)
+            if (rebuild != null && p.slide && nx <= rebuild && time[nx] === 'rest') p.slide = false;                  // a slide into a rest loses its flag (A3, same source)
             var c = cells[i], patch = c && isNum(c.note) ? {} : { vel: DEFAULT_VEL };
             patch.note = p.note; patch.acc = p.acc ? true : null; patch.slide = p.slide ? true : null; patch.len = L > 1 ? L : null;
             var same = c && c.note === patch.note && !!c.acc === p.acc && !!c.slide === p.slide && Math.max(1, Math.round(c.len || 1)) === L;
@@ -2268,7 +2269,7 @@
           else if (v === 'tie' && time[i - 1] === 'rest') { st.msg = 'a tie after a rest holds nothing: written as a rest'; v = 'rest'; }
           time[i] = v;
           for (var j = i + 1; j < n && time[j] === 'tie' && v === 'rest'; j++) time[j] = 'rest';   // a tie after a new rest has nothing to hold
-          return flow(cells, time, st.plist, true);
+          return flow(cells, time, st.plist, i);
         });
         st.sel = (i + 1) % n; st.sig = '';
         if (i + 1 >= n) { st.mode = 'step'; st.sel = 0; st.msg = 'time written: back to STEP'; }     // A1 2.4 item 20: back to normal after the last step
@@ -2289,6 +2290,7 @@
       }
       function setMode(m) { st.mode = m; if (m === 'pitch') { syncPitches(); st.pi = 0; } if (m === 'time') st.sel = 0; st.sig = ''; }
       function setNote(semi) {
+        st.vw = view();
         if (st.mode === 'time') { audition(clamp(st.oct + semi, 0, 127)); return; }
         if (st.mode === 'pitch') {
           var lt = st.latch;                       // DOWN or UP held for this key (A1 2.3 item 13); a rewritten pitch loses its accent and slide (item 16)
@@ -2323,7 +2325,8 @@
         if (isFn(P.opts.chain) && chainOn()) { safe(function () { P.opts.chain([LETTERS303.charAt(j)]); }); st.plist = null; st.sig = ''; return true; }
         if (safe(function () { return host.transport.playing; }, false) && !st.pendNow) { st.pend = j; st.msg = 'pattern ' + (j + 1) + ' starts with the next measure'; st.sig = ''; return true; }
         st.pendNow = false;
-        var Lt = LETTERS303.charAt(j), vw = st.vw || P.stepView(null);
+        st.vw = view();
+        var Lt = LETTERS303.charAt(j), vw = st.vw;
         if (!P.canEdit() || !vw) return false;
         var ed = safe(function () { return host.editor(); }, null); if (!ed) return false;
         if (vw.variant === Lt && vw.tr.variants[Lt]) return true;
@@ -2380,18 +2383,21 @@
       }
       // A1 2.7: up to 16 steps in sixteenths, 15 in triplets; triplet mode sets 12 steps and only CLEAR returns to sixteenths
       function setLength(d) {
+        st.vw = view();
         var t = st.vw && st.vw.timing || { steps: STEPS, div: 16 }, max = t.div === 12 ? 15 : STEPS, n = clamp(t.steps + d, 1, max);
         if (n === t.steps) return;
         setTiming({ steps: n === STEPS ? null : n });
         if (st.sel >= n) st.sel = n - 1;
       }
       function setTriplet() {
+        st.vw = view();
         var t = st.vw && st.vw.timing || { div: 16 };
         if (t.div === 12) { st.msg = 'back to sixteenths: CLEAR the pattern (as the machine)'; st.sig = ''; return; }
         setTiming({ div: 12, steps: 12 });
         if (st.sel >= 12) st.sel = 11;
       }
       function cmd(k) {
+        st.vw = view();
         var c = cellAt(st.sel), i = st.sel, n = len();
         if (k === 'next' || k === 'back') {
           if (st.mode === 'pitch') { st.pi = (st.pi + (k === 'next' ? 1 : STEPS - 1)) % STEPS; var pp0 = syncPitches()[st.pi]; if (pp0) audition(pp0.note); }

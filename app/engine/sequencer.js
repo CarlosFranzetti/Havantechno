@@ -485,11 +485,22 @@
         var bis = bar - sec.start;
         var v = tr.variants[variation] || tr.variants.A;
         if (!v) continue;
-        var cell = v.cells[(bis % v.bars) * STEPS + st];
+        // sdv: this variant's step length; base: the time of its step. A variant with steps (a loop shorter than its
+        // cells) or div (12 steps a bar, the triplet setting) is read by its own step count from the section start (B2);
+        // with div 12 at most one step starts in a sixteenth, at an offset, and swing does not apply to it.
+        var sdv = sd, base = ts, cell;
+        if (v.steps == null && v.div == null) cell = v.cells[(bis % v.bars) * STEPS + st];
+        else {
+          var dv = v.div || STEPS, ps = bis * STEPS + st, kk = Math.ceil(ps * dv / STEPS);
+          if (kk >= Math.ceil((ps + 1) * dv / STEPS)) continue;     // no step of this variant starts in this sixteenth
+          cell = v.cells[kk % (v.steps || v.cells.length)];
+          sdv = sd * STEPS / dv;
+          if (dv !== STEPS) base = t + (kk * STEPS / dv - ps) * sd;
+        }
         if (!cell) continue;
         if (cell.cond && !condOk(cell.cond, bis)) continue;
         if (cell.prob != null && cell.prob < 1 && chance(tr.name, absStep, variation) >= cell.prob) continue;
-        var tc = ts + (cell.nudge ? cell.nudge * sd : 0);
+        var tc = base + (cell.nudge ? cell.nudge * sdv : 0);
         if (tc < tFloor) tc = tFloor;
         // songTime: where the event sits in the song, in seconds at the current tempo (swing and nudge included), so an
         // instrument that drifts with song time (the Juno, log-T2 request 2) draws the same curve from any start point
@@ -497,9 +508,9 @@
         if (tr.kind === 'melody') {
           if (cell.note == null) continue;
           e.midi = cell.note;
-          e.dur = Math.max(0.03, (cell.len == null ? 1 : cell.len) * sd * 0.95 - 0.01);
+          e.dur = Math.max(0.03, (cell.len == null ? 1 : cell.len) * sdv * 0.95 - 0.01);
         } else {
-          e.dur = Math.max(0.02, (cell.len == null ? tr.gate : cell.len) * sd);
+          e.dur = Math.max(0.02, (cell.len == null ? tr.gate : cell.len) * sdv);
           if (tr.kind === 'chord') e.notes = K.chordNotes(chordFor(sec, bar), tr.octave, tr.voicing);
           else if (tr.kind === 'note') {
             if (cell.note != null) e.midi = cell.note;
@@ -514,9 +525,9 @@
         if (rep === 1) trigger(tr, tc, e);
         else for (var r = 0; r < rep; r++) {
           var e2 = {}; for (var ek in e) if (e.hasOwnProperty(ek)) e2[ek] = e[ek];
-          e2.dur = Math.min(e.dur, sd / rep * 0.9);
-          e2.songTime = e.songTime + r * sd / rep;
-          trigger(tr, tc + r * sd / rep, e2);
+          e2.dur = Math.min(e.dur, sdv / rep * 0.9);
+          e2.songTime = e.songTime + r * sdv / rep;
+          trigger(tr, tc + r * sdv / rep, e2);
         }
       }
       if (!quiet) seq._events.push({ time: t, type: 'step', step: st, bar: bar, section: sec.index });

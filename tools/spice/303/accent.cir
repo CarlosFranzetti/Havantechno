@@ -1,0 +1,41 @@
+* TB-303 accent sweep: the MEG (as env.cir) on accented notes, through IC12 (pins 1-2) to the ACCENT pot VR7 50K(B),
+* its wiper through D24 and R46 47K to the RESONANCE pot's second gang VR4b 50K(B), whose other end has C13 1u to
+* ground; VR4b's wiper feeds the expo node (Q10's base, R71 2.2K to ground) through R63 220K.
+* A2, Operator Crew, 2026-12-08. Values and the certainty of this routing: README.md.
+* RES, ACCENT: pot rotations 0..1. PAT 1: sixteen accented sixteenths; 2: accent on odd steps only; 3: a steady 8 V on
+* VR7's top from 1 ms (for the time-constant check). Sixteenths at 120 BPM: 125 ms, trigger at the start of each.
+.param RES=1 ACCENT=1 PAT=1 DECAY=0.5
+.include models.lib
+VCC vcc 0 12
+VREF vref 0 5.333
+VTRIG trg 0 PULSE(0 11.3 1m 1u 1u 1m 125m)
+D37 trg n37 DGEN
+R152 n37 c62 100
+C62 c62 0 1u
+R138 c62 ndec 68k
+RVR6 ndec 0 {1e6*(exp(4.3944*DECAY)-1)/(exp(4.3944)-1)+10}
+* accent gate: high for the whole of an accented step, low after step 16 (2 s)
+BACC actl 0 V = (PAT==1 ? 12 : (PAT==2 ? 12*(1-(floor(time/0.125)-2*floor(time/0.25))) : 0)) * u(2.0-time)
+BFRC fctl 0 V = (PAT==3 ? 12 : 0)
+SACC ndec n4 actl 0 SW4066
+.model SW4066 SW (VT=6 VH=0.5 RON=300 ROFF=1e10)
+D28 n4 n28 DGEN
+D27 n28 n27 DGEN
+D26 n27 0 DGEN
+R117 vref n27 22k
+Q41 vcc c62 e41 QGEN
+Q40 vcc e41 env QGEN
+J39 env 0 0 JGEN
+* IC12 pins 1-2: the envelope reaches VR7 only on an accented step
+SENV env v7 actl 0 SW4066
+BF8 f8 0 V = 8*u(time-1m)
+SFRC f8 v7 fctl 0 SW4066
+RVR7T v7 w7 {50k*(1-ACCENT)+1}
+RVR7B w7 0 {50k*ACCENT+1}
+D24 w7 n24 DGEN
+R46 n24 p46 47k
+RVR4BA p46 wb {50k*RES+1}
+RVR4BB wb c13 {50k*(1-RES)+1}
+C13 c13 0 1u
+R63 wb q10b 220k
+R71 q10b 0 2.2k

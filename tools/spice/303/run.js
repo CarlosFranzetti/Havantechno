@@ -114,7 +114,7 @@ function filterAC() {
         'ac oct 24 10 40000\nlet mag = db(v(vout))\nlet ph = 180/pi*cph(v(vout))\nlet ld = db(v(l3)-v(r3))', ['mag', 'ph', 'ld']);
       if (!freqs) freqs = r.x.map(r4);
       var mag = r[0], ph = r[1], ld = r[2];
-      var ipk = 0; for (var k = 0; k < mag.length; k++) if (mag[k] > mag[ipk]) ipk = k;
+      var ipk = -1, flo = fpole(I) / 10; for (var k = 0; k < mag.length; k++) if (r.x[k] >= flo && (ipk < 0 || mag[k] > mag[ipk])) ipk = k;
       // passband reference: the maximum of the response with RES=0 at this current (computed below), here the 1 kHz-free max
       cases.push({ ictl: I, res: R, fpole_hz: r2(fpole(I)), peak_hz: r4(r.x[ipk]), peak_db: r2(mag[ipk]),
         db: mag.map(r2), phase_deg: ph.map(function (v) { return Math.round(v * 10) / 10; }), ladder_db: ld.map(r2) });
@@ -136,11 +136,14 @@ function filterAC() {
   // Its -3 dB point is wn = 0.1238 (solved numerically below); the bottom capacitor C18 is 0.018 uF, not 0.033, so the
   // check uses the deck's own four capacitors through the same nodal equations (see README) and states both.
   var wn = solveDiodeLadder3dB([1, 1, 1, CL / 0.018e-6 > 0 ? 0.018e-6 / CL : 1]);
-  var c64 = cases.filter(function (c) { return Math.abs(c.ictl - (QUICK ? 64e-6 : 64e-6)) < 1e-9 && c.res === 0; })[0];
-  var ld0 = Math.max.apply(null, c64.ladder_db.slice(0, 20));
-  var simF = logInterp(freqs, c64.ladder_db, c64.ladder_db[0] - 3, 0, +1);
-  checks.push(check('filter: ladder -3 dB at ICTL=64uA, RES=0 (Hz)', wn * fpole(64e-6), simF, 0.10,
-    'hand: nodal analysis of four diode rungs, gm per rung ICTL/(4 VT), capacitors 0.018/0.033/0.033/0.033 uF; simulated: v(l3)-v(r3) re its 10 Hz level'));
+  var lad = sim('ladder', { ICTL: '64u' }, 'ac oct 96 10 10000\nlet g = db(v(l3)-v(r3))', ['g']);
+  var simF = logInterp(lad.x, lad[0], lad[0][0] - 3, 0, +1);
+  checks.push(check('filter: ladder core alone, -3 dB at ICTL=64uA (Hz)', wn * fpole(64e-6), simF, 0.03,
+    'hand: nodal analysis of four diode rungs (README), gm per diode ICTL/2/VT, capacitors 0.018/0.033/0.033/0.033 uF, normalised corner ' + wn.toFixed(4) + ' x fpole; simulated: ladder.cir, v(l3)-v(r3) re its 10 Hz level'));
+  var c64 = cases.filter(function (c) { return Math.abs(c.ictl - 64e-6) < 1e-9 && c.res === 0; })[0];
+  var inF = logInterp(freqs, c64.ladder_db, c64.ladder_db[0] - 3, 0, +1);
+  checks.push({ name: 'filter: the same corner inside the whole circuit (Hz), recorded, not checked', hand: r4(wn * fpole(64e-6)), simulated: r4(inF),
+    note: 'lower than the ladder alone: the output pair loads the top rung through C25/C27 and the input pair sees 2.2K source impedances; removing each in the deck moves the corner to 389 Hz and 413 Hz (A2, 2026-12-08)' });
   // hand check 2: the output pair's input coupling. C27 and C25 (0.1 uF each, 0.05 uF in series differentially) into
   // R113+R114 (200k) in parallel with Q21's differential input 2*beta/gm. Corner = 1/(2 pi R C).
   var itail = tailCurrent();
@@ -155,6 +158,7 @@ function filterAC() {
     columns: { db: 'dB of v(vout)/VIN', phase_deg: 'phase of v(vout) in degrees', ladder_db: 'dB of v(l3)-v(r3)/VIN, the ladder top differential voltage (before the output pair)' },
     ictl_unit: 'A: the current Q11 sinks from Q12\'s tail (the expo converter is replaced by this ideal sink)',
     res_unit: 'VR4 (RESONANCE, 50K B = linear) position 0..1, wiper from ground (0) to the output (1)',
+    peak_hz: 'frequency of the largest value of db at or above fpole_hz/10 (below that the coupling high-passes dominate)', peak_db: 'that value',
     fpole_hz: 'ICTL/(4 VT C)/(2 pi) with C = 0.033 uF and VT = 25.85 mV: the corner of one rung on its own; the scale for ICTL',
     passband_ref_db: 'maximum of the RES=0 response at the same ICTL', f3_low_hz: 'RES=0 only: -3 dB re passband_ref_db, low side', f3_high_hz: 'RES=0 only, high side',
     freqs_hz: freqs, cases: cases, hand_checks: checks,
@@ -382,8 +386,8 @@ function vca() {
   [0.25e-3, 0.5e-3, 1e-3].forEach(function (iabc) {
     var row = { iabc_a: iabc, levels: [] };
     LV.forEach(function (L) {
-      var f = 110, per = 1 / f, dt = per / 256;
-      var r = sim('vca', { IABC: iabc, VSIN: L }, 'tran ' + dt + ' ' + 12 * per + ' 0 ' + dt + '\nlinearize v(out)', ['v(out)']);
+      var f = 1000, per = 1 / f, dt = per / 256;
+      var r = sim('vca', { IABC: iabc, VSIN: L, FSIN: 1000 }, 'tran ' + dt + ' ' + 12 * per + ' 0 ' + dt + '\nlinearize v(out)', ['v(out)']);
       var t = r.x, y = r[0], seg = [], j = 0;
       for (var s = 0; s < 8 * 256; s++) { var tt = 4 * per + s * dt; while (j + 1 < t.length && t[j + 1] < tt) j++;
         seg.push(j + 1 < t.length ? y[j] + (y[j + 1] - y[j]) * (tt - t[j]) / (t[j + 1] - t[j]) : y[j]); }
@@ -393,8 +397,8 @@ function vca() {
     rows.push(row);
   });
   // hand: small-signal gain = (R124/(R121+R124)) * Iabc/(2 VT) * RL with RL = R127 47k
-  var g = 2.2 / 222.2 * (0.5e-3 / (2 * VT)) * 47e3;
-  checks.push(check('vca: small-signal gain at Iabc 0.5 mA (V/V)', g, Math.pow(10, rows[1].levels[0].gain_db / 20), 0.05, 'hand: R124/(R121+R124) x Iabc/(2 VT) x 47k (R127 as the load, low certainty)'));
+  var zc = 1 / (2 * Math.PI * 1000 * 0.01e-6), g = 2.2e3 / Math.hypot(222.2e3, zc) * (0.5e-3 / (2 * VT)) * 47e3;
+  checks.push(check('vca: small-signal gain at Iabc 0.5 mA (V/V)', g, Math.pow(10, rows[1].levels[0].gain_db / 20), 0.05, 'hand: R124/|R121+R124+Z(C21)| at 1 kHz x Iabc/(2 VT) x 47k (R127 as the load, low certainty); 1 V peak input'));
   write('vca.json', { what: 'TB-303 VCA (IC15 BA662A as a behavioural OTA) gain and third harmonic against level and control current',
     deck: 'tools/spice/303/vca.cir', rows: rows, hand_checks: checks,
     limits: 'No BA662A datasheet was found: the OTA is the textbook tanh law. Its load and the VCA envelope topology are low certainty (README). Not a reference for B1\'s tolerances.' });

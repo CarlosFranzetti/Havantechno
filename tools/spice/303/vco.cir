@@ -1,0 +1,24 @@
+* TB-303 VCO core and waveshaper. The timing capacitor C33 0.01u ramps down from 12 V and is reset at 5.5 V (the
+* drawing's saw: 12 V to 5.5 V); Q28 (2SK30 O) buffers it with R105 10K; the square comes from Q8 (2SA733) with
+* R35 100K, C10 .01u, R34 10K, R45 22K, C11 1u and R36 10K to 5.333 V. A2, Operator Crew, 2026-12-08. README.md.
+* Behavioural here: the expo converter (Q26, IC11a, R102-R106, TM4, TM5, posistor R100) is an ideal current
+* I = I0 * 2^(VCV - 2.75) with I0 set for 110 Hz at 2.75 V (the drawing's tuning note), and the reset comparator
+* (Q24, Q25, Q27, D25) is a hysteresis switch.
+.param VCV=2.75 I0=7.1538u
+.include models.lib
+VCC vcc 0 12
+VREF vref 0 5.333
+C33 saw 0 0.01u IC=12
+BCORE saw 0 I = {I0}*pow(2, {VCV}-2.75)
+ECMP cmp 0 vcc saw 1
+SRST vcc saw cmp 0 SWRST
+.model SWRST SW (VT=3.275 VH=3.225 RON=100 ROFF=1e12)
+J28 vcc saw sawb JGEN
+R105 sawb 0 10k
+R35 b8 sawb 100k
+C10 sawb n10 0.01u
+R34 n10 b8 10k
+Q8 sq b8 e8 PGEN
+R45 vcc e8 22k
+C11 e8 0 1u
+R36 sq vref 10k

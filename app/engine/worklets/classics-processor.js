@@ -161,90 +161,161 @@ var T303 = {
   outGain: 0.27                  // calibration (P5, measured; 0.3 before the second-pass corrections)
 };
 // ------------------------------------------------------------------ TB-303 filter, circuit tier (Operator Crew B1, strategy B3)
-// filterModel 1. The draft tier (filterModel 0, the default) is the Open303 ladder below, unchanged. The circuit tier is:
-// - the diode ladder core as a nonlinear ODE: four capacitor voltages y1..y4, each diode pair passing a current that is
-//   the tanh of the voltage across it (the mystran and kunn model of the TB-303 ladder, whose linear part is the Open303
-//   matrix: bottom capacitor half the other three, rows 2(T(e) - T(y1 - y2)), T(y1 - y2) - T(y2 - y3), T(y2 - y3) -
-//   T(y3 - y4), T(y3 - y4) - T(y4)); linearised its characteristic polynomial is Stinchcombe's H_tb, s^4 + 6.727 s^3 +
-//   14.142 s^2 + 9.514 s + 1 (checked in tools/classics-check.js);
-// - integrated by the trapezoidal rule at 4x with the tanh terms linearised about the previous sample (one solve of a
-//   4 x 4 tridiagonal system with the feedback in its corner per sub-sample; no delay in the loop);
-// - the coupling capacitors and the resonance path of Stinchcombe's 10-pole, 6-zero transfer function (Tim Stinchcombe,
-//   "A Comprehensive TB-303 Diode Ladder Filter Model", timstinchcombe.co.uk ?pge=diode2, read 2026-12-09; a SPICE-based
-//   model, his words: "take it for what its worth"):
-//     H(s) = 1.06 s^3 (s+109.9)(s+34.0)(s+7.41) / ( Hcore(s)^-1 (s+97.5)(s+38.5)(s+4.45)(s+578.1)(s+20.0)(s+7.41)
-//            + 18.7 k s^4 (s+46.5)(s+4.40) ),  s in rad/s, k the resonance 0..1,
-//   realised as: input network 1.06 (s+109.9)(s+34)/((s+97.5)(s+38.5)); in the loop after the core three high-passes
-//   at 578.1, 20.0 and 4.45 rad/s (the output is taken there); in the feedback 18.7 k s (s+46.5)(s+4.4) / ((s+7.41)
-//   (s+97.5)(s+38.5)). Its linear transfer function is exactly Stinchcombe's; where each capacitor sits relative to the
-//   nonlinear core is this split's choice (the circuit's own placement is A2's to read: tools/spice/303/).
-// Priors (no source): `drive`, the scale of the tanh (1 = a unit of the processor's signal is 2 VT across a diode pair),
-// and `outGain` (a level calibration). The cutoff in Hz is where the ideal core would sing (critical loop gain 17), as
-// for the draft tier: omega_core = 2 pi fc / sqrt(2) (Stinchcombe's omega_c = 2^(1/4) omega_core; it sings at 2^(1/4) omega_c).
+// filterModel 1 ('circuit'). The draft tier (filterModel 0, the default) is the Open303 ladder in Tb303Processor, unchanged.
+// Ported from JC303's DiodeLadderFilter (Hi-Fi path) and TB303OutputNetwork by David Lowenfels, AGPL-3.0-or-later
+// (src/dsp/open303/dfl_DiodeLadderFilter.h, dfl_TB303OutputNetwork.h, midilab/jc303 commit 93bf58f; see THIRD_PARTY.md),
+// at that code's default character settings (drive 0 dB, bias, bite, tension and warmth 0, clip and sharpness 0.5, rail
+// unlimited, Filter Feedback 79 Hz = Q21 beta 300, trim 1, lowpass mode, no bass compensation), which make every one of
+// those controls drop out. Its own notes say it is calibrated to its author's SPICE netlist of the VCF, not to a unit.
+//   - Four TPT stages, rates 1, 0.5, 0.5, 0.5 x g with g = sqrt(2) tan(pi fc / fs) (fc = the core's 180-degree frequency,
+//     where it sings, as for the draft tier); every diode pair passes tanh(0.5 dv) / 0.5; the input pair Q12 and the
+//     output pair Q21 are tanh pairs at the same scale; the Q21 load (C27 / C25 on the top rung) as an extra conductance
+//     with its own lowpass. Two Newton steps per sample from a linear extrapolation, 4 x 4 Jacobian by Cramer's rule.
+//   - The resonance path: Stinchcombe's coupling network s^4 (s+46.5)(s+4.40) / ((s+578.1)(s+97.5)(s+38.5)(s+20)(s+7.41)
+//     (s+4.45)) in the loop as five TPT sections (the 578.1 pole scaled by 79 / 115: 63.2 Hz), (s+4.4)/(s+4.45) left out;
+//     the loop gain K from the pot and the cutoff by JC303's table KNT (fitted to its SPICE model), capped at 0.98 x the
+//     oscillation threshold KNC. The resonance knob here is the pot's rotation (Open303's skew is the draft's).
+//   - Input coupling C17 1 uF into 222.2k (0.72 Hz), and the output path after the decimator (C14, the two VCA taps
+//     R121 / C21 and R122 / C22 from the filter output and the resonance-pot wiper, three subsonic poles) instead of the
+//     draft's allpass and high-pass.
+// Not taken: the drive, bias, tension, rail, character and mode code, the drive level table (a 0.05 to 0.44 dB trim at
+// 0 dB drive), chowdsp's tanh (JC303's own tanhRational is used).
 var T303C = {
-  kRes: 18.7, inGain: 1.06,                                  // Stinchcombe (above)
-  hin: [[109.9, 97.5], [34.0, 38.5]],                        // (s + z) / (s + p), rad/s: input network
-  hc: [[0, 578.1], [0, 20.0], [0, 4.45]],                    // in the loop, after the core (the output node)
-  hb: [[0, 7.41], [46.5, 97.5], [4.40, 38.5]],               // the resonance path, times kRes x resonance
-  drive: 1,                                                  // prior
-  outGain: 1                                                 // calibration, set below from the bench (outGainC)
+  h: 0.5,                                              // headroomBias: the tanh scale of every pair (2 VT per unit)
+  kappa: 0.1e-6 / (2 * 33e-9),                         // LOAD_KAPPA = C27 / (2 C26)
+  fbHz: 79, netPole: [578.1, 97.5, 20.0, 7.41, 38.5], shelfZero: 46.5,
+  inHz: 1 / (2 * Math.PI * 1e-6 * 222.2e3),            // C17 into R62 + R70
+  CN: [300, 500, 800, 1000, 2000, 3000, 5000, 8000, 12000, 16000, 20000], AN: [0, 0.2, 0.4, 0.6, 0.8, 0.9, 1],
+  KNT: [[0, 3.438, 7.573, 8.984, 12.574, 14.438, 16.671], [0, 3.198, 6.025, 8.883, 12.397, 14.466, 16.893],
+        [0, 3.169, 5.886, 9.122, 12.504, 14.543, 16.908], [0, 3.344, 6.126, 9.005, 12.583, 14.583, 16.931],
+        [0, 3.145, 6.048, 9.074, 12.583, 14.614, 16.994], [0, 3.185, 6.072, 9.054, 12.560, 14.597, 16.988],
+        [0, 3.091, 5.985, 9.040, 12.541, 14.600, 16.932], [0, 3.021, 5.925, 9.017, 12.466, 14.527, 16.885],
+        [0, 2.909, 5.961, 8.955, 12.375, 14.419, 16.843], [0, 2.762, 5.866, 8.855, 12.287, 14.358, 16.702],
+        [0, 2.588, 5.774, 8.761, 12.198, 14.250, 16.561]],
+  KNC79: [30.769, 24.833, 21.745, 20.754, 18.835, 18.214, 17.722, 17.448, 17.295, 17.219, 17.172],   // threshold at 79 Hz
+  kMargin: 0.98,
+  potR: 50e3, wiperLoad: 96e3, tapAR: 220e3, tapBR: 100e3, tapC: 10e-9, otaR: 2.2e3, postHz: [1.25, 4.75, 8.25],
+  outGain: 0.27                                        // calibration (B1): set from the bench, see tools/tb303-bench.js
 };
-// a first-order section (s + z) / (s + p) by the TPT one-pole: out = x + m lp(x), m = (z - p) / p; instantaneous
-// response out = a x + b (a fixed, b from the state), so a loop through it can be solved without a delay
-function Sect(z, p, fo) { var g = Math.tan(p / (2 * fo)); this.G = g / (1 + g); this.m = (z - p) / p; this.s = 0; this.a = 1 + this.m * this.G; }
-Sect.prototype.b = function () { return this.m * (1 - this.G) * this.s; };
-Sect.prototype.run = function (x) { var v = (x - this.s) * this.G, lp = v + this.s; this.s = lp + v; return x + this.m * lp; };
-function sects(list, fo) { return list.map(function (zp) { return new Sect(zp[0], zp[1], fo); }); }
-// tanh(D v) / D and its ratio to v (the linearised conductance), D = drive
-function Ladder303(fo) {
-  this.fo = fo; this.y1 = this.y2 = this.y3 = this.y4 = 0; this.e = 0;
-  this.hin = sects(T303C.hin, fo); this.hc = sects(T303C.hc, fo); this.hb = sects(T303C.hb, fo);
-  this.D = T303C.drive; this.qF = -1; this.q = 0; this.z = 0;
+// tanh(x) as x P(x^2) / Q(x^2), max error 5.8e-8 on |x| <= 9, clamped beyond (JC303 tanhRational)
+function tanhR(x) {
+  x = x > 9 ? 9 : (x < -9 ? -9 : x);
+  var u = x * x;
+  return x * (1 + u * (0.13390869692152904 + u * (0.0035073068980147394 + u * (2.0803216419499262e-05 + u * 1.3626260335743109e-08)))) /
+             (1 + u * (0.46724189029648822 + u * (0.025921489787934984 + u * (0.00033048538750465151 + u * 7.8871635569881668e-07))));
 }
-Ladder303.prototype.clear = function () {
-  this.y1 = this.y2 = this.y3 = this.y4 = this.e = this.z = 0;
-  var L = this.hin.concat(this.hc, this.hb); for (var i = 0; i < L.length; i++) L[i].s = 0;
+function tpt(hz, fs) { var g = Math.tan(Math.PI * Math.min(hz, 0.45 * fs) / fs); return g / (1 + g); }
+function Diode303(fs) {
+  this.fs = fs; this.fc = -1; this.pot = -1; this.g = 0; this.K = 0;
+  this.netA = new Float64Array(5); this.ns = new Float64Array(5);
+  for (var i = 0; i < 5; i++) { var p = T303C.netPole[i] * (i === 0 ? T303C.fbHz / 115 : 1); var gn = Math.tan(Math.min(0.5 * p / fs, 1.4)); this.netA[i] = gn / (1 + gn); }
+  this.shelf = T303C.shelfZero / T303C.netPole[4];
+  this.couplingHz = T303C.netPole[0] / (2 * Math.PI) * T303C.fbHz / 115;
+  this.loadA = tpt(this.couplingHz, fs); this.gl = Math.tan(Math.PI * Math.min(this.couplingHz, 0.45 * fs) / fs);
+  this.inA = tpt(T303C.inHz, fs);
+  this.z = new Float64Array(4); this.yp = new Float64Array(4); this.yp2 = new Float64Array(4); this.y = new Float64Array(4);
+  this.clear();
+}
+Diode303.prototype.clear = function () {
+  this.z.fill(0); this.yp.fill(0); this.yp2.fill(0); this.ns.fill(0);
+  this.loadS = 0; this.ocs = 0; this.inS = 0;
 };
-// one sub-sample: input u (after nothing), core frequency fcore (Hz), loop gain G; returns the output node
-Ladder303.prototype.run = function (u, fcore, G) {
-  var D = this.D, i, S;
-  if (fcore !== this.qF) { this.qF = fcore; this.q = Math.tan(Math.PI * fcore / this.fo); }
-  var q = this.q;
-  // input network
-  var x = u * T303C.inGain;
-  for (i = 0; i < 2; i++) x = this.hin[i].run(x);
-  // the loop's instantaneous map from y4: output node z = ac y4 + bc; feedback fb = G (ab z + bb)
-  var ac = 1, bc = 0, ab = 1, bb = 0;
-  for (i = 0; i < 3; i++) { S = this.hc[i]; bc = S.a * bc + S.b(); ac *= S.a; }
-  for (i = 0; i < 3; i++) { S = this.hb[i]; bb = S.a * bb + S.b(); ab *= S.a; }
-  var Gc = G * ab * ac, h0 = x - G * (ab * bc + bb);        // e = h0 - Gc y4
-  // currents at the previous sample (exact tanh), and the conductances they give
-  var y1 = this.y1, y2 = this.y2, y3 = this.y3, y4 = this.y4, e = this.e;
-  var v0 = e, v1 = y1 - y2, v2 = y2 - y3, v3 = y3 - y4, v4 = y4;
-  var t0 = th(D * v0) / D, t1 = th(D * v1) / D, t2 = th(D * v2) / D, t3 = th(D * v3) / D, t4 = th(D * v4) / D;
-  var c0 = Math.abs(v0) > 1e-9 ? t0 / v0 : 1, c1 = Math.abs(v1) > 1e-9 ? t1 / v1 : 1, c2 = Math.abs(v2) > 1e-9 ? t2 / v2 : 1,
-      c3 = Math.abs(v3) > 1e-9 ? t3 / v3 : 1, c4 = Math.abs(v4) > 1e-9 ? t4 / v4 : 1;
-  // right-hand side: y + q F(y, e) at the previous sample
-  var r1 = y1 + 2 * q * (t0 - t1), r2 = y2 + q * (t1 - t2), r3 = y3 + q * (t2 - t3), r4 = y4 + q * (t3 - t4);
-  // matrix rows (tridiagonal, plus the feedback in row 1, column 4): Thomas elimination carrying the y4 column
-  var d1 = 1 + 2 * q * c1, u1 = -2 * q * c1, s1 = r1 + 2 * q * c0 * h0, w1 = -2 * q * c0 * Gc;    // d1 y1 + u1 y2 = s1 + w1 y4
-  var l2 = -q * c1, d2 = 1 + q * (c1 + c2) - l2 * u1 / d1, u2 = -q * c2, s2 = r2 - l2 * s1 / d1, w2 = -l2 * w1 / d1;
-  var l3 = -q * c2, d3 = 1 + q * (c2 + c3) - l3 * u2 / d2, u3 = -q * c3, s3 = r3 - l3 * s2 / d2, w3 = -l3 * w2 / d2;
-  var l4 = -q * c3, a44 = 1 + q * (c3 + c4);
-  y4 = (r4 - l4 * s3 / d3) / (a44 + l4 * (w3 - u3) / d3);
-  y3 = (s3 + (w3 - u3) * y4) / d3;
-  y2 = (s2 + w2 * y4 - u2 * y3) / d2;
-  y1 = (s1 + w1 * y4 - u1 * y2) / d1;
-  this.y1 = y1; this.y2 = y2; this.y3 = y3; this.y4 = y4;
-  this.e = h0 - Gc * y4;
-  // advance the loop's sections with the solved values
-  var z = y4;
-  for (i = 0; i < 3; i++) z = this.hc[i].run(z);
-  var f = z;
-  for (i = 0; i < 3; i++) f = this.hb[i].run(f);
-  this.z = z;
-  return z;
+// coefficients for a cutoff (Hz, clamped 200..20000 by the caller) and a pot rotation 0..1
+Diode303.prototype.set = function (fc, pot) {
+  if (fc === this.fc && pot === this.pot) return;
+  var C = T303C, CN = C.CN, AN = C.AN;
+  if (fc !== this.fc) { this.fc = fc; this.g = Math.SQRT2 * Math.tan(Math.PI * fc / this.fs); this.loadKR = C.kappa * this.gl / this.g; }
+  this.pot = pot;
+  var lc = Math.log(clamp(fc, CN[0], CN[10])), ci = 0;
+  while (ci < 9 && Math.log(CN[ci + 1]) < lc) ++ci;
+  var cf = (lc - Math.log(CN[ci])) / (Math.log(CN[ci + 1]) - Math.log(CN[ci])), ai = 0;
+  while (ai < 5 && AN[ai + 1] < pot) ++ai;
+  var af = clamp((pot - AN[ai]) / (AN[ai + 1] - AN[ai]), 0, 1);
+  var at = function (c) { return C.KNT[c][ai] + af * (C.KNT[c][ai + 1] - C.KNT[c][ai]); };
+  var k = at(ci) + cf * (at(ci + 1) - at(ci)), kc = C.KNC79[ci] + cf * (C.KNC79[ci + 1] - C.KNC79[ci]);
+  this.K = Math.min(k, C.kMargin * kc);
 };
+// one sample at the filter's rate: the VCO signal in (before the C17 coupling), the filter's output (Q21 side) out
+Diode303.prototype.run = function (vco) {
+  var z = this.z, y = this.y, yp = this.yp, yp2 = this.yp2, ns = this.ns, nA = this.netA, sh = this.shelf;
+  if (!isFinite(z[0] + z[1] + z[2] + z[3] + this.loadS)) { z.fill(0); this.loadS = 0; }
+  // C17 coupling (one-pole TPT high-pass at 0.72 Hz)
+  var vi = (vco - this.inS) * this.inA, li = vi + this.inS; this.inS = li + vi;
+  var vIn = vco - li;
+  var h = T303C.h, g = this.g, K = this.K;
+  var aL = this.loadA, sw = this.loadS, lamA = this.loadKR * (1 - aL), lamW = lamA * sw;
+  var c0 = 1 - nA[0], s0 = ns[0], netG = 1, netS = 0, i, it;
+  for (i = 1; i < 5; i++) {
+    var a = nA[i], c = 1 - a, gx = i < 4 ? c : c + sh * a, gs = i < 4 ? -c : (sh - 1) * c;
+    netG *= gx; netS = gx * netS + gs * ns[i];
+  }
+  var KG = K * netG, un = 0;
+  for (i = 0; i < 4; i++) y[i] = 2 * yp[i] - yp2[i];
+  for (it = 0; it < 2; it++) {
+    var u0 = c0 * (y[3] - s0), tq = tanhR(h * u0), Qv = tq / h, Qd = 1 - tq * tq;
+    var tv = tanhR(h * (vIn - KG * Qv - K * netS));
+    un = tv / h;
+    var dun = (1 - tv * tv) * (-KG * Qd * c0);
+    var t12 = tanhR(h * (y[0] - y[1])), t23 = tanhR(h * (y[1] - y[2])), t34 = tanhR(h * (y[2] - y[3])), t4 = tanhR(h * y[3]);
+    var T12 = t12 / h, T23 = t23 / h, T34 = t34 / h, T4 = t4 / h;
+    var d12 = 1 - t12 * t12, d23 = 1 - t23 * t23, d34 = 1 - t34 * t34, d4 = 1 - t4 * t4;
+    var b0 = -(y[0] - z[0] - g * (un - T12));
+    var b1 = -(y[1] - z[1] - g * 0.5 * (T12 - T23));
+    var b2 = -(y[2] - z[2] - g * 0.5 * (T23 - T34));
+    var b3 = -(y[3] - z[3] - g * (0.5 * (T34 - T4) - lamA * y[3] + lamW));
+    var a00 = 1 + g * d12, a01 = -g * d12, a03 = -g * dun;
+    var a10 = -0.5 * g * d12, a11 = 1 + 0.5 * g * (d12 + d23), a12 = -0.5 * g * d23;
+    var a21 = -0.5 * g * d23, a22 = 1 + 0.5 * g * (d23 + d34), a23 = -0.5 * g * d34;
+    var a32 = -0.5 * g * d34, a33 = 1 + 0.5 * g * (d34 + d4) + g * lamA;
+    var D2 = a00 * a11 - a01 * a10, PP = a22 * a33 - a23 * a32;
+    var det = D2 * PP - a00 * a12 * a21 * a33 - a03 * a10 * a21 * a32;
+    var E = D2 * b2 - a00 * a21 * b1 + a10 * a21 * b0;
+    var M32 = D2 * a23 + a03 * a10 * a21, M33 = D2 * a22 - a00 * a12 * a21;
+    var F1 = b1 * PP - a12 * (a33 * b2 - a23 * b3);
+    var N3 = b3 * M33 - a32 * E, N2 = a33 * E - b3 * M32;
+    var N1 = a00 * F1 - a10 * (b0 * PP + a03 * (a32 * b2 - a22 * b3));
+    var N0 = b0 * (a11 * PP - a12 * a21 * a33) - a01 * F1 - a03 * (a21 * a32 * b1 - a11 * (a32 * b2 - a22 * b3) - a12 * a21 * b3);
+    var r = 1 / det;
+    y[0] += N0 * r; y[1] += N1 * r; y[2] += N2 * r; y[3] += N3 * r;
+  }
+  for (i = 0; i < 4; i++) { z[i] = 2 * y[i] - z[i]; yp2[i] = yp[i]; yp[i] = y[i]; }
+  // advance the coupling network (Q21 after section 0) and the load lowpass
+  var x = y[3], q21r = 0;
+  for (i = 0; i < 5; i++) {
+    var v = (x - ns[i]) * nA[i], lpn = v + ns[i];
+    ns[i] = lpn + v;
+    x = i < 4 ? x - lpn : x - lpn + sh * lpn;
+    if (i === 0) { var q = tanhR(h * x) / h; q21r = q - x; x = q; }
+  }
+  var lw = aL * y[3] + (1 - aL) * sw;
+  this.loadS = 2 * lw - sw;
+  // the output: lp4 through its own C27 / C25 coupling, plus Q21's distortion
+  var vo = (y[3] - this.ocs) * nA[0], hp = y[3] - (vo + this.ocs);
+  this.ocs += 2 * vo;
+  return hp + q21r;
+};
+// JC303 TB303OutputNetwork (coupling in the filter): C14, the two VCA taps, three subsonic poles; at the host rate
+function Out303(fs) { this.fs = fs; this.pot = -1; this.k = new Float64Array(6); this.s = new Float64Array(6); this.tapB = 0; }
+Out303.prototype.set = function (pot) {
+  if (pot === this.pot) return;
+  var C = T303C, fs = this.fs;
+  this.pot = pot;
+  var lower = pot * C.potR * C.wiperLoad / (pot * C.potR + C.wiperLoad), upper = (1 - pot) * C.potR;
+  var wiper = lower + upper > 0 ? lower / (lower + upper) : 0, rth = lower + upper > 0 ? lower * upper / (lower + upper) : 0;
+  this.tapB = wiper * (C.tapAR + C.otaR) / (C.tapBR + C.otaR + rth);
+  this.k[0] = tpt(3.2 + 0.8 * pot * pot, fs);
+  this.k[1] = tpt(1 / (2 * Math.PI * (C.tapAR + C.otaR) * C.tapC), fs);
+  this.k[2] = tpt(1 / (2 * Math.PI * (C.tapBR + C.otaR + rth) * C.tapC), fs);
+  for (var i = 0; i < 3; i++) this.k[3 + i] = tpt(C.postHz[i], fs);
+};
+Out303.prototype.hp = function (i, x) { var v = (x - this.s[i]) * this.k[i], lp = v + this.s[i]; this.s[i] = lp + v; return x - lp; };
+Out303.prototype.run = function (x, c14only) {
+  x = this.hp(0, x);
+  if (c14only) return x;
+  x = this.hp(1, x) + this.tapB * this.hp(2, x);
+  return this.hp(5, this.hp(4, this.hp(3, x)));
+};
+Out303.prototype.clear = function () { this.s.fill(0); };
 
 // Open303 calculateEnvModScalerAndOffset, measured mapping (useMeasuredMapping = true)
 function envMap(cutoff, envMod) {
@@ -284,7 +355,7 @@ class Tb303Processor extends AudioWorkletProcessor {
     // filter test (tools/tb303-bench.js only, not a parameter): input 0 replaces the oscillator (held for the 4 sub-samples),
     // the cutoff knob is the filter's fc in Hz (no envelope, accent or tracking), no VCA and no output network
     this.ftest = !!(options && options.processorOptions && options.processorOptions.filterTest);
-    this.tier = 0; this.lad = new Ladder303(fo);
+    this.tier = 0; this.lad = new Diode303(fo); this.onet = new Out303(fs);
     this.port.onmessage = (e) => { if (e.data === 'stop') this.alive = false; };
     this.lastTrig = 0; this.gateOn = false; this.idle = true; this.quiet = 0;
     this.pitchNow = 36; this.freq = 65.4; this.phase = 0;
@@ -303,7 +374,7 @@ class Tb303Processor extends AudioWorkletProcessor {
     this.phase = 0; this.y1 = this.y2 = this.y3 = this.y4 = 0;
     this.hp1 = new OnePole('hp', T303.hp1, sampleRate * OS); this.fbHp = new OnePole('hp', T303.fbHp, sampleRate * OS);
     this.dec = new Elliptic();
-    this.lad.clear();
+    this.lad.clear(); this.onet.clear();
   }
   // the accent sweep network for wiper position w (0 = ACW, the diode end): coefficients of the wiper voltage as a
   // function of the source Va and the capacitor voltage Vc, with the diode conducting or not
@@ -322,8 +393,9 @@ class Tb303Processor extends AudioWorkletProcessor {
     for (i = 0; i < n; i++) {
       var u = inp ? inp[i] : 0, fc = clamp(pv(pC, i), T303.cutFloor, T303.cutCeil), res = pv(pR, i), y = 0;
       if (this.tier === 1) {
-        var fcore = fc * Math.SQRT1_2, Gk = T303C.kRes * res;
-        for (k = 0; k < OS; k++) y = this.dec.run(T303C.outGain * this.lad.run(u, fcore, Gk));
+        this.lad.set(fc, res); this.onet.set(res);
+        for (k = 0; k < OS; k++) y = this.dec.run(this.lad.run(u));
+        y = this.onet.run(y, true);                         // C14 only: the node A2's deck calls vout
       } else {
         var r = res === this.resL ? this.rSk : (this.resL = res, this.rSk = (1 - Math.exp(-3 * res)) / (1 - Math.exp(-3))), fx = fc / fo * Math.SQRT1_2;
         var b0 = (0.00045522346 + 6.1922189 * fx) / (1 + 12.358354 * fx + 4.4156345 * fx * fx);
@@ -353,7 +425,7 @@ class Tb303Processor extends AudioWorkletProcessor {
     var pP = P.pitch, pG = P.gate, pT = P.trig, pS = P.slide, pA = P.acc, pV = P.vel, pTu = P.tune, pW = P.wave,
         pC = P.cutoff, pR = P.resonance, pE = P.envMod, pD = P.decay, pAc = P.accent, pSt = P.slideTime;
     var tier = P.filterModel && P.filterModel[0] >= 0.5 ? 1 : 0;
-    if (tier !== this.tier) { this.tier = tier; this.y1 = this.y2 = this.y3 = this.y4 = 0; this.lad.clear(); this.dec = new Elliptic(); }
+    if (tier !== this.tier) { this.tier = tier; this.y1 = this.y2 = this.y3 = this.y4 = 0; this.lad.clear(); this.onet.clear(); this.dec = new Elliptic(); }
     if (this.ftest) return this.filterTest(inputs, out, P, n);
     for (i = 0; i < n; i++) {
       var trig = pv(pT, i), gate = pv(pG, i) >= 0.5;
@@ -410,13 +482,14 @@ class Tb303Processor extends AudioWorkletProcessor {
       var g = ((kf / 17 - 1) * r + 1) * (1 + r);
       kf *= r * T303.kMax / 17;
       var dt = this.freq / fo, sq = pv(pW, i) >= 0.5, x = 0, y = 0;
-      if (tier === 1) {                                     // circuit tier: the oscillator into the ladder model
-        var fcore = fc * Math.SQRT1_2, Gk = T303C.kRes * res, lad = this.lad;
+      if (tier === 1) {                                     // circuit tier: the oscillator into the diode-ladder model
+        var lad = this.lad;
+        lad.set(fc, res);
         for (k = 0; k < OS; k++) {
           var phc = this.phase;
           x = sq ? pulse(phc, dt, T303.duty) : -saw(phc, dt);
           this.phase = phc + dt; if (this.phase >= 1) this.phase -= 1;
-          y = this.dec.run(T303C.outGain * lad.run(x, fcore, Gk));
+          y = this.dec.run(lad.run(x));
         }
       } else
       for (k = 0; k < OS; k++) {
@@ -434,8 +507,9 @@ class Tb303Processor extends AudioWorkletProcessor {
         this.y4 += b0 * (this.y3 - 2 * this.y4);
         y = this.dec.run(2 * g * this.y4);
       }
-      y = this.hp2.run(this.ap.run(y));
-      var o = y * a * this.velL * T303.outGain;
+      var o;
+      if (tier === 1) { this.onet.set(res); o = this.onet.run(y, false) * a * this.velL * T303C.outGain; }
+      else { y = this.hp2.run(this.ap.run(y)); o = y * a * this.velL * T303.outGain; }
       out[i] = o;
       if (pr) { pr[0][i] = fc; if (pr[1]) pr[1][i] = this.freq; if (pr[2]) pr[2][i] = a; if (pr[3]) pr[3][i] = vw; }
       // sleep when silent and released (state only; deterministic)

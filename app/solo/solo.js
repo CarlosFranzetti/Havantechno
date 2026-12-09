@@ -324,6 +324,7 @@
           if (!sec.play[tn]) e.setPlay(section, tn, L);
           e.setVariantBars(tn, L, v.bars, 'empty');
           for (var i = 0; i < v.bars * 16; i++) { e.setStep(tn, L, i, null); if (v.cells[i]) e.setStep(tn, L, i, v.cells[i]); }
+          if (typeof e.setVariantTiming === 'function' && root.SongDoc && root.SongDoc.TIMING) e.setVariantTiming(tn, L, { steps: v.steps || null, div: v.div || null });   // pattern length and triplet (B2)
         });
         return true;
       };

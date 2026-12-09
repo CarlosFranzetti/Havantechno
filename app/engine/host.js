@@ -130,6 +130,7 @@
         else cells.push(fill === 'empty' ? null : clone(v.cells[i % (old * STEPS)]));
       }
       v.bars = bars; v.cells = cells;
+      if (v.steps != null && v.steps >= cells.length) delete v.steps;    // a loop length (B2's timing) longer than the cells is dropped
       return true;
     };
     return ed;

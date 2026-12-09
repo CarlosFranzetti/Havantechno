@@ -1416,7 +1416,77 @@ function section13() {
   return Promise.resolve();
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(function () {
+// ------------------------------------------------------------------ 14. Operator Crew (D1): variant timing (B2's request)
+// and older projects. A variant may carry steps (a loop shorter than its cells) and div (12 steps a bar, the triplet
+// setting); without them everything schedules as before. OLD_PROJECT is a project in the form files had before these
+// fields (app name havantechno, 20 November): it must open, save without the new keys, and schedule exactly as the
+// engine of 8 December did (count and FNV-1a hash of its trigger list, recorded with that engine's songdoc.js and
+// sequencer.js).
+var OLD_PROJECT = '{"app":"havantechno","format":1,"savedAt":"2026-11-20T18:00:00.000Z","song":{"v":1,"name":"old project","bpm":124,"swing":0.2,"key":"A minor","progression":["Am","F"],"sends":{},"tracks":[{"name":"kick","inst":"kick","gain":0.9,"variants":{"A":"x...x...x...x...","B":["x...x...x..xx...","x...x...x...x.x."]}},{"name":"hat","inst":"hat_closed","gain":0.5,"variants":{"A":{"bars":1,"cells":[null,null,{"vel":0.6,"nudge":0.1},null,null,null,{"vel":0.6,"prob":0.5},null,null,null,{"vel":0.9,"rep":3},null,null,null,{"vel":0.6},null]}}},{"name":"bass","inst":"bass","kind":"note","note":45,"variants":{"A":{"bars":1,"cells":[{"vel":1,"acc":true,"note":45,"len":2},null,null,{"vel":0.85,"note":48,"locks":{"cutoff":0.3}},null,null,{"vel":0.85,"note":52,"slide":true},null,{"vel":0.85,"note":45},null,null,null,{"vel":0.85,"note":43,"len":3},null,null,null]}}},{"name":"lead","inst":"lead","kind":"melody","variants":{"A":["A4 . C5 - E5 . . . G4! . . . A4 - - .","E5 . D5 . C5 . . . A4 . . . . . . ."]}},{"name":"stab","inst":"stab","kind":"chord","chords":true,"variants":{"A":"..x...x...x...x."}}],"sections":[{"name":"intro","bars":4,"play":{"kick":"A","hat":"A"}},{"name":"main","bars":8,"play":{"kick":"B","hat":"A","bass":"A","lead":"A","stab":"A"}}]}}';
+function section14() {
+  console.log('14. variant timing (steps, div) and older projects');
+  var sb = sandbox(); load(sb);
+  var SD = sb.SongDoc, S = sb.Sequencer, P;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'project.js'), 'utf8'), sb, { filename: 'project.js' }); P = sb.Project;
+  function sched(doc) {
+    var seq = S.create(null, {}); sb.Song.build(seq, doc);
+    var log = [];
+    seq.order.forEach(function (name) { var tr = seq.tracks[name], orig = tr.inst.trigger; tr.inst.trigger = function (t, e) { log.push([name, +t.toFixed(9), e.vel, !!e.accent, e.midi == null ? null : e.midi, +(e.dur).toFixed(9), (e.notes || []).join('/'), e.locks ? JSON.stringify(e.locks) : '']); return orig.call(this, t, e); }; });
+    seq.scheduleAll(0, null, 0);
+    return log;
+  }
+  function fnv(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+  // older projects
+  var old = P.parse(OLD_PROJECT), saved = SD.save(old), log = sched(old);
+  ok(old.tracks.length === 5 && old.sections.length === 2 && !/"steps"|"div"/.test(saved), 'an older project (20 November form, app havantechno) opens and saves without the new timing keys');
+  ok(log.length === 229 && fnv(JSON.stringify(log)) === 2542883750, 'the older project schedules exactly as the 8 December engine did (229 triggers, hash ' + fnv(JSON.stringify(log)) + ')');
+  var v3 = sched(SD.load(SD.save(sb.Song.documentV3())));
+  ok(v3.length === 4328 && fnv(JSON.stringify(v3)) === 1095137780, 'the V3 song schedules exactly as the 8 December engine did (4328 triggers)');
+  // parse, compact, format
+  var cells = []; for (var i = 0; i < 16; i++) cells.push(i % 4 === 0 ? { vel: 1, acc: true } : null);
+  var v = SD.parseVariant({ bars: 1, cells: cells, steps: 12, div: 12 });
+  var d1 = SD.parseVariant({ bars: 1, cells: cells, steps: 16, div: 16 }), bad = SD.parseVariant({ bars: 1, cells: cells, steps: 0, div: 8 }), bad2 = SD.parseVariant({ bars: 1, cells: cells, steps: 3.5, div: '12' });
+  ok(v.steps === 12 && v.div === 12 && d1.steps === undefined && d1.div === undefined && bad.steps === undefined && bad.div === undefined && bad2.steps === undefined && bad2.div === undefined,
+     'parseVariant keeps valid steps and div, drops the defaults (steps = cells, div 16) and invalid values');
+  var f = SD.formatVariant(v, 'drum'), plain = SD.formatVariant(SD.parseVariant({ bars: 1, cells: cells }), 'drum');
+  ok(typeof f === 'object' && f.steps === 12 && f.div === 12 && typeof plain === 'string' && plain === 'X...X...X...X...', 'a timed variant is written as an object with its fields; an untimed one stays a string');
+  ok(SD.TIMING === true, 'SongDoc.TIMING is true (the panel\'s feature test)');
+  // the editor op
+  var doc = SD.load({ v: 1, name: 't', bpm: 120, swing: 0, tracks: [{ name: 'k', inst: 'kick', variants: { A: 'x...x...x...x...' } }], sections: [{ name: 's', bars: 2, play: { k: 'A' } }] });
+  var ed = SD.editor(doc), u0 = ed._undo.length;
+  var r1 = ed.setVariantTiming('k', 'A', { steps: 12 }), u1 = ed._undo.length;
+  var r2 = ed.setVariantTiming('k', 'A', { steps: 17 }), r3 = ed.setVariantTiming('k', 'Z', { steps: 4 }), r4 = ed.setVariantTiming('k', 'A', { div: 8 }), u2 = ed._undo.length;
+  ok(r1 && r1.steps === 12 && r1.div === null && u1 === u0 + 1 && r2 === null && r3 === null && r4 === null && u2 === u1, 'setVariantTiming: one undo step; out-of-range steps, an unknown variant or a bad div are refused with no undo entry');
+  var r5 = ed.setVariantTiming('k', 'A', { div: 12 }), r6 = ed.setVariantTiming('k', 'A', { steps: null });
+  ok(r5.steps === 12 && r5.div === 12 && r6.steps === null && r6.div === 12 && ed.undo() && ed.doc.tracks[0].variants.A.steps === 12, 'a field left out stays, null clears it, undo brings it back');
+  var reload = SD.load(SD.save(ed.doc));
+  ok(reload.tracks[0].variants.A.steps === 12 && reload.tracks[0].variants.A.div === 12, 'steps and div survive save and load');
+  // the schedule: a 12-step loop on the sixteenth grid, and twelve triplet steps a bar
+  function run(vdef, bars) {
+    var seq = S.create(null, { bpm: 120, swing: 0.5 }), got = [];
+    var inst = { type: 'probe', spec: {}, params: {}, out: null, set: function () { return false; }, get: function () {}, panic: function () {}, dispose: function () {}, trigger: function (t, e) { got.push({ t: t, dur: e.dur, song: e.songTime }); } };
+    seq.addTrack('p', { inst: inst, kind: 'drum', variants: { A: vdef } });
+    seq.setArrangement([{ name: 's', bars: bars, play: { p: 'A' } }]);
+    var sd = seq.stepSec(), t = 0;
+    for (var st = 0; st < bars * 16; st++) { seq.scheduleStep(st, t); t += sd; }
+    return { got: got, sd: sd };
+  }
+  var c12 = []; for (i = 0; i < 16; i++) c12.push(i === 0 || i === 11 ? { vel: 1 } : null);
+  var a = run({ bars: 1, cells: c12, steps: 12 }, 2), want = [0, 11, 12, 23, 24], swing = 0.5 * a.sd * 0.33;
+  var okA = a.got.length === want.length;
+  for (i = 0; okA && i < want.length; i++) okA = Math.abs(a.got[i].t - (want[i] * a.sd + (want[i] % 2 ? swing : 0))) < 1e-9;
+  ok(okA, 'steps 12: the pattern loops every 12 sixteenths across the bar line (hits at sixteenths 0, 11, 12, 23, 24 of two bars; swing as before)');
+  var call = []; for (i = 0; i < 16; i++) call.push(i < 12 ? { vel: 1 } : null);
+  var b = run({ bars: 1, cells: call, steps: 12, div: 12 }, 2), okB = b.got.length === 24, sdv = b.sd * 16 / 12;
+  for (i = 0; okB && i < 24; i++) okB = Math.abs(b.got[i].t - i * sdv) < 1e-9 && Math.abs(b.got[i].dur - Math.max(0.02, 0.5 * sdv)) < 1e-9 && Math.abs(b.got[i].song - b.got[i].t) < 1e-9;
+  ok(okB, 'div 12: twelve steps a bar, three on each beat, no swing, gate and songTime on the triplet grid (24 hits in two bars)');
+  var c = run({ bars: 1, cells: cells }, 2), okC = c.got.length === 8;
+  for (i = 0; okC && i < 8; i++) okC = Math.abs(c.got[i].t - i * 4 * c.sd) < 1e-9;
+  ok(okC, 'a variant without the fields plays on the sixteenth grid as before');
+  return Promise.resolve();
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

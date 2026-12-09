@@ -393,6 +393,134 @@ ok(c303().every(function (c) { return c === null; }) && undoN() === uc + 1, 'CLE
 ed.undo(); host.commit();
 ok(c303().some(function (c) { return c !== null; }), 'undo restores the pattern');
 ok(!r3.el.find(function (n) { return /\d+\s*ms\b/.test(n._text || ''); }).length, 'no drawn text claims a gate or slide time');
+// ---- Operator Crew B2: writing the machine's way (A1-303-documents.md section 2), pattern keys, length, triplet, chain
+function m3(re) { return q(r3, function (n) { return re.test(n.attrs['aria-label'] || ''); }); }
+var modeKeys = m3(/^(Write|Pitch|Time) mode/);
+ok(modeKeys.length === 3 && modeKeys[0].attrs['aria-checked'] === 'true' && modeKeys[1].attrs['aria-checked'] === 'false', 'three write-mode keys, STEP on at the start (B2)');
+k3(/^Clear the whole pattern/).fire('click', {}); r3.update();
+var uP = undoN();
+k3(/^Pitch mode/).fire('click', {}); r3.update();
+ok(modeKeys[1].attrs['aria-checked'] === 'true' && /^PITCH 1/.test(r3.el.find(function (n) { return n.className === 'pn-info'; })[0].textContent), 'PITCH mode: the info line reads PITCH 1');
+['C', 'E', 'G', 'C'].forEach(function (nm) { k3(new RegExp('^Note ' + nm + '$')).fire('click', {}); r3.update(); });
+var pk = m3(/^Pitch \d+:/);
+ok(pk.length === 16 && /^Pitch 1: C\d, waiting/.test(pk[0].attrs['aria-label']) && /^Pitch 3: G\d/.test(pk[2].attrs['aria-label']) && /^Pitch 5: not written/.test(pk[4].attrs['aria-label']), 'four pitches written in a row, kept while no step is a note (' + pk[0].attrs['aria-label'] + ')');
+ok(c303().every(function (c) { return c === null; }) && undoN() === uP, 'pitches without note steps change nothing in the document yet');
+ok(/selected/.test(pk[4].attrs['aria-label']), 'each key press moves to the next pitch (A1 item 11)');
+k3(/^Select the previous step/).fire('click', {}); r3.update();
+k3(/^Selected step an octave down/).fire('click', {}); k3(/^Note D$/).fire('click', {}); r3.update();
+var oct0 = +/^Pitch 1: C(\d)/.exec(pk[0].attrs['aria-label'])[1];
+ok(new RegExp('^Pitch 4: D' + (oct0 - 1)).test(pk[3].attrs['aria-label']), 'BACK, then DOWN held for one key writes D an octave down (A1 items 12, 13): ' + pk[3].attrs['aria-label']);
+k3(/^Time mode/).fire('click', {}); r3.update();
+var NT = /^Time: make the selected step a note/, TI = /^Tie the selected step/, RS = /^Make the selected step a rest/;
+[NT, TI, RS, NT, NT, RS, NT].forEach(function (re) { k3(re).fire('click', {}); r3.update(); });
+var cc = c303();
+var b0 = cc[0] && cc[0].note;
+ok(cc[0] && b0 % 12 === 0 && cc[0].len === 2 && cc[1] === null && cc[2] === null && cc[3].note === b0 + 4 && cc[4].note === b0 + 7 && cc[5] === null && cc[6].note === b0 - 10,
+  'TIME: note, tie, rest, note, note, rest, note puts pitches 1 to 4 on the note steps in order, the tie as len 2 (A1 items 18, 22)');
+ok(undoN() === uP + 5, 'each time key that changes a step is one undo entry (5 of 7: a rest on an empty step changes nothing)');
+for (var tz = 7; tz < 16; tz++) { k3(RS).fire('click', {}); r3.update(); }
+ok(modeKeys[0].attrs['aria-checked'] === 'true', 'after the last step the panel returns to STEP by itself (A1 item 20)');
+// re-flow: step 2 from rest to note moves the later pitches along (A1 item 22; A3: the lists are views of the step data)
+k3(/^Time mode/).fire('click', {}); r3.update();
+k3(NT).fire('click', {}); k3(NT).fire('click', {}); r3.update();
+cc = c303();
+ok(cc[0].note === b0 && cc[0].len == null && cc[1].note === b0 + 4 && cc[3].note === b0 + 7 && cc[4].note === b0 - 10 && cc[6] && cc[6].note === b0, 'NOTE on the tied step 2 re-flows the pitches: E2 moves to step 2, the fifth note step gets a new pitch');
+k3(/^Write mode/).fire('click', {}); r3.update();
+// accent and slide in pitch mode; rewriting a pitch clears them (A1 item 16)
+k3(/^Pitch mode/).fire('click', {}); r3.update();
+k3(/^Select the next step/).fire('click', {}); r3.update();
+k3(/^Accent on/).fire('click', {}); k3(/^Slide from/).fire('click', {});
+cc = c303();
+ok(cc[1].acc === true && cc[1].slide === true && cc[1].note === b0 + 4, 'ACCENT and SLIDE on pitch 2 reach the step that plays it ' + JSON.stringify(cc.slice(0, 3)));
+k3(/^Note F$/).fire('click', {});
+cc = c303();
+ok(cc[1].note % 12 === 5 && !cc[1].acc && !cc[1].slide, 'writing pitch 2 again clears its accent and slide (A1 item 16)');
+k3(/^Write mode/).fire('click', {}); r3.update();
+// time-mode quirks: a tie on step 1 is a note (A1 item 19); a slide into a rest loses its flag; a slide into the same pitch is a tie (A3)
+k3(/^Clear the whole pattern/).fire('click', {}); r3.update();
+k3(/^Pitch mode/).fire('click', {}); r3.update();
+['A', 'A', 'C'].forEach(function (nm) { k3(new RegExp('^Note ' + nm + '$')).fire('click', {}); r3.update(); });
+k3(/^Select the previous step/).fire('click', {}); k3(/^Select the previous step/).fire('click', {}); k3(/^Select the previous step/).fire('click', {}); r3.update();
+k3(/^Slide from/).fire('click', {}); r3.update();
+k3(/^Time mode/).fire('click', {}); r3.update();
+[TI, NT, NT, RS].forEach(function (re) { k3(re).fire('click', {}); r3.update(); });
+cc = c303();
+ok(cc[0] && cc[0].note % 12 === 9 && cc[0].len === 2 && cc[0].slide === true && cc[1] === null && cc[2] && cc[2].note % 12 === 0 && cc[3] === null,
+  'a tie on step 1 is written as a note, and a slide from A into the next A becomes a tie (len 2) that keeps the slide (' + JSON.stringify(cc.slice(0, 4)) + ')');
+k3(/^Write mode/).fire('click', {}); r3.update();
+sk3[2].fire('click', {}); r3.update(); k3(/^Slide from/).fire('click', {});
+k3(/^Time mode/).fire('click', {}); r3.update(); k3(/^Select the next step/).fire('click', {}); k3(/^Select the next step/).fire('click', {}); k3(/^Select the next step/).fire('click', {}); r3.update();
+k3(RS).fire('click', {});
+cc = c303();
+ok(cc[2].slide == null, 'a time edit drops the slide of a note that runs into a rest (A3)');
+k3(/^Write mode/).fire('click', {}); r3.update();
+// pattern keys 1..8 = variants A..H of the section being viewed
+var pk1 = m3(/^Pattern 1 \(/)[0], pk2 = m3(/^Pattern 2 \(/)[0];
+ok(m3(/^Pattern \d \(/).length === 8 && pk1.attrs['aria-checked'] === 'true', 'eight pattern keys, the playing one checked');
+var uq = undoN(), curV = sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'tb303');
+pk2.fire('click', {}); r3.update();
+ok(sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'tb303') === 'B' && sb.Panels.util.findTrack(host.document(), 'tb303').variants.B && undoN() === uq + 1 && c303().every(function (c) { return c === null; }),
+  'pattern key 2 plays variant B (made empty) in this section, one undo entry (was ' + curV + ')');
+pk1.fire('click', {}); r3.update();
+ok(sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'tb303') === 'A', 'pattern key 1 goes back to A');
+// while running, the change waits for the next measure (A1 item 37)
+var runPos = { step: 5, bar: 0, section: host.transport.pos().section, barInSection: 0 };
+var hRun = Object.create(host); hRun.transport = { playing: true, pos: function () { return runPos; }, toggle: function () {} };
+var rR = P.render(d303, hRun); rR.update();
+q(rR, function (n) { return /^Pattern 2 \(/.test(n.attrs['aria-label'] || ''); })[0].fire('click', {}); rR.update();
+ok(sb.Panels.util.variantName(host.document().sections[runPos.section], 'tb303') === 'A' && /next\)/.test(q(rR, function (n) { return /^Pattern 2 \(/.test(n.attrs['aria-label'] || ''); })[0].attrs['aria-label']), 'running: pattern 2 is marked next and does not play yet');
+runPos.step = 0; rR.update();
+ok(sb.Panels.util.variantName(host.document().sections[runPos.section], 'tb303') === 'B', 'it plays from the first step of the next measure');
+rR.dispose(); ed.undo(); host.commit();
+// chain: Shift on a second key of the same block (A1 items 41, 42), played by the page through opts.chain
+var chained = null, rC = P.render(d303, host, { chain: function (l) { chained = l; } }); rC.update();
+function pc(n) { return q(rC, function (x) { return new RegExp('^Pattern ' + n + ' \\(').test(x.attrs['aria-label'] || ''); })[0]; }
+pc(3).fire('click', { shiftKey: true });
+ok(chained && chained.join('') === 'ABC', 'Shift on key 3 while 1 plays chains 1, 2, 3 (' + chained + ')');
+chained = null; pc(6).fire('click', { shiftKey: true });
+ok(chained === null, 'a key of the other block does not chain');
+rC.dispose();
+// length and triplet: the engine's variant timing, feature-tested (SongDoc.TIMING and ed.setVariantTiming)
+var lenK = m3(/^Pattern length one step shorter/)[0], triK = m3(/^Triplet/)[0], realTiming = !!(sb.SongDoc.TIMING && typeof host.editor().setVariantTiming === 'function');
+if (!realTiming) {
+  ok(lenK.attrs['aria-disabled'] === 'true' && /unavailable: this engine has no pattern length/.test(lenK.attrs['aria-description']) && triK.attrs['aria-disabled'] === 'true', 'without the engine change LENGTH and TRIPLET are drawn unavailable, with the reason');
+  // the same panel path against a stand-in for D1's operation (fields on the variant, one undo entry)
+  sb.SongDoc.TIMING = true;
+  var edT = host.editor();
+  edT.setVariantTiming = function (track, v, patch) {
+    var t = edT.track(track), vv = t && t.variants[v]; if (!vv) return false;
+    edT._undo.push(JSON.stringify(edT.doc)); edT._redo.length = 0;
+    ['steps', 'div'].forEach(function (k) { if (patch[k] === null) delete vv[k]; else if (patch[k] != null) vv[k] = patch[k]; });
+    return true;
+  };
+}
+r3.update();
+function vA() { var t = sb.Panels.util.findTrack(host.document(), 'tb303'); return t.variants[sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'tb303')]; }
+var ul = undoN();
+lenK.fire('click', {}); r3.update(); lenK.fire('click', {}); r3.update();
+ok(vA().steps === 14 && undoN() === ul + 2 && /beyond the pattern length/.test(sk3[15].attrs['aria-label']) && !/beyond/.test(sk3[13].attrs['aria-label']), 'LENGTH − twice: 14 steps, two undo entries, steps 15 and 16 read beyond the length');
+triK.fire('click', {}); r3.update();
+ok(vA().div === 12 && vA().steps === 12 && triK.attrs['aria-checked'] === 'true', 'TRIPLET: three steps a beat and 12 steps (A1 item 33)');
+var upK = m3(/^Pattern length one step longer/)[0];
+for (var tu = 0; tu < 6; tu++) { upK.fire('click', {}); r3.update(); }
+ok(vA().steps === 15, 'triplet patterns stop at 15 steps (A1 item 34)');
+var ut2 = undoN(); triK.fire('click', {}); r3.update();
+ok(vA().div === 12 && undoN() === ut2, 'TRIPLET again does not return to sixteenths (A1 item 35: only CLEAR does)');
+var uc2 = undoN(); k3(/^Clear the whole pattern/).fire('click', {}); r3.update();
+ok(vA().div == null && vA().steps == null && undoN() === uc2 + 1 && c303().every(function (c) { return c === null; }), 'CLEAR empties the pattern and sets 16 sixteenth steps, one undo entry (A1 item 8)');
+ed.undo(); host.commit(); r3.update();
+ok(vA().div === 12 && vA().steps === 15, 'undo brings the triplet length back');
+lenK.fire('click', {}); r3.update();
+var hP = Object.create(host), posP = { step: 2, bar: 1, section: host.transport.pos().section, barInSection: 1 };
+hP.transport = { playing: true, pos: function () { return posP; } };
+var rP = P.render(d303, hP); rP.update();
+// 14 triplet steps: bar 2, sixteenth 2 = sixteenth 18 since the section start = triplet step floor(18 * 12 / 16) = 13
+var ledOn = rP.el.find(function (n) { return n.tagName === 'CIRCLE' && n.attrs.stroke === '#fff'; });
+var curKeys = q(rP, function (n) { return /^Step \d+/.test(n.attrs['aria-label'] || ''); });
+ok(ledOn.length === 1 && Math.abs(+ledOn[0].attrs.cx - (+curKeys[13].attrs.transform.match(/translate\(([\d.]+)/)[1] + 25)) < 1, 'the playhead lights step 14 at bar 2, sixteenth 3 of a 14-step triplet pattern (18 x 12 / 16 = 13.5)');
+rP.dispose();
+if (!realTiming) { delete sb.SongDoc.TIMING; delete host.editor().setVariantTiming; }
+ed.undo(); host.commit(); ed.undo(); host.commit();
 // the portrait arrangement has the same controls
 var r3p = P.render(d303, host, { layout: 'portrait' });
 everyRow(r3p, d303.spec, 'HVT-303 portrait');
