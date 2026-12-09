@@ -60,7 +60,7 @@ Every file an agent wrote, as a record. Line counts at the time of this index.
 - `2026-10-23-faceplate-layout/BRIEF.md` (66 lines)
 - `2026-10-23-faceplate-layout/DISCUSSION.md` (1160 lines)
 - `2026-10-23-faceplate-layout/REPORT.md` (98 lines)
-- `2026-10-23-faceplate-layout/VOTE.md` (281 lines)
+- `2026-10-23-faceplate-layout/VOTE.md` (280 lines)
 - `2026-10-23-faceplate-layout/transcripts/round1-FH1-ableton-layout.md` (208 lines)
 - `2026-10-23-faceplate-layout/transcripts/round1-FH2-logic-layout.md` (226 lines)
 - `2026-10-23-faceplate-layout/transcripts/round1-FH3-instrument-faces.md` (239 lines)
@@ -178,15 +178,98 @@ Every file an agent wrote, as a record. Line counts at the time of this index.
 **`2026-11-09-lab-crew/`**
 
 - `2026-11-09-lab-crew/BRIEF.md` (15 lines)
+- `2026-11-09-lab-crew/REPORT.md` (63 lines)
 - `2026-11-09-lab-crew/transcripts/L1-methods.md` (360 lines)
-- `2026-11-09-lab-crew/transcripts/log-L2.md` (31 lines)
+- `2026-11-09-lab-crew/transcripts/log-L2.md` (440 lines)
+
+**`2026-11-11-dubplate-crew/`**
+
+- `2026-11-11-dubplate-crew/BRIEF.md` (73 lines)
+- `2026-11-11-dubplate-crew/REPORT.md` (90 lines)
+- `2026-11-11-dubplate-crew/transcripts/log-D1.md` (207 lines)
+- `2026-11-11-dubplate-crew/transcripts/log-D2.md` (55 lines)
+- `2026-11-11-dubplate-crew/transcripts/log-D3.md` (57 lines)
+- `2026-11-11-dubplate-crew/transcripts/log-coordinator.md` (43 lines)
 
 **`2026-11-11-patch-crew/`**
 
+- `2026-11-11-patch-crew/BRIEF-303-focus.md` (29 lines)
 - `2026-11-11-patch-crew/BRIEF.md` (39 lines)
+- `2026-11-11-patch-crew/DISCUSSION.md` (469 lines)
+- `2026-11-11-patch-crew/REPORT.md` (68 lines)
+- `2026-11-11-patch-crew/transcripts/P1-303-second-pass.md` (187 lines)
 - `2026-11-11-patch-crew/transcripts/P1-303.md` (207 lines)
 - `2026-11-11-patch-crew/transcripts/P2-modeld.md` (399 lines)
 - `2026-11-11-patch-crew/transcripts/P3-juno.md` (275 lines)
-- `2026-11-11-patch-crew/transcripts/log-P4.md` (35 lines)
-- `2026-11-11-patch-crew/transcripts/log-P5.md` (70 lines)
-- `2026-11-11-patch-crew/transcripts/log-coordinator.md` (43 lines)
+- `2026-11-11-patch-crew/transcripts/log-P4.md` (120 lines)
+- `2026-11-11-patch-crew/transcripts/log-P5.md` (339 lines)
+- `2026-11-11-patch-crew/transcripts/log-coordinator.md` (177 lines)
+
+**`2026-11-21-circuit-crew/`**
+
+- `2026-11-21-circuit-crew/BRIEF.md` (25 lines)
+- `2026-11-21-circuit-crew/REPORT.md` (23 lines)
+- `2026-11-21-circuit-crew/transcripts/C1-hardware.md` (446 lines)
+- `2026-11-21-circuit-crew/transcripts/C2-open-emulations.md` (293 lines)
+- `2026-11-21-circuit-crew/transcripts/C3-methods.md` (536 lines)
+- `2026-11-21-circuit-crew/transcripts/log-coordinator.md` (45 lines)
+
+**`2026-11-21-stem-crew/`**
+
+- `2026-11-21-stem-crew/BRIEF.md` (27 lines)
+- `2026-11-21-stem-crew/REPORT.md` (24 lines)
+- `2026-11-21-stem-crew/transcripts/S1-izotope.md` (202 lines)
+- `2026-11-21-stem-crew/transcripts/S2-separation.md` (255 lines)
+- `2026-11-21-stem-crew/transcripts/S3-detection.md` (544 lines)
+- `2026-11-21-stem-crew/transcripts/log-coordinator.md` (27 lines)
+
+**`2026-11-26-pressing-crew/`**
+
+- `2026-11-26-pressing-crew/BRIEF.md` (51 lines)
+- `2026-11-26-pressing-crew/REPORT.md` (133 lines)
+- `2026-11-26-pressing-crew/transcripts/N1-naming.md` (128 lines)
+- `2026-11-26-pressing-crew/transcripts/R1-plugin-hosting.md` (229 lines)
+- `2026-11-26-pressing-crew/transcripts/R2-views-settings-distribution.md` (296 lines)
+- `2026-11-26-pressing-crew/transcripts/log-E1.md` (388 lines)
+- `2026-11-26-pressing-crew/transcripts/log-G1.md` (145 lines)
+- `2026-11-26-pressing-crew/transcripts/log-K1.md` (131 lines)
+- `2026-11-26-pressing-crew/transcripts/log-V1.md` (68 lines)
+- `2026-11-26-pressing-crew/transcripts/log-V2.md` (64 lines)
+- `2026-11-26-pressing-crew/transcripts/log-V3.md` (18 lines)
+- `2026-11-26-pressing-crew/transcripts/log-coordinator.md` (104 lines)
+
+**`2026-11-26-showroom-crew/`**
+
+- `2026-11-26-showroom-crew/BRIEF.md` (39 lines)
+- `2026-11-26-showroom-crew/REPORT.md` (102 lines)
+- `2026-11-26-showroom-crew/transcripts/log-G2.md` (116 lines)
+- `2026-11-26-showroom-crew/transcripts/log-W1.md` (149 lines)
+- `2026-11-26-showroom-crew/transcripts/log-W2.md` (110 lines)
+- `2026-11-26-showroom-crew/transcripts/log-W3.md` (104 lines)
+- `2026-11-26-showroom-crew/transcripts/log-W4.md` (5 lines)
+- `2026-11-26-showroom-crew/transcripts/log-coordinator.md` (55 lines)
+
+**`2026-11-27-selector-crew/`**
+
+- `2026-11-27-selector-crew/BRIEF.md` (38 lines)
+- `2026-11-27-selector-crew/transcripts/log-T1.md` (91 lines)
+- `2026-11-27-selector-crew/transcripts/log-T2.md` (229 lines)
+- `2026-11-27-selector-crew/transcripts/log-T3.md` (20 lines)
+- `2026-11-27-selector-crew/transcripts/log-coordinator.md` (38 lines)
+
+**`2026-12-05-cutting-crew/`**
+
+- `2026-12-05-cutting-crew/BRIEF.md` (58 lines)
+- `2026-12-05-cutting-crew/transcripts/log-coordinator.md` (25 lines)
+
+**`2026-12-08-operator-crew/`**
+
+Files are still being written by other agents; this lists what existed when the index was run (9 December 2026).
+
+- `2026-12-08-operator-crew/BRIEF.md` (54 lines)
+- `2026-12-08-operator-crew/transcripts/channel.md` (6 lines)
+- `2026-12-08-operator-crew/transcripts/log-coordinator.md` (13 lines)
+
+**`./`**
+
+- `README.md` (275 lines)

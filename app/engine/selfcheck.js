@@ -1377,7 +1377,46 @@ function section12() {
   return Promise.resolve();
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(function () {
+// ------------------------------------------------------------------ 13. Operator Crew (D1): instrument seeds and song time.
+// Selector Crew log-T2, requests 1 and 2: each instrument gets opts._seed from its track name and seq.seed, and every
+// trigger event carries songTime (its place in the song in seconds), so the Juno's seeded variance and drift work in the app.
+function section13() {
+  console.log('13. instrument seeds and song time on events');
+  var sb = sandbox(); load(sb);
+  var S = sb.Sequencer;
+  var params = { cutoff: 0.5 };
+  var s1 = S.create(null, { seed: 1 });
+  s1.addTrack('padA', { inst: 'juno', params: params });
+  s1.addTrack('padB', { inst: 'juno' });
+  s1.addTrack('acid', { inst: 'tb303' });
+  var s1b = S.create(null, { seed: 1 }); s1b.addTrack('padA', { inst: 'juno' });
+  var s2 = S.create(null, { seed: 2 }); s2.addTrack('padA', { inst: 'juno' });
+  var a = s1.tracks.padA.inst._seed, b = s1.tracks.padB.inst._seed;
+  ok(typeof a === 'number' && a !== 106 && a !== b && s1.tracks.acid.inst._seed !== 303, 'each classic instrument gets its own seed from the track name (padA ' + a + ', padB ' + b + '; the fixed seeds 106 and 303 are no longer used)');
+  ok(s1b.tracks.padA.inst._seed === a && s2.tracks.padA.inst._seed !== a, 'the same track name and song seed give the same instrument seed; another song seed gives another');
+  ok(!Object.prototype.hasOwnProperty.call(params, '_seed') && s1.tracks.padA.inst.params.cutoff === 0.5, 'the track definition\'s params are not changed (the seed rides on a copy)');
+  var kick = S.create(null, { seed: 1 }); kick.addTrack('kick', { inst: 'kick', params: { decay: 0.4 } });
+  ok(kick.tracks.kick.inst.params._seed === undefined && kick.tracks.kick.inst.params.decay === 0.4, 'an instrument without a seed parameter ignores _seed (no stray parameter)');
+  function run(fromBar) {
+    var seq = S.create(new FakeContext(44100), { bpm: 126, swing: 0.4 }), got = [];
+    var inst = { type: 'probe', spec: {}, params: {}, out: seq.ctx.createGain(), set: function () { return false; }, get: function () {}, panic: function () {}, dispose: function () {},
+                 trigger: function (t, e) { got.push({ t: t, step: e.step, song: e.songTime }); } };
+    seq.addTrack('p', { inst: inst, kind: 'drum', variants: { A: { bars: 1, cells: [{ vel: 1 }, { vel: 1, nudge: 0.25 }, null, { vel: 1, rep: 2 }, null, null, null, null, null, null, { vel: 1 }, null, null, null, { vel: 1 }, null] } } });
+    seq.setArrangement([{ name: 's', bars: 24, play: { p: 'A' } }]);
+    var sd = seq.stepSec(), t = 0.05;
+    for (var st = fromBar * 16; st < 24 * 16; st++) { seq.scheduleStep(st, t); t += sd; }
+    return { got: got, sd: sd };
+  }
+  var w = run(0), p16 = run(16), off = null, constant = true, typed = true;
+  w.got.forEach(function (g) { if (typeof g.song !== 'number') typed = false; else { var o = g.song - g.t; if (off == null) off = o; else if (Math.abs(o - off) > 1e-9) constant = false; } });
+  ok(typed && constant && w.got.length === 24 * 6, 'every event carries songTime, and songTime minus the event time is the same for every event (swing, nudge and repeats included)');
+  var w16 = w.got.filter(function (g) { return g.step >= 256; }), same = w16.length === p16.got.length && w16.length === 8 * 6;
+  for (var i = 0; same && i < w16.length; i++) if (Math.abs(w16[i].song - p16.got[i].song) > 1e-9) same = false;
+  ok(same && Math.abs(p16.got[0].song - 256 * p16.sd) < 1e-9, 'a render from bar 16 gives every event the songTime of a render from bar 0 (first event at 256 steps x ' + w.sd.toFixed(4) + ' s)');
+  return Promise.resolve();
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

@@ -185,7 +185,7 @@
                  muted: false, solo: false, noteIdx: 0, kind: 'drum' };
       tr.inst = (def.inst && def.inst.trigger) ? def.inst
         : ((def.type === 'audio' || def.inst === 'audio') && root.AudioTrack) ? root.AudioTrack.create(seq.ctx, { clips: def.clips, getBuffer: def.getBuffer })
-        : Synths.create(seq.ctx, def.inst || name, def.params);
+        : Synths.create(seq.ctx, def.inst || name, seeded(def.params, instSeed(name)));
       if (def.params && tr.inst.set) for (var pk in def.params) if (def.params.hasOwnProperty(pk)) tr.inst.set(pk, def.params[pk]);
       var k;
       if (def.kind) tr.kind = def.kind;
@@ -391,6 +391,11 @@
     };
     // deterministic per (track, absolute step, variant, seed): export equals playback
     function hash32(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+    // each instrument's own seed (Selector Crew log-T2, request 1): from the track's name and seq.seed, so two tracks of
+    // one type differ and a project keeps its sound. Passed as opts._seed on a copy of the params (def.params is not
+    // changed); instruments that do not read _seed ignore it (only spec keys are set from opts).
+    function instSeed(name) { return hash32('inst:' + name + ':' + seq.seed); }
+    function seeded(p, s) { var o = {}, k; if (p) for (k in p) if (p.hasOwnProperty(k)) o[k] = p[k]; o._seed = s; return o; }
     function chance(name, absStep, variation) { return hash32(name + ':' + absStep + ':' + variation + ':' + seq.seed) / 4294967296; }
     // 'a:b' plays on bar a (1-based) of every b bars of the section; '!a:b' plays on the others
     function condOk(cond, bis) {
@@ -468,7 +473,7 @@
         var fx = sec.fx[i];
         if ((fx.bar | 0) === bar - sec.start && ((fx.step | 0) === st)) {
           tr = seq.tracks[fx.track];
-          if (tr) trigger(tr, ts, { vel: fx.vel == null ? 1 : fx.vel, dur: (fx.bars || 1) * seq.barSec(), notes: tr.kind === 'chord' ? K.chordNotes(chordFor(sec, bar), tr.octave, tr.voicing) : undefined }, absStep);
+          if (tr) trigger(tr, ts, { vel: fx.vel == null ? 1 : fx.vel, dur: (fx.bars || 1) * seq.barSec(), notes: tr.kind === 'chord' ? K.chordNotes(chordFor(sec, bar), tr.octave, tr.voicing) : undefined, songTime: absStep * sd + (ts - t) }, absStep);
         }
       }
       for (n = 0; n < seq.order.length; n++) {
@@ -486,7 +491,9 @@
         if (cell.prob != null && cell.prob < 1 && chance(tr.name, absStep, variation) >= cell.prob) continue;
         var tc = ts + (cell.nudge ? cell.nudge * sd : 0);
         if (tc < tFloor) tc = tFloor;
-        var e = { vel: cell.vel == null ? 0.85 : cell.vel, accent: !!cell.acc, step: absStep };
+        // songTime: where the event sits in the song, in seconds at the current tempo (swing and nudge included), so an
+        // instrument that drifts with song time (the Juno, log-T2 request 2) draws the same curve from any start point
+        var e = { vel: cell.vel == null ? 0.85 : cell.vel, accent: !!cell.acc, step: absStep, songTime: absStep * sd + (tc - t) };
         if (tr.kind === 'melody') {
           if (cell.note == null) continue;
           e.midi = cell.note;
@@ -508,6 +515,7 @@
         else for (var r = 0; r < rep; r++) {
           var e2 = {}; for (var ek in e) if (e.hasOwnProperty(ek)) e2[ek] = e[ek];
           e2.dur = Math.min(e.dur, sd / rep * 0.9);
+          e2.songTime = e.songTime + r * sd / rep;
           trigger(tr, tc + r * sd / rep, e2);
         }
       }
@@ -640,7 +648,7 @@
       try {
         var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
         if (!OAC) { reject(new Error('OfflineAudioContext unavailable')); return; }
-        var dry = create(null, {});
+        var dry = create(null, { seed: opts.seed });       // opts.seed: seq.seed while the tracks are built (instrument seeds)
         buildFn(dry);
         var from = opts.from | 0, to = opts.to == null ? dry.totalBars : Math.min(opts.to, dry.totalBars);
         if (to <= from) { reject(new Error('empty range')); return; }
@@ -657,7 +665,7 @@
       } catch (e) { reject(e); }
       function build() {
         var dj = opts.deterministic === false ? null : deferDisconnects(octx);
-        var seq = create(octx, { bpm: dry.bpm, swing: dry.swing });
+        var seq = create(octx, { bpm: dry.bpm, swing: dry.swing, seed: opts.seed });
         buildFn(seq);
         var t0 = 0.05, a = from * STEPS, b = to * STEPS, sd = seq.stepSec(), chunk = seq.barSec();
         if (from > 0) seq.chase(a, t0);

@@ -1,0 +1,17 @@
+* tools/spice/303/models.lib - device models shared by the 303 decks (A2, Operator Crew, 2026-12-08).
+* None of these is a fit to a Roland part or to a datasheet. They are generic small-signal cards chosen by A2 so the
+* decks run; each line says what it stands for. The ladder's behaviour depends mainly on IS (through VT and the
+* diode law, which every silicon junction shares) and on the capacitors, not on these dynamic parameters.
+*
+* QGEN: generic small-signal NPN standing in for 2SC1583 (dual, Q12 and Q21), 2SC2291 (dual, Q22), the ladder
+*       transistors Q13-Q17, Q23 (type not printed beside them on the drawing) and 2SC945 elsewhere.
+*       Values chosen by A2, typical of a 100 mA small-signal NPN (beta 250, Early voltage 100 V, a few pF).
+.model QGEN NPN (IS=1e-14 BF=250 BR=4 VAF=100 IKF=0.1 RB=20 RE=0.5 RC=2 CJE=8p CJC=4p TF=0.5n TR=50n)
+* PGEN: generic small-signal PNP standing in for 2SA733 (Q8 waveshaper and others). Chosen by A2.
+.model PGEN PNP (IS=1e-14 BF=200 BR=4 VAF=80 IKF=0.1 RB=20 RE=0.5 RC=2 CJE=10p CJC=6p TF=0.6n TR=50n)
+* DGEN: generic small-signal silicon diode standing in for 1S2473 / 1SS-class switching diodes (D24, D26-D28, D37).
+*       IS and N of the kind commonly quoted for a 1N4148; A2's choice, not a datasheet fit.
+.model DGEN D (IS=2.5n N=1.75 RS=0.6 CJO=4p TT=6n BV=100)
+* JGEN: generic N-channel JFET standing in for 2SK30A (Q28 'O' grade, Q39 'Y' grade). The Y grade's IDSS range
+*       (1.2 to 3.0 mA) is from memory, not read; VTO and BETA are A2's choice giving IDSS = BETA*VTO^2 = 2 mA.
+.model JGEN NJF (VTO=-1.0 BETA=2m LAMBDA=0.005 CGS=8p CGD=3p)

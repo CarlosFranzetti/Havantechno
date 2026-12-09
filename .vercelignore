@@ -1,0 +1,37 @@
+# What is NOT uploaded to Vercel. The hosted site is the app (app/), the five instrument pages (app/solo/),
+# the root page, the THIRD_PARTY.md and LICENSE the app's Settings page reads, and hosted/separate.json.
+# Patterns follow .gitignore syntax; a leading / anchors to the repository root.
+
+# research, plans, screenshots, working notes: for the people who build it, not for visitors
+/docs
+/memory.md
+/context.md
+/context history.md
+/future.md
+/prd.md
+/CLAUDE.md
+/README.md
+
+# build and check tools, the local server, scratch output
+/tools
+/local
+/.claude
+/.github
+
+# the archived first studio (frozen, superseded, linked from nowhere)
+/olde Havantechno dub studio
+
+# the desktop shell and its build output (a separate matter: docs/BUILD.md)
+/app/node_modules
+/app/dist
+/app/shell
+/app/build
+/app/electron-builder.config.js
+/app/package-lock.json
+/app/README.md
+/app/CONTRACT.md
+
+node_modules
+*.log
+.DS_Store
+__pycache__

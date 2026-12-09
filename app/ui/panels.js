@@ -2011,24 +2011,51 @@
   // the one-octave key row, then DOWN/UP, ACCENT, SLIDE, the time keys (here TIE and REST) and BACK above WRITE/NEXT at
   // the far right. Not drawn: the track/pattern-group and mode rotaries, D.C., BAR RESET, FUNCTION, the jacks (this app has
   // no tracks, groups or modes). Added for a screen: the sixteen step keys and the pattern transpose in band 2.
+  // Operator Crew B2 (8 December): a sequencer row between band 2 and the keys (write mode STEP / PITCH / TIME, pattern keys
+  // 1 to 8, pattern length and the triplet setting, and the filter tier switch when the engine has one), and a NOTE time key
+  // beside TIE and REST. The row is inserted by moving everything from band 3 down (shift303 below).
   var L303 = {
     landscape: { w: 1200, h: 640, band2: [206, 300], band3: 300, bar: [30, 456, 1140, 178], word: [56, 40, 15], model: [760, 268, 36],
       wave: [92, 142], sep1: 162, sep2: 920, knobs: [[240, 142], [360, 142], [480, 142], [600, 142], [720, 142], [840, 142]], slide: [1000, 142],
       tempo: [86, 253, 30], vol: [1112, 253, 30], trans: { x0: 236, y: 236, w: 56, h: 38, pitch: 62, legend: [359, 226] },
       info: [40, 312, 1120, 28, 12.5], keys: { x0: 160, pitch: 980 / 16, w: 50, h: 46, rows: [380], per: 16 },
       notes: { x0: 160, y: 470, wk: 56, h: 150, bw: 34, bh: 92 },
-      btn: { clear: [40, 470, 100, 34], run: [40, 542, 100, 72], tie: [640, 478, 70, 40], rest: [722, 478, 70, 40], back: [1060, 478, 100, 40],
+      btn: { clear: [40, 470, 100, 34], run: [40, 542, 100, 72], note: [640, 478, 70, 40], tie: [722, 478, 70, 40], rest: [804, 478, 70, 40], back: [1060, 478, 100, 40],
              down: [640, 556, 70, 46], up: [722, 556, 70, 46], accent: [804, 556, 70, 46], slide: [886, 556, 70, 46], next: [1060, 532, 100, 72] },
-      legends: [['TIME', 716, 472], ['OCTAVE', 716, 550], ['STEP', 1110, 472]], oct: [990, 600], hint: [990, 620] },
+      legends: [['TIME', 757, 472], ['OCTAVE', 716, 550], ['STEP', 1110, 472]], oct: [990, 600], hint: [990, 620],
+      row: { dy: 70, y: 300, legendY: 314, by: 322, bh: 36, mode: [40, 70, 6], pat: [290, 46, 6], len: [730, 40], tri: [890, 90], filt: [1010, 150] } },
     portrait: { w: 560, h: 1188, band2: [352, 470], band3: 470, bar: [4, 784, 552, 398], word: [24, 40, 14], model: [540, 42, 26],
       wave: [70, 152], sep1: 0, sep2: 0, knobs: [[210, 152], [350, 152], [490, 152], [70, 292], [210, 292], [350, 292]], slide: [490, 292],
       tempo: [56, 412, 28], vol: [504, 412, 28], trans: { x0: 166, y: 396, w: 54, h: 44, pitch: 59, legend: [282, 384] },
       info: [8, 480, 544, 34, 13], keys: { x0: 8, pitch: 68, w: 62, h: 62, rows: [560, 684], per: 8 },
       notes: { x0: 8, y: 798, wk: 68, h: 170, bw: 42, bh: 104 },
-      btn: { clear: [8, 992, 100, 56], tie: [117, 992, 100, 56], rest: [226, 992, 100, 56], back: [335, 992, 100, 56], next: [444, 992, 108, 56],
+      btn: { clear: [8, 992, 84, 56], note: [99, 992, 84, 56], tie: [190, 992, 84, 56], rest: [281, 992, 84, 56], back: [372, 992, 84, 56], next: [463, 992, 89, 56],
              down: [8, 1082, 100, 56], up: [117, 1082, 100, 56], accent: [226, 1082, 100, 56], slide: [335, 1082, 100, 56], run: [444, 1082, 108, 56] },
-      legends: [], oct: [140, 1166], hint: [380, 1166] }
+      legends: [], oct: [140, 1166], hint: [380, 1166],
+      row: { dy: 150, y: 470, legendY: 486, by: 494, bh: 48, mode: [8, 64, 6], len: [220, 36], tri: [340, 70], filt: [418, 134], patY: 572, pat: [8, 62, 6] } }
   };
+  // move band 3 (and everything drawn in it) down by L.row.dy, making room for the sequencer row
+  function shift303(L) {
+    var o = JSON.parse(JSON.stringify(L)), d = o.row.dy, k;
+    o.h += d; o.band3 += d; o.bar[1] += d; o.info[1] += d; o.notes.y += d; o.oct[1] += d; o.hint[1] += d;
+    o.keys.rows = o.keys.rows.map(function (y) { return y + d; });
+    for (k in o.btn) if (has(o.btn, k)) o.btn[k][1] += d;
+    o.legends.forEach(function (lg) { lg[2] += d; });
+    return o;
+  }
+  L303 = { landscape: shift303(L303.landscape), portrait: shift303(L303.portrait) };
+  // a variant's timing (Operator Crew B2, needs D1's SongDoc change: v.steps = loop length in steps, v.div = steps per bar,
+  // 16 or 12): the length the panel shows and the step the playhead is on
+  function timingOf(v) {
+    var n = v && v.cells ? v.cells.length : STEPS;
+    return { steps: v && v.steps >= 1 && v.steps <= n ? v.steps | 0 : n, div: v && v.div === 12 ? 12 : 16 };
+  }
+  function timingStep(v, barInSection, step) {
+    var t = timingOf(v), p = (barInSection || 0) * STEPS + (step || 0);
+    if (!v || (t.div === 16 && t.steps === v.cells.length)) return ((barInSection || 0) % Math.max(1, (v && v.bars) || 1)) * STEPS + (step || 0);
+    return Math.floor(p * t.div / 16) % t.steps;
+  }
+  function canTiming(ed) { return !!(root.SongDoc && root.SongDoc.TIMING && ed && isFn(ed.setVariantTiming)); }
   function tiesOf(cells) {              // cont[i] = index of the note whose len runs through rest step i, else null
     var cont = [], end = -1, from = -1;
     for (var i = 0; i < cells.length; i++) {
@@ -2040,8 +2067,8 @@
     return cont;
   }
   Panels.define('hvt303', {
-    label: 'HVT-303 bass line synthesizer', size: { w: 1200, h: 640 }, win: { w: 1040 },
-    layouts: { landscape: { w: 1200, h: 640 }, portrait: { w: 560, h: 1188 } },
+    label: 'HVT-303 bass line synthesizer', size: { w: 1200, h: 710 }, win: { w: 1040 },
+    layouts: { landscape: { w: 1200, h: 710 }, portrait: { w: 560, h: 1338 } },
     match: function (d) { return d.kind === 'instrument' && d.type === 'tb303'; },
     build: function (P) {
       var svg = P.svg, C = C303, host = P.host, L = L303[P.layout === 'portrait' ? 'portrait' : 'landscape'], W = L.w, H = L.h, wide = W > 600;
@@ -2049,6 +2076,7 @@
       P.el('rect', { x: 0, y: 0, width: W, height: H, rx: 14, fill: C.cheek }, svg);
       P.el('rect', { x: px, y: 6, width: pw, height: L.band2[0] - 6, fill: C.panel }, svg);                       // band 1
       P.el('rect', { x: px, y: L.band2[0], width: pw, height: L.band2[1] - L.band2[0], fill: '#b2b5ba' }, svg);   // band 2
+      P.el('rect', { x: px, y: L.row.y, width: pw, height: L.row.dy, fill: '#a9acb1' }, svg);                     // the sequencer row
       P.el('rect', { x: px, y: L.band3, width: pw, height: H - L.band3 - 6, fill: C.panelLo }, svg);               // band 3
       for (var gy = 10; gy < H - 8; gy += 4) P.el('line', { x1: px, x2: W - px, y1: gy, y2: gy, stroke: 'rgba(255,255,255,.06)', 'stroke-width': 1 }, svg);   // brushed metal
       P.el('line', { x1: px, x2: W - px, y1: L.band2[0], y2: L.band2[0], stroke: '#8d9095', 'stroke-width': 1.2 }, svg);
@@ -2092,7 +2120,8 @@
       });
 
       // band 3: the info line, the sixteen step keys (a screen's addition), then the keys on the black bar
-      var st = { sel: 0, oct: 36, sig: '', vw: null, cur: -2, playing: null, cont: [] };
+      var st = { sel: 0, oct: 36, sig: '', vw: null, cur: -2, playing: null, cont: [], mode: 'step', pi: 0, plist: null, pkey: '', msg: '' };
+      P.el('line', { x1: px, x2: W - px, y1: L.row.y, y2: L.row.y, stroke: '#8d9095', 'stroke-width': 1.2 }, svg);
       P.el('rect', { x: L.info[0], y: L.info[1], width: L.info[2], height: L.info[3], rx: 2, fill: '#2b2b2d' }, svg);
       var info = P.text(svg, L.info[0] + 12, L.info[1] + L.info[3] / 2 + L.info[4] * 0.36, '', { 'text-anchor': 'start', fill: '#f0efe9', 'font-size': L.info[4], 'font-weight': 600, 'class': 'pn-info' });
       var K = L.keys, keys = [];
@@ -2102,8 +2131,10 @@
         var led = P.el('circle', { cx: cx, cy: ky - 10, r: 4, fill: C.ledOff }, svg);
         var b = P.button(svg, { x: kx, y: ky, w: K.w, h: K.h, rx: 4, fill: C.key, cls: 'pn-key', label: String(i + 1), size: 12, ink: C.keyInk, aria: 'Step ' + (i + 1),
           onClick: function (e) {
+            if (i >= len()) return;
+            if (st.mode === 'pitch') { st.pi = i; st.sig = ''; return; }
             st.sel = i; st.sig = '';
-            if (e && e.shiftKey) cmd('accent'); else if (e && e.altKey) cmd('slide');
+            if (st.mode === 'step') { if (e && e.shiftKey) cmd('accent'); else if (e && e.altKey) cmd('slide'); }
           } });
         var tie = P.el('rect', { x: kx - (K.pitch - K.w) / 2 - 2, y: ky + K.h / 2 - 3, width: (K.pitch - K.w) + 4, height: 6, rx: 3, fill: C.orange, display: 'none', 'pointer-events': 'none' }, svg);
         var sel = P.el('rect', { x: kx - 3, y: ky - 3, width: K.w + 6, height: K.h + 6, rx: 6, fill: 'none', stroke: C.orange, 'stroke-width': 2.6, display: 'none', 'pointer-events': 'none' }, svg);
@@ -2127,6 +2158,7 @@
         noteKeys.push({ semi: bk[0], b: b, fill: '#2a2a2c' });
       });
       var FN = { clear: ['CLEAR', 'Clear the whole pattern'], run: ['RUN / STOP', 'Start or stop the song'], tie: ['TIE', 'Tie the selected step to the note before it (press again to untie)'],
+        note: ['NOTE', 'Time: make the selected step a note'],
         rest: ['REST', 'Make the selected step a rest'], back: ['BACK', 'Select the previous step'], next: ['NEXT', 'Select the next step'],
         down: ['DOWN', 'Selected step an octave down'], up: ['UP', 'Selected step an octave up'], accent: ['ACCENT', 'Accent on the selected step'], slide: ['SLIDE', 'Slide from the selected step'] };
       var fbtn = {};
@@ -2140,12 +2172,122 @@
       fbtn.run.setDisabled(!P.canTransport());
       L.legends.forEach(function (lg) { P.text(svg, lg[1], lg[2], lg[0], { fill: '#cfd0d2', 'font-size': 9, 'font-weight': 700, 'letter-spacing': 1 }); });
       var octTxt = P.text(svg, L.oct[0], L.oct[1], '', { fill: '#e8e8e4', 'font-size': 11, 'font-weight': 700 });
-      P.text(svg, L.hint[0], L.hint[1], wide ? 'click a step, then a note' : 'tap a step, then a note', { fill: '#a8a9ad', 'font-size': 10 });
+      var hint = P.text(svg, L.hint[0], L.hint[1], '', { fill: '#a8a9ad', 'font-size': 10 });
+      var HINT = { step: wide ? 'click a step, then a note' : 'tap a step, then a note', pitch: 'note keys write pitches in order; NEXT moves on',
+        time: 'NOTE, TIE or REST for each step in turn' };
+
+      // the sequencer row: write mode, pattern keys, length and triplet, filter tier
+      var R = L.row, RC = { btn: '#3a3a3d', on: '#e8671a', ink: '#ecebe6' };
+      var lgA = { fill: C.ink, 'font-size': 9.5, 'font-weight': 700, 'letter-spacing': 1, 'text-anchor': 'start' };
+      P.text(svg, R.mode[0], R.legendY, 'WRITE MODE', lgA);
+      var MODES = [['step', 'STEP', 'Write mode: edit any step directly'], ['pitch', 'PITCH', 'Pitch mode: the note keys write the pattern\'s pitches in order, with accent, slide and octave'],
+        ['time', 'TIME', 'Time mode: NOTE, TIE or REST for each step in turn']];
+      var modeBtn = MODES.map(function (m, j) {
+        var b = P.button(svg, { x: R.mode[0] + j * (R.mode[1] + R.mode[2]), y: R.by, w: R.mode[1], h: R.bh, rx: 4, label: m[1], size: 11, fill: RC.btn, ink: RC.ink, aria: m[2], role: 'radio', cls: 'pn-mode',
+          onClick: function () { setMode(m[0]); } });
+        b.mode = m[0]; return b;
+      });
+      var patY = R.patY != null ? R.patY : R.by, patLegY = R.patY != null ? R.patY - 8 : R.legendY;
+      P.text(svg, R.pat[0], patLegY, 'PATTERN', lgA);
+      var patBtn = [];
+      for (var pj = 0; pj < 8; pj++) (function (j) {
+        var b = P.button(svg, { x: R.pat[0] + j * (R.pat[1] + R.pat[2]), y: patY, w: R.pat[1], h: R.bh, rx: 4, label: String(j + 1), size: 12, fill: RC.btn, ink: RC.ink,
+          aria: 'Pattern ' + (j + 1) + ' (' + LETTERS303.charAt(j) + ')', role: 'radio', cls: 'pn-pat', onClick: function () { selectPattern(j); } });
+        b.led = P.el('circle', { cx: R.pat[0] + j * (R.pat[1] + R.pat[2]) + R.pat[1] - 7, cy: patY + 7, r: 3, fill: C.ledOff, 'pointer-events': 'none' }, svg);
+        patBtn.push(b);
+      })(pj);
+      P.text(svg, R.len[0], R.legendY, 'LENGTH', lgA);
+      var lenDown = P.button(svg, { x: R.len[0], y: R.by, w: R.len[1], h: R.bh, rx: 4, label: '−', size: 14, fill: RC.btn, ink: RC.ink, aria: 'Pattern length one step shorter', cls: 'pn-len', onClick: function () { setLength(-1); } });
+      var lenTxt = P.text(svg, R.len[0] + R.len[1] * 1.75, R.by + R.bh / 2 + 5, '16', { fill: C.ink, 'font-size': 14, 'font-weight': 800, 'class': 'pn-len-n' });
+      var lenUp = P.button(svg, { x: R.len[0] + R.len[1] * 2.5, y: R.by, w: R.len[1], h: R.bh, rx: 4, label: '+', size: 14, fill: RC.btn, ink: RC.ink, aria: 'Pattern length one step longer', cls: 'pn-len', onClick: function () { setLength(1); } });
+      var triBtn = P.button(svg, { x: R.tri[0], y: R.by, w: R.tri[1], h: R.bh, rx: 4, label: 'TRIPLET', size: 11, fill: RC.btn, ink: RC.ink, role: 'switch', aria: 'Triplet: three steps to a beat', cls: 'pn-tri', onClick: function () { setTriplet(); } });
+      triBtn.led = P.el('circle', { cx: R.tri[0] + R.tri[1] - 8, cy: R.by + 8, r: 3, fill: C.ledOff, 'pointer-events': 'none' }, svg);
+      // the filter tier (B1's 'filterModel' row): drawn only when the engine's spec has it
+      if (P.voice(null).entry('filterModel')) {
+        var fm = P.options(null, 'filterModel', ['draft', 'circuit']);
+        P.text(svg, R.filt[0], R.legendY, 'FILTER', lgA);
+        P.radio(svg, { x: R.filt[0], y: R.by, w: (R.filt[1] - 6) / 2, h: R.bh, ledY: 8, fill: RC.btn, ink: RC.ink, size: 10, param: 'filterModel', options: fm, label: 'Filter tier', labels: { draft: 'DRAFT', circuit: 'CIRCUIT' } });
+      }
 
       function cellAt(i) { return st.vw ? st.vw.cells[i] : null; }
+      function len() { return st.vw && st.vw.timing ? st.vw.timing.steps : STEPS; }
+      function audition(n) { if (isFn(host.audition)) safe(function () { host.audition(P.device.track, { midi: n, vel: DEFAULT_VEL, dur: 0.25 }); }); }
+      // ---- the machine's way of writing (Operator Crew B2): a pattern is a list of pitches (with accent, slide and octave)
+      // and a list of time values (note, tie, rest), one per step. Playing, the k-th note step takes the k-th pitch, so a time
+      // edit moves the pitches along. The document holds only the result (cells); pitches that no note step uses yet are kept
+      // by the panel (st.plist) while the window is open.
+      function timeOf(cells, n) {
+        var cont = tiesOf(cells), out = [];
+        for (var i = 0; i < n; i++) out.push(cells[i] && isNum(cells[i].note) ? 'note' : cont[i] != null ? 'tie' : 'rest');
+        return out;
+      }
+      function pitchesOf(cells, n) {
+        var out = [];
+        for (var i = 0; i < n; i++) { var c = cells[i]; if (c && isNum(c.note)) out.push({ note: c.note, acc: !!c.acc, slide: !!c.slide }); }
+        return out;
+      }
+      function samePitch(a, b) { return !!a && !!b && a.note === b.note && a.acc === b.acc && a.slide === b.slide; }
+      function syncPitches() {                    // the document's pitches first, then the panel's spare ones
+        var vw = st.vw, key = vw ? vw.track + ':' + vw.variant : '', cells = vw ? vw.cells : [], have = pitchesOf(cells, len());
+        if (key !== st.pkey || !st.plist) { st.pkey = key; st.plist = have; return st.plist; }
+        var tail = st.plist.slice(have.length);
+        st.plist = have.concat(tail);
+        return st.plist;
+      }
+      // the cells for a time list and a pitch list; returns [[index, patch|null], ...] for editCells
+      function flow(cells, time, plist) {
+        var out = [], k = 0, n = time.length;
+        for (var i = 0; i < n; i++) {
+          if (time[i] === 'note') {
+            var p = plist[k] || (plist[k] = { note: st.oct, acc: false, slide: false }), L = 1, j = i + 1;
+            k++;
+            while (j < n && time[j] === 'tie') { L++; j++; }
+            var c = cells[i], patch = c && isNum(c.note) ? {} : { vel: DEFAULT_VEL };
+            patch.note = p.note; patch.acc = p.acc ? true : null; patch.slide = p.slide ? true : null; patch.len = L > 1 ? L : null;
+            var same = c && c.note === patch.note && !!c.acc === p.acc && !!c.slide === p.slide && Math.max(1, Math.round(c.len || 1)) === L;
+            if (!same) out.push([i, patch]);
+          } else if (cells[i]) out.push([i, null]);
+        }
+        return out;
+      }
+      function writeTime(v) {                     // TIME mode: NOTE, TIE or REST on the selected step, then the next step
+        var i = st.sel, n = len();
+        syncPitches();
+        P.editCells(null, function (cells) {
+          var time = timeOf(cells, n);
+          if (v === 'tie' && (i === 0 || time[i - 1] === 'rest')) { st.msg = 'a tie needs a note before it: written as a rest'; v = 'rest'; }
+          time[i] = v;
+          for (var j = i + 1; j < n && time[j] === 'tie' && v === 'rest'; j++) time[j] = 'rest';   // a tie after a new rest has nothing to hold
+          return flow(cells, time, st.plist);
+        });
+        st.sel = (i + 1) % n; st.sig = '';
+      }
+      function writePitch(patchFn) {              // PITCH mode: change pitch st.pi; it sounds where its note step is
+        var pl = syncPitches(), k = st.pi, p = pl[k] ? { note: pl[k].note, acc: pl[k].acc, slide: pl[k].slide } : { note: st.oct, acc: false, slide: false };
+        for (var f = pl.length; f < k; f++) pl[f] = { note: st.oct, acc: false, slide: false };
+        patchFn(p); pl[k] = p;
+        var noteSteps = 0;
+        P.editCells(null, function (cells) {
+          var time = timeOf(cells, len());
+          time.forEach(function (t) { if (t === 'note') noteSteps++; });
+          return flow(cells, time, pl);
+        });
+        if (k >= noteSteps) st.msg = 'pitch ' + (k + 1) + ' kept: it plays once TIME gives the pattern ' + (k + 1) + ' note steps (now ' + noteSteps + ')';
+        st.sig = '';
+        return p;
+      }
+      function setMode(m) { st.mode = m; if (m === 'pitch') { syncPitches(); st.pi = 0; } if (m === 'time') st.sel = 0; st.sig = ''; }
       function setNote(semi) {
-        var c = cellAt(st.sel), base = c && isNum(c.note) ? Math.floor(c.note / 12) * 12 : st.oct, n = clamp(base + semi, 0, 127), i = st.sel;
-        st.oct = base;
+        if (st.mode === 'time') { audition(clamp(st.oct + semi, 0, 127)); return; }
+        if (st.mode === 'pitch') {
+          var pl = syncPitches(), cur = pl[st.pi], base = cur ? Math.floor(cur.note / 12) * 12 : st.oct;
+          st.oct = base;
+          var p = writePitch(function (q) { q.note = clamp(base + semi, 0, 127); });
+          audition(p.note);
+          return;
+        }
+        var c = cellAt(st.sel), base2 = c && isNum(c.note) ? Math.floor(c.note / 12) * 12 : st.oct, n = clamp(base2 + semi, 0, 127), i = st.sel;
+        st.oct = base2;
         P.editCells(null, function (cells) {
           var cont = tiesOf(cells), out = [];
           if (cont[i] != null) out.push([cont[i], { len: i - cont[i] > 1 ? i - cont[i] : null }]);      // a note on a tied step ends the tie there
@@ -2160,12 +2302,74 @@
           cells.forEach(function (c, i) { if (c && isNum(c.note)) out.push([i, { note: clamp(c.note + d, 0, 127) }]); });
           return out;
         });
+        if (st.plist) st.plist.forEach(function (p) { p.note = clamp(p.note + d, 0, 127); });
         st.oct = clamp(st.oct + d - (d % 12), 0, 120);
         st.sig = '';
       }
+      // ---- pattern keys 1..8 = the track's variants A..H in the section being viewed (one undo entry; a new letter starts empty)
+      function selectPattern(j) {
+        var Lt = LETTERS303.charAt(j), vw = st.vw || P.stepView(null);
+        if (!P.canEdit() || !vw) return false;
+        var ed = safe(function () { return host.editor(); }, null); if (!ed) return false;
+        if (vw.variant === Lt && vw.tr.variants[Lt]) return true;
+        var run = function (e) {
+          if (!e.track(vw.track).variants[Lt] && isFn(e.setVariantBars)) e.setVariantBars(vw.track, Lt, 1, 'empty');
+          e.setPlay(vw.section, vw.track, Lt);
+          return true;
+        };
+        if (isFn(ed.group)) ed.group(run); else run(ed);
+        safe(function () { host.commit(); });
+        st.sel = 0; st.pi = 0; st.plist = null; st.sig = '';
+        return true;
+      }
+      // ---- length and triplet: need the engine's variant timing (feature-tested); a variant of one bar only
+      function timingReason() {
+        var ed = safe(function () { return host.editor(); }, null), vw = st.vw;
+        if (!P.canEdit() || !ed) return 'step editing is in the main window';
+        if (!canTiming(ed)) return 'this engine has no pattern length yet';
+        if (!vw || !vw.variant) return 'no pattern plays here';
+        if (vw.bars > 1) return 'a pattern of more than one bar';
+        return '';
+      }
+      function setTiming(patch) {
+        if (timingReason()) return false;
+        var vw = st.vw, ed = host.editor(), ok = false;
+        var run = function (e) {
+          var Lt = vw.variant;
+          if (isFn(e.variantUsage) && e.variantUsage(vw.track, Lt).length > 1 && isFn(e.forkVariant)) { var f = e.forkVariant(vw.track, Lt); if (f) { e.setPlay(vw.section, vw.track, f); Lt = f; } }
+          ok = e.setVariantTiming(vw.track, Lt, patch) !== false;
+          return ok;
+        };
+        if (isFn(ed.group)) ed.group(run); else run(ed);
+        safe(function () { host.commit(); });
+        st.sig = '';
+        return ok;
+      }
+      function setLength(d) {
+        var t = st.vw && st.vw.timing || { steps: STEPS }, n = clamp(t.steps + d, 1, STEPS);
+        if (n === t.steps) return;
+        setTiming({ steps: n === STEPS ? null : n });
+        if (st.sel >= n) st.sel = n - 1;
+        if (st.pi >= n) st.pi = n - 1;
+      }
+      function setTriplet() { var t = st.vw && st.vw.timing || { div: 16 }; setTiming({ div: t.div === 12 ? null : 12 }); }
       function cmd(k) {
-        var c = cellAt(st.sel), i = st.sel;
-        if (k === 'next' || k === 'back') { st.sel = (st.sel + (k === 'next' ? 1 : STEPS - 1)) % STEPS; st.sig = ''; return; }
+        var c = cellAt(st.sel), i = st.sel, n = len();
+        if (k === 'next' || k === 'back') {
+          if (st.mode === 'pitch') st.pi = (st.pi + (k === 'next' ? 1 : STEPS - 1)) % STEPS;
+          else st.sel = (st.sel + (k === 'next' ? 1 : n - 1)) % n;
+          st.sig = ''; return;
+        }
+        if (st.mode === 'time' && (k === 'note' || k === 'tie' || k === 'rest')) { writeTime(k); return; }
+        if (st.mode === 'pitch' && (k === 'down' || k === 'up' || k === 'accent' || k === 'slide')) {
+          var p = writePitch(function (q) {
+            if (k === 'down' || k === 'up') q.note = clamp(q.note + (k === 'up' ? 12 : -12), 0, 127);
+            else if (k === 'accent') q.acc = !q.acc; else q.slide = !q.slide;
+          });
+          st.oct = Math.floor(p.note / 12) * 12;
+          if (k === 'down' || k === 'up') audition(p.note);
+          return;
+        }
         if (k === 'down' || k === 'up') {
           var d = k === 'up' ? 12 : -12;
           if (c && isNum(c.note)) P.editCell(null, i, function (cell) { return cell && isNum(cell.note) ? { note: clamp(cell.note + d, 0, 127) } : undefined; });
@@ -2173,6 +2377,14 @@
         } else if (k === 'accent' || k === 'slide') {
           var f = k === 'accent' ? 'acc' : 'slide';
           P.editCell(null, i, function (cell) { if (!cell) return undefined; var o = {}; o[f] = cell[f] ? null : true; return o; });
+        } else if (k === 'note') {
+          P.editCells(null, function (cells) {
+            if (cells[i] && isNum(cells[i].note)) return [];
+            var cont = tiesOf(cells), out = [];
+            if (cont[i] != null) out.push([cont[i], { len: i - cont[i] > 1 ? i - cont[i] : null }]);
+            out.push([i, { note: st.oct, vel: DEFAULT_VEL, len: 1 }]);
+            return out;
+          });
         } else if (k === 'rest') {
           P.editCells(null, function (cells) {
             var cont = tiesOf(cells);
@@ -2192,56 +2404,110 @@
           });
         } else if (k === 'clear') {
           P.editCells(null, function (cells) { var out = []; cells.forEach(function (c2, j) { if (c2) out.push([j, null]); }); return out; });
+          st.plist = []; st.pi = 0;
         }
         st.sig = '';
       }
+      function view() {
+        var vw = P.stepView(null);
+        if (vw && vw.variant && vw.tr && vw.tr.variants[vw.variant]) vw.timing = timingOf(vw.tr.variants[vw.variant]);
+        return vw;
+      }
+      function curStep() {
+        if (!safe(function () { return host.transport.playing; }, false)) return -1;
+        var vw = st.vw, v = vw && vw.variant && vw.tr ? vw.tr.variants[vw.variant] : null;
+        if (!v || !vw.timing || (vw.timing.div === 16 && vw.timing.steps === v.cells.length)) return P.playStep();
+        var p = safe(function () { return host.transport.pos(); }, null);
+        return p && isNum(p.step) ? timingStep(v, p.barInSection, p.step % STEPS) : -1;
+      }
       P.onUpdate(function () {
-        if (P.state.frame % 4 === 0 || st.sig === '') st.vw = P.stepView(null);
-        var vw = st.vw, edit = P.canEdit() && !!vw;
-        var sig = (vw ? vw.si + ':' + vw.variant + ':' + vw.bar + ':' + JSON.stringify(vw.cells) : 'none') + '|' + st.sel + '|' + st.oct + '|' + edit;
+        if (P.state.frame % 4 === 0 || st.sig === '') st.vw = view();
+        var vw = st.vw, edit = P.canEdit() && !!vw, n = len(), pm = st.mode === 'pitch', tm = st.mode === 'time';
+        if (st.sel >= n) st.sel = n - 1;
+        var tr = timingReason(), tmg = (vw && vw.timing) || { steps: STEPS, div: 16 };
+        var sig = (vw ? vw.si + ':' + vw.variant + ':' + vw.bar + ':' + JSON.stringify(vw.cells) + ':' + tmg.steps + '/' + tmg.div : 'none') + '|' + st.sel + '|' + st.oct + '|' + edit + '|' + st.mode + '|' + st.pi + '|' + tr + '|' + st.msg;
         if (sig !== st.sig) {
           st.sig = sig;
-          var cells = vw ? vw.cells : [], cont = tiesOf(cells);
+          var cells = vw ? vw.cells : [], cont = tiesOf(cells), pl = pm ? syncPitches() : null, used = 0;
+          if (pm) cells.forEach(function (c2, j) { if (j < n && c2 && isNum(c2.note)) used++; });
           st.cont = cont;
           keys.forEach(function (k, i) {
-            var c = cells[i] || null, note = c && isNum(c.note) ? c.note : null, tied = cont[i] != null;
-            k.nm.textContent = c ? noteName(note != null ? note : st.oct) : tied ? 'tie' : 'rest';
-            k.nm.setAttribute('fill', c ? C.ink : tied ? C.orange : '#6c6e72');
-            k.nm.setAttribute('font-weight', c ? '700' : '500');
-            k.led.setAttribute('fill', c ? C.led : tied ? '#a8471a' : C.ledOff);
-            k.tie.setAttribute('display', tied ? 'inline' : 'none');
-            k.sel.setAttribute('display', i === st.sel ? 'inline' : 'none');
-            k.ma.setAttribute('fill', c && c.acc ? C.orange : '#8a8c90');
-            k.ms.setAttribute('fill', c && c.slide ? C.orange : '#8a8c90');
-            k.b.g.setAttribute('aria-pressed', i === st.sel ? 'true' : 'false');
-            k.b.g.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + (c ? noteName(note) + (c.acc ? ', accent' : '') + (c.slide ? ', slide' : '') + (c.len > 1 ? ', tied over ' + (Math.round(c.len) - 1) : '') : tied ? 'tie from step ' + (cont[i] + 1) : 'rest') + (i === st.sel ? ' (selected)' : ''));
+            var c = cells[i] || null, note = c && isNum(c.note) ? c.note : null, tied = cont[i] != null, out = i >= n;
+            if (pm) {                                   // the keys show the pitch list: slot i, used by a note step or waiting
+              var p = pl[i] || null;
+              k.nm.textContent = p ? noteName(p.note) : '·';
+              k.nm.setAttribute('fill', p ? (i < used ? C.ink : '#6c6e72') : '#8a8c90');
+              k.led.setAttribute('fill', p && i < used ? C.led : C.ledOff);
+              k.tie.setAttribute('display', 'none');
+              k.sel.setAttribute('display', i === st.pi ? 'inline' : 'none');
+              k.ma.setAttribute('fill', p && p.acc ? C.orange : '#8a8c90');
+              k.ms.setAttribute('fill', p && p.slide ? C.orange : '#8a8c90');
+              k.b.g.setAttribute('aria-pressed', i === st.pi ? 'true' : 'false');
+              k.b.g.setAttribute('aria-label', 'Pitch ' + (i + 1) + ': ' + (p ? noteName(p.note) + (p.acc ? ', accent' : '') + (p.slide ? ', slide' : '') + (i < used ? '' : ', waiting for a note step') : 'not written') + (i === st.pi ? ' (selected)' : ''));
+            } else {
+              k.nm.textContent = out ? '' : c ? noteName(note != null ? note : st.oct) : tied ? 'tie' : 'rest';
+              k.nm.setAttribute('fill', c ? C.ink : tied ? C.orange : '#6c6e72');
+              k.nm.setAttribute('font-weight', c ? '700' : '500');
+              k.led.setAttribute('fill', out ? C.ledOff : c ? C.led : tied ? '#a8471a' : C.ledOff);
+              k.tie.setAttribute('display', tied && !out ? 'inline' : 'none');
+              k.sel.setAttribute('display', i === st.sel ? 'inline' : 'none');
+              k.ma.setAttribute('fill', c && c.acc ? C.orange : '#8a8c90');
+              k.ms.setAttribute('fill', c && c.slide ? C.orange : '#8a8c90');
+              k.b.g.setAttribute('aria-pressed', i === st.sel ? 'true' : 'false');
+              k.b.g.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + (out ? 'beyond the pattern length' : c ? noteName(note) + (c.acc ? ', accent' : '') + (c.slide ? ', slide' : '') + (c.len > 1 ? ', tied over ' + (Math.round(c.len) - 1) : '') : tied ? 'tie from step ' + (cont[i] + 1) : 'rest') + (i === st.sel ? ' (selected)' : ''));
+            }
+            k.b.g.setAttribute('opacity', out ? '0.35' : '1');
           });
           var c = cellAt(st.sel), selNote = c && isNum(c.note) ? c.note : null, selTied = cont[st.sel] != null;
+          var pp = pm ? pl[st.pi] || null : null, litNote = pm ? (pp ? pp.note : null) : selNote;
           noteKeys.forEach(function (nk) {
-            var lit = selNote != null && (selNote % 12) === (nk.semi % 12) && nk.semi !== 12;
+            var lit = litNote != null && (litNote % 12) === (nk.semi % 12) && nk.semi !== 12;
             nk.b.rect.setAttribute('fill', lit ? '#f09a5c' : nk.fill);
             nk.b.setDisabled(!edit);
           });
-          fbtn.accent.led.setAttribute('fill', c && c.acc ? C.led : C.ledOff);
-          fbtn.slide.led.setAttribute('fill', c && c.slide ? C.led : C.ledOff);
-          fbtn.tie.led.setAttribute('fill', selTied ? C.led : C.ledOff);
-          ['down', 'up', 'accent', 'slide', 'rest', 'tie', 'clear'].forEach(function (k) { fbtn[k].setDisabled(!edit); });
+          fbtn.accent.led.setAttribute('fill', (pm ? pp && pp.acc : c && c.acc) ? C.led : C.ledOff);
+          fbtn.slide.led.setAttribute('fill', (pm ? pp && pp.slide : c && c.slide) ? C.led : C.ledOff);
+          fbtn.tie.led.setAttribute('fill', !pm && selTied ? C.led : C.ledOff);
+          ['down', 'up', 'accent', 'slide'].forEach(function (k) { fbtn[k].setDisabled(!edit || tm); });
+          ['note', 'rest', 'tie'].forEach(function (k) { fbtn[k].setDisabled(!edit || pm); });
+          fbtn.clear.setDisabled(!edit);
           ['back', 'next'].forEach(function (k) { fbtn[k].setDisabled(false); });
+          fbtn.next.txt.textContent = tm || pm ? 'WRITE / NEXT' : 'NEXT';
           tbtn.forEach(function (b) { b.setDisabled(!edit); });
-          octTxt.textContent = 'OCTAVE ' + (Math.floor((selNote != null ? selNote : st.oct) / 12) - 1);
-          var t = 'STEP ' + (st.sel + 1) + '  ·  ' + (c ? noteName(selNote) + (c.acc ? '  ·  accent' : '') + (c.slide ? '  ·  slide' : '') + (c.len > 1 ? '  ·  tied over ' + (Math.round(c.len) - 1) : '') : selTied ? 'tie from step ' + (cont[st.sel] + 1) : 'rest') + '   —   ';
+          modeBtn.forEach(function (b) { var on = b.mode === st.mode; b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : RC.btn); b.setDisabled(!P.canEdit()); });
+          var curL = vw && vw.variant ? vw.variant : null;
+          patBtn.forEach(function (b, j) {
+            var Lt = LETTERS303.charAt(j), on = curL === Lt, has_ = !!(vw && vw.tr && vw.tr.variants && vw.tr.variants[Lt]);
+            b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : RC.btn);
+            b.led.setAttribute('fill', has_ ? C.led : C.ledOff);
+            b.g.setAttribute('aria-label', 'Pattern ' + (j + 1) + ' (' + Lt + (has_ ? '' : ', empty') + ')');
+            b.setDisabled(!P.canEdit() || !vw);
+          });
+          lenTxt.textContent = String(tmg.steps);
+          lenDown.setDisabled(!!tr || tmg.steps <= 1); lenUp.setDisabled(!!tr || tmg.steps >= STEPS);
+          triBtn.setDisabled(!!tr);
+          triBtn.g.setAttribute('aria-checked', tmg.div === 12 ? 'true' : 'false');
+          triBtn.led.setAttribute('fill', tmg.div === 12 ? C.led : C.ledOff);
+          [lenDown, lenUp, triBtn].forEach(function (b) { b.g.setAttribute('aria-description', tr ? 'unavailable: ' + tr : ''); });
+          octTxt.textContent = 'OCTAVE ' + (Math.floor((litNote != null ? litNote : st.oct) / 12) - 1);
+          hint.textContent = HINT[st.mode];
+          var t;
+          if (pm) t = 'PITCH ' + (st.pi + 1) + '  ·  ' + (pp ? noteName(pp.note) + (pp.acc ? '  ·  accent' : '') + (pp.slide ? '  ·  slide' : '') : 'not written') + '  ·  ' + used + ' note steps';
+          else t = (tm ? 'TIME ' : 'STEP ') + (st.sel + 1) + (n < STEPS ? '/' + n : '') + '  ·  ' + (c ? noteName(selNote) + (c.acc ? '  ·  accent' : '') + (c.slide ? '  ·  slide' : '') + (c.len > 1 ? '  ·  tied over ' + (Math.round(c.len) - 1) : '') : selTied ? 'tie from step ' + (cont[st.sel] + 1) : 'rest');
+          t += '   —   ';
           if (!vw) t += P.canEdit() ? 'no pattern' : 'step editing is in the main window';
-          else t += 'section ' + vw.section + (vw.variant ? '  ·  pattern ' + vw.variant + (vw.bars > 1 ? '  ·  bar ' + (vw.bar + 1) + '/' + vw.bars : '') : '  ·  not playing here yet');
+          else t += 'section ' + vw.section + (vw.variant ? '  ·  pattern ' + vw.variant + (vw.bars > 1 ? '  ·  bar ' + (vw.bar + 1) + '/' + vw.bars : '') + (tmg.div === 12 ? '  ·  triplet' : '') : '  ·  not playing here yet');
+          if (st.msg) { t += '  ·  ' + st.msg; st.msg = ''; }
           info.textContent = t;
         }
-        var step = P.playStep();
+        var step = curStep();
         if (step !== st.cur) { st.cur = step; keys.forEach(function (k, i) { k.cur.setAttribute('display', i === step ? 'inline' : 'none'); k.led.setAttribute('stroke', i === step ? '#fff' : 'none'); }); }
-        var pl = step >= 0 || !!safe(function () { return host.transport.playing; }, false);
-        if (pl !== st.playing) { st.playing = pl; fbtn.run.led.setAttribute('fill', pl ? C.led : C.ledOff); }
+        var pl2 = step >= 0 || !!safe(function () { return host.transport.playing; }, false);
+        if (pl2 !== st.playing) { st.playing = pl2; fbtn.run.led.setAttribute('fill', pl2 ? C.led : C.ledOff); }
         var bt = isNum(tempo.v) ? (Math.round(tempo.v * 10) / 10).toFixed(1) + ' BPM' : '';
         if (bpm.textContent !== bt) bpm.textContent = bt;
       });
-      return {};
+      return { st: st, mode: setMode, pattern: selectPattern, length: setLength, triplet: setTriplet, cmd: cmd };
     }
   });
 

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b10">
+<title>Recut</title>
+<meta name="description" content="Recut: a remixing DAW that takes a record apart and rebuilds it with its own instruments. Runs in the browser.">
+<link rel="icon" href="app/assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app/ui/theme.css">
+<style>
+  * { box-sizing: border-box; }
+  body { min-height: 100vh; font: 500 15px/1.5 var(--font-ui); }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; }
+  .logo { display: block; width: 220px; max-width: 70%; height: auto; margin: 8px 0 20px; }
+  h1 { margin: 0 0 8px; font: 600 20px/1.3 var(--font-ui); }
+  p { margin: 0 0 16px; color: var(--dim); }
+  .open { display: inline-block; padding: 14px 24px; margin: 4px 0 28px; min-height: 48px; font-weight: 700; letter-spacing: .04em;
+          color: #16060d; background: var(--brand); border-radius: var(--r-mod); text-decoration: none; }
+  .open:hover { filter: brightness(1.1); }
+  h2 { margin: 0 0 12px; }
+  ul { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  li a { display: block; min-height: 48px; padding: 10px 14px; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+         border-left: 3px solid var(--fam-ink); border-radius: var(--r-mod); text-decoration: none; }
+  li a:hover { border-color: var(--dim); border-left-color: var(--fam-ink); }
+  li b { display: block; font: 600 15px/1.3 var(--font-mono); }
+  li span { color: var(--dim); font-size: 12px; }
+  .note { font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+  a { color: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="app/assets/brand/recut-logo.svg" alt="Recut" width="377" height="100">
+  <h1>A remixing DAW in the browser</h1>
+  <p>Recut takes a record apart and rebuilds it with its own instruments: arrangement, step view, mixer, drum machines and synths, all synthesised in your browser. Audio starts after one click.</p>
+  <a class="open" href="app/">Open the app</a>
+
+  <h2 class="label">Instruments on their own pages</h2>
+  <ul>
+    <li data-fam="bass"><a href="app/solo/303.html"><b>HVT-303</b><span>bass line synth and sequencer</span></a></li>
+    <li data-fam="tone"><a href="app/solo/d.html"><b>HVT-D</b><span>monophonic synth</span></a></li>
+    <li data-fam="keys"><a href="app/solo/106.html"><b>HVT-106</b><span>polyphonic synth</span></a></li>
+    <li data-fam="drums"><a href="app/solo/808.html"><b>HVT-808</b><span>drum machine</span></a></li>
+    <li data-fam="drums"><a href="app/solo/909.html"><b>HVT-909</b><span>drum machine, with recorded voices</span></a></li>
+  </ul>
+
+  <p class="note">This is the web build. Splitting a track into stems and saving projects to a folder need the desktop app; on this site you can still place an audio file on the timeline. Nobody has compared these instruments with a real unit. Source and licence: AGPL-3.0-or-later, see <a href="THIRD_PARTY.md">THIRD_PARTY.md</a> for the material that ships under other terms.</p>
+</main>
+</body>
+</html>

@@ -1655,7 +1655,7 @@
           for (k in st.solo) if (has(st.solo, k) && s.tracks[k]) s.solo(k, true);
           for (k in st.held) if (has(st.held, k)) s.hold(k);     // export keeps what the user is holding, like playback
           s.seed = st.seed;
-        }, { from: from || 0, to: to, sampleRate: o.sampleRate || (ctx && ctx.sampleRate) || 44100, tail: o.tail, onProgress: o.onProgress });
+        }, { from: from || 0, to: to, sampleRate: o.sampleRate || (ctx && ctx.sampleRate) || 44100, tail: o.tail, onProgress: o.onProgress, seed: st.seed });
       };
       return o.seed == null ? run() : seeded(o.seed, run);
     };
@@ -1785,7 +1785,7 @@
           if (o.signal && o.signal.aborted) { var ae = new Error('Host.exportAudio: cancelled'); ae.name = 'AbortError'; throw ae; }
           prog(i, p, 'render', 0);
           return seeded(seed, function () {
-            return Sequencer.render(exportBuild(doc, st, p), { from: sc.from, to: sc.to, sampleRate: sr, tail: tail, onProgress: function (f) { prog(i, p, 'render', f); } });
+            return Sequencer.render(exportBuild(doc, st, p), { from: sc.from, to: sc.to, sampleRate: sr, tail: tail, seed: st.seed, onProgress: function (f) { prog(i, p, 'render', f); } });
           }).then(function (buf) {
             prog(i, p, 'encode', 1);
             var c = cut(buf, lead, frames), bytes = Sequencer.wav(c, { bitDepth: bits, dither: o.dither, seed: i + 1 }), info = Sequencer.wav.info || {};
