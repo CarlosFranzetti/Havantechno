@@ -2956,7 +2956,6 @@
       K(960, 252, 'fAttack', 'ATTACK', TK); K(1060, 252, 'fDecay', 'DECAY', TK); K(1160, 252, 'fSustain', 'SUSTAIN');
       P.text(G, 1032, 316, 'LOUDNESS CONTOUR', { fill: C.ink, 'font-size': 9.5, 'font-weight': 700, 'letter-spacing': 1 });
       K(960, 372, 'attack', 'ATTACK', TK); K(1060, 372, 'decay', 'DECAY', TK); K(1160, 372, 'sustain', 'SUSTAIN');
-      P.text(G, 1032, 438, 'DIAL TIMES: M-SEC, THEN SEC', { fill: '#77756e', 'font-size': 7.5, 'letter-spacing': 1 });
       // OUTPUT
       group('out'); section(1214, 1338, 'OUTPUT');
       K(1276, 104, 'level', 'VOLUME', { r: 26, st: big });
@@ -2977,22 +2976,32 @@
         P.text(G, 80, 497, 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#ff5fa2', 'font-size': 15, 'font-weight': 800, 'letter-spacing': 3 });
       } else group('wheels');
       R(98, 548, 'decaySwitch', 'DECAY', C.ivory); R(150, 548, 'glideOn', 'GLIDE', C.ivory);
-      P.el('rect', { x: 78, y: 596, width: 34, height: 96, rx: 4, fill: '#050505' }, G);
-      P.el('rect', { x: 84, y: 602, width: 22, height: 84, rx: 6, fill: '#2a2a2a' }, G);
-      for (var wl = 0; wl < 8; wl++) P.el('line', { x1: 86, x2: 104, y1: 610 + wl * 10, y2: 610 + wl * 10, stroke: '#444', 'stroke-width': 1.2 }, G);
-      P.text(G, 95, 592, 'PITCH', { fill: '#8a8880', 'font-size': 8 });
-      P.control(G, { x: 152, y: 644, r: 42, hit: { w: 34, h: 96 }, param: 'modAmount', label: 'Mod wheel (modulation amount)', kind: 'wheel',
-        draw: function (art, pos, c) {
+      // the two wheels. A wheel is one drawing (ridges that roll with the position, a white mark on the rim); the pitch wheel also
+      // has a centre mark. The pitch wheel is live when the engine has the row (pitchWheel); until then it is drawn dim, marked
+      // inactive and says so, as the HVT-106's bend fader does.
+      function wheelArt(centre) {
+        return function (art, pos, c) {
           if (!c.built) {
             c.built = true;
             sv('rect', { x: -17, y: -48, width: 34, height: 96, rx: 4, fill: '#050505' }, art);
             sv('rect', { x: -11, y: -42, width: 22, height: 84, rx: 6, fill: '#2f2f2f' }, art);
+            if (centre) sv('line', { x1: -17, x2: -12, y1: 0, y2: 0, stroke: '#e8e3d0', 'stroke-width': 1.4 }, art);
             c.ridges = sv('g', null, art);
           }
           while (c.ridges.firstChild) c.ridges.removeChild(c.ridges.firstChild);
           for (var k = 0; k < 9; k++) { var yy = -40 + ((k * 10 + (1 - pos) * 40) % 80); sv('line', { x1: -9, x2: 9, y1: f2(yy), y2: f2(yy), stroke: '#555', 'stroke-width': 1.2 }, c.ridges); }
           sv('rect', { x: -11, y: f2(-42 + 84 * (1 - pos) - 2), width: 22, height: 4, fill: '#e8e3d0' }, c.ridges);
-        } });
+        };
+      }
+      if (P.voice(null).entry('pitchWheel')) {
+        P.control(G, { x: 95, y: 644, r: 42, hit: { w: 34, h: 96 }, param: 'pitchWheel', label: 'Pitch wheel (centre = no bend)', kind: 'wheel', draw: wheelArt(true) });
+      } else {
+        var pw = P.g(G, { 'class': 'pn-wheel-inactive', 'data-inactive': 'true', opacity: 0.45, transform: 'translate(95 644)', 'aria-description': 'inactive: the engine has no pitch-wheel row yet' });
+        wheelArt(true)(pw, 0.5, {});
+        P.el('title', null, pw).textContent = 'Pitch wheel: not connected, the engine has no pitch-wheel row yet';
+      }
+      P.text(G, 95, 592, 'PITCH', { fill: P.voice(null).entry('pitchWheel') ? C.ink : '#8a8880', 'font-size': 8, 'font-weight': P.voice(null).entry('pitchWheel') ? 700 : 400 });
+      P.control(G, { x: 152, y: 644, r: 42, hit: { w: 34, h: 96 }, param: 'modAmount', label: 'Mod wheel (modulation amount)', kind: 'wheel', draw: wheelArt(false) });
       P.text(G, 152, 592, 'MOD', { fill: C.ink, 'font-size': 8, 'font-weight': 700 });
       var onNotes = P.canEdit() ? function (ns, e) { SQ.enter(ns, e); } : null;
       if (!port) kb = keyboard(P, bed, { x: 200, y: 512, w: 1130, h: 180, lo: 41, hi: 84, dur: 0.4, onNotes: onNotes });

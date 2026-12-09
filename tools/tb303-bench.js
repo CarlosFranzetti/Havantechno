@@ -564,7 +564,7 @@ async function a2VoiceSection(R) {
     var ns = [];
     for (q = 0; q < 16; q++) ns.push({ t: 0.02 + q * ST, midi: 36, dur: ST * 0.95 - 0.01, step: q, accent: pat === 'run16' || q % 2 === 0 });
     var xa = await R({ resonance: rs, accent: kn }, ns, 0.02 + 16.5 * ST), pk = [];
-    for (q = 0; q < 16; q++) { var b0 = S(0.02 + q * ST), vm = 0; for (i = b0; i < b0 + S(ST); i++) vm = Math.max(vm, xa.vw[i]); pk.push(vm); }
+    for (q = 0; q < 16; q++) { var b0 = S(0.02 + q * ST), b1 = S(0.02 + (q + 1) * ST), vm = 0; for (i = b0; i < b1; i++) vm = Math.max(vm, xa.vw[i]); pk.push(vm); }   // [this step, next step): the next trigger's sample is not in this window
     wip[pat + '_' + rs + '_' + kn] = pk;
   }
   var rel = function (m, rf) { return Math.abs(m / rf - 1) <= TOL_A2V.accentRel; };
