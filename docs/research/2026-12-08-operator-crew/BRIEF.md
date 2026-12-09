@@ -52,3 +52,19 @@ The channel is `docs/research/2026-12-08-operator-crew/transcripts/channel.md`. 
 - A change to what an existing render sounds like goes under "Changed behaviour" with its measured size.
 - Nobody has listened to anything in this repository and no instrument has been compared with a real unit. Do not write as if either had happened.
 - Keep a log at `transcripts/log-<your id>.md` (Eastern Time and UTC from the machine's clock). Hand back as text: what is done, each check's count and exit code, changed behaviour, open requests, what is not verified, files touched.
+
+## Wave 2 (8 December 2026, evening ET): the UX findings and the HVT-D's research
+
+Dispatched while A2, B1 and D1 are still at work on wave 1. The rules above hold unchanged. B2 and C1 have handed back; B2's files pass to U1. C1's review is `transcripts/C1-ux-review.md`: every U agent reads it first, and each finding below is numbered as it is there.
+
+| Id (model) | Task | Owns |
+|---|---|---|
+| U1 (Sonnet) | The five instrument pages and the panels: Space starts and stops (finding 6); the page bar on a phone (finding 5, pages); the controls that appear twice on the synth pages (finding 7); the 303's octave readout and the notes C1 sent B2 on the channel. Answers B1's questions about the HVT-303 panel now that B2 has handed back. | `app/solo/**`, `app/ui/panels.js`, `app/ui/panels.css`, `tools/panels-check.js`, `tools/solo-check.js` |
+| U2 (Sonnet) | Step View: a click on a cell of a track with no pattern in that section must write the step (finding 1), say what it did, and be one undo step. | `app/ui/step-view.js`, `tools/step-view-check.js` |
+| U3 (Opus) | The app shell: a New song button and a question before a song with edits is replaced; after an import the song is shown first and the report is one click away (finding 4, the shell's part); the toolbar at phone width (finding 5, app); a new instrument track opens its panel once and is named by its model (finding 8, the shell's part); the small costs of finding 9 that live in these files. | `app/ui/app.js`, `app/ui/windows.js`, `app/ui/theme.css`, `app/ui/views.css`, `app/index.html`, `tools/browser-check.js`, `tools/views-check.js` |
+| U4 (Sonnet) | The Mixer and the export dialog: group names and track order the same as the System Editor, the FX group not cut off at 1280 px, export progress that says how far it is (finding 9). | `app/ui/mixer-view.js`, `app/ui/export-dialog.js`, `tools/export-check.js` |
+| A4 (Sonnet) | The Minimoog Model D's owner's manual and service manual: find them, read them, write the specification with page references; list every IC and transistor type with its designator; list what the panel does control by control. | `transcripts/A4-D-documents.md` |
+| A5 (Sonnet) | Open Model D emulations and published analyses of its circuits (the transistor ladder, the oscillators, the overdriven mixer, the contour generators), each with its licence and what it models. | `transcripts/A5-D-emulations.md` |
+| A6 (Opus) | The Model D's circuit: part values of the oscillator, mixer, ladder filter, VCA and contour circuits read from the schematic; ngspice decks; reference tables as data, in the layout A2 used for the 303. | `tools/spice/modeld/**`, `transcripts/A6-D-circuit.md` |
+
+Findings 1, 2, 3, 4 and 8 also touch D1's files (`system-editor.js`, `import-view.js`, `sequencer.js`, `host.js`): those parts wait for D1, who is asked on the channel. A U agent that needs a change there asks D1 and codes behind a feature test.

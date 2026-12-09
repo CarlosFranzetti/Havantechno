@@ -26,6 +26,7 @@ var TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'spice303-'));
 var failures = [], runs = 0, t0 = Date.now();
 
 // ------------------------------------------------------------------ ngspice plumbing
+var MODELS = path.join(DIR, 'models.lib');
 function deckText(name, params) {
   var src = fs.readFileSync(path.join(DIR, name + '.cir'), 'utf8');
   var line = src.split('\n').filter(function (l) { return /^\.param /.test(l); })[0];
@@ -33,7 +34,7 @@ function deckText(name, params) {
   var p = {}; line.replace(/^\.param /, '').trim().split(/\s+/).forEach(function (kv) { var a = kv.split('='); p[a[0]] = a[1]; });
   Object.keys(params || {}).forEach(function (k) { if (!(k in p)) throw new Error(name + '.cir has no parameter ' + k); p[k] = String(params[k]); });
   var nl = '.param ' + Object.keys(p).map(function (k) { return k + '=' + p[k]; }).join(' ');
-  return src.replace(line, nl).replace(/^\.include models\.lib$/m, '.include ' + path.join(DIR, 'models.lib'));
+  return src.replace(line, nl).replace(/^\.include models\.lib$/m, '.include ' + MODELS);
 }
 // Run a deck with a control block; `vecs` are written with wrdata (one x column) and returned as arrays.
 function sim(name, params, control, vecs) {
@@ -151,7 +152,20 @@ function filterAC() {
   var fhp = 1 / (2 * Math.PI * rin * 0.05e-6);
   checks.push(check('filter: output coupling high-pass corner (Hz)', fhp, highPassCorner(), 0.15,
     'hand: Q21 tail ' + (itail * 1e3).toFixed(3) + ' mA from the op point, beta 250 (QGEN), R113+R114 = 200k; simulated: -3 dB low corner of v(vout)/v(l3,r3) with ICTL=2 mA'));
+  // beta sensitivity: the same response with QGEN's BF at 150 and 400 (250 is A2's unsourced choice), 64 uA, RES 0 and 0.9
+  var beta = [];
+  [150, 400].forEach(function (bf) {
+    var lib = path.join(TMP, 'models-bf' + bf + '.lib');
+    fs.writeFileSync(lib, fs.readFileSync(path.join(DIR, 'models.lib'), 'utf8').replace(/(\.model QGEN NPN \(IS=1e-14 BF=)250/, '$1' + bf));
+    MODELS = lib;
+    [0, 0.9].forEach(function (R) {
+      var r = sim('filter', { ICTL: '64u', RES: R, VINAC: 1 }, 'ac oct 24 10 40000\nlet mag = db(v(vout))', ['mag']);
+      beta.push({ bf: bf, ictl: 64e-6, res: R, db: r[0].map(r2) });
+    });
+    MODELS = path.join(DIR, 'models.lib');
+  });
   write('filter-ac.json', {
+    beta_sensitivity: { note: 'QGEN BF (250 in every other case, an unsourced choice) set to 150 and 400 for every NPN; compare with the BF 250 case of the same ictl and res', cases: beta },
     what: 'TB-303 VCF small-signal frequency response (ngspice AC analysis about the operating point)',
     deck: 'tools/spice/303/filter.cir', models: 'tools/spice/303/models.lib',
     input: 'VIN: volts at the far end of R62 (the waveform switch side), AC 1 V', output: 'v(vout): after C14, across VR4 (50k) to ground',

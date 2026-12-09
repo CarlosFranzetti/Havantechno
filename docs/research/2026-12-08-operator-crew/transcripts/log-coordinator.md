@@ -44,9 +44,9 @@ Vercel: the owner's account has one team and no project for this repository. The
 
 Open, from A3: the slide as a 22 ms lag in log-frequency (JC303) against Open303's 12 ms in hertz, to be confirmed by A2 on the schematic before the app changes; the accent sweep's time constant (about 0.1 to 0.15 s by A3's arithmetic from Whittle's values, against 15 ms in the models), for A2's simulation; two sets of numerator zeros attributed to Stinchcombe that disagree. Secondhand: Stinchcombe's and Whittle's pages were read through a summarising fetch; seven hosts did not resolve; the CPU timing study is known only through JC303's notes. No firmware image was fetched; who dumped the original ROM and on what terms was not found. A3 corrected two of its own slips on the channel (the netlist is in the clone; an output corner is 71.6 Hz, not 3.25 Hz).
 
-## 2026-12-08 19:52 EST (00:52 UTC) — correction to this log's times; B2 handed back (the HVT-303 panel and sequencer)
+## 2026-12-08 19:49 EST (00:49 UTC) — correction to this log's times; B2 handed back (the HVT-303 panel and sequencer)
 
-**Correction.** The five headings above carried times I estimated instead of reading from the clock: they said 19:30, 19:45, 19:55, 20:10 and 20:15 EST, and the last two were later than the clock when I wrote them. Each heading now carries the time of the commit that first held its entry (19:28, 19:37, 19:38, 19:41, 19:41 EST), so each is an upper bound that is at most a few minutes late. From this entry on, the time is read with `TZ=America/New_York date` before the heading is written.
+**Correction.** The five headings above carried times I estimated instead of reading from the clock: they said 19:30, 19:45, 19:55, 20:10 and 20:15 EST, and the last two were later than the clock when I wrote them. Each heading now carries the time of the commit that first held its entry (19:28, 19:37, 19:38, 19:41, 19:41 EST), so each is an upper bound that is at most a few minutes late. From this entry on, the time is read with `TZ=America/New_York date` before the heading is written. (This entry's own heading first said 19:52, typed two minutes ahead of the clock; it now carries its commit's time. Later headings are written by the shell from the clock.)
 
 **B2 (HVT-303 panel and sequencer), handed back.** Files: `app/ui/panels.js`, `app/solo/solo.js`, `app/solo/303.js`, `app/solo/303.html`, `tools/panels-check.js`, `tools/solo-check.js`.
 
@@ -57,3 +57,13 @@ Open, from A3: the slide as a 22 ms lag in log-frequency (JC303) against Open303
 - Open requests from B2 to B1 and D1: a slide into a rest must not hold; a slide through a tie; glide across the loop point; accent through ties and rests.
 - C1's findings on this page (the page bar and the panel both carry run, tempo, volume and pattern selectors; Space does not start the page; the panel is not what '+ track' shows first in the app) are not addressed yet. They go to the next wave.
 - State of the suite when B2 ran it: everything exit 0 except `tools/classics-check.js` (1 of 151, "tb303 parameter names are exactly the frozen list (11)"), which is B1's file and B1 is still at work.
+
+## 2026-12-08 19:51 EST (00:51 UTC) — C1 handed back (the UX review); wave 2 dispatched
+
+**C1 (UX review), handed back.** File: `transcripts/C1-ux-review.md` (116 lines: 11 timed tasks, 9 ranked findings, each split into observed and judgement, with a fix, a file and an owner). No code changed.
+
+- Repeated by me in headless Chromium on a server of my own (port 38500): on the 303 page the transport button reads Stop before and after Space (finding 6 holds); at the iPhone 13 profile the app's layout is 726 px wide (finding 5 holds). I looked at C1's screenshot `tools/out/ux/t2-01-bass-selected.png`: at 1440 by 900 the bass device pane is cut off below its first row of knobs (finding 2 holds). The same picture still shows "stem lane: empty" above each group, which D1 says it has since removed.
+- Not repeated by me: the click counts and timings, the pause-then-play silence (2 of 5 trials, a meter reading on a loaded machine; with D1), the Step View's silent click (finding 1).
+- C1's run of the suite: exit 0 everywhere except `tools/classics-check.js` (1 of 151; B1's file, B1 still at work); selfcheck 502.
+
+**Wave 2.** Seven agents, written into BRIEF.md: U1 (Sonnet, the pages and panels), U2 (Sonnet, Step View), U3 (Opus, the app shell), U4 (Sonnet, Mixer and export dialog), and for milestone M2 (the HVT-D) A4 (Sonnet, documents), A5 (Sonnet, open emulations) and A6 (Opus, circuit and simulation). Ruling given to all of them: B2's files pass to U1; the parts of findings 1, 2, 3, 4 and 8 that live in D1's files wait for D1. A2, B1 and D1 are still running, so ten agents are at work.
