@@ -364,6 +364,12 @@
             var q = pt(0, 0, r + (st.numR || 17), a0 + sw * i / (o.numbers.length - 1));
             P.text(art, q[0], q[1] + 3, t, { fill: st.tick || '#d8d8d0', 'font-size': st.numSize || 8 });
           });
+          // numbersAt: [[value, text, colour?]] puts each printed number where the VALUE sits on the knob (a dial whose printing is
+          // not evenly spaced, or a printed scale that is not the row's own range)
+          if (o.numbersAt && c.sc) o.numbersAt.forEach(function (n) {
+            var q = pt(0, 0, r + (st.numR || 17), a0 + sw * c.sc.toPos(n[0]));
+            P.text(art, q[0], q[1] + 3, n[1], { fill: n[2] || st.tick || '#d8d8d0', 'font-size': st.numSize || 8 });
+          });
           sv('circle', { r: r, fill: st.skirt || '#1b1b1b', stroke: st.edge || '#000', 'stroke-width': 1 }, art);  // skirt
           if (st.flutes) for (var fi = 0; fi < st.flutes; fi++) {
             var fa = 360 * fi / st.flutes, f0 = pt(0, 0, r * (st.fluteIn || 0.74), fa), f1 = pt(0, 0, r - 1, fa);
@@ -461,7 +467,7 @@
       var opts = optionsOf(o.voice || null, o.param, o.options), n = Math.max(1, opts.length);
       var vo = voice(o.voice || null), path = vo.path(o.param), e = vo.entry(o.param);
       function idx(v) { for (var i = 0; i < opts.length; i++) if (same(opts[i], v)) return i; return 0; }
-      function lab(i) { var v = opts[clamp(Math.round(i), 0, n - 1)]; return (o.labels && o.labels[v] != null) ? o.labels[v] : String(v); }
+      function lab(i) { var v = opts[clamp(Math.round(i), 0, n - 1)]; return (o.names && o.names[v] != null) ? o.names[v] : (o.labels && o.labels[v] != null) ? o.labels[v] : String(v); }   // the reading (aria-valuetext)
       var song = vo.dev ? docValue(vo.dev, o.param) : undefined;
       var kn = knob(parent, { x: o.x, y: o.y, r: o.r, label: o.label, dataParam: o.param, caption: o.caption, captionY: o.captionY, captionSize: o.captionSize, kind: 'choice', step: 1,
         style: Object.assign({ sweep: o.sweep || Math.min(300, 40 * (n - 1)), ticks: n }, o.style || {}), format: lab,
@@ -474,7 +480,9 @@
         var sw = (o.style && o.style.sweep) || o.sweep || Math.min(300, 40 * (n - 1)), a0 = 270 - sw / 2, rr = o.r + (o.legendR || 17);
         opts.forEach(function (v, i) {
           var a = n > 1 ? a0 + sw * i / (n - 1) : 270, q = pt(o.x, o.y, rr, a);
-          P.text(parent, q[0], q[1] + 3.5, lab(i), { 'font-size': o.legendSize || 9, fill: (o.style && o.style.label) || '#eee', 'font-weight': 600 });
+          var gd = isFn(o.glyph) ? o.glyph(v) : null;      // a small drawing instead of the text (the waveform selectors)
+          if (gd) sv('path', { 'class': 'pn-glyph', d: gd, transform: 'translate(' + f2(q[0]) + ' ' + f2(q[1]) + ')', fill: 'none', stroke: (o.style && o.style.label) || '#eee', 'stroke-width': 1.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'data-legend': String(v) }, parent);
+          else P.text(parent, q[0], q[1] + 3.5, (o.labels && o.labels[v] != null) ? o.labels[v] : String(v), { 'font-size': o.legendSize || 9, fill: (o.style && o.style.label) || '#eee', 'font-weight': 600 });
         });
       }
       return kn;
