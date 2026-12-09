@@ -51,6 +51,17 @@ FakeNode.prototype.fire = function (t, ev) {
 };
 FakeNode.prototype.click = function () { return this.fire('click', { button: 0 }); };
 FakeNode.prototype.key = function (k, mods) { var e = { key: k }; for (var m in (mods || {})) e[m] = mods[m]; return this.fire('keydown', e); };
+// a minimal classList (windows.js toggles 'wn-focus'; app.js marks the A/B control)
+Object.defineProperty(FakeNode.prototype, 'classList', { get: function () {
+  var n = this;
+  function list() { return String(n.className).split(/\s+/).filter(Boolean); }
+  return {
+    contains: function (c) { return list().indexOf(c) >= 0; },
+    add: function (c) { if (list().indexOf(c) < 0) n.className = list().concat([c]).join(' '); },
+    remove: function (c) { n.className = list().filter(function (x) { return x !== c; }).join(' '); },
+    toggle: function (c, on) { var has_ = list().indexOf(c) >= 0; if (on == null) on = !has_; if (on) this.add(c); else this.remove(c); return on; }
+  };
+} });
 FakeNode.prototype.walk = function (fn) { fn(this); this.children.forEach(function (c) { c.walk(fn); }); };
 FakeNode.prototype.find = function (pred) { var out = []; this.walk(function (n) { if (pred(n)) out.push(n); }); return out; };
 function hasClass(n, c) { return String(n.className).split(/\s+/).indexOf(c) >= 0; }
@@ -621,12 +632,194 @@ function partReal() {
   else console.log('  (V1’s host.exportAudio is not on disk: export rows ran on the stub only)');
 }
 
+// ------------------------------------------------------------------ 6. the app shell (Operator Crew U3): app.js on the real Host
+// app.js boots on the fake DOM with the real Host from part 5. RecutShell is defined in this sandbox, so app.js takes its
+// desktop-shell branch (Project.save resolving {name, path} or null); browser-check.js covers the web branch in Chromium.
+function partShell() {
+  ['frame', 'view', 'windows', 'start-overlay'].forEach(function (id) { var n = new FakeNode('div'); n.id = id; body.appendChild(n); });
+  var ov = fakeDoc.getElementById('start-overlay');
+  var sbtn = new FakeNode('button'); sbtn.id = 'start-audio'; ov.appendChild(sbtn);
+  var sst = new FakeNode('p'); sst.id = 'start-status'; ov.appendChild(sst);
+  sb.requestAnimationFrame = function () { return 0; }; sb.cancelAnimationFrame = function () {};
+  sb.location = { search: '' }; sb.URLSearchParams = URLSearchParams;
+  var winListeners = {};
+  sb.addEventListener = function (t, fn) { (winListeners[t] = winListeners[t] || []).push(fn); };
+  // Windows and Panels stand-ins: what app.js asks of them
+  var opened = [];
+  sb.Windows = { init: function () {}, update: function () {}, count: function () { return 0; }, isHidden: function () { return false; }, closeAll: function () {},
+    toggleAll: function () {}, onSelect: function () {}, selectedTrack: function () { return null; }, ids: function () { return []; },
+    open: function (id, h, o) { opened.push([id, o && o.view]); return { id: id }; } };
+  sb.Panels = { for: function (d) { return d && d.kind === 'instrument' ? (d.type === 'tb303' ? 'hvt303' : /909$/.test(d.type || '') ? 'hvt909' : null) : null; } };
+  var saves = [], nextSave = { name: 'New song.recut.json', path: '/home/u/New song.recut.json' };
+  sb.Project = { save: function (d) { saves.push(d); return Promise.resolve(nextSave); }, restore: function () { return null; } };
+  var mounted = 0;
+  sb.ImportView = {
+    mount: function () { mounted++; return { dispose: function () {}, focus: function () {}, refresh: function () {} }; },
+    importTrack: function (h, o) {
+      var d = sb.App.newSongDocument(); d.name = 'imported';
+      h.loadDocument(d);
+      o.toast('Imported a.wav; saved as a.recut.json. A toggles the reference.', 6000);
+      if (o.onDone) o.onDone({ doc: d });
+      return Promise.resolve({ doc: d });
+    }
+  };
+  load('ui/app.js');
+  var App = sb.App, h = sb.RecutApp && sb.RecutApp.host;
+  ok(App && h && typeof App.newSong === 'function' && typeof App.isDirty === 'function', 'app.js boots on the real Host and exposes newSong, isDirty');
+  // start: without an AudioContext the gate offers to go on without audio; a second click starts the app
+  sbtn.click();
+  return ticks(6).then(function () {
+    if (!App.viewId || sb.RecutApp.app !== App) return;
+    sbtn.click();
+    return ticks(4);
+  }).then(function () {
+    ok(sst.textContent === '' && ov.hidden === true, 'start status cleared once the app is started (' + JSON.stringify(sst.textContent) + ')');
+    var frame = fakeDoc.getElementById('frame');
+    var btns = frame.find(function (n) { return n.tagName === 'BUTTON'; });
+    var nb = btns.filter(function (b) { return b.getAttribute('data-action') === 'new'; })[0];
+    ok(nb && /kick and a bass/.test(nb.title) && hasClass(nb, 'ap-btn'), 'New button in the bar, with a tooltip and the bar\u2019s button class (focus ring)');
+    var rel = btns.filter(function (b) { return /held/.test(b.textContent); })[0];
+    ok(rel && rel.textContent === 'Release held knobs (0)' && /by hand/.test(rel.title), 'held knobs: renamed, and the tooltip says what held means');
+    var more = btns.filter(function (b) { return hasClass(b, 'ap-more'); })[0];
+    more.click();
+    ok(more.getAttribute('aria-expanded') === 'true' && /ap-open/.test(more.parentNode.className) && /^Less/.test(more.textContent) && !!more.title, 'More opens the folded toolbar (aria-expanded, Less to fold it)');
+    more.click();
+    ok(more.getAttribute('aria-expanded') === 'false' && !/ap-open/.test(more.parentNode.className), 'and folds it again');
+    var css = fakeDoc.head.find(function (n) { return n.id === 'ap-style'; })[0];
+    ok(css && /@media \(max-width:760px\)/.test(css.textContent) && /\.ap-right\{[^}]*display:none/.test(css.textContent), 'the phone rule folds the right-hand cluster below 760 px');
+    // the new song itself
+    var nd = sb.SongDoc.load(App.newSongDocument());
+    var steps = JSON.stringify(nd.tracks.map(function (t) { return t.variants; })).split('vel').length - 1;
+    ok(nd.tracks.map(function (t) { return t.name; }).join() === 'kick,bass' && nd.bpm === 126 && steps === 0 && nd.sections.length === 1 &&
+       nd.sections[0].play.kick === 'A' && nd.sections[0].play.bass === 'A', 'the new song: kick and bass, 126 BPM, one section playing empty pattern A on both');
+    ok(App.isDirty() === false, 'the demo at start counts as saved');
+    // New without edits: no question
+    return App.newSong();
+  }).then(function (r) {
+    ok(r === true && !byClass(body, 'ap-modal').length && h.document().name === 'New song' && h.tracks().length === 2, 'New on an unedited song: no question, the new song is loaded');
+    ok(App.viewId() === 'system', 'New shows the System Editor');
+    // an edit: the question
+    h.editor().setStepInSection('loop', 'kick', 0, { vel: 0.9 }); h.commit();
+    ok(App.isDirty() === true, 'a step edit makes the song unsaved');
+    var p = App.newSong();
+    var dlg = byClass(body, 'ap-dlg')[0];
+    ok(dlg && dlg.getAttribute('role') === 'alertdialog' && /not saved in a file/.test(dlg.textContent), 'New with edits shows the question (alertdialog)');
+    var bs = dlg ? dlg.find(function (n) { return n.tagName === 'BUTTON'; }) : [];
+    ok(bs.map(function (b) { return b.textContent; }).join() === 'Cancel,Replace,Save first' && bs.every(function (b) { return !!b.title; }), 'three choices, each with a tooltip');
+    ok(fakeDoc.activeElement === bs[2], 'Save first has the focus');
+    // Space inside the question does not reach the transport handler
+    var playing0 = !!h.transport.playing;
+    var spaceEv = bs[2].key(' ', { code: 'Space' });
+    ok(spaceEv.stopped === true && !!h.transport.playing === playing0, 'keys inside the question stop there (Space does not start the transport)');
+    dlg.parentNode.fire('keydown', { key: 'Escape' });
+    return p;
+  }).then(function (r) {
+    ok(r === false && !byClass(body, 'ap-modal').length && h.document().tracks[0].variants.A.cells[0], 'Escape cancels: the edited song stays');
+    // Save first with the desktop shell: the path in the toast, then the new song
+    var p = App.newSong();
+    var dlg = byClass(body, 'ap-dlg')[0];
+    byAttr(dlg, 'data-choice', 'save')[0].click();
+    return p;
+  }).then(function (r) {
+    var t = body.find(function (n) { return hasClass(n, 'ap-toast'); })[0];
+    ok(r === true && saves.length === 1 && h.document().tracks[0].variants.A.cells[0] == null, 'Save first saves, then makes the new song');
+    // (the toast now says New song...; the save toast was shown first: check doSave's text directly)
+    return App.save().then(function () { return t; });
+  }).then(function (t) {
+    ok(/^Saved to \/home\/u\/New song\.recut\.json/.test(t.textContent), 'desktop shell: the Save toast gives the path (' + t.textContent + ')');
+    nextSave = null;
+    h.editor().setStepInSection('loop', 'kick', 2, { vel: 0.9 }); h.commit();
+    var p = App.newSong();
+    byAttr(byClass(body, 'ap-dlg')[0], 'data-choice', 'save')[0].click();
+    return p.then(function (r) { return [r, t]; });
+  }).then(function (rt) {
+    ok(rt[0] === false && h.document().tracks[0].variants.A.cells[2] && /not saved/.test(rt[1].textContent), 'desktop shell: a cancelled save dialog replaces nothing and says so');
+    // Replace
+    var p = App.newSong();
+    byAttr(byClass(body, 'ap-dlg')[0], 'data-choice', 'replace')[0].click();
+    return p;
+  }).then(function (r) {
+    ok(r === true && !h.document().tracks[0].variants.A.cells[2] && App.isDirty() === false, 'Replace loads the new song; it counts as saved');
+    // a new instrument track with a panel opens its window once, on the panel; a track without a panel opens none
+    opened.length = 0;
+    h.editor().addTrack({ name: 'tb303', type: 'tb303', inst: 'tb303', family: 'bass', variants: { A: '................' } }); h.commit();
+    ok(opened.length === 1 && opened[0][0] === 'track:tb303' && opened[0][1] === 'panel', 'a new HVT-303 track: Windows.open(track:tb303, host, {view: panel}) once');
+    var t = body.find(function (n) { return hasClass(n, 'ap-toast'); })[0];
+    ok(/^HVT-303 panel opened for track tb303\. To open it again/.test(t.textContent), 'and the toast says how to open it again');
+    h.commit();
+    ok(opened.length === 1, 'a commit that adds nothing opens nothing');
+    h.editor().addTrack({ name: 'kick2', inst: 'kick', kind: 'drum', variants: { A: '................' } }); h.commit();
+    ok(opened.length === 1, 'a track without a panel opens no window');
+    var run = function (e) { ['bd909', 'sd909', 'ch909'].forEach(function (t) { e.addTrack({ name: t, type: t, inst: t, family: 'drums', variants: { A: '................' } }); }); };
+    if (typeof h.editor().group === 'function') h.editor().group(run); else run(h.editor());
+    h.commit();
+    ok(opened.length === 2 && opened[1][0] === 'track:bd909', 'a kit of three 909 voices opens one window, for the first (' + JSON.stringify(opened[1]) + ')');
+    // import: ask first, then the System Editor and a Report button in the toast; the report itself is not mounted
+    App.showView('mixer');
+    var p = App.importTrack();
+    return ticks(2).then(function () {
+      var dlg = byClass(body, 'ap-dlg')[0];
+      ok(!!dlg, 'Import with edits asks first');
+      byAttr(dlg, 'data-choice', 'replace')[0].click();
+      return p;
+    });
+  }).then(function () {
+    var t = body.find(function (n) { return hasClass(n, 'ap-toast'); })[0];
+    var rb = t.find(function (n) { return n.tagName === 'BUTTON' && n.textContent === 'Report'; })[0];
+    ok(App.viewId() === 'system' && mounted === 0 && h.document().name === 'imported', 'after an import: the System Editor, the report not opened');
+    ok(rb && /^Imported a\.wav/.test(t.textContent), 'the import toast keeps its message and carries a Report button');
+    ok(opened.length === 2, 'tracks an import adds open no windows');
+    rb.click();
+    ok(mounted === 1, 'the toast\u2019s Report opens the report');
+    // messages a user can act on: no file names
+    var St = sb.Settings; sb.Settings = undefined;
+    App.openSettings();
+    var msg = t.textContent;
+    sb.Settings = St;
+    ok(/could not load/.test(msg) && !/\.js/.test(msg), 'Settings missing: a message without a file name (' + msg + ')');
+    var src = fs.readFileSync(path.join(APP, 'ui/app.js'), 'utf8');
+    ok(!/toast\([^)]*ui\/[a-z-]+\.js/.test(src) && !/return '[^']*ui\/[a-z-]+\.js/.test(src), 'no toast or reason in app.js names a ui/*.js file');
+    // Space, Ctrl+Z and the view keys still go through handleKey
+    h.editor().setStepInSection('loop', 'kick', 4, { vel: 0.9 }); h.commit();
+    var undoBefore = h.editor()._undo.length;
+    ok(App.handleKey({ key: 'z', ctrl: true }) === true && h.editor()._undo.length === undoBefore - 1, 'Ctrl+Z still undoes');
+    ok(App.handleKey({ key: ' ', code: 'Space' }) === true, 'Space is still the transport key');
+    ok(App.handleKey({ key: '2', ctrl: true }) === true && App.viewId() === 'step', 'Ctrl+2 still picks a view');
+  });
+}
+
+// ------------------------------------------------------------------ 7. windows.js titles by model (Operator Crew U3)
+function partWindowTitles() {
+  var h = sb.RecutApp.host;
+  sb.Panels = { for: function (d) { return d && d.kind === 'instrument' && d.type === 'tb303' ? 'hvt303' : null; },
+                render: function () { return { el: new FakeNode('div') }; } };
+  sb.Faces = { render: function () { return { el: new FakeNode('div') }; }, fallback: function () { return { el: new FakeNode('div') }; } };
+  var shell_ = sb.RecutShell; sb.RecutShell = undefined;      // the web panels (the shell's child windows need Electron)
+  load('ui/windows.js');
+  sb.RecutShell = shell_;
+  var W = sb.Windows, layer = fakeDoc.getElementById('windows');
+  W.init({ host: h, layer: layer });
+  W.link = 'off';
+  if (!h.device('track:tb303')) { h.editor().addTrack({ name: 'tb303', type: 'tb303', inst: 'tb303', family: 'bass', variants: { A: '................' } }); h.commit(); }
+  W.open('track:tb303', h, { view: 'panel' });
+  var win = layer.children[layer.children.length - 1];
+  var t = win && byClass(win, 'wn-wt')[0];
+  ok(t && t.textContent === 'HVT-303 · bass linetrack tb303' && win.getAttribute('aria-label') === 'HVT-303 bass line, track tb303', 'a window on an HVT-303 track is titled by the model (' + (t && t.textContent) + ')');
+  W.open('track:kick', h);
+  win = layer.children[layer.children.length - 1];
+  t = byClass(win, 'wn-wt')[0];
+  ok(t && /^kick · drums/.test(t.textContent), 'a window without a panel keeps name · family (' + (t && t.textContent) + ')');
+  W.closeAll();
+}
+
 Promise.resolve()
   .then(partSettings)
   .then(partMixer)
   .then(partClips)
   .then(partExport)
   .then(partReal)
+  .then(partShell)
+  .then(partWindowTitles)
   .then(function () {
     if (failed) { console.log(failed + ' failed, ' + passed + ' passed'); process.exit(1); }
     console.log('OK: ' + passed + ' checks passed');

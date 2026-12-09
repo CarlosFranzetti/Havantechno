@@ -9,7 +9,7 @@
 * Not circuit level: (1) the tail current: Q28's collector is replaced by an ideal sink ICTL through R60 (expo.cir has
 * the converter Q26/Q28 itself); (2) the panel EMPHASIS control between pins 7 and 6 is not on the drawing: it is
 * modelled as a series resistance REMPH between the two pins (an assumption; see README); (3) the supplies are ideal.
-.param ICTL=100u REMPH=1e9 REGEN=0.5 VINAC=1 VINDC=0
+.param ICTL=100u REMPH=1e9 REGEN=0.5 VINAC=1 VINDC=0 VSIN=0 FSIN=220 VSTEP=0 TSTEP=1m
 .include models.lib
 VP p10 0 10
 VN n10 0 -10
@@ -37,7 +37,9 @@ C16 t4l t4r 0.068u
 * input pair; audio input (pin 4) through C27 to Q29's base, R54 470 to the bias tap
 Q29 t4l inb m QGEN
 Q30 t4r fbb m QGEN
-VIN in 0 DC {VINDC} AC {VINAC}
+* VIN carries the AC and sine sources, VST in series a step at TSTEP (both off unless a run sets them)
+VIN in vin2 DC {VINDC} AC {VINAC} SIN(0 {VSIN} {FSIN} 0)
+VST vin2 0 PWL(0 0 {TSTEP} 0 {TSTEP+1u} {VSTEP})
 C27 in inb 10u
 R54 bx inb 470
 * tail: R60 680 to Q28's collector, here an ideal sink

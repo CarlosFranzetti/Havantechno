@@ -1535,7 +1535,43 @@ function section15() {
   });
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(function () {
+// ------------------------------------------------------------------ 16. Operator Crew (D1): sound after Pause then Play.
+// C1 saw seconds of silence after Pause then Play. Cause (log-D1, reproduced in headless Chromium): a panic fades each
+// instrument's output and sets it back with a setValueAtTime 50 ms later; when the voices were cut in between, the gain
+// node went idle and Chromium never applied that event, so the output stayed near zero. Play and a jump now end with a
+// setTarget to the level, written after the panic; synths.js's panic uses a setTarget to come back.
+function section16() {
+  console.log('16. output gains after Pause then Play, and after a jump');
+  var sb = sandbox(); load(sb);
+  var ctx = new FakeContext(44100), seq = sb.Sequencer.create(ctx, {});
+  sb.Song.build(seq);
+  function lastCall(g) { return g.calls[g.calls.length - 1] || []; }
+  function restored(after) {
+    var bad = [];
+    seq.order.forEach(function (n) {
+      var inst = seq.tracks[n].inst, g = inst.out && inst.out.gain, c;
+      if (!g || typeof inst.params.level !== 'number') return;
+      c = lastCall(g);
+      if (!(c[0] === 'setTargetAtTime' && c[1] === inst.params.level && c[2] >= after)) bad.push(n + ' ' + JSON.stringify(c));
+    });
+    return bad;
+  }
+  seq.play(); ctx.currentTime = 1.0;
+  seq.pause(); var tPause = ctx.currentTime; ctx.currentTime = 1.6;
+  seq.play();
+  var bad = restored(tPause + 0.05);
+  ok(bad.length === 0 && seq.order.length > 5, 'after Pause then Play every instrument\'s output ends on a setTarget to its level, written after the panic (' + (bad.slice(0, 3).join('; ') || seq.order.length + ' tracks') + ')');
+  ctx.currentTime = 2.4; seq.jump(seq.sections[1].name);
+  bad = restored(2.4 + 0.02);
+  ok(bad.length === 0, 'a jump while playing ends each output on a setTarget to its level after its panic (' + (bad.slice(0, 3).join('; ') || 'all') + ')');
+  var k = sb.Synths.create(ctx, 'bass'); ctx.currentTime = 3; k.set('level', 0.7); k.panic();
+  var c = lastCall(k.out.gain);
+  ok(c[0] === 'setTargetAtTime' && c[1] === 0.7 && Math.abs(c[2] - 3.05) < 1e-9, 'synths.js panic comes back with a setTarget to the level 50 ms later, not a setValueAtTime (' + JSON.stringify(c) + ')');
+  seq.dispose();
+  return Promise.resolve();
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

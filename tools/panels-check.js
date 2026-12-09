@@ -538,7 +538,7 @@ var e0b = pkeys()[eN - 1];
 ok(!/empty/.test(e0b.attrs['aria-label']) && face(e0b).attrs.fill === '#3a3a3d' && !face(e0b).attrs['stroke-dasharray'], 'once pattern ' + eN + ' has been started its key is drawn like the others');
 while (undoN() > uO) ed.undo();
 host.commit(); r3.update();
-ok(true === true && Panels_page_flags(), 'the panel definitions say what the solo page bar may leave out: the 303 has tempo and patterns, the 808 and 909 tempo, the HVT-D and HVT-106 neither');
+ok(Panels_page_flags(), 'the panel definitions say what the solo page bar may leave out: the 303 has tempo and patterns, the 808 and 909 tempo, the HVT-D and HVT-106 neither');
 function Panels_page_flags() {
   var pg = function (k) { return (sb.Panels.get(k) || {}).page || {}; };
   return pg('hvt303').tempo === true && pg('hvt303').patterns === true && pg('hvt808').tempo === true && !pg('hvt808').patterns && pg('hvt909').tempo === true && !pg('hvtd').tempo && !pg('hvtd').patterns && !pg('hvt106').tempo && !pg('hvt106').patterns;

@@ -28,7 +28,7 @@ VC30 t4r c30 DC 0
 Q29 c29 inb m QGEN
 Q30 c30 fbb m QGEN
 * R54 470 from the bias tap, with VD in series: the base sees bias + VD through 470 ohms (C27 open at DC)
-VDS bx vds DC {VD}
+VDS vds bx DC {VD}
 R54 vds inb 470
 R73A fbb fbb2 {1000*REGEN+0.01}
 R73B fbb2 r76n {1000*(1-REGEN)+0.01}

@@ -11,14 +11,17 @@
 * (pin 15B); pulse comparator Q513 (2N3392) with R532 47K, R533 2.2M, R534 47K, Q514 (2N4058) with R535, R536 100K,
 * R537 56K, R539 12K and R538 (value not legible: A538 assumed), pulse-width switch SW8 taps from R44 1.5K, R43 1K,
 * R42 7.5K (ground to -10 V).
+* As read, the Schmitt trigger latches with the discharge on (see README): CORE=0 replaces the core (IOS to R517) by an
+* ideal sawtooth source at the buffer's output between VLO and VHI, values the runner takes from CORE=1 operating points.
 * Not circuit level: the exponential current source (Q502/Q503) is an ideal current IO into C502; the supply of
 * Q508's emitter resistor is labelled with an illegible value (VQ, assumed +10 V); supplies are ideal.
-.param IO=20u LEVEL=0.5 VQ=10 SW8=1 A538=1.5k
+.param CORE=1 IO=20u LEVEL=0.5 VQ=10 SW8=1 A538=1.5k VLO=0.21 VHI=3.94 TRAMP=4.9m TRST=2u
 .include models.lib
 VP p10 0 10
 VN n10 0 -10
 VQS vq 0 DC {VQ}
-* core
+* core (CORE=1: circuit level as read; CORE=0: an ideal sawtooth VLO..VHI at the buffer's output, see README)
+.if (CORE == 1)
 IOS 0 cap DC {IO}
 C502 cap 0 0.018u
 Q506 cap b506 0 QGEN
@@ -30,6 +33,9 @@ R515B w515 r516n {2500*(1-LEVEL)+0.01}
 R516 r516n 0 3.3k
 Q508 saw w515 e508 PGEN
 R517 e508 vq 180
+.else
+VSAW saw 0 PULSE({VLO} {VHI} 0 {TRAMP} {TRST} 0 {TRAMP+TRST})
+.endif
 * Schmitt trigger
 R520 saw sin 22k
 R522 sin n10 82k

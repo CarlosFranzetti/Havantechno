@@ -1,0 +1,556 @@
+{
+ "what": "Minimoog Model D VCF distortion against input level (ngspice transient): a 220 Hz sine at VIN, fundamental gain, harmonics 2..10 and THD at v(out)",
+ "deck": "tools/spice/modeld/filter.cir",
+ "models": "tools/spice/modeld/models.lib",
+ "span": "VIN (pin 4, AUDIO INPUT, the source side of C27) to out (Q7's collector, the node the drawing marks \"to VCA\"); the panel EMPHASIS control is the assumed series resistance REMPH from pin 7 to pin 6",
+ "input": "VIN peak volts at pin 4. C27 10 uF couples it to Q29's base, which R54 470 ties to the bias tap (AC ground through C24 220 uF): the input pair sees nearly all of VIN above 34 Hz, and a source driving pin 4 sees about 470 ohms.",
+ "columns": {
+  "gain_db": "fundamental out / VIN peak",
+  "harmonics_db_re_fund": "harmonics 2..10 in dB re the fundamental",
+  "thd_pct": "sqrt(sum h2..h10^2)/h1 x 100"
+ },
+ "analysis": "four periods after 30 ms (C27's 4.7 ms settling), 400 samples per period",
+ "oscillator_levels": "Not mapped: the mixer (oscillator level pots and the resistors into pin 4) is not on any drawing A6 could read, so which VIN one, two or three oscillators at level 10 or 5 produce is not known. See README.",
+ "cases": [
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "remph_ohms": null,
+   "levels": [
+    {
+     "vin_peak": 0.005,
+     "out_fund_peak_v": 0.31645,
+     "gain_db": 36.03,
+     "harmonics_db_re_fund": [ -61.51, -60.59, -87.01, -88.86, -90.52, -91.86, -93.02, -94.04, -94.96
+     ],
+     "thd_pct": 0.1259
+    },
+    {
+     "vin_peak": 0.01,
+     "out_fund_peak_v": 0.6312,
+     "gain_db": 36,
+     "harmonics_db_re_fund": [ -55.11, -48.83, -86.92, -86.22, -90.52, -91.98, -93.05, -94.07, -94.98
+     ],
+     "thd_pct": 0.40235
+    },
+    {
+     "vin_peak": 0.02,
+     "out_fund_peak_v": 1.2487,
+     "gain_db": 35.91,
+     "harmonics_db_re_fund": [ -48.89, -36.8, -80.29, -66.87, -89.68, -100.95, -93.16, -93.84, -95.03
+     ],
+     "thd_pct": 1.4898
+    },
+    {
+     "vin_peak": 0.04,
+     "out_fund_peak_v": 2.3853,
+     "gain_db": 35.51,
+     "harmonics_db_re_fund": [ -42.89, -24.76, -62.48, -43.02, -76.53, -59.06, -91.83, -73.87, -96.85
+     ],
+     "thd_pct": 5.8704
+    },
+    {
+     "vin_peak": 0.08,
+     "out_fund_peak_v": 3.9089,
+     "gain_db": 33.78,
+     "harmonics_db_re_fund": [ -39.1, -14.93, -48.13, -23.9, -54.99, -31.12, -60.8, -37.66, -66.37
+     ],
+     "thd_pct": 19.307
+    },
+    {
+     "vin_peak": 0.16,
+     "out_fund_peak_v": 4.6638,
+     "gain_db": 29.29,
+     "harmonics_db_re_fund": [ -39.94, -11.9, -45.42, -18.33, -49.43, -23.24, -52.87, -27.49, -56.04
+     ],
+     "thd_pct": 29.312
+    },
+    {
+     "vin_peak": 0.32,
+     "out_fund_peak_v": 4.8207,
+     "gain_db": 23.56,
+     "harmonics_db_re_fund": [ -40.64, -11.47, -45.55, -17.58, -49.15, -22.19, -52.22, -26.11, -55.06
+     ],
+     "thd_pct": 31.194
+    },
+    {
+     "vin_peak": 0.64,
+     "out_fund_peak_v": 4.8457,
+     "gain_db": 17.58,
+     "harmonics_db_re_fund": [ -40.76, -11.41, -45.63, -17.47, -49.2, -22.02, -52.25, -25.89, -55.06
+     ],
+     "thd_pct": 31.502
+    },
+    {
+     "vin_peak": 1.28,
+     "out_fund_peak_v": 4.8481,
+     "gain_db": 11.57,
+     "harmonics_db_re_fund": [ -40.64, -11.4, -45.6, -17.45, -49.22, -21.99, -52.32, -25.86, -55.18
+     ],
+     "thd_pct": 31.545
+    },
+    {
+     "vin_peak": 2.56,
+     "out_fund_peak_v": 3.4724,
+     "gain_db": 2.65,
+     "harmonics_db_re_fund": [ -15.23, -8.33, -36.27, -15.82, -25.09, -20.66, -33.04, -21.86, -32.05
+     ],
+     "thd_pct": 47.175
+    }
+   ]
+  },
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "remph_ohms": 10000,
+   "levels": [
+    {
+     "vin_peak": 0.005,
+     "out_fund_peak_v": 0.18755,
+     "gain_db": 31.48,
+     "harmonics_db_re_fund": [ -70.18, -71.91, -94.52, -96.63, -98.1, -99.44, -100.6, -101.62, -102.54
+     ],
+     "thd_pct": 0.040196
+    },
+    {
+     "vin_peak": 0.01,
+     "out_fund_peak_v": 0.37492,
+     "gain_db": 31.48,
+     "harmonics_db_re_fund": [ -63.62, -60.49, -93.85, -98.24, -97.92, -99.23, -100.41, -101.44, -102.35
+     ],
+     "thd_pct": 0.11528
+    },
+    {
+     "vin_peak": 0.02,
+     "out_fund_peak_v": 0.74838,
+     "gain_db": 31.46,
+     "harmonics_db_re_fund": [ -57.24, -48.47, -89.55, -87.74, -97.69, -97.61, -99.93, -101.02, -101.89
+     ],
+     "thd_pct": 0.40123
+    },
+    {
+     "vin_peak": 0.04,
+     "out_fund_peak_v": 1.4845,
+     "gain_db": 31.39,
+     "harmonics_db_re_fund": [ -50.59, -35.9, -74.95, -59.93, -95.14, -77.22, -96.14, -98.97, -101.11
+     ],
+     "thd_pct": 1.6339
+    },
+    {
+     "vin_peak": 0.08,
+     "out_fund_peak_v": 2.8435,
+     "gain_db": 31.02,
+     "harmonics_db_re_fund": [ -42.52, -22.13, -53.68, -33.31, -58.44, -41.17, -64.6, -49.8, -72
+     ],
+     "thd_pct": 8.2133
+    },
+    {
+     "vin_peak": 0.16,
+     "out_fund_peak_v": 4.2992,
+     "gain_db": 28.59,
+     "harmonics_db_re_fund": [ -37.48, -12.53, -40.82, -18.67, -42.91, -23.42, -45.39, -27.82, -48.15
+     ],
+     "thd_pct": 27.556
+    },
+    {
+     "vin_peak": 0.32,
+     "out_fund_peak_v": 4.8019,
+     "gain_db": 23.53,
+     "harmonics_db_re_fund": [ -38.4, -11.48, -42.34, -17.59, -45.14, -22.2, -47.56, -26.13, -49.83
+     ],
+     "thd_pct": 31.194
+    },
+    {
+     "vin_peak": 0.64,
+     "out_fund_peak_v": 4.8345,
+     "gain_db": 17.56,
+     "harmonics_db_re_fund": [ -39.63, -11.41, -43.98, -17.47, -47.1, -22.02, -49.76, -25.89, -52.21
+     ],
+     "thd_pct": 31.505
+    },
+    {
+     "vin_peak": 1.28,
+     "out_fund_peak_v": 4.8369,
+     "gain_db": 11.55,
+     "harmonics_db_re_fund": [ -40.11, -11.4, -44.8, -17.45, -48.19, -21.99, -51.08, -25.86, -53.74
+     ],
+     "thd_pct": 31.546
+    },
+    {
+     "vin_peak": 2.56,
+     "out_fund_peak_v": 3.4956,
+     "gain_db": 2.71,
+     "harmonics_db_re_fund": [ -15.5, -8.34, -35.7, -15.66, -25.05, -20.78, -32.5, -22, -32.11
+     ],
+     "thd_pct": 47.016
+    }
+   ]
+  },
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "remph_ohms": 5000,
+   "levels": [
+    {
+     "vin_peak": 0.005,
+     "out_fund_peak_v": 0.14193,
+     "gain_db": 29.06,
+     "harmonics_db_re_fund": [ -74.25, -79.35, -108.3, -110.2, -111.75, -113.09, -114.25, -115.27, -116.19
+     ],
+     "thd_pct": 0.02219
+    },
+    {
+     "vin_peak": 0.01,
+     "out_fund_peak_v": 0.28381,
+     "gain_db": 29.06,
+     "harmonics_db_re_fund": [ -68.07, -67.56, -107.32, -109.06, -110.49, -111.85, -113, -114.02, -114.94
+     ],
+     "thd_pct": 0.057557
+    },
+    {
+     "vin_peak": 0.02,
+     "out_fund_peak_v": 0.56716,
+     "gain_db": 29.05,
+     "harmonics_db_re_fund": [ -61.9, -55.49, -101.65, -95.92, -107.87, -109.54, -110.75, -111.77, -112.67
+     ],
+     "thd_pct": 0.18623
+    },
+    {
+     "vin_peak": 0.04,
+     "out_fund_peak_v": 1.1306,
+     "gain_db": 29.03,
+     "harmonics_db_re_fund": [ -55.5, -43.05, -83.45, -70.67, -97.9, -90.04, -107.32, -110.53, -108.96
+     ],
+     "thd_pct": 0.72466
+    },
+    {
+     "vin_peak": 0.08,
+     "out_fund_peak_v": 2.2263,
+     "gain_db": 28.89,
+     "harmonics_db_re_fund": [ -47.68, -29.21, -61.18, -43.1, -66.81, -51.16, -73.36, -61.4, -85.27
+     ],
+     "thd_pct": 3.5717
+    },
+    {
+     "vin_peak": 0.16,
+     "out_fund_peak_v": 3.8527,
+     "gain_db": 27.63,
+     "harmonics_db_re_fund": [ -38.32, -15.65, -41.72, -20.49, -40.37, -23.43, -41.65, -27.38, -44.6
+     ],
+     "thd_pct": 20.721
+    },
+    {
+     "vin_peak": 0.32,
+     "out_fund_peak_v": 4.7614,
+     "gain_db": 23.45,
+     "harmonics_db_re_fund": [ -37.23, -11.48, -40.71, -17.59, -43.26, -22.2, -45.51, -26.16, -47.66
+     ],
+     "thd_pct": 31.203
+    },
+    {
+     "vin_peak": 0.64,
+     "out_fund_peak_v": 4.8259,
+     "gain_db": 17.55,
+     "harmonics_db_re_fund": [ -39.04, -11.41, -43.13, -17.47, -46.05, -22.02, -48.54, -25.9, -50.86
+     ],
+     "thd_pct": 31.506
+    },
+    {
+     "vin_peak": 1.28,
+     "out_fund_peak_v": 4.8283,
+     "gain_db": 11.53,
+     "harmonics_db_re_fund": [ -39.84, -11.4, -44.4, -17.45, -47.67, -22, -50.46, -25.86, -53.03
+     ],
+     "thd_pct": 31.546
+    },
+    {
+     "vin_peak": 2.56,
+     "out_fund_peak_v": 3.511,
+     "gain_db": 2.74,
+     "harmonics_db_re_fund": [ -15.71, -8.35, -35.19, -15.56, -25, -20.87, -32.09, -22.13, -32.12
+     ],
+     "thd_pct": 46.878
+    }
+   ]
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "remph_ohms": null,
+   "levels": [
+    {
+     "vin_peak": 0.005,
+     "out_fund_peak_v": 0.31694,
+     "gain_db": 36.04,
+     "harmonics_db_re_fund": [ -61.9, -70.92, -87.45, -89.42, -91, -92.34, -93.49, -94.52, -95.43
+     ],
+     "thd_pct": 0.085584
+    },
+    {
+     "vin_peak": 0.01,
+     "out_fund_peak_v": 0.63276,
+     "gain_db": 36.02,
+     "harmonics_db_re_fund": [ -55.38, -60.19, -87.32, -89.58, -91.04, -92.37, -93.53, -94.55, -95.47
+     ],
+     "thd_pct": 0.19642
+    },
+    {
+     "vin_peak": 0.02,
+     "out_fund_peak_v": 1.2565,
+     "gain_db": 35.96,
+     "harmonics_db_re_fund": [ -49, -48.41, -86.01, -91.73, -91.21, -92.43, -93.64, -94.66, -95.57
+     ],
+     "thd_pct": 0.51977
+    },
+    {
+     "vin_peak": 0.04,
+     "out_fund_peak_v": 2.4404,
+     "gain_db": 35.71,
+     "harmonics_db_re_fund": [ -42.42, -36.1, -78.08, -77.96, -94.27, -89.54, -93.91, -94.97, -95.91
+     ],
+     "thd_pct": 1.7394
+    },
+    {
+     "vin_peak": 0.08,
+     "out_fund_peak_v": 4.328,
+     "gain_db": 34.66,
+     "harmonics_db_re_fund": [ -35.72, -23.18, -56.77, -48.68, -71.39, -58.92, -81.01, -72.17, -102.4
+     ],
+     "thd_pct": 7.1348
+    },
+    {
+     "vin_peak": 0.16,
+     "out_fund_peak_v": 5.8413,
+     "gain_db": 31.25,
+     "harmonics_db_re_fund": [ -34.06, -12.75, -39.44, -21.2, -44.8, -27.31, -48.94, -30.92, -51.26
+     ],
+     "thd_pct": 25.276
+    },
+    {
+     "vin_peak": 0.32,
+     "out_fund_peak_v": 6.1897,
+     "gain_db": 25.73,
+     "harmonics_db_re_fund": [ -37.83, -10.46, -40.65, -15.89, -42.95, -19.79, -45.01, -22.85, -46.88
+     ],
+     "thd_pct": 36.302
+    },
+    {
+     "vin_peak": 0.64,
+     "out_fund_peak_v": 6.2679,
+     "gain_db": 19.82,
+     "harmonics_db_re_fund": [ -41.51, -10, -44.16, -14.84, -45.96, -18.14, -47.43, -20.66, -48.69
+     ],
+     "thd_pct": 39.63
+    },
+    {
+     "vin_peak": 1.28,
+     "out_fund_peak_v": 6.291,
+     "gain_db": 13.83,
+     "harmonics_db_re_fund": [ -43.82, -9.87, -46.6, -14.57, -48.4, -17.72, -49.79, -20.1, -50.95
+     ],
+     "thd_pct": 40.581
+    },
+    {
+     "vin_peak": 2.56,
+     "out_fund_peak_v": 5.9589,
+     "gain_db": 7.34,
+     "harmonics_db_re_fund": [ -29.74, -9.42, -29.68, -14.1, -26.54, -18.12, -27.47, -20.91, -29.01
+     ],
+     "thd_pct": 42.91
+    }
+   ]
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "remph_ohms": 10000,
+   "levels": [
+    {
+     "vin_peak": 0.005,
+     "out_fund_peak_v": 0.1851,
+     "gain_db": 31.37,
+     "harmonics_db_re_fund": [ -71.53, -82.79, -94.01, -95.94, -97.53, -98.86, -100.02, -101.04, -101.96
+     ],
+     "thd_pct": 0.027694
+    },
+    {
+     "vin_peak": 0.01,
+     "out_fund_peak_v": 0.37007,
+     "gain_db": 31.37,
+     "harmonics_db_re_fund": [ -64.87, -73.44, -93.92, -95.8, -97.38, -98.72, -99.87, -100.9, -101.81
+     ],
+     "thd_pct": 0.061026
+    },
+    {
+     "vin_peak": 0.02,
+     "out_fund_peak_v": 0.73906,
+     "gain_db": 31.35,
+     "harmonics_db_re_fund": [ -58.46, -62.15, -93.88, -95.46, -97.04, -98.38, -99.54, -100.56, -101.47
+     ],
+     "thd_pct": 0.14264
+    },
+    {
+     "vin_peak": 0.04,
+     "out_fund_peak_v": 1.4694,
+     "gain_db": 31.3,
+     "harmonics_db_re_fund": [ -51.97, -50.05, -89.95, -89.34, -96.12, -97.71, -98.73, -99.74, -100.66
+     ],
+     "thd_pct": 0.40295
+    },
+    {
+     "vin_peak": 0.08,
+     "out_fund_peak_v": 2.8638,
+     "gain_db": 31.08,
+     "harmonics_db_re_fund": [ -44.69, -36.95, -71.95, -65.44, -91.09, -97.87, -97.43, -95.87, -98.66
+     ],
+     "thd_pct": 1.5365
+    },
+    {
+     "vin_peak": 0.16,
+     "out_fund_peak_v": 4.9961,
+     "gain_db": 29.89,
+     "harmonics_db_re_fund": [ -35.48, -20.82, -51.45, -37.2, -52.85, -41.74, -56.09, -46.75, -57.85
+     ],
+     "thd_pct": 9.4148
+    },
+    {
+     "vin_peak": 0.32,
+     "out_fund_peak_v": 5.9993,
+     "gain_db": 25.46,
+     "harmonics_db_re_fund": [ -34.76, -11.95, -39.27, -19.85, -44.03, -26.25, -47.45, -30.12, -48.33
+     ],
+     "thd_pct": 27.934
+    },
+    {
+     "vin_peak": 0.64,
+     "out_fund_peak_v": 6.2028,
+     "gain_db": 19.73,
+     "harmonics_db_re_fund": [ -38.23, -10.37, -40.8, -15.79, -42.92, -19.79, -44.86, -23.06, -46.62
+     ],
+     "thd_pct": 36.611
+    },
+    {
+     "vin_peak": 1.28,
+     "out_fund_peak_v": 6.2586,
+     "gain_db": 13.79,
+     "harmonics_db_re_fund": [ -41.95, -9.97, -44.5, -14.8, -46.26, -18.07, -47.66, -20.57, -48.79
+     ],
+     "thd_pct": 39.776
+    },
+    {
+     "vin_peak": 2.56,
+     "out_fund_peak_v": 5.9488,
+     "gain_db": 7.32,
+     "harmonics_db_re_fund": [ -29.42, -9.46, -29.83, -14.1, -26.56, -18.07, -27.24, -20.98, -28.8
+     ],
+     "thd_pct": 42.818
+    }
+   ]
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "remph_ohms": 5000,
+   "levels": [
+    {
+     "vin_peak": 0.005,
+     "out_fund_peak_v": 0.14014,
+     "gain_db": 28.95,
+     "harmonics_db_re_fund": [ -75.63, -91.42, -106.09, -108.01, -109.59, -110.93, -112.09, -113.12, -114.03
+     ],
+     "thd_pct": 0.016779
+    },
+    {
+     "vin_peak": 0.01,
+     "out_fund_peak_v": 0.28023,
+     "gain_db": 28.95,
+     "harmonics_db_re_fund": [ -69.36, -81.03, -105.28, -107.09, -108.68, -110.02, -111.18, -112.2, -113.11
+     ],
+     "thd_pct": 0.035177
+    },
+    {
+     "vin_peak": 0.02,
+     "out_fund_peak_v": 0.56011,
+     "gain_db": 28.94,
+     "harmonics_db_re_fund": [ -63.17, -69.44, -104.1, -105.3, -106.97, -108.31, -109.47, -110.49, -111.41
+     ],
+     "thd_pct": 0.077159
+    },
+    {
+     "vin_peak": 0.04,
+     "out_fund_peak_v": 1.1173,
+     "gain_db": 28.92,
+     "harmonics_db_re_fund": [ -56.89, -57.35, -98.05, -98.24, -103.85, -105.39, -106.45, -107.47, -108.38
+     ],
+     "thd_pct": 0.1972
+    },
+    {
+     "vin_peak": 0.08,
+     "out_fund_peak_v": 2.2103,
+     "gain_db": 28.83,
+     "harmonics_db_re_fund": [ -50.02, -44.58, -79.29, -75.58, -96.84, -105.85, -101.33, -102.29, -103.33
+     ],
+     "thd_pct": 0.66953
+    },
+    {
+     "vin_peak": 0.16,
+     "out_fund_peak_v": 4.1772,
+     "gain_db": 28.34,
+     "harmonics_db_re_fund": [ -40.78, -29.2, -56.77, -46.96, -69.19, -61.55, -76.13, -68.72, -80.68
+     ],
+     "thd_pct": 3.6166
+    },
+    {
+     "vin_peak": 0.32,
+     "out_fund_peak_v": 5.7968,
+     "gain_db": 25.16,
+     "harmonics_db_re_fund": [ -34.19, -13.86, -41.65, -25.26, -47.4, -31.12, -46.91, -32.45, -47.21
+     ],
+     "thd_pct": 21.443
+    },
+    {
+     "vin_peak": 0.64,
+     "out_fund_peak_v": 6.1406,
+     "gain_db": 19.64,
+     "harmonics_db_re_fund": [ -37.34, -10.8, -40.45, -16.99, -43.45, -22.01, -46.39, -26.39, -48.85
+     ],
+     "thd_pct": 33.475
+    },
+    {
+     "vin_peak": 1.28,
+     "out_fund_peak_v": 6.2325,
+     "gain_db": 13.75,
+     "harmonics_db_re_fund": [ -40.97, -10.09, -43.42, -15.11, -45.2, -18.65, -46.71, -21.47, -48.07
+     ],
+     "thd_pct": 38.697
+    },
+    {
+     "vin_peak": 2.56,
+     "out_fund_peak_v": 5.9319,
+     "gain_db": 7.3,
+     "harmonics_db_re_fund": [ -29.09, -9.49, -29.86, -14.11, -26.52, -18.07, -27.02, -21.07, -28.56
+     ],
+     "thd_pct": 42.72
+    }
+   ]
+  }
+ ],
+ "hand_checks": [
+  {
+   "name": "filter: gain at 5 mV, 220 Hz, 100 uA, transient vs AC (ratio)",
+   "hand": 63.358,
+   "simulated": 63.314,
+   "error_pct": 0.069413,
+   "tolerance_pct": 3.5000000000000004,
+   "ok": true,
+   "note": "the same circuit linearised: a transient at 5 mV peak must give the AC gain"
+  }
+ ],
+ "limits": "Generic transistor models; at 1 mA (fc 22.6 kHz) harmonics up to the 10th (2.2 kHz) pass the ladder, at 100 uA (fc 2.26 kHz, -3 dB near 1 kHz) the ladder filters them, so THD there is after filtering.",
+ "generated": {
+  "by": "tools/spice/modeld/run.js",
+  "ngspice": "42",
+  "date": "2026-12-09",
+  "quick": false
+ }
+}
