@@ -489,6 +489,60 @@ ok(chained && chained.join('') === 'ABC', 'Shift on key 3 while 1 plays chains 1
 chained = null; pc(6).fire('click', { shiftKey: true });
 ok(chained === null, 'a key of the other block does not chain');
 rC.dispose();
+// ---- Operator Crew U1 (C1 finding 7 and its points e and f): the OCTAVE readout names where the next note key writes, in the step
+// names' own convention (scientific pitch, C4 = middle C = MIDI 60); the pattern keys that hold nothing are drawn empty
+var uO = undoN();
+function oct3() { var t = q(r3, function (n) { return n.tagName === 'TEXT' && /^OCTAVE \d+$/.test(n.textContent); })[0]; return t ? +/(\d+)$/.exec(t.textContent)[1] : null; }
+function info3() { return q(r3, function (n) { return n.className === 'pn-info'; })[0].textContent; }
+function name3() { var m = /^(?:STEP|TIME) \d+(?:\/\d+)?\s+·\s+([A-G]#?)(\d)/.exec(info3()); return m ? { name: m[1], oct: +m[2] } : null; }
+function pit3(n) { return m3(/^Pitch \d+:/)[n - 1].attrs['aria-label']; }
+k3(/^Write mode/).fire('click', {}); r3.update();
+sel3(0); k3(/^Note A$/).fire('click', {}); r3.update();
+sel3(1); k3(/^Note A$/).fire('click', {}); k3(/^Selected step an octave down/).fire('click', {}); r3.update();
+sel3(2); k3(/^Note A$/).fire('click', {}); k3(/^Selected step an octave up/).fire('click', {}); r3.update();
+var seenOct = {};
+for (var so = 0; so < 3; so++) { sel3(so); var nm3 = name3(); seenOct[nm3.oct] = 1; ok(nm3 && oct3() === nm3.oct, 'STEP mode: the readout OCTAVE ' + oct3() + ' agrees with the selected step\'s name ' + (nm3 && nm3.name + nm3.oct)); }
+ok(Object.keys(seenOct).length === 3, 'the three steps sit in three different octaves, so the agreement above is not a coincidence');
+var restI = c303().indexOf(null);
+ok(restI >= 0, 'a rest step is left to try the readout on');
+sel3(restI); var rdRest = oct3(); k3(/^Note C$/).fire('click', {}); r3.update();
+ok(name3().name === 'C' && name3().oct === rdRest, 'STEP mode on a rest: the readout (' + rdRest + ') is the octave the next note key writes (' + name3().name + name3().oct + ')');
+k3(/^Pitch mode/).fire('click', {}); r3.update();
+var R0 = oct3();
+ok(R0 != null && q(r3, function (n) { return n.tagName === 'TEXT' && n.textContent.indexOf('keys C' + R0 + ' to B' + R0 + ' · ') === 0; }).length === 1, 'the hint line names the key range: keys C' + R0 + ' to B' + R0);
+k3(/^Selected step an octave down/).fire('click', {}); r3.update();
+ok(oct3() === R0 - 1, 'PITCH mode: DOWN pending, the readout drops to ' + (R0 - 1));
+k3(/^Note C$/).fire('click', {}); r3.update();
+ok(+/^Pitch 1: C(\d)/.exec(pit3(1))[1] === R0 - 1 && oct3() === R0, 'the key then wrote C' + (R0 - 1) + ' (' + pit3(1) + ') and the readout is back at ' + R0);
+k3(/^Select the previous step/).fire('click', {}); r3.update();
+ok(oct3() === R0, 'with the cursor on a pitch in another octave (pitch 1 is C' + (R0 - 1) + ') the readout still names the keys: ' + oct3());
+k3(/^Note C$/).fire('click', {}); r3.update();
+ok(+/^Pitch 1: C(\d)/.exec(pit3(1))[1] === R0, 'and the next key writes C' + R0 + ' (' + pit3(1) + ')');
+k3(/^Time mode/).fire('click', {}); r3.update();
+ok(oct3() === R0, 'TIME mode: the readout keeps the key octave (' + oct3() + ')');
+k3(/^Write mode/).fire('click', {}); r3.update();
+while (undoN() > uO) ed.undo();
+host.commit(); r3.update();
+// empty pattern keys
+function face(k) { return q({ el: k }, function (n) { return n.tagName === 'RECT'; })[0]; }
+function pkeys() { return m3(/^Pattern \d \(/); }
+var emptyK = pkeys().filter(function (k) { return /, empty\)/.test(k.attrs['aria-label']) && k.attrs['aria-checked'] !== 'true'; });
+var fullK = pkeys().filter(function (k) { return !/empty/.test(k.attrs['aria-label']) && k.attrs['aria-checked'] !== 'true'; });
+ok(emptyK.length >= 1, 'some pattern keys hold nothing (' + emptyK.length + ')');
+ok(emptyK.every(function (k) { return face(k).attrs.fill === '#2a2a2c' && face(k).attrs['stroke-dasharray'] === '4 3'; }), 'a pattern key that holds nothing is drawn empty: a dark face and a dashed edge');
+ok(fullK.every(function (k) { return face(k).attrs.fill === '#3a3a3d' && !face(k).attrs['stroke-dasharray']; }), 'a key that holds a pattern keeps the ordinary face and a solid edge (' + fullK.length + ' of them)');
+var e0 = emptyK[0], eN = +/^Pattern (\d)/.exec(e0.attrs['aria-label'])[1];
+e0.fire('click', {}); r3.update();
+pkeys()[0].fire('click', {}); r3.update();
+var e0b = pkeys()[eN - 1];
+ok(!/empty/.test(e0b.attrs['aria-label']) && face(e0b).attrs.fill === '#3a3a3d' && !face(e0b).attrs['stroke-dasharray'], 'once pattern ' + eN + ' has been started its key is drawn like the others');
+while (undoN() > uO) ed.undo();
+host.commit(); r3.update();
+ok(true === true && Panels_page_flags(), 'the panel definitions say what the solo page bar may leave out: the 303 has tempo and patterns, the 808 and 909 tempo, the HVT-D and HVT-106 neither');
+function Panels_page_flags() {
+  var pg = function (k) { return (sb.Panels.get(k) || {}).page || {}; };
+  return pg('hvt303').tempo === true && pg('hvt303').patterns === true && pg('hvt808').tempo === true && !pg('hvt808').patterns && pg('hvt909').tempo === true && !pg('hvtd').tempo && !pg('hvtd').patterns && !pg('hvt106').tempo && !pg('hvt106').patterns;
+}
 // length and triplet: the engine's variant timing, feature-tested (SongDoc.TIMING and ed.setVariantTiming)
 var lenK = m3(/^Pattern length one step shorter/)[0], triK = m3(/^Triplet/)[0], realTiming = !!(sb.SongDoc.TIMING && typeof host.editor().setVariantTiming === 'function');
 if (!realTiming) {
