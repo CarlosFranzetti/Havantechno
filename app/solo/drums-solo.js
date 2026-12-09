@@ -77,7 +77,8 @@
     title: MODEL, label: 'rhythm machine', device: KIT[0], key: 'C', bpm: M808 ? 118 : 128, swing: 0, section: 'A', global: 'HVT' + SUF,
     tracks: kitTracks(), sections: SECTIONS,           // the bank song: two one-bar sections A and B (Solo.boot's sections option)
     patterns: [], presets: false, help: help,
-    onStart: function () { var m = machine(); if (m) m.setMode(m.mode()); preload(); }   // the framework loops 'A' at start: back to the panel's mode
+    onStart: function () { var m = machine(); if (m) m.setMode(m.mode()); preload(); },   // the framework loops 'A' at start: back to the panel's mode
+    onToggle: function () { var m = machine(); if (m && host.transport.playing) m.setMode(m.mode()); }   // the same after Play or Space (the framework's toggle)
   });
   var host = api.host && api.host();
   if (!host) return;
@@ -116,8 +117,6 @@
   api.grooves = GROOVES;
   api.kit = KIT;
   api.modelName = MODEL;
-  // the bar's Play loops the section the framework knows ('A'): put the panel's mode back after it
-  if (api.el && api.el.play) api.el.play.addEventListener('click', function () { var m = machine(); if (m && host.transport.playing) m.setMode(m.mode()); });
   var pats = api.el && api.el.patterns; if (pats && pats.parentNode) pats.parentNode.removeChild(pats);   // the slots are on the panel
 
   // ---- kits and machine patterns through W1's Presets (feature-detected; absent: nothing shows)

@@ -473,5 +473,5 @@
     };
   }
 
-  root.MixerView = { mount: mount, dbToGain: dbToGain, gainToDb: gainToDb, fmtDb: fmtDb };
+  root.MixerView = { mount: mount, groupTracks: groupTracks, dbToGain: dbToGain, gainToDb: gainToDb, fmtDb: fmtDb };
 })();

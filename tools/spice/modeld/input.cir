@@ -1,0 +1,38 @@
+* Minimoog Model D filter input pair, static transfer: the ladder and bias string of filter.cir with the input coupling
+* removed: Q29's base is held at the bias tap plus VD (a DC source in place of C27 and the audio), Q30's base returns
+* to the bias tap through R73 and R76 as in filter.cir (no feedback). The ammeters VC29/VC30 read the two collector
+* currents. A6, Operator Crew, 2026-12-09. Values: README.md.
+.param ICTL=100u VD=0 REGEN=0.5
+.include models.lib
+VP p10 0 10
+R4  p10 ba 220
+R16 ba bb 150
+R32 bb bc 150
+R41 bc bd 150
+R52 bd bx 150
+R67 bx 0 200
+Q2  p10 ba t1l QGEN
+Q3  p10 ba t1r QGEN
+C3  t1l t1r 0.068u
+Q10 t1l bb t2l QGEN
+Q11 t1r bb t2r QGEN
+C7  t2l t2r 0.068u
+Q9  t2l bc t3l QGEN
+Q20 t2r bc t3r QGEN
+C11 t3l t3r 0.068u
+Q23 t3l bd t4l QGEN
+Q24 t3r bd t4r QGEN
+C16 t4l t4r 0.068u
+VC29 t4l c29 DC 0
+VC30 t4r c30 DC 0
+Q29 c29 inb m QGEN
+Q30 c30 fbb m QGEN
+* R54 470 from the bias tap, with VD in series: the base sees bias + VD through 470 ohms (C27 open at DC)
+VDS bx vds DC {VD}
+R54 vds inb 470
+R73A fbb fbb2 {1000*REGEN+0.01}
+R73B fbb2 r76n {1000*(1-REGEN)+0.01}
+R76 r76n bx 330
+R60 m q28c 680
+VN n10 0 -10
+ITL q28c n10 DC {ICTL}

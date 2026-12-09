@@ -373,9 +373,9 @@
       P.barSeconds = bpm > 0 ? 240 / bpm : 0;
       stopProg(); prog.textContent = '0:00 elapsed';
       P.timer = setInterval(paintProg, 1000);
-      body.insertBefore(prog, status);
       Array.prototype.forEach.call(body.children, function (c) { if (c !== status) c.hidden = true; });
       body.insertBefore(bar, status);
+      body.insertBefore(prog, status);
       say('Rendering…');
       var cancelBtn = btn('', 'Cancel', 'Cancel the export (Esc)');
       on(cancelBtn, 'click', cancel);

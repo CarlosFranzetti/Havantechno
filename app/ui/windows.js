@@ -28,6 +28,10 @@
   var LS_LINK = 'hv.link';
   var MIN_W = 240, MIN_H = 160;
   var GLYPH = { drums: '●', bass: '▼', keys: '◆', fx: '✦', dynamics: '▬', time: '◔', tone: '∿', utility: '▣' };
+  // Operator Crew U3 (C1 finding 8): an instrument window whose device has a hardware-style panel is titled by the model
+  // ("HVT-303 · bass line", the track's name after it), not by the engine type and family ("tb303 · bass")
+  var MODEL = { hvt303: ['HVT-303', 'bass line'], hvtd: ['HVT-D', 'mono synth'], hvt106: ['HVT-106', 'poly synth'],
+                hvt808: ['HVT-808', 'drum machine'], hvt909: ['HVT-909', 'drum machine'] };
 
   var host = null;
   var layer = null;
@@ -268,14 +272,16 @@
       root_.setAttribute('data-fam', fam);
       glyph.textContent = GLYPH[fam] || '■';
       var nm = d.name || d.id;
-      var tail = (d.track && d.track !== d.name) ? d.track : '';
-      var tx = nm + ' · ' + fam;
+      var tail = (d.track && d.track !== d.name) ? 'on ' + d.track : '';
+      var tx = nm + ' · ' + fam, spoken = nm + ' ' + fam;
+      var mdl = d.kind === 'instrument' && c.panelKey && MODEL[c.panelKey] ? MODEL[c.panelKey] : null;
+      if (mdl) { tx = mdl[0] + ' · ' + mdl[1]; tail = 'track ' + (trackOf(d) || nm); spoken = mdl[0] + ' ' + mdl[1] + ', ' + tail; }
       if (force || title._tx !== tx + '|' + tail) {
         title._tx = tx + '|' + tail;
         title.textContent = tx;
-        if (tail) { var sm = el('small', '', 'on ' + tail); title.appendChild(sm); }
-        root_.setAttribute('aria-label', nm + ' ' + fam);
-        if (root.document && c.embedded) doc.title = nm + ' · ' + fam + ' — Recut';
+        if (tail) { var sm = el('small', '', tail); title.appendChild(sm); }
+        root_.setAttribute('aria-label', spoken);
+        if (root.document && c.embedded) doc.title = tx + (mdl ? ' (' + tail + ')' : '') + ' — Recut';
       }
       bRelink.hidden = !missingBuffer(h, d);
       // bypass or mute
@@ -323,6 +329,8 @@
       var Pn = root.Panels, hasPanel = false;
       if (d && Pn && typeof Pn.for === 'function') { try { hasPanel = !!Pn.for(d, h); } catch (e) { hasPanel = false; } }
       bPanel.hidden = !hasPanel;
+      c.panelKey = null;
+      if (hasPanel) { try { c.panelKey = Pn.for(d, h) || null; } catch (e) { c.panelKey = null; } }
       if (!c.view || (c.view === 'panel' && !hasPanel)) c.view = hasPanel ? 'panel' : 'editor';
       body.className = 'wn-wbody' + (c.view === 'controls' ? ' wn-ctl' : '') + (c.view === 'panel' ? ' wn-pnl' : '');
       c.syncMenu();
@@ -384,7 +392,8 @@
       try {
         var p = h.transport && h.transport.pos ? h.transport.pos() : null;
         var held = typeof h.heldCount === 'function' ? h.heldCount() : 0;
-        s = (p && p.sectionName ? 'section ' + p.sectionName : '') + (held ? '  ·  ' + held + ' held' : '');
+        // "held": a control changed by hand keeps its value over the arrangement until released (toolbar: Release held)
+        s = (p && p.sectionName ? 'section ' + p.sectionName : '') + (held ? '  ·  ' + held + ' held by hand' : '');
       } catch (e) { s = ''; }
       if (fs.textContent !== s) fs.textContent = s;
     };
@@ -597,7 +606,9 @@
       return Windows;
     },
 
-    open: function (deviceId, h) {
+    // o (optional, Operator Crew U3): {view: 'panel'|'editor'|'controls'} the view to show when none was chosen for this
+    // device before; a 'panel' wish yields to Settings 'view.deviceOpen' = 'controls' (the user's own choice)
+    open: function (deviceId, h, o) {
       if (h) { host = h; subscribe(h); }
       if (!host || !deviceId) return null;
       injectStyles();
@@ -605,6 +616,10 @@
       var dev = null;
       try { dev = host.device(deviceId); } catch (e) { dev = null; }
       if (!dev) return null;
+      if (o && (o.view === 'panel' || o.view === 'editor' || o.view === 'controls') && !(o.view === 'panel' && firstView() === 'controls')) {
+        var sv = lsGet(LS_RECT + deviceId) || {};
+        if (sv.v !== o.view && !(sv.v && isFinite(sv.x))) { sv.v = o.view; lsSet(LS_RECT + deviceId, sv); }
+      }
       if (hiddenAll) setHidden(false);
       var list = entries(), i;
       for (i = 0; i < list.length; i++) if (list[i].id === deviceId) { list[i].focus(); return list[i]; }

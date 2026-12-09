@@ -1,0 +1,78 @@
+* Minimoog Model D oscillator #3 core and waveshapers, from R.A. Moog Co. 'Mini Moog D, Board 1, Triple Oscillator',
+* DWG No. 1441, dated 12/21/70 (early revision; emusic-diy.org, _media/moogmanuals:minivco1.gif). A6, Operator Crew,
+* 2026-12-09. The drawing draws oscillator #3 fully and says #1 and #2 are identical except for the reverse sawtooth.
+*
+* Circuit level: timing capacitor C502 .018 uF; discharge Q506 (2N4400) with R519 910; buffer Q507 (2N4360, P-JFET
+* source follower, drain R518 100 to -10) biased by the current source Q508 (2N4058) with R517 180 and the OSC 3 LEVEL
+* trimmer R515 2.5K over R516 3.3K; Schmitt trigger Q509/Q510 (2N4400) with R520 22K, R521 22K, R522 82K, R523 10K,
+* R524 1K; sawtooth output divider R525 3.3K, R526 4.7K (read with doubt), R527 33K (pin 7B); reverse sawtooth Q515
+* (2N3392) with R542, R543 22K, R544 47K, R545 1K, R546 100, C504 10 uF, R547 6.2K, R548 12K (pin 13B); triangle Q511
+* (2N3392) with R528 10K and R529 10.7K, follower Q512 (TIS97) with C503 .1 (read with doubt), R531 430, R530 3.3K
+* (pin 15B); pulse comparator Q513 (2N3392) with R532 47K, R533 2.2M, R534 47K, Q514 (2N4058) with R535, R536 100K,
+* R537 56K, R539 12K and R538 (value not legible: A538 assumed), pulse-width switch SW8 taps from R44 1.5K, R43 1K,
+* R42 7.5K (ground to -10 V).
+* Not circuit level: the exponential current source (Q502/Q503) is an ideal current IO into C502; the supply of
+* Q508's emitter resistor is labelled with an illegible value (VQ, assumed +10 V); supplies are ideal.
+.param IO=20u LEVEL=0.5 VQ=10 SW8=1 A538=1.5k
+.include models.lib
+VP p10 0 10
+VN n10 0 -10
+VQS vq 0 DC {VQ}
+* core
+IOS 0 cap DC {IO}
+C502 cap 0 0.018u
+Q506 cap b506 0 QGEN
+R519 b506 q510c 910
+J507 d507 cap saw PJGEN
+R518 d507 n10 100
+R515A vq w515 {2500*LEVEL+0.01}
+R515B w515 r516n {2500*(1-LEVEL)+0.01}
+R516 r516n 0 3.3k
+Q508 saw w515 e508 PGEN
+R517 e508 vq 180
+* Schmitt trigger
+R520 saw sin 22k
+R522 sin n10 82k
+R521 q510c sin 22k
+Q509 q509c sin 0 QGEN
+R523 p10 q509c 10k
+Q510 q510c q509c 0 QGEN
+R524 p10 q510c 1k
+* sawtooth output (pin 7B)
+R525 saw o7b 3.3k
+R526 o7b 0 4.7k
+R527 o7b n10 33k
+* reverse sawtooth (pin 13B)
+R542 saw b515 22k
+R544 b515 n10 47k
+R543 c515 b515 22k
+Q515 c515 b515 0 QGEN
+R545 r546n c515 1k
+R546 p10 r546n 100
+C504 r546n 0 10u
+R547 c515 o13b 6.2k
+R548 o13b n10 12k
+* triangle (pin 15B)
+Q511 c511 saw e511 QGEN
+R528 p10 c511 10k
+R529 e511 n10 10.7k
+Q512 p10 c511 e512 QGEN
+C503 e512 0 0.1u
+R531 e512 o15b 430
+R530 o15b n10 3.3k
+* pulse (pin 14B); SW8 selects the tap: 1 = ground, 2 = R44/R43 junction, 3 = R43/R42 junction
+R44 0 tp2 1.5k
+R43 tp2 tp3 1k
+R42 tp3 n10 7.5k
+R532 saw b513 47k
+R533 b513 n10 2.2meg
+R534A b513 0 {SW8==1 ? 47e3 : 1e12}
+R534B b513 tp2 {SW8==2 ? 47e3 : 1e12}
+R534C b513 tp3 {SW8==3 ? 47e3 : 1e12}
+Q513 c513 b513 0 QGEN
+R535 c513 b514 100k
+R536 p10 b514 100k
+Q514 c514 b514 p10 PGEN
+R537 c514 o14b 56k
+R539 o14b n10 12k
+R538 o14b 0 {A538}

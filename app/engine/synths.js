@@ -121,7 +121,9 @@
       try {
         if (!ctx || !inst.out) return;
         var now = ctx.currentTime, lv = inst.params.level == null ? 1 : inst.params.level;
-        K.cancel(inst.out.gain, now); setV(inst.out.gain, lv, now); lin(inst.out.gain, 0.0001, now + 0.02); setV(inst.out.gain, lv, now + 0.05);
+        // the way back up is a setTarget, not a setValueAtTime: Chromium skips a setValueAtTime that falls while the node
+        // is idle (the voices are cut at +30 ms), which left the output silent after Pause then Play (Operator Crew, D1)
+        K.cancel(inst.out.gain, now); setV(inst.out.gain, lv, now); lin(inst.out.gain, 0.0001, now + 0.02); K.target(inst.out.gain, lv, now + 0.05, 0.002);
         var live = inst._live.slice();
         for (var i = 0; i < live.length; i++) live[i].cut(now + 0.03);
         inst._lastF = 0;

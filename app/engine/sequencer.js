@@ -578,6 +578,7 @@
       if (seq.playing) return true;
       seq.playing = true;
       seq._next = ctx.currentTime + 0.06;
+      restoreOut(ctx.currentTime + 0.02);
       seq._events.length = 0;
       if (!seq._timer) seq._timer = setInterval(tick, seq._interval);
       emit('play', { step: seq._step });
@@ -585,6 +586,16 @@
       return true;
     };
     function panicAll() { for (var n in seq.tracks) if (seq.tracks.hasOwnProperty(n) && seq.tracks[n].inst.panic) seq.tracks[n].inst.panic(); }
+    // put every instrument's output gain back to its level from time t. A panic fades the output to silence and sets it
+    // back 50 ms later; Chromium does not apply that last event when the gain node has gone idle in between (its voices
+    // were cut at +30 ms), so the gain stayed near zero until the next level write: seconds of silence after Pause then
+    // Play (C1, 9 December; reproduced in log-D1). A setTarget written after the panic is applied when the node wakes.
+    function restoreOut(t) {
+      for (var n in seq.tracks) if (seq.tracks.hasOwnProperty(n)) {
+        var inst = seq.tracks[n].inst, g = inst && inst.out && inst.out.gain, lv = inst && inst.params ? inst.params.level : null;
+        if (g && typeof lv === 'number') { K.cancel(g, t); K.target(g, lv, t, 0.003); }
+      }
+    }
     seq.pause = function () { if (!seq.playing) return; seq.playing = false; seq._events.length = 0; panicAll(); emit('stop', { step: seq._step }); };
     seq.stop = function () {
       var sec = seq.sectionAt(Math.floor(seq._step / STEPS));
@@ -598,7 +609,7 @@
     seq.jump = function (ref) {
       var sec = typeof ref === 'number' && ref >= seq.sections.length ? seq.sectionAt(ref) : seq.section(ref);
       if (!sec) return false;
-      if (seq.playing) { panicAll(); seq._events.length = 0; seq._next = ctx.currentTime + 0.05; }
+      if (seq.playing) { panicAll(); restoreOut(ctx.currentTime + 0.025); seq._events.length = 0; seq._next = ctx.currentTime + 0.05; }
       seq._step = sec.start * STEPS;
       seq.chase(seq._step, seq.playing ? seq._next : null);
       return true;

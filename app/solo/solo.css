@@ -32,10 +32,26 @@ body { min-height: 100vh; padding: env(safe-area-inset-top) env(safe-area-inset-
 .so-start-model { font-size: 28px; font-weight: 300; }
 .so-start-tap { margin-top: 8px; font-size: 18px; font-weight: 700; background: var(--brand); color: #16060d; border-radius: 8px; padding: 10px 22px; }
 .so-gate-note { color: var(--dim); font-size: 13px; margin: 0; text-align: center; }
+[hidden] { display: none !important; }
+.so-presets { display: contents; }
+.so-presets-body { display: contents; }
+.so-presets-toggle { display: none; }
 @media (max-width: 719px) {
-  .so-bar { gap: 6px; padding: 4px 8px 8px; }
-  .so-drive input { width: 96px; }
+  /* a phone: the page bar is a few short rows, the patch and pattern rows sit behind one Presets button (finding 5) */
+  .so-head { gap: 4px 10px; padding: 6px 8px 0; }
+  .so-mark { font-size: 12px; }
+  .so-model { font-size: 16px; }
+  .so-label { font-size: 11px; }
+  .so-status { font-size: 11px; flex: 1 1 100%; margin-left: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .so-bar { gap: 4px 6px; padding: 4px 8px 6px; }
+  .so-btn { padding: 0 10px; }
+  .so-field { gap: 4px; }
+  .so-drive input { width: 80px; }
   .so-panel { padding: 0 4px; }
+  .so-presets-toggle { display: inline-block; }
+  .so-presets-toggle[aria-expanded=true] { background: var(--on); border-color: var(--on); color: #1a0d04; }
+  .so-presets-body { display: none; }
+  .so-presets[data-open] .so-presets-body { display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; }
   .so-menu { width: 100%; }
   .so-menu .so-field { flex: 1 1 100%; }
   .so-menu .so-select { flex: 1 1 auto; max-width: none; }

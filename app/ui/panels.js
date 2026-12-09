@@ -1277,6 +1277,7 @@
 
   Panels.define('hvt808', {
     label: 'HVT-808 rhythm machine', size: { w: 1200, h: 760 }, win: { w: 1080 },
+    page: { tempo: true },                          // its TEMPO knob: the solo page's bar has no second tempo field
     layouts: { landscape: { w: 1200, h: 760 }, portrait: { w: 560, h: portraitH(GRID808.length) } },
     match: function (d) { return d.kind === 'instrument' && V808.indexOf(d.type) >= 0; },
     build: function (P) {
@@ -1773,6 +1774,7 @@
 
   Panels.define('hvt909', {
     label: 'HVT-909 rhythm machine', size: { w: 1200, h: 720 }, win: { w: 1080 },
+    page: { tempo: true },
     layouts: { landscape: { w: 1200, h: 720 }, portrait: { w: 560, h: portraitH(GRID909.length) + SRC_HEAD_H } },
     match: function (d) { return d.kind === 'instrument' && V909.indexOf(voiceType(d.type)) >= 0; },
     build: function (P) {
@@ -2069,6 +2071,7 @@
   }
   Panels.define('hvt303', {
     label: 'HVT-303 bass line synthesizer', size: { w: 1200, h: 710 }, win: { w: 1040 },
+    page: { tempo: true, patterns: true },          // the solo page's bar leaves out what this panel already has (solo.js)
     layouts: { landscape: { w: 1200, h: 710 }, portrait: { w: 560, h: 1338 } },
     match: function (d) { return d.kind === 'instrument' && d.type === 'tb303'; },
     build: function (P) {
@@ -2522,8 +2525,13 @@
           var curL = vw && vw.variant ? vw.variant : null, chl = chainList();
           patBtn.forEach(function (b, j) {
             var Lt = LETTERS303.charAt(j), on = curL === Lt, has_ = !!(vw && vw.tr && vw.tr.variants && vw.tr.variants[Lt]), inCh = chl.indexOf(Lt) >= 0, pend = st.pend === j;
-            b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : inCh ? '#8a4a22' : RC.btn);
-            b.rect.setAttribute('stroke', pend ? RC.on : 'rgba(0,0,0,.5)'); b.rect.setAttribute('stroke-width', pend ? 3 : 1);
+            // a key whose pattern holds nothing (no variant yet) is drawn empty: a darker face, a dashed edge and a dim number
+            // (still pressable: it starts that pattern), not like a key that failed to draw
+            var empty = !has_ && !on && !inCh;
+            b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : inCh ? '#8a4a22' : empty ? '#2a2a2c' : RC.btn);
+            b.rect.setAttribute('stroke', pend ? RC.on : empty ? '#77777c' : 'rgba(0,0,0,.5)'); b.rect.setAttribute('stroke-width', pend ? 3 : 1);
+            b.rect.setAttribute('stroke-dasharray', empty && !pend ? '4 3' : '');
+            if (b.txt) b.txt.setAttribute('fill', empty ? '#8d8d92' : RC.ink);
             b.led.setAttribute('fill', has_ ? C.led : C.ledOff);
             b.g.setAttribute('aria-label', 'Pattern ' + (j + 1) + ' (' + Lt + (has_ ? '' : ', empty') + (inCh ? ', in the chain' : '') + (pend ? ', next' : '') + ')');
             b.setDisabled(!P.canEdit() || !vw);
@@ -2534,8 +2542,14 @@
           triBtn.g.setAttribute('aria-checked', tmg.div === 12 ? 'true' : 'false');
           triBtn.led.setAttribute('fill', tmg.div === 12 ? C.led : C.ledOff);
           [lenDown, lenUp, triBtn].forEach(function (b) { b.g.setAttribute('aria-description', tr ? 'unavailable: ' + tr : ''); });
-          octTxt.textContent = 'OCTAVE ' + (Math.floor((litNote != null ? litNote : st.oct) / 12) - 1);
-          hint.textContent = HINT[st.mode];
+          // the keys' octave, in the step names' own convention (scientific pitch: C4 = middle C = MIDI 60, so MIDI 36 is C2).
+          // It is where the next note key writes: in STEP mode the selected step's octave (a rest: the last one used), in PITCH
+          // and TIME mode the fixed key octave (st.oct) moved by a pending DOWN or UP. The pitch under the cursor can sit in
+          // another octave, so it is not what this reads.
+          var ko = pm || tm ? clamp(st.oct + (pm ? st.latch : 0), 0, 127) : (selNote != null ? Math.floor(selNote / 12) * 12 : st.oct);
+          var on_ = Math.floor(ko / 12) - 1;
+          octTxt.textContent = 'OCTAVE ' + on_;
+          hint.textContent = 'keys C' + on_ + ' to B' + on_ + ' · ' + HINT[st.mode];
           var t;
           if (pm) t = 'PITCH ' + (st.pi + 1) + '  ·  ' + (pp ? noteName(pp.note) + (pp.acc ? '  ·  accent' : '') + (pp.slide ? '  ·  slide' : '') : 'not written') + '  ·  ' + used + ' note steps';
           else t = (tm ? 'TIME ' : 'STEP ') + (st.sel + 1) + (n < STEPS ? '/' + n : '') + '  ·  ' + (c ? noteName(selNote) + (c.acc ? '  ·  accent' : '') + (c.slide ? '  ·  slide' : '') + (c.len > 1 ? '  ·  tied over ' + (Math.round(c.len) - 1) : '') : selTied ? 'tie from step ' + (cont[st.sel] + 1) : 'rest');

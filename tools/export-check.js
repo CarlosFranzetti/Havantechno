@@ -232,6 +232,46 @@ function nodePart() {
   });
 }
 
+// ------------------------------------------------------------------ U4: progress text and the Mixer's groups (no browser)
+function uiPart() {
+  console.log('4b. export progress text and Mixer groups (U4)');
+  var sb = { console: console, setTimeout: setTimeout, clearTimeout: clearTimeout, setInterval: setInterval, clearInterval: clearInterval, Promise: Promise, Date: Date };
+  sb.window = sb; sb.globalThis = sb; vm.createContext(sb);
+  function load(f) { vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'ui', f), 'utf8'), sb, { filename: f }); }
+  load('export-dialog.js');
+  var X = sb.ExportDialog, info = X && X.progressInfo;
+  ok(typeof info === 'function', 'ExportDialog.progressInfo exists');
+  var a = info({ fraction: 0.2, file: 0.2, bars: 200, barSeconds: 1.9, tail: 0, elapsed: 72 });
+  ok(a.bar === 40 && a.of === 200 && a.pct === 20 && a.elapsed === 72, 'a fifth of a 200-bar render: bar 40 of 200, 20 %, 72 s elapsed (' + a.text + ')');
+  ok(/^bar 40 of 200 · 20% · 1:12 elapsed · about 4:48 left$/.test(a.text), 'the text reads "bar 40 of 200 · 20% · 1:12 elapsed · about 4:48 left" (' + a.text + ')');
+  var b = info({ fraction: 0, file: 0, bars: 200, barSeconds: 1.9, elapsed: 0 });
+  ok(b.bar === 1 && b.text === 'bar 1 of 200 · 0% · 0:00 elapsed' && b.eta === null, 'at the start: bar 1 of 200, no estimate yet (' + b.text + ')');
+  var c = info({ fraction: 1, file: 1, bars: 6, barSeconds: 2, tail: 2, elapsed: 5 });
+  ok(c.bar === 6 && c.pct === 100 && c.eta === null, 'at the end the bar stays at the last bar (tail is not a bar) and there is no estimate');
+  var d = info({ fraction: 0.5, file: 0.5, bars: 10, barSeconds: 2, tail: 20, elapsed: 4 });
+  ok(d.bar === 10, 'a long tail (20 s on 20 s of bars): halfway through the file the render is at the end of the span (bar ' + d.bar + ')');
+  var e = info({ fraction: (2 + 0.5) / 5, file: 0.5, bars: 8, barSeconds: 2, elapsed: 30, index: 2, total: 5 });
+  ok(e.bar === 4 && e.pct === 50, 'file 3 of 5 half done: bar 4 of 8 in that file, 50 % overall (' + e.text + ')');
+  var g = info({ elapsed: 9 });
+  ok(g.text === '9 elapsed'.replace('9', '0:09') && g.bar === null && g.pct === null, 'with no fraction from the engine only the elapsed time is shown (' + g.text + ')');
+  ok(info({ fraction: 0.5, file: 0.5, bars: 10, elapsed: 125 }).text === 'bar 5 of 10 · 50% · 2:05 elapsed · about 2:05 left', 'without a tempo the bar is the plain fraction; m:ss over a minute');
+
+  load('system-editor.js'); load('mixer-view.js');
+  var SE = sb.SystemEditor, M = sb.MixerView;
+  ok(SE && Array.isArray(SE.GROUPS) && typeof M.groupTracks === 'function', 'SystemEditor.GROUPS and MixerView.groupTracks exist');
+  // the Host's list: its own order (hat_open before hat_closed) and families (stab, lead, pad are keys)
+  var host = [['kick', 'drums'], ['clap', 'drums'], ['hat_open', 'drums'], ['hat_closed', 'drums'], ['shaker', 'drums'], ['perc', 'drums'], ['sub', 'bass'], ['bass', 'bass'],
+              ['stab', 'keys'], ['lead', 'keys'], ['pad', 'keys'], ['riser', 'fx'], ['impact', 'fx']].map(function (x) { return { name: x[0], family: x[1] }; });
+  var gs = M.groupTracks(host);
+  ok(gs.map(function (x) { return x.label + ' ' + x.tracks.length; }).join() === 'DRUMS 6,BASS 2,OTHER 3,FX 2', 'Mixer groups = the System Editor\'s labels and counts (DRUMS 6, BASS 2, OTHER 3, FX 2): ' + gs.map(function (x) { return x.label; }));
+  ok(gs[0].tracks.map(function (t) { return t.name; }).join() === 'kick,clap,hat_closed,hat_open,shaker,perc', 'drums in the System Editor\'s order: hat_closed before hat_open');
+  ok(SE.GROUPS.every(function (G, i) { return G.id === gs[i].id && G.label === gs[i].label && G.tracks.join() === gs[i].tracks.map(function (t) { return t.name; }).join(); }), 'every group equals SystemEditor.GROUPS row by row (one source)');
+  var extra = M.groupTracks(host.concat([{ name: 'snr_sample', family: 'drums', sampler: true }, { name: 'vox', family: 'fx' }, { name: 'organ' }]));
+  ok(extra[0].tracks.slice(-1)[0].name === 'snr_sample' && extra[3].tracks.slice(-1)[0].name === 'vox' && extra[2].tracks.slice(-1)[0].name === 'organ', 'added tracks land under their family\'s group (a sampler in drums, an audio track in fx, an unknown one in OTHER)');
+  sb.SystemEditor = undefined;
+  ok(M.groupTracks(host) === null, 'without the System Editor the Mixer falls back to family grouping');
+}
+
 // ------------------------------------------------------------------ bundles on disk through the shell's real file rules (G1)
 // A shell adapter over app/shell/files.js (the guard main.js uses) on a temporary folder: makeDirectory, writeFile and
 // copyFile are the real calls; readText / readFile read the disk the way main.js does (absolute, or relative to base).
@@ -553,7 +593,7 @@ function inPage(o) {
   }).then(function () { rep.out = out; return rep; });
 }
 
-var p = nodePart().then(function () { if (MEASURE) { console.log('5. headless Chromium measurements' + (LONG ? ' (with the whole song)' : '')); return measure(); } });
+var p = nodePart().then(function () { uiPart(); }).then(function () { if (MEASURE) { console.log('5. headless Chromium measurements' + (LONG ? ' (with the whole song)' : '')); return measure(); } });
 p.then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);

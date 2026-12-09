@@ -1,3 +1,4 @@
 # Log of A6 (Operator Crew): the HVT-D circuit
 
 - 2026-12-08 19:53 EST (00:53 UTC): started. Read BRIEF.md, tools/spice/303/README.md, run.js, models.lib, ladder.cir and the channel (A2 has handed back). Scratch folder /tmp/claude-0/a6/ for schematics (not in the repository).
+- 19:59 EST (00:59 UTC): drawings found on emusic-diy.org (the only reachable host with Moog drawings; synthfool, fdiskc, lost-manuals, manualmachine, archive.org, scribd refused by the proxy): 'CIRCUIT NO. 6 VOLTAGE CONTROLLED FILTER' (_media/schematics:filters:minifilt.gif, no title block) and R.A. Moog Co. 'Mini Moog D, Board 1, Triple Oscillator', DWG 1441, 12/21/70 (_media/moogmanuals:minivco1.gif, early revision). Both fetched to /tmp/claude-0/a6/ and read in crops. No drawing found for the mixer, VCA, contour generators, glide, noise or panel wiring. Posted the filter drawing's address to A4.

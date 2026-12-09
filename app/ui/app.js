@@ -106,7 +106,28 @@
     '.hv-start-btn:focus-visible{outline:2px solid var(--fg,#d8d8e6);outline-offset:3px}',
     '.hv-start-status{min-height:1.3em;margin:14px 0 0;color:var(--dim,#8a8aa0)}',
     'body.device-window{background:var(--panel,#15151e)}',
-    '@media (max-width:760px){.ap-pos{min-width:0}.ap-meter{min-width:60px}}'
+    // Operator Crew U3: the question before a song with unsaved edits is replaced (New, Open, Import)
+    '.ap-modal{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,10,12,.72)}',
+    '.ap-dlg{background:var(--panel,#15151e);color:var(--fg,#d8d8e6);border:1px solid var(--line,#2a2a3a);border-radius:8px;padding:18px 20px;width:100%;max-width:440px;box-sizing:border-box;box-shadow:0 12px 36px rgba(0,0,0,.7)}',
+    '.ap-dlg h2{margin:0 0 8px;font-size:15px;font-weight:700}',
+    '.ap-dlg p{margin:0 0 16px;color:var(--dim,#8a8aa0)}',
+    '.ap-dlg-b{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}',
+    '.ap-primary{background:var(--brand,#ff5fa2);border-color:var(--brand,#ff5fa2);color:#16060d;font-weight:700}',
+    '.ap-btn.ap-primary:hover:not(:disabled){border-color:var(--fg,#d8d8e6)}',
+    // the toolbar on a phone (C1 finding 5): below 760 px one row keeps the mark, the transport, the position and a More
+    // button; More shows the rest, wrapped, so the page is never wider than the screen
+    '.ap-more{display:none}',
+    '@media (max-width:760px){',
+    ' .ap-pos{min-width:0}.ap-meter{min-width:60px}',
+    ' .ap-bar{gap:4px 6px;padding:4px 8px}',
+    ' .ap-more{display:inline-flex;margin-left:auto;order:5}',
+    ' .ap-mark{order:1}.ap-tr{order:2}.ap-pos{order:3}',
+    ' .ap-views,.ap-num,.ap-ref,.ap-meter,.ap-right{order:10;display:none}',
+    ' .ap-bar.ap-open .ap-views,.ap-bar.ap-open .ap-num,.ap-bar.ap-open .ap-ref,.ap-bar.ap-open .ap-meter{display:inline-flex}',
+    ' .ap-bar.ap-open .ap-right{display:flex;flex-wrap:wrap;margin-left:0;width:100%}',
+    ' .ap-bar .ap-ref{flex-wrap:wrap;max-width:100%}',
+    ' .ap-toast{max-width:calc(100vw - 24px);box-sizing:border-box}',
+    '}'
   ].join('\n');
 
   function injectStyles() {
@@ -141,8 +162,122 @@
     showReport: function () { return openReport(); },
     closeReport: function () { return closeReport(); },
     toggleAB: function () { return toggleAB(); },
+    // Operator Crew U3 (C1 findings 4 and 8)
+    newSong: function () { return doNew(); },
+    isDirty: function () { return isDirty(); },
+    confirmReplace: function (what) { return confirmReplace(what); },
+    newSongDocument: function () { return newSongDocument(); },
     boot: boot
   };
+
+  var RELEASE_TIP = 'Held knobs: a control you moved by hand keeps your value, and the arrangement\u2019s changes to it are ignored. ' +
+                    'Click to hand them all back to the arrangement.';
+  function RELEASE_LABEL(n) { return 'Release held knobs (' + n + ')'; }
+
+  // ---- unsaved edits (C1 finding 4). The song counts as saved when its canonical form (SongDoc.save) hashes to the value
+  // recorded at the last Save, Open, New or import (kept in localStorage so a restored session knows it), or to the song
+  // the app started with (the demo, which can always be had again).
+  var LS_CLEAN = 'hv.cleanHash';
+  function fnv(str) {
+    var x = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = (x + ((x << 1) + (x << 4) + (x << 7) + (x << 8) + (x << 24))) >>> 0; }
+    return x.toString(16) + ':' + str.length;
+  }
+  function docHash() {
+    var h = S.host; if (!h) return '';
+    try {
+      var d = h.document(), SD = root.SongDoc;
+      return fnv(SD && typeof SD.save === 'function' ? SD.save(d) : JSON.stringify(d));
+    } catch (e) { report('docHash', e); return ''; }
+  }
+  function markClean() { S.clean = docHash(); lsSet(LS_CLEAN, S.clean); }
+  function isDirty() {
+    if (!S.host) return false;
+    var now = docHash();
+    return !!now && now !== S.clean && now !== S.base;
+  }
+  function songName() { try { var d = S.host.document(); return (d && d.name) || 'this song'; } catch (e) { return 'this song'; } }
+
+  // confirmReplace(what): resolves true to go on (nothing unsaved, "Replace", or "Save first" and the save went through),
+  // false on Cancel, Escape or a save that did not happen. what: a phrase that starts the sentence ("A new song").
+  function confirmReplace(what) {
+    if (S.modal) return Promise.resolve(false);
+    if (!isDirty()) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var back = el('div', 'ap-modal');
+      var dlg = el('div', 'ap-dlg', null, { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'ap-dlg-t', 'aria-describedby': 'ap-dlg-d' });
+      dlg.appendChild(el('h2', '', 'Replace this song?', { id: 'ap-dlg-t' }));
+      dlg.appendChild(el('p', '', '\u201C' + songName() + '\u201D has changes that are not saved in a file. ' + (what || 'This') +
+        ' replaces it, and those changes are lost unless you save first.', { id: 'ap-dlg-d' }));
+      var row = el('div', 'ap-dlg-b');
+      var bSave = button('ap-primary', 'Save first', 'Save this song to a file, then go on');
+      var bRep = button('', 'Replace', 'Go on without saving: the changes are lost');
+      var bCan = button('', 'Cancel', 'Keep this song as it is (Esc)');
+      bSave.setAttribute('data-choice', 'save'); bRep.setAttribute('data-choice', 'replace'); bCan.setAttribute('data-choice', 'cancel');
+      row.appendChild(bCan); row.appendChild(bRep); row.appendChild(bSave);
+      dlg.appendChild(row); back.appendChild(dlg);
+      var before = doc.activeElement, done = false;
+      S.modal = back;
+      function close(v) {
+        if (done) return; done = true;
+        S.modal = null;
+        if (back.parentNode) back.parentNode.removeChild(back);
+        if (!v && before && before.focus) { try { before.focus(); } catch (e) { /* gone */ } }
+        resolve(v);
+      }
+      bCan.addEventListener('click', function () { close(false); });
+      bRep.addEventListener('click', function () { close(true); });
+      bSave.addEventListener('click', function () {
+        bSave.disabled = bRep.disabled = true;
+        doSave().then(function (r) {
+          if (r) close(true);
+          else { bSave.disabled = bRep.disabled = false; toast('The song was not saved, so nothing was replaced.', 5000); close(false); }
+        });
+      });
+      // keys stay inside the question: Escape cancels, Tab cycles the three buttons, Space and Enter press the focused one
+      // (stopped here so the transport and the view keys do not see them)
+      function keys(ev) {
+        ev.stopPropagation();
+        if (ev.type !== 'keydown') return;
+        if (ev.key === 'Escape') { ev.preventDefault(); close(false); return; }
+        if (ev.key === 'Tab') {
+          var list = [bCan, bRep, bSave], i = list.indexOf(doc.activeElement);
+          ev.preventDefault();
+          list[(i + (ev.shiftKey ? list.length - 1 : 1) + list.length) % list.length].focus();
+        }
+      }
+      back.addEventListener('keydown', keys); back.addEventListener('keyup', keys);
+      doc.body.appendChild(back);
+      bSave.focus();
+    });
+  }
+
+  // ---- New (C1 finding 4): the smallest song that is useful at once. A kick and a bass on the engine's own voices (no
+  // worklet or sample needed), one 8-bar section that plays an empty pattern A on both, so a click on a step writes it
+  // (no pattern to create first); 126 BPM, the demo's two returns so the send knobs have somewhere to go.
+  function newSongDocument() {
+    var sends = { delay: { type: 'delay', division: '3/16', feedback: 0.35, mix: 1, tone: 2800, hp: 300, pingpong: true },
+                  reverb: { type: 'reverb', size: 2.0, decay: 0.5, damp: 4500, predelay: 0.015, mix: 1, hp: 220 } };
+    return { v: 1, name: 'New song', bpm: 126, swing: 0, key: null, progression: [], sends: sends,
+      tracks: [{ name: 'kick', inst: 'kick', kind: 'drum', family: 'drums', gain: 1, variants: { A: '................' } },
+               { name: 'bass', inst: 'bass', kind: 'note', family: 'bass', note: 'A1', gain: 0.9, gate: 0.8, variants: { A: '................' } }],
+      sections: [{ name: 'loop', bars: 8, play: { kick: 'A', bass: 'A' } }] };
+  }
+  function doNew() {
+    var h = S.host; if (!h || S.busy) return Promise.resolve(false);
+    return confirmReplace('A new song').then(function (go) {
+      if (!go) return false;
+      try {
+        try { h.transport.stop(); } catch (e0) { /* not started */ }
+        closeReport();
+        S.viewId = 'system';
+        h.loadDocument(newSongDocument());
+        markClean();
+        toast('New song: a kick and a bass track at 126 BPM. Click steps in the Step View (Tab) or the System Editor to write a beat.', 7000);
+        return true;
+      } catch (e) { report('new', e); toast('Could not start a new song: ' + (e && e.message ? e.message : e)); return false; }
+    });
+  }
 
   // toast(msg, ms, {label, run}): an optional action button inside the message
   function toast(msg, ms, action) {
@@ -239,7 +374,13 @@
   function doSave() {
     var h = S.host; if (!h || !root.Project) { toast('Saving is not available.'); return Promise.resolve(null); }
     return root.Project.save(h.document(), { shell: shell }).then(function (r) {
-      if (r) toast('Saved ' + (r.name || 'project'));
+      // C1 finding 9: say where the file went. Desktop: the path the save dialog chose; browser: the downloads folder
+      if (r) {
+        markClean();
+        if (r.path) toast('Saved to ' + r.path, 6000);
+        else if (shell) toast('Saved ' + (r.name || 'the song'), 5000);
+        else toast('Saved ' + (r.name || 'the song') + ' to your browser\u2019s downloads folder', 6000);
+      } else if (shell) toast('Not saved (the save dialog was cancelled)', 3000);
       return r;
     }, function (e) { report('save', e); toast('Could not save: ' + (e && e.message ? e.message : e)); return null; });
   }
@@ -248,8 +389,11 @@
     var h = S.host; if (!h || !root.Project) { toast('Opening is not available.'); return Promise.resolve(null); }
     // Project.open loads the song into the host, reloads its audio files (project folder as base for relative
     // paths) and resolves after that; missing samples play silent and are listed by host.audio().
-    return root.Project.open({ shell: shell, host: h }).then(function (d) {
+    return confirmReplace('Opening a song').then(function (go) {
+      return go ? root.Project.open({ shell: shell, host: h }) : null;
+    }).then(function (d) {
       if (!d) return null;
+      markClean();
       var miss = missingAudio().length;
       toast(miss ? 'Opened song; ' + miss + ' sample' + (miss === 1 ? '' : 's') + ' missing' : 'Opened song', miss ? 12000 : 4000,
             miss ? { label: 'Re-add\u2026', run: relinkMissing } : null);
@@ -291,18 +435,18 @@
   function doImportAudio() {
     var h = S.host, xd = XD();
     if (!h) return Promise.resolve([]);
-    if (!xd || typeof xd.importAudio !== 'function') { toast('Import audio is not available: ui/export-dialog.js did not load.'); return Promise.resolve([]); }
+    if (!xd || typeof xd.importAudio !== 'function') { toast('Adding audio files could not load. Reload the page; if it stays like this, the app is incomplete.', 6000); return Promise.resolve([]); }
     return xd.importAudio(h, { shell: shell, toast: toast });
   }
   function importAudioWhy() {
     var h = S.host;
-    if (!XD()) return 'ui/export-dialog.js did not load.';
-    if (!h || typeof h.addAudioTrack !== 'function') return 'Audio tracks are not in this engine yet (host.addAudioTrack is missing).';
+    if (!XD()) return 'Adding audio files could not load. Reload the page; if it stays like this, the app is incomplete.';
+    if (!h || typeof h.addAudioTrack !== 'function') return 'This version of the engine has no audio tracks yet.';
     return '';
   }
   function openSettings(tab) {
     var St = root.Settings;
-    if (!St || typeof St.open !== 'function') { toast('Settings are not available: ui/settings.js did not load.'); return false; }
+    if (!St || typeof St.open !== 'function') { toast('Settings could not load. Reload the page; if it stays like this, the app is incomplete.', 6000); return false; }
     return St.open(tab);
   }
   // saved audio options (Settings 'audio.*'): passed to Host.create as opts.audio (bootMain); only the output device is
@@ -320,8 +464,24 @@
   function doImport() {
     var h = S.host, iv = IV();
     if (!h) return Promise.resolve(null);
-    if (!iv || typeof iv.importTrack !== 'function') { toast('Import is not available: ui/import-view.js did not load.'); return Promise.resolve(null); }
-    return iv.importTrack(h, { shell: shell, toast: toast, onDone: function () { openReport(); } });
+    if (!iv || typeof iv.importTrack !== 'function') { toast('Import could not load. Reload the page; if it stays like this, the app is incomplete.', 6000); return Promise.resolve(null); }
+    // C1 finding 4: ask before an edited song is replaced; after the import the song is shown (System Editor) and the
+    // report is one click away (the toast's Report button, the toolbar's Report), not put in front of the song
+    var last = '';
+    function tst(t, ms, a) { last = String(t || ''); toast(t, ms, a); }
+    return confirmReplace('Importing a track').then(function (go) {
+      if (!go) return null;
+      S.importing = true;
+      return Promise.resolve(iv.importTrack(h, { shell: shell, toast: tst, onDone: function () {
+        S.importing = false;
+        closeReport();
+        if (S.viewId !== 'system') showView('system');
+        markClean();
+        S.known = trackNames();
+        toast((/^Imported /.test(last) ? last : 'Imported.') + ' The analysis is under Report.', 12000, { label: 'Report', run: function () { openReport(); } });
+      } })).then(function (r) { S.importing = false; S.known = trackNames(); return r; },
+                 function (e) { S.importing = false; report('import', e); return null; });
+    });
   }
   function openReport() {
     var h = S.host, iv = IV();
@@ -344,15 +504,51 @@
   }
   function reportWhy() {
     var h = S.host;
-    if (!IV()) return 'The report view did not load (ui/import-view.js).';
-    if (!h || typeof h.analysis !== 'function') return 'This engine keeps no analysis yet (host.analysis is missing).';
+    if (!IV()) return 'The report could not load. Reload the page; if it stays like this, the app is incomplete.';
+    if (!h || typeof h.analysis !== 'function') return 'This version of the engine keeps no analysis.';
     var a = null; try { a = h.analysis(); } catch (e) { a = null; }
     return a ? '' : 'No analysis in this song: import a track first.';
   }
   function toggleAB() {
     if (S.bar.abCtl) return S.bar.abCtl.toggle();
-    toast('A/B is not available: ui/import-view.js did not load.');
+    toast('A/B against a reference could not load. Reload the page; if it stays like this, the app is incomplete.', 6000);
     return null;
+  }
+
+  // ---- a new instrument track with a hardware-style panel opens its device window once, on the panel (C1 finding 8)
+  var PANEL_MODEL = { hvt303: 'HVT-303', hvtd: 'HVT-D', hvt106: 'HVT-106', hvt808: 'HVT-808', hvt909: 'HVT-909' };
+  function trackNames() {
+    try { var d = S.host.document(); return (d && d.tracks ? d.tracks : []).map(function (t) { return t.name; }); } catch (e) { return []; }
+  }
+  function instrumentOf(name) {
+    var list = [];
+    try { list = S.host.devices(); } catch (e) { list = []; }
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].kind === 'instrument' && (list[i].track === name || list[i].name === name)) return list[i];
+    return null;
+  }
+  function panelOf(dev) {
+    var Pn = root.Panels;
+    if (!dev || !Pn || typeof Pn.for !== 'function') return null;
+    try { return Pn.for(dev, S.host) || null; } catch (e) { return null; }
+  }
+  // On each 'document' event: a load (New, Open, restore, import) resets the list; a commit that added tracks while no
+  // import runs opens one window, for the first added track whose instrument has a panel (a kit of 11 opens one).
+  function watchNewTracks(e) {
+    var now = trackNames(), prev = S.known || [];
+    S.known = now;
+    if (!e || e.reason === 'load') { S.opened = {}; return; }
+    if (e.reason !== 'commit' || S.importing || !S.started || !root.Windows || typeof root.Windows.open !== 'function') return;
+    var added = now.filter(function (n) { return prev.indexOf(n) < 0 && !S.opened[n]; });
+    for (var i = 0; i < added.length; i++) {
+      S.opened[added[i]] = true;
+      var dev = instrumentOf(added[i]), key = panelOf(dev);
+      if (!key) continue;
+      for (var j = i + 1; j < added.length; j++) S.opened[added[j]] = true;
+      var w = null;
+      try { w = root.Windows.open(dev.id, S.host, { view: 'panel' }); } catch (x) { report('open panel', x); }
+      if (w) toast((PANEL_MODEL[key] || 'Its') + ' panel opened for track ' + added[i] + '. To open it again, double-click the track\u2019s device title; V hides all windows.', 8000);
+      return;
+    }
   }
 
   // ---- views
@@ -375,7 +571,7 @@
     lsSet(LS_VIEW, id);
     refreshSwitch();
     if (!viewAvailable(id)) {
-      vh.appendChild(el('div', 'ap-note', spec.label + ' is not loaded.'));
+      vh.appendChild(el('div', 'ap-note', spec.label + ' could not load. Reload the page; if it stays like this, the app is incomplete.'));
       return false;
     }
     try {
@@ -409,7 +605,7 @@
   // ---- keyboard. k: {key, code, ctrl, meta, shift, alt, inField, repeat}. Returns true when handled.
   function handleKey(k) {
     var h = S.host;
-    if (!h || !S.started) return false;
+    if (!h || !S.started || S.modal) return false;
     var mod = k.ctrl || k.meta;
     var key = (k.key || '').toLowerCase();
     if (mod && !k.alt) {
@@ -455,21 +651,21 @@
 
     bar.appendChild(el('span', 'ap-mark', 'RECUT'));
 
-    var seg = el('div', 'ap-seg');
+    var seg = el('div', 'ap-seg ap-views');
     seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'View');
     B.viewBtns = {};
     VIEWS.forEach(function (v) {
       var b = button('', v.label, v.label + ' (Ctrl/Cmd+' + v.key + ' or Alt+' + v.key + '; Tab switches it with ' + (v.id === 'system' ? 'Step View' : v.id === 'step' ? 'the System Editor' : v.id === 'mixer' ? 'Sections' : 'the Mixer') + ')');
       b.setAttribute('aria-pressed', 'false');
       b.setAttribute('data-view-switch', v.id);
-      if (!viewAvailable(v.id)) { b.disabled = true; b.title = v.label + ': its file did not load'; }
+      if (!viewAvailable(v.id)) { b.disabled = true; b.title = v.label + ' could not load. Reload the page; if it stays like this, the app is incomplete.'; }
       b.addEventListener('click', function () { showView(v.id); });
       B.viewBtns[v.id] = b;
       seg.appendChild(b);
     });
     bar.appendChild(seg);
 
-    var tr = el('div', 'ap-grp');
+    var tr = el('div', 'ap-grp ap-tr');
     tr.setAttribute('role', 'group'); tr.setAttribute('aria-label', 'Transport');
     B.rew = button('', '⏮', 'Rewind to the start');
     B.play = button('ap-play', 'Play', 'Play');
@@ -483,7 +679,7 @@
     bar.appendChild(tr);
 
     function numField(label, id, min, max, step, param, digits) {
-      var g = el('label', 'ap-grp');
+      var g = el('label', 'ap-grp ap-num');
       g.appendChild(el('span', 'ap-lbl', label));
       var inp = el('input', 'ap-in', null, { type: 'number', min: String(min), max: String(max), step: String(step), id: id });
       inp.setAttribute('aria-label', label);
@@ -516,13 +712,26 @@
 
     // A/B, level match and reference gain (D2, ui/import-view.js); the placeholder stays if that file is missing
     if (IV() && typeof IV().abControl === 'function') {
-      try { B.abCtl = IV().abControl(host, { toast: toast }); bar.appendChild(B.abCtl.el); } catch (e) { report('abControl', e); B.abCtl = null; }
+      try { B.abCtl = IV().abControl(host, { toast: toast }); if (B.abCtl.el.classList) B.abCtl.el.classList.add('ap-ref'); bar.appendChild(B.abCtl.el); } catch (e) { report('abControl', e); B.abCtl = null; }
     }
     if (!B.abCtl) {
-      B.ab = button('', 'A/B', 'A/B is not available: ui/import-view.js did not load');
+      B.ab = button('ap-ref', 'A/B', 'A/B against a reference could not load. Reload the page to try again.');
       B.ab.disabled = true;
       bar.appendChild(B.ab);
     }
+
+    // C1 finding 5: on a phone the rest of the bar folds behind this button (CSS below 760 px; hidden on wider screens)
+    B.more = button('ap-more', 'More \u25BE', 'Show the rest of the toolbar: views, tempo, A/B and the song actions');
+    B.more.setAttribute('aria-expanded', 'false');
+    B.more.addEventListener('click', function () {
+      var open = !/\bap-open\b/.test(bar.className);
+      bar.className = 'ap-bar' + (open ? ' ap-open' : '');
+      B.more.setAttribute('aria-expanded', open ? 'true' : 'false');
+      B.more.textContent = open ? 'Less \u25B4' : 'More \u25BE';
+      B.more.title = open ? 'Fold the toolbar back to one row' : 'Show the rest of the toolbar: views, tempo, A/B and the song actions';
+      B.more.setAttribute('aria-label', B.more.title);
+    });
+    bar.appendChild(B.more);
 
     var mw = el('span', 'ap-meter');
     mw.title = 'Master level';
@@ -540,7 +749,8 @@
     var right = el('div', 'ap-grp ap-right');
     bar.appendChild(right);
 
-    B.rel = button('', 'Re-enable arranged (0)', 'Hand held parameters back to the arrangement');
+    // C1 finding 9: "held" explained. A control moved by hand keeps the hand's value over the arrangement's changes
+    B.rel = button('', RELEASE_LABEL(0), RELEASE_TIP);
     B.rel.disabled = true;
     B.rel.addEventListener('click', function () { try { host.releaseAll(); } catch (e) { report('releaseAll', e); } });
     right.appendChild(B.rel);
@@ -555,6 +765,11 @@
     right.appendChild(ur);
 
     var sv = el('div', 'ap-seg');
+    // C1 finding 4: New makes a small empty song; it asks first when the current song has edits that are not in a file
+    B.newSong = button('', 'New', 'New song: a kick and a bass track at 126 BPM, no steps yet (asks first if this song has unsaved changes)');
+    B.newSong.setAttribute('data-action', 'new');
+    B.newSong.addEventListener('click', function () { doNew(); });
+    sv.appendChild(B.newSong);
     B.save = button('', 'Save', 'Save the song (Ctrl/Cmd+S)');
     B.open = button('', 'Open', 'Open a song (Ctrl/Cmd+O)');
     B.save.addEventListener('click', doSave);
@@ -671,7 +886,7 @@
     if (B.abCtl && S.frame % 4 === 0) { try { B.abCtl.update(); } catch (e6) { report('abControl', e6); } }
     if (S.frame % 4 === 0) {
       var n = 0; try { n = h.heldCount(); } catch (e4) { n = 0; }
-      if (B._held !== n) { B._held = n; B.rel.textContent = 'Re-enable arranged (' + n + ')'; B.rel.disabled = n === 0; }
+      if (B._held !== n) { B._held = n; B.rel.textContent = RELEASE_LABEL(n); B.rel.disabled = n === 0; }
     }
     if (S.frame % 8 === 0) {
       var cu = false, cr = false;
@@ -735,7 +950,7 @@
     btn.focus();
     btn.addEventListener('click', function () {
       if (starting) return;
-      if (failed) { overlay.hidden = true; S.started = true; afterStart(host, false); return; }
+      if (failed) { overlay.hidden = true; S.started = true; status.textContent = ''; afterStart(host, false); return; }
       starting = true; btn.disabled = true;
       status.textContent = 'Starting audio…';
       var done = false;
@@ -749,6 +964,7 @@
           return;
         }
         overlay.hidden = true; S.started = true;
+        status.textContent = '';                 // C1 finding 9: "Starting audio…" must not linger in the status region
         applyAudioSettings(host);
         afterStart(host, true);
       }
@@ -762,6 +978,10 @@
       if (d) {
         try {
           host.loadDocument(d);
+          // a restored session is saved if it is what was last saved or opened (or still the demo); otherwise it holds
+          // edits that are in no file, and New, Open and Import ask first
+          S.clean = lsGet(LS_CLEAN) || S.base;
+          S.known = trackNames();
           var after = function () {
             var m = missingAudio().length;
             if (m) toast('Restored your last session; ' + m + ' sample' + (m === 1 ? '' : 's') + ' missing', 12000, { label: 'Re-add\u2026', run: relinkMissing });
@@ -784,7 +1004,7 @@
   function bootMain() {
     var viewEl = doc.getElementById('view');
     if (!root.Host || typeof root.Host.create !== 'function') {
-      viewEl.appendChild(el('div', 'ap-note', 'The engine (engine/host.js) did not load, so the app cannot start.'));
+      viewEl.appendChild(el('div', 'ap-note', 'The sound engine could not load, so the app cannot start. Reload the page; if it stays like this, the app is incomplete.'));
       var ov = doc.getElementById('start-overlay'); if (ov) ov.hidden = true;
       return;
     }
@@ -805,6 +1025,9 @@
       return;
     }
     S.host = host;
+    S.base = S.clean = docHash();
+    S.known = trackNames();
+    S.opened = {};
     root.RecutBridge = makeBridge(host);
     root.RecutApp = { host: host, app: App };
 
@@ -825,6 +1048,7 @@
 
     try {
       host.on('document', function (e) {
+        try { watchNewTracks(e); } catch (e5) { report('new track window', e5); }
         if (e && e.reason === 'load') { showView(S.viewId); }
         if (e && e.reason === 'start') return;
         scheduleAutosave();

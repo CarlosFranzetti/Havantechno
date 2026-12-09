@@ -15,18 +15,18 @@
   <span class="so-status" id="so-status" role="status" aria-live="polite">not started</span>
 </header>
 <nav class="so-bar" aria-label="Playback">
-  <button type="button" id="so-play" class="so-btn so-play" aria-pressed="false" disabled>Play</button>
+  <button type="button" id="so-play" class="so-btn so-play" aria-pressed="false" disabled title="Play or stop (Space)">Play</button>
   <div class="so-group" role="radiogroup" aria-label="Pattern" id="so-patterns"></div>
-  <div class="so-group so-tempo" aria-label="Tempo">
+  <div class="so-group so-tempo" aria-label="Tempo" id="so-tempo">
     <button type="button" class="so-btn so-small" id="so-slower" aria-label="Slower">−</button>
     <label class="so-field"><span>BPM</span><input id="so-bpm" type="number" inputmode="decimal" min="40" max="300" step="1" value="126"></label>
     <button type="button" class="so-btn so-small" id="so-faster" aria-label="Faster">+</button>
   </div>
-  <button type="button" id="so-drum" class="so-btn" aria-pressed="false">Kick off</button>
-  <label class="so-field so-drive"><span>Drive</span><input id="so-drive" type="range" min="0" max="1" step="0.01" value="0" aria-label="Drive"></label>
+  <button type="button" id="so-drum" class="so-btn" aria-pressed="false" title="A kick drum under the line, to play against (starts off)">Backing kick: off</button>
+  <label class="so-field so-drive" title="Distortion on the line (not the volume)"><span>Drive</span><input id="so-drive" type="range" min="0" max="1" step="0.01" value="0" aria-label="Drive: distortion on the line, not the volume"></label>
 </nav>
 <main id="so-panel" class="so-panel" aria-label="HVT-303 panel"></main>
-<p class="so-help">STEP mode: tap a step, then a note key; ACCENT, SLIDE, NOTE, TIE, REST, DOWN and UP act on the selected step. PITCH mode writes the notes in order as the machine does (DOWN or UP first for the next key an octave lower or higher; BACK and WRITE/NEXT move); TIME mode then takes NOTE, TIE or REST for each step. Pattern keys 1 to 8 switch at the next bar while playing; Shift on a second key of the same four chains them. Drag a knob up or down; double-tap returns it to the pattern's value.</p>
+<p class="so-help">STEP mode: tap a step, then a note key; ACCENT, SLIDE, NOTE, TIE, REST, DOWN and UP act on the selected step. PITCH mode writes the notes in order as the machine does (DOWN or UP first for the next key an octave lower or higher; BACK and WRITE/NEXT move); TIME mode then takes NOTE, TIE or REST for each step. Pattern keys 1 to 8 switch at the next bar while playing; Shift on a second key of the same four chains them. Drag a knob up or down; double-tap returns it to the pattern's value. Space starts and stops. Notes are named in scientific pitch (C4 is middle C), and the KEYS readout counts octaves the same way: it names where the next note key writes.</p>
 <div id="so-gate" class="so-gate" role="dialog" aria-modal="true" aria-label="Start audio">
   <button type="button" id="so-start" class="so-start">
     <span class="so-start-mark">HAVANTECHNO</span>

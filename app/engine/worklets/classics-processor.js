@@ -17,6 +17,11 @@
  *   ddiakopoulos/MoogLadders): the Model D ladder, after D'Angelo and Valimaki, ICASSP 2013.
  * - BBDDelay by Jatin Chowdhury (BSD-3-Clause, "Copyright (c) 2020, jatinchowdhury18"): the Juno-60 BBD filter residues
  *   and poles and the Holters-Parker structure of the chorus lines (notice in full above BbdLine).
+ * - JC303 by David Lowenfels (github.com/midilab/jc303, commit 93bf58f; its dfl_DiodeLadderFilter.h/.cpp and
+ *   dfl_TB303OutputNetwork.h carry "SPDX-License-Identifier: AGPL-3.0-or-later" and "Copyright (C) 2026 David
+ *   Lowenfels"): the 303 circuit filter tier (Diode303, Out303 and the T303C constants below). Ported to JavaScript;
+ *   stage 1 is driven with the schematic's C18 = 18 nF where JC303 uses C26 / 2. This file is distributed under
+ *   AGPL-3.0-or-later with the rest of Recut (see LICENSE).
  *
  * Permission notices of the ported sources:
  *   Open303 (MIT): Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

@@ -79,15 +79,15 @@
       if (o.label) h('span', { className: 'so-label' }, head, o.label);
       h('span', { className: 'so-status', id: 'so-status', role: 'status', 'aria-live': 'polite' }, head, 'not started');
       var bar = h('nav', { className: 'so-bar', 'aria-label': 'Playback' }, body);
-      h('button', { type: 'button', id: 'so-play', className: 'so-btn so-play', 'aria-pressed': 'false', disabled: 'disabled' }, bar, 'Play');
+      h('button', { type: 'button', id: 'so-play', className: 'so-btn so-play', 'aria-pressed': 'false', disabled: 'disabled', title: 'Play or stop (Space)' }, bar, 'Play');
       h('div', { className: 'so-group', role: 'radiogroup', 'aria-label': 'Pattern', id: 'so-patterns' }, bar);
-      var tg = h('div', { className: 'so-group so-tempo', 'aria-label': 'Tempo' }, bar);
+      var tg = h('div', { className: 'so-group so-tempo', 'aria-label': 'Tempo', id: 'so-tempo' }, bar);
       h('button', { type: 'button', className: 'so-btn so-small', id: 'so-slower', 'aria-label': 'Slower' }, tg, '−');
       var lf = h('label', { className: 'so-field' }, tg); h('span', null, lf, 'BPM');
       h('input', { id: 'so-bpm', type: 'number', inputmode: 'decimal', min: '40', max: '300', step: '1', value: String(o.bpm || 120) }, lf);
       h('button', { type: 'button', className: 'so-btn so-small', id: 'so-faster', 'aria-label': 'Faster' }, tg, '+');
-      if (o.kick) h('button', { type: 'button', id: 'so-drum', className: 'so-btn', 'aria-pressed': 'false' }, bar, 'Kick off');
-      if (o.drive) { var dl = h('label', { className: 'so-field so-drive' }, bar); h('span', null, dl, 'Drive'); h('input', { id: 'so-drive', type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Drive' }, dl); }
+      if (o.kick) h('button', { type: 'button', id: 'so-drum', className: 'so-btn', 'aria-pressed': 'false', title: 'A kick drum under the line, to play against (starts off)' }, bar, 'Backing kick: off');
+      if (o.drive) { var dl = h('label', { className: 'so-field so-drive', title: 'Distortion on the line (not the volume)' }, bar); h('span', null, dl, 'Drive'); h('input', { id: 'so-drive', type: 'range', min: '0', max: '1', step: '0.01', value: '0', 'aria-label': 'Drive: distortion on the line, not the volume' }, dl); }
       h('main', { id: 'so-panel', className: 'so-panel', 'aria-label': o.title + ' panel' }, body);
       if (o.help) h('p', { className: 'so-help' }, body, o.help);
       var gate = h('div', { id: 'so-gate', className: 'so-gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Start audio' }, body);
@@ -103,7 +103,7 @@
       h('button', { type: 'button', id: 'so-undo', className: 'so-btn', 'aria-label': 'Undo the last edit', title: 'Undo (Ctrl+Z)' }, ug, 'Undo');
       h('button', { type: 'button', id: 'so-redo', className: 'so-btn', 'aria-label': 'Redo', title: 'Redo (Ctrl+Shift+Z)' }, ug, 'Redo');
     }
-    var ids = ['so-status', 'so-play', 'so-patterns', 'so-bpm', 'so-drum', 'so-drive', 'so-panel', 'so-gate', 'so-gate-note', 'so-slower', 'so-faster', 'so-start', 'so-undo', 'so-redo'], S = {};
+    var ids = ['so-status', 'so-play', 'so-patterns', 'so-tempo', 'so-bpm', 'so-drum', 'so-drive', 'so-panel', 'so-gate', 'so-gate-note', 'so-slower', 'so-faster', 'so-start', 'so-undo', 'so-redo'], S = {};
     ids.forEach(function (id) { S[id.slice(3)] = el(id); });
     S.bar = nav;
     return S;
@@ -168,6 +168,16 @@
     if (o.global) root[o.global] = api;
     if (kick) { try { host.mute(kick, true); } catch (e) { /* ignore */ } }
     var machine = api.patterns.some(function (p) { return !!p.voices; });
+
+    // ---- one control, one place (finding 7): the panel says which bar controls it already carries (its definition's `page`
+    // flags: tempo, patterns); the bar hides those, so a visitor never sees two tempo or two pattern selectors. What stays on
+    // the bar is the page's own: play and stop (Space), undo, the backing kick, drive, the presets.
+    var own = {};
+    try { var dv0 = host.device('track:' + dev), pk0 = dv0 && root.Panels ? root.Panels.for(dv0, host) : null, pd0 = pk0 ? root.Panels.get(pk0) : null; own = (pd0 && pd0.page) || {}; } catch (e) { own = {}; }
+    function hideBar(el) { if (el) { el.setAttribute('hidden', 'hidden'); el.setAttribute('data-panel-has', 'true'); } }
+    if (own.tempo) hideBar(S.tempo);
+    if (own.patterns) hideBar(S.patterns);
+    api.panelHas = own;
 
     // ---- panel: the real one, arranged for the screen, fitted to the width
     function def() { return panelKey ? root.Panels.get(panelKey) : null; }
@@ -264,19 +274,25 @@
         var muted = false;
         try { muted = !!host.getParam(kick + '.mute'); } catch (e) { /* ignore */ }
         S.drum.setAttribute('aria-pressed', muted ? 'false' : 'true');
-        S.drum.textContent = muted ? 'Kick off' : 'Kick on';
+        S.drum.textContent = muted ? 'Backing kick: off' : 'Backing kick: on';
       }
       if (S.bpm) { var b = host.bpm(); if (doc.activeElement !== S.bpm && String(Math.round(b)) !== S.bpm.value) S.bpm.value = String(Math.round(b)); }
       var ed = host.editor();
       if (S.undo) S.undo.disabled = !ed.canUndo();
       if (S.redo) S.redo.disabled = !ed.canRedo();
     }
-    if (S.play) S.play.addEventListener('click', function () {
-      if (!started) return;
+    // the page's one play/stop toggle: the Play button and the Space bar both come here (o.onToggle lets a page put its own
+    // state back after a start, as the machine pages do with the panel's play mode)
+    function toggle() {
+      if (!started) return false;
       if (host.transport.playing) host.transport.stop();
       else { host.transport.loop(loopRef()); host.transport.play(); }
       paintBar();
-    });
+      if (o.onToggle) { try { o.onToggle(api); } catch (e) { if (root.console) console.error(e); } }
+      return true;
+    }
+    api.toggle = toggle;
+    if (S.play) S.play.addEventListener('click', toggle);
     function setBpm(v) { v = Math.max(40, Math.min(300, Math.round(+v || o.bpm || 120))); host.setParam('bpm', v); paintBar(); }
     if (S.bpm) S.bpm.addEventListener('change', function () { setBpm(S.bpm.value); });
     if (S.slower) S.slower.addEventListener('click', function () { setBpm(host.bpm() - 1); });
@@ -299,6 +315,36 @@
       if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
       if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(!!e.shiftKey); }
     });
+    // Space starts and stops, as in the app (Operator Crew U1, finding 6). It is left alone in a field, a select, an editable
+    // element, a dialog or menu (their own buttons keep Space) and before the audio has started (the start button keeps it).
+    // Anywhere else, a focused button or panel key does not also fire its own click: the listener runs first (capture), stops
+    // the event, and swallows the matching keyup (some browsers click on keyup).
+    function isSpace(e) { return e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space'; }
+    function spaceOwned(el) {
+      for (var n = el, k = 0; n && k < 40; n = n.parentNode, k++) {
+        var tag = n.tagName, role = n.getAttribute ? n.getAttribute('role') : null;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'DIALOG') return true;
+        if (n.isContentEditable || (n.getAttribute && n.getAttribute('contenteditable') === 'true')) return true;
+        if (role === 'dialog' || role === 'menu' || role === 'listbox' || role === 'menuitem' || role === 'combobox' || role === 'textbox' || role === 'spinbutton') return true;
+        if (n.className && typeof n.className === 'string' && /(^|\s)so-dlg-back(\s|$)/.test(n.className)) return true;
+      }
+      return false;
+    }
+    var spaceDown = false;
+    api.space = function (e) {                      // true when the page took the key
+      if (!isSpace(e) || e.ctrlKey || e.metaKey || e.altKey || !started) return false;
+      if (spaceOwned(e.target)) return false;
+      e.preventDefault(); if (e.stopPropagation) e.stopPropagation();
+      if (!e.repeat) { spaceDown = true; toggle(); }
+      return true;
+    };
+    if (doc.addEventListener) {
+      doc.addEventListener('keydown', api.space, true);
+      doc.addEventListener('keyup', function (e) {
+        if (!spaceDown || !isSpace(e)) return;
+        spaceDown = false; e.preventDefault(); if (e.stopPropagation) e.stopPropagation();
+      }, true);
+    }
 
     // ---- presets and patterns through W1's Presets (feature-detected; absent: hidden, the stored patterns stay)
     var PR = root.Presets;
@@ -334,9 +380,24 @@
       return true;
     }
     api.capturePattern = capturePattern; api.applyPattern = applyPattern;
+    // the patch and pattern rows share one box: always shown on a desk, behind one "Presets" button on a phone (solo.css)
+    var presetBody = null;
+    function presetsBox() {
+      if (presetBody) return presetBody;
+      var wrap = h('div', { className: 'so-presets', id: 'so-presets-wrap' }, S.bar);
+      var tg = h('button', { type: 'button', className: 'so-btn so-presets-toggle', id: 'so-presets-toggle', 'aria-expanded': 'false', 'aria-controls': 'so-presets-body',
+        title: 'Load, save, copy and paste patches and patterns' }, wrap, 'Presets');
+      presetBody = h('div', { className: 'so-presets-body', id: 'so-presets-body' }, wrap);
+      tg.addEventListener('click', function () {
+        var open = tg.getAttribute('aria-expanded') !== 'true';
+        tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) wrap.setAttribute('data-open', 'true'); else wrap.removeAttribute('data-open');
+      });
+      return presetBody;
+    }
     function menu(kind) {
       var type = o.presets[kind], isPat = kind === 'pattern', store = isPat ? PR.patterns : PR;
-      var g = h('div', { className: 'so-group so-menu', 'aria-label': isPat ? 'Pattern bank' : 'Patch presets' }, S.bar);
+      var g = h('div', { className: 'so-group so-menu', 'aria-label': isPat ? 'Pattern bank' : 'Patch presets' }, presetsBox());
       var lab = h('label', { className: 'so-field' }, g); h('span', null, lab, isPat ? 'Pattern' : 'Patch');
       var sel = h('select', { className: 'so-select', 'aria-label': isPat ? 'Stored pattern' : 'Patch preset' }, lab);
       function fill(keep) {
