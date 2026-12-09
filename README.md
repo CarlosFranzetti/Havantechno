@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/assets/brand/recut-logo-dark.svg">
+    <img src="app/assets/brand/recut-logo-light.svg" alt="Recut" height="72">
+  </picture>
+</p>
+
 # Recut
 
 Recut is a music program that takes a record apart and builds it again with its own instruments. You give it a
