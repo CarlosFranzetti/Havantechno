@@ -18,6 +18,26 @@
  * Added by Selector Crew T2 (A3, 2026-11-27): (9) the tuneError row: five held keys at tuneError 10 ct with opts._seed 1
  * (twice) and 2; the oscillator frequency from the probe at the middle of each note, in cents re equal temperament, against
  * the offset the seed predicts (the same deviate as app/engine/classics.js: MurmurHash3's fmix32, public domain).
+ * Added by Operator Crew B1 (strategy B3, 2026-12-09), the two filter tiers (filterModel 'draft' | 'circuit'):
+ * --tier draft|circuit  runs sections 1 to 9 on that tier (default draft, which is the engine before B3).
+ * --only a,b            sections: voice (1 to 9), ref, alias, cpu, live (default: all).
+ * (10) ref: the filter alone (Classics opts._filterTest: the node's input replaces the oscillator, the cutoff knob is fc in Hz,
+ *      no envelope, VCA or output network; the circuit tier's C14 is kept, A2's node vout). An impulse of 1e-3 at 0.05 s,
+ *      2^18 samples from it, magnitude of the FFT over the impulse. Against each reference:
+ *      S09: Tim Stinchcombe's published 10-pole function (timstinchcombe.co.uk ?pge=diode2), omega_c = 2 pi fc / 2^(1/4)
+ *           (fc = the core's 180-degree frequency, the processor's definition), k = the resonance knob;
+ *      A2:  the tables in tools/spice/303/ref/ (loaded when present; see loadA2).
+ *      Rules, fixed before any comparison was run (log-B1.md, 2026-12-09): per model, reference and cutoff one gain offset,
+ *      the mean of (reference - model) over the passband points at resonance 0; passband points 40, 60, 100, 150, 250 and
+ *      400 Hz that are at or under 0.3 fc. Passband: max |error| over those points, at every resonance, pass within 0.5 dB.
+ *      Peak (resonance >= 0.5): the maximum over 0.3 fc .. 3 fc, parabolic on the dB bins; height pass within 1 dB, frequency
+ *      within 2 %. Every row is printed, pass or fail.
+ * (11) alias: a held saw at MIDI 72 and 84, cutoff 2394, resonance 0.9, envMod 0, per tier: lines within 3 Hz of a harmonic,
+ *      aliases more than 4 Hz from one (juno-bench's method, 65536-point Blackman-Harris from 0.3 s).
+ * (12) cpu: offline render time of 20 s of the two-bar pattern, best of three, per tier.
+ * (13) live: n instances (1, 8) on a LIVE AudioContext playing the pattern for 6 s, per tier: Date.now() around every
+ *      process() call (the served processor's hvt-tb303 is wrapped, as juno-bench does), playbackStats underruns, the
+ *      context clock against the wall clock. Best (lowest) of three runs.
  */
 'use strict';
 var http = require('http'), fs = require('fs'), path = require('path');
@@ -29,6 +49,9 @@ var SR = 44100, F24 = 440 * Math.pow(2, (24 - 69) / 12);
 var args = process.argv.slice(2), arg = function (k) { var i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 var OUT = path.resolve(arg('--out') || path.join(ROOT, 'tools', 'out', 'tb303-bench.json'));
 var CMP = arg('--compare'), DEMOS = args.indexOf('--demos') >= 0, SUFFIX = arg('--suffix') || '';
+var TIER = arg('--tier') || 'draft', ONLY = arg('--only') ? arg('--only').split(',') : null;
+function want(k) { return !ONLY || ONLY.indexOf(k) >= 0; }
+var PROC_URL = '/app/engine/worklets/classics-processor.js';
 
 // ------------------------------------------------------------------ analysis
 function fft(re, im) {
@@ -64,20 +87,33 @@ var MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript
 function serve() {
   return http.createServer(function (req, res) {
     var p = decodeURIComponent(req.url.split('?')[0]), file = path.normalize(path.join(ROOT, p));
-    var h = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' };
+    var h = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': 'no-store' };
     if (file.indexOf(ROOT) !== 0) { res.writeHead(403, h); return res.end(); }
     fs.readFile(file, function (e, d) {
       if (e) { res.writeHead(p === '/favicon.ico' ? 204 : 404, h); return res.end(); }
       h['Content-Type'] = MIME[path.extname(file)] || 'application/octet-stream';
+      if (p === PROC_URL && want('live')) d = Buffer.from(timed(String(d)));
       res.writeHead(200, h); res.end(d);
     });
   });
+}
+// (13) the timing wrapper: the same processor class, registered under the same name, with Date.now() around process()
+function timed(src) {
+  var reg = "registerProcessor('hvt-tb303', Tb303Processor);";
+  if (src.indexOf(reg) < 0) return src;
+  return src.replace(reg, "class TimedTb303 extends Tb303Processor {\n" +
+    "  constructor(o) { super(o); this.__ms = 0; this.__n = 0; var h = this.port.onmessage, self = this;\n" +
+    "    this.port.onmessage = function (e) { if (e.data === '__stats') self.port.postMessage({ ms: self.__ms, n: self.__n }); else if (h) h(e); }; }\n" +
+    "  process(i, o, p) { var t = Date.now(), r = super.process(i, o, p); this.__ms += Date.now() - t; this.__n++; return r; }\n" +
+    "}\nregisterProcessor('hvt-tb303', TimedTb303);");
 }
 
 // in the page: render one tb303 with notes and scheduled sets; returns base64 Float32 arrays (out, fc, freq, amp)
 function pageHelper() {
   // A3 rows (classics.js hides them on a page with panels.js until the panels draw them, log-T2): on for the bench
   if (window.Panels && window.Panels.a3 !== true) window.Panels.a3 = true;
+  // the B3 row (filterModel) likewise, until panels.js draws it
+  if (window.Panels && window.Panels.b3 !== true) window.Panels.b3 = true;
   window.__b64 = function (f) { var u = new Uint8Array(f.buffer, f.byteOffset, f.byteLength), s = '', i; for (i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   window.__tb = async function (a) {
     var octx = new OfflineAudioContext(5, Math.ceil(44100 * a.seconds), 44100);
@@ -91,8 +127,52 @@ function pageHelper() {
     m2.connect(octx.destination);
     (a.sets || []).forEach(function (s) { inst.set(s[1], s[2], { at: s[0] }); });
     a.notes.forEach(function (n) { inst.trigger(n.t, n); });
+    var t0 = performance.now(), b = await octx.startRendering(), ms = performance.now() - t0;
+    var r = [0, 1, 2, 3, 4].map(function (c) { return window.__b64(b.getChannelData(c)); });
+    r.push(ms);
+    return r;
+  };
+  // (10) the filter alone: an impulse into the node's input (opts._filterTest)
+  window.__ft = async function (a) {
+    var n = a.n, octx = new OfflineAudioContext(1, n, 44100);
+    if (!(await Worklets.load(octx))) throw new Error('worklet did not load');
+    var inst = Classics.create(octx, 'tb303', { filterModel: a.tier, cutoff: a.cutoff, resonance: a.resonance, _filterTest: true });
+    if (inst.engine !== 'worklet') throw new Error('not on the worklet path');
+    var P = {}; inst._node.parameters.forEach(function (p, k) { P[k] = p; });
+    P.cutoff.value = a.fc; P.resonance.value = a.resonance;     // the processor's own values: fc in Hz, the knob 0..1
+    inst._node.connect(octx.destination);
+    var buf = octx.createBuffer(1, n, 44100), x = buf.getChannelData(0), i;
+    if (a.sine) for (i = 0; i < n; i++) x[i] = a.amp * Math.sin(2 * Math.PI * a.sine * i / 44100);
+    else x[a.at] = a.amp;
+    var src = octx.createBufferSource(); src.buffer = buf; src.connect(inst._node); src.start(0);
     var b = await octx.startRendering();
-    return [0, 1, 2, 3, 4].map(function (c) { return window.__b64(b.getChannelData(c)); });
+    return window.__b64(b.getChannelData(0));
+  };
+  // (13) n instances on a live context
+  window.__live = async function (a) {
+    var ctx = new AudioContext({ sampleRate: 44100 });
+    if (!(await Worklets.load(ctx))) throw new Error('worklet did not load (live)');
+    await ctx.resume();
+    var g = ctx.createGain(); g.gain.value = 0.02; g.connect(ctx.destination);
+    var insts = [], k, t0 = ctx.currentTime + 0.3;
+    for (k = 0; k < a.n; k++) {
+      var o = {}, q; for (q in a.opts) o[q] = a.opts[q];
+      var inst = Classics.create(ctx, 'tb303', o);
+      if (inst.engine !== 'worklet') throw new Error('not on the worklet path (live)');
+      inst.out.connect(g); insts.push(inst);
+      a.notes.forEach(function (e) { var e2 = {}, z; for (z in e) e2[z] = e[z]; inst.trigger(t0 + e.t, e2); });
+    }
+    var ps = ctx.playbackStats || null, u0 = ps ? ps.underrunEvents : null, w0 = performance.now(), c0 = ctx.currentTime;
+    await new Promise(function (r) { setTimeout(r, a.seconds * 1000 + 300); });
+    var u1 = ps ? ps.underrunEvents : null, wall = (performance.now() - w0) / 1000, adv = ctx.currentTime - c0;
+    var stats = await Promise.all(insts.map(function (inst) { return new Promise(function (res) {
+      var port = inst._node.port, done = false;
+      port.onmessage = function (e) { if (!done && e.data && e.data.n != null) { done = true; res(e.data); } };
+      port.postMessage('__stats'); setTimeout(function () { if (!done) { done = true; res(null); } }, 1000);
+    }); }));
+    insts.forEach(function (i) { i.dispose(); });
+    await ctx.close();
+    return { stats: stats, underruns: u0 == null ? null : u1 - u0, clockOverWall: adv / wall };
   };
 }
 function decode(b64) { var buf = Buffer.from(b64, 'base64'); return new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4); }
@@ -103,7 +183,7 @@ async function main() {
   var server = serve();
   await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
   var browser;
-  try { browser = await playwright.chromium.launch({ executablePath: CHROMIUM_PATH, headless: true }); }
+  try { browser = await playwright.chromium.launch({ executablePath: CHROMIUM_PATH, headless: true, args: ['--autoplay-policy=no-user-gesture-required'] }); }
   catch (e) { server.close(); console.error('tb303-bench: Chromium did not launch: ' + String(e).split('\n')[0]); return 2; }
   var page = await browser.newPage(), errors = [];
   page.on('pageerror', function (e) { errors.push(String(e)); });
@@ -112,8 +192,10 @@ async function main() {
   await page.evaluate(pageHelper);
   if (DEMOS) { var dc = await demos(page); await browser.close(); server.close(); return dc; }
   var R = async function (opts, notes, seconds, sets) {
-    var r = await page.evaluate(function (a) { return window.__tb(a); }, { opts: opts, notes: notes, seconds: seconds, sets: sets || [] });
-    return { out: decode(r[0]), fc: decode(r[1]), f: decode(r[2]), a: decode(r[3]), vw: decode(r[4]) };
+    var o2 = {}, kk; for (kk in opts) o2[kk] = opts[kk];
+    if (!('filterModel' in o2)) o2.filterModel = TIER;
+    var r = await page.evaluate(function (a) { return window.__tb(a); }, { opts: o2, notes: notes, seconds: seconds, sets: sets || [] });
+    return { out: decode(r[0]), fc: decode(r[1]), f: decode(r[2]), a: decode(r[3]), vw: decode(r[4]), ms: r[5] };
   };
   var STEP = 60 / 126 / 4, D1 = STEP * 0.95 - 0.01;
   // a long note: a priming step at 0.02 s teaches the planner the step, then the note at step 1 is gated for `len` s
@@ -122,8 +204,26 @@ async function main() {
     for (var k in (extra || {})) n[1][k] = extra[k];
     return n;
   };
-  var res = { meta: { date: new Date().toISOString(), sampleRate: SR, bpm: 126, step: STEP, excitation: 'own saw harmonics, note 24 (32.7 Hz); traces from the processor probe' } };
+  var res = { meta: { date: new Date().toISOString(), sampleRate: SR, bpm: 126, step: STEP, tier: TIER, excitation: 'own saw harmonics, note 24 (32.7 Hz); traces from the processor probe' } };
+  // the two-bar pattern of section 8 (also used by 11 to 13)
+  var pat = [], NOTES = [36, 36, 48, 36, 39, 36, 43, 48, 36, 36, 46, 36, 41, 36, 48, 51], ACC = [2, 5, 6, 10, 13, 14], SLD = [3, 7, 11], q, i;
+  for (q = 0; q < 32; q++) pat.push({ t: 0.02 + q * STEP, midi: NOTES[q % 16], dur: D1, step: q, accent: ACC.indexOf(q % 16) >= 0, slide: SLD.indexOf(q % 16) >= 0 });
+  if (want('voice')) await voice(res);
+  if (want('ref')) res.ref = await refSection(page);
+  if (want('alias')) res.alias = await aliasSection(R);
+  if (want('cpu')) res.cpu = await cpuSection(R, pat, STEP);
+  if (want('live')) res.live = await liveSection(page, pat, STEP);
+  res.meta.seconds = r1((Date.now() - t0) / 1000);
+  res.meta.pageErrors = errors.length;
+  await browser.close(); server.close();
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
+  printTable(res);
+  if (CMP) compare(JSON.parse(fs.readFileSync(CMP, 'utf8')), res);
+  console.log('wrote ' + path.relative(ROOT, OUT) + ' in ' + res.meta.seconds + ' s' + (errors.length ? '; page errors: ' + errors.join(' | ') : ''));
+  return 0;
 
+  async function voice(res) {
   // 1. magnitude response, resonance peak, self-oscillation
   res.response = {};
   for (var cut of [314, 1000, 2394]) for (var rz of [0, 0.5, 0.9, 1]) {
@@ -240,15 +340,7 @@ async function main() {
     tr['seed' + sd] = meas; tr['out' + sd] = xt.out;
     res.tuning['seed' + sd] = { measuredCt: meas, predictedCt: pred, worstErrorCt: r3(Math.max.apply(null, meas.map(function (m, z) { return Math.abs(m - pred[z]); }))) };
   }
-  res.meta.seconds = r1((Date.now() - t0) / 1000);
-  res.meta.pageErrors = errors.length;
-  await browser.close(); server.close();
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
-  printTable(res);
-  if (CMP) compare(JSON.parse(fs.readFileSync(CMP, 'utf8')), res);
-  console.log('wrote ' + path.relative(ROOT, OUT) + ' in ' + res.meta.seconds + ' s' + (errors.length ? '; page errors: ' + errors.join(' | ') : ''));
-  return 0;
+  }
 }
 
 function pad(s, n) { s = String(s); while (s.length < n) s += ' '; return s; }

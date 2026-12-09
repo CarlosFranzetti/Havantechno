@@ -15,8 +15,8 @@ C62 c62 0 1u
 R138 c62 ndec 68k
 RVR6 ndec 0 {1e6*(exp(4.3944*DECAY)-1)/(exp(4.3944)-1)+10}
 * accent gate: high for the whole of an accented step, low after step 16 (2 s)
-BACC actl 0 V = (PAT==1 ? 12 : (PAT==2 ? 12*(1-(floor(time/0.125)-2*floor(time/0.25))) : 0)) * u(2.0-time)
-BFRC fctl 0 V = (PAT==3 ? 12 : 0)
+BACC actl 0 V = ({PAT}==1 ? 12 : ({PAT}==2 ? 12*(1-(floor(time/0.125)-2*floor(time/0.25))) : 0)) * u(2.0-time)
+BFRC fctl 0 V = ({PAT}==3 ? 12 : 0)
 SACC ndec n4 actl 0 SW4066
 .model SW4066 SW (VT=6 VH=0.5 RON=300 ROFF=1e10)
 D28 n4 n28 DGEN
