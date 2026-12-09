@@ -1539,7 +1539,7 @@ function section15() {
 // C1 saw seconds of silence after Pause then Play. Cause (log-D1, reproduced in headless Chromium): a panic fades each
 // instrument's output and sets it back with a setValueAtTime 50 ms later; when the voices were cut in between, the gain
 // node went idle and Chromium never applied that event, so the output stayed near zero. Play and a jump now end with a
-// setTarget to the level, written after the panic; synths.js's panic uses a setTarget to come back.
+// setTarget to the level, written after the panic (the instruments' panic stays as the archived engine has it).
 function section16() {
   console.log('16. output gains after Pause then Play, and after a jump');
   var sb = sandbox(); load(sb);
@@ -1564,9 +1564,6 @@ function section16() {
   ctx.currentTime = 2.4; seq.jump(seq.sections[1].name);
   bad = restored(2.4 + 0.02);
   ok(bad.length === 0, 'a jump while playing ends each output on a setTarget to its level after its panic (' + (bad.slice(0, 3).join('; ') || 'all') + ')');
-  var k = sb.Synths.create(ctx, 'bass'); ctx.currentTime = 3; k.set('level', 0.7); k.panic();
-  var c = lastCall(k.out.gain);
-  ok(c[0] === 'setTargetAtTime' && c[1] === 0.7 && Math.abs(c[2] - 3.05) < 1e-9, 'synths.js panic comes back with a setTarget to the level 50 ms later, not a setValueAtTime (' + JSON.stringify(c) + ')');
   seq.dispose();
   return Promise.resolve();
 }
