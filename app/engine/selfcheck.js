@@ -1453,7 +1453,7 @@ function section14() {
   ok(SD.TIMING === true, 'SongDoc.TIMING is true (the panel\'s feature test)');
   // the editor op
   var doc = SD.load({ v: 1, name: 't', bpm: 120, swing: 0, tracks: [{ name: 'k', inst: 'kick', variants: { A: 'x...x...x...x...' } }], sections: [{ name: 's', bars: 2, play: { k: 'A' } }] });
-  var ed = SD.editor(doc), u0 = ed._undo.length;
+  var ed = SD.createEditor(doc), u0 = ed._undo.length;
   var r1 = ed.setVariantTiming('k', 'A', { steps: 12 }), u1 = ed._undo.length;
   var r2 = ed.setVariantTiming('k', 'A', { steps: 17 }), r3 = ed.setVariantTiming('k', 'Z', { steps: 4 }), r4 = ed.setVariantTiming('k', 'A', { div: 8 }), u2 = ed._undo.length;
   ok(r1 && r1.steps === 12 && r1.div === null && u1 === u0 + 1 && r2 === null && r3 === null && r4 === null && u2 === u1, 'setVariantTiming: one undo step; out-of-range steps, an unknown variant or a bad div are refused with no undo entry');
@@ -1478,7 +1478,7 @@ function section14() {
   ok(okA, 'steps 12: the pattern loops every 12 sixteenths across the bar line (hits at sixteenths 0, 11, 12, 23, 24 of two bars; swing as before)');
   var call = []; for (i = 0; i < 16; i++) call.push(i < 12 ? { vel: 1 } : null);
   var b = run({ bars: 1, cells: call, steps: 12, div: 12 }, 2), okB = b.got.length === 24, sdv = b.sd * 16 / 12;
-  for (i = 0; okB && i < 24; i++) okB = Math.abs(b.got[i].t - i * sdv) < 1e-9 && Math.abs(b.got[i].dur - Math.max(0.02, 0.5 * sdv)) < 1e-9 && Math.abs(b.got[i].song - b.got[i].t) < 1e-9;
+  for (i = 0; okB && i < 24; i++) okB = Math.abs(b.got[i].t - i * sdv) < 1e-9 && Math.abs(b.got[i].dur - Math.max(0.02, 0.6 * sdv)) < 1e-9 && Math.abs(b.got[i].song - b.got[i].t) < 1e-9;
   ok(okB, 'div 12: twelve steps a bar, three on each beat, no swing, gate and songTime on the triplet grid (24 hits in two bars)');
   var c = run({ bars: 1, cells: cells }, 2), okC = c.got.length === 8;
   for (i = 0; okC && i < 8; i++) okC = Math.abs(c.got[i].t - i * 4 * c.sd) < 1e-9;

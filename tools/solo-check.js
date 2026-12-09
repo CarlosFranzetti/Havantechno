@@ -143,6 +143,13 @@ ok(h3.document().sections.length === 1 && h3.document().sections[0].play.tb303 =
 lab(r3.panel.el, /^Pattern 2 \(/)[0].fire('click', { shiftKey: true }); g3.reg['so-undo'].fire('click');
 ok(h3.document().sections.length === 1 && !g3.sb.HVT303.chained(), 'HVT-303: undo takes a chain back');
 ok(lab(r3.panel.el, /^(Write|Pitch|Time) mode/).length === 3 && lab(r3.panel.el, /^Time: make the selected step a note/).length === 1, 'HVT-303: the page panel has the write modes and the NOTE time key');
+if (g3.sb.SongDoc.TIMING) {
+  r3.panel.update(); lab(r3.panel.el, /^Pattern length one step shorter/)[0].fire('click', {}); lab(r3.panel.el, /^Triplet/)[0].fire('click', {});
+  var vEng = h3.engine().tracks.tb303.variants.A, vDoc = cellsOf(h3, 'tb303') && h3.document().tracks[0].variants.A;
+  ok(vDoc.steps === 12 && vDoc.div === 12 && vEng.steps === 12 && vEng.div === 12, 'HVT-303: LENGTH and TRIPLET on the page reach the document and the running sequencer (steps 12, div 12)');
+  g3.reg['so-undo'].fire('click'); g3.reg['so-undo'].fire('click');
+  ok(h3.document().tracks[0].variants.A.steps == null && h3.engine().tracks.tb303.variants.A.div == null, 'HVT-303: two undos take them back');
+} else ok(lab(r3.panel.el, /^Triplet/)[0].attrs['aria-disabled'] === 'true', 'HVT-303: without the engine timing TRIPLET is unavailable');
 var pr3 = g3.sb.Panels.render(h3.device('track:tb303'), h3, { layout: 'portrait' });
 ok(lab(pr3.el, /^Pattern \d \(/).length === 8 && lab(pr3.el, /^(Write|Pitch|Time) mode/).length === 3 && lab(pr3.el, /^Pattern length one step/).length === 2 && lab(pr3.el, /^Triplet/).length === 1, 'HVT-303 portrait: pattern keys, write modes, length and triplet');
 pr3.dispose();

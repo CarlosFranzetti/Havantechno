@@ -2033,7 +2033,7 @@
       btn: { clear: [8, 992, 84, 56], note: [99, 992, 84, 56], tie: [190, 992, 84, 56], rest: [281, 992, 84, 56], back: [372, 992, 84, 56], next: [463, 992, 89, 56],
              down: [8, 1082, 100, 56], up: [117, 1082, 100, 56], accent: [226, 1082, 100, 56], slide: [335, 1082, 100, 56], run: [444, 1082, 108, 56] },
       legends: [], oct: [140, 1166], hint: [380, 1166],
-      row: { dy: 150, y: 470, legendY: 486, by: 494, bh: 48, mode: [8, 64, 6], len: [220, 36], tri: [340, 70], filt: [418, 134], patY: 572, pat: [8, 62, 6] } }
+      row: { dy: 150, y: 470, legendY: 486, by: 494, bh: 48, mode: [8, 64, 6], len: [220, 36], tri: [354, 66], filt: [428, 124], patY: 572, pat: [8, 62, 6] } }
   };
   // move band 3 (and everything drawn in it) down by L.row.dy, making room for the sequencer row
   function shift303(L) {
@@ -2372,7 +2372,7 @@
         var run = function (e) {
           var Lt = vw.variant;
           if (isFn(e.variantUsage) && e.variantUsage(vw.track, Lt).length > 1 && isFn(e.forkVariant)) { var f = e.forkVariant(vw.track, Lt); if (f) { e.setPlay(vw.section, vw.track, f); Lt = f; } }
-          ok = e.setVariantTiming(vw.track, Lt, patch) !== false;
+          ok = e.setVariantTiming(vw.track, Lt, patch) != null;
           if (also) also(e, vw, Lt);
           return ok;
         };
