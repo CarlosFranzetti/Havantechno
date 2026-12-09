@@ -136,9 +136,10 @@ Elliptic.prototype.push = function (x) {
 // ================================================================== TB-303
 // Open303's voice (rosic_Open303.h getSample, MIT) with P1's second-pass corrections (transcripts/P1-303-second-pass.md
 // section 4, applied 2026-11-13 under the coordinator's rulings):
-// 1. accent sweep: the real network (diode and 47k into the Resonance pot's second gang, 100k, a 1 uF capacitor at its
-//    CW end, the wiper through 100k into the filter's summing node), solved per sample; it adds Hz to the cutoff, and
-//    consecutive accents stack through the capacitor's state (Whittle, 303-unique.html; Devil Fish manual, C13);
+// 1. accent sweep: the real network (diode and 47k into the Resonance pot's second gang, a 1 uF capacitor at its CW end,
+//    the wiper through 100k into the filter's summing node), solved per sample; consecutive accents stack through the
+//    capacitor's state (Whittle, 303-unique.html; Devil Fish manual, C13). B3 (2026-12-09): the gang is 50k, the ACCENT
+//    pot's source resistance and the diode's drop are in, and the sweep adds octaves (it added Hz before), see T303;
 // 2. resonance: feedback capped at 15 of the critical 17 (stock maximum between 8.5 and 17), feedback high-pass 95 Hz
 //    (Stinchcombe's SPICE pole 92 Hz, a1k0n about 100 Hz; Open303 150);
 // 3. slide: an RC on the pitch in semitones, tau 22 ms at slideTime 60 (100k x 0.22 uF);
@@ -157,9 +158,18 @@ var T303 = {
   vcaRc: 0.00155,                // s, 47k x 0.033 uF network on the MEG paths into the VCA (Whittle; schematic)
   slideTau: 0.022 / 60,          // pitch RC tau per ms of slideTime: 60 -> 22 ms (100k x 0.22 uF, Devil Fish manual; schematic)
   kMax: 15,                      // maximum ladder feedback of the critical 17 (P1 bracket 8.5..17; point: prior)
-  accR1: 47e3, accPot: 100e3, accRm: 100e3, accC: 1e-6,   // accent sweep network (Whittle 303-unique.html; schematic)
-  accentHz: 1260,                // Hz of cutoff per unit of wiper voltage (MEG = 1). Prior: chosen so a single full accent at
-                                 // resonance 0 peaks where the old Open303-style sweep did (2487 Hz at cutoff 500, envMod 0.5)
+  // accent sweep network (Whittle 303-unique.html; schematic). B3 (2026-12-09), from A2's reading of the MAIN BOARD drawing
+  // (A2-303-circuit.md 2.4, tools/spice/303/accent.cir): VR4 is a 50K(B) dual gang, so its second gang is 50k (Whittle's
+  // text gives 100k; A2 reads 50K, "sure"); the ACCENT pot VR7 50K(B) feeds the diode from its wiper, so its Thevenin
+  // resistance 50k x k (1 - k) adds to R46 (k = the accent knob); D24 drops about 0.6 V of the MEG's 9.55 V peak (A2's
+  // env-decay.json, env_peak_v), 0.0628 in the units where MEG = 1. The mixing resistor stays 100k (Whittle; one of A2's
+  // two candidates, R72; A2 chose R63 220K with low certainty).
+  accR1: 47e3, accPot: 50e3, accRm: 100e3, accC: 1e-6, accR7: 50e3, accVd: 0.6 / 9.55,
+  // octaves of cutoff per unit of wiper voltage (MEG = 1). The wiper's current enters the exponential converter's input
+  // (Q10's base; A2: R63 and R72 are both CV inputs there; Whittle: "one of the two summing nodes for filter frequency"),
+  // so the sweep adds octaves, as the envelope does (B3; before 2026-12-09 it added Hz: accentHz 1260). Calibration, the
+  // rule P5 used for accentHz kept: a single full accent at resonance 0, cutoff 500, envMod 0.5 peaks at 2487 Hz.
+  accentOct: 1.1239,
   hp1: 44.486, hp2: 24.167, ap: 14.008, fbHp: 95,   // Hz (Open303; feedback high-pass lowered from 150, P1 1.3)
   cutFloor: 200, cutCeil: 20000, // Hz (Open303 TeeBeeFilter clamp)
   duty: 0.47,                    // square: Open303 -tanh(dB2amp(36.9) x saw + 4.37) is high for 47 % of a period (unchanged: no source)
@@ -380,7 +390,7 @@ class Tb303Processor extends AudioWorkletProcessor {
     this.ap = new OnePole('ap', T303.ap, fs); this.hp2 = new OnePole('hp', T303.hp2, fs);
     this.dec = new Elliptic();
     this.y1 = this.y2 = this.y3 = this.y4 = 0;
-    this.slewC = new Coef(1); this.resL = -1; this.rSk = 0; this.accW = -1;
+    this.slewC = new Coef(1); this.resL = -1; this.rSk = 0; this.accW = -1; this.accK = -1;
   }
   reset() {
     this.phase = 0; this.y1 = this.y2 = this.y3 = this.y4 = 0;
@@ -390,10 +400,11 @@ class Tb303Processor extends AudioWorkletProcessor {
   }
   // the accent sweep network for wiper position w (0 = ACW, the diode end): coefficients of the wiper voltage as a
   // function of the source Va and the capacitor voltage Vc, with the diode conducting or not
-  accentNet(w) {
-    if (w === this.accW) return;
-    this.accW = w;
-    var Ra = w * T303.accPot, Rb = Math.max(500, (1 - w) * T303.accPot), R1 = T303.accR1 + Ra, Rm = T303.accRm;
+  // k = the accent knob (VR7's position: its wiper's Thevenin resistance is in series with R46)
+  accentNet(w, k) {
+    if (w === this.accW && k === this.accK) return;
+    this.accW = w; this.accK = k;
+    var Ra = w * T303.accPot, Rb = Math.max(500, (1 - w) * T303.accPot), R1 = T303.accR1 + Ra + T303.accR7 * k * (1 - k), Rm = T303.accRm;
     var Gs = 1 / R1, Gb = 1 / Rb, Gm = 1 / Rm, G = Gs + Gb + Gm;
     this.aOn = { s: Gs / G, c: Gb / G };                  // conducting: Vw = s Va + c Vc
     this.aOff = Gb / (Gb + Gm);                           // off: Vw = c' Vc
@@ -467,8 +478,8 @@ class Tb303Processor extends AudioWorkletProcessor {
       this.env *= this.envC;
       // accent sweep network: source = accent x MEG through the diode while the note is accented
       var res = pv(pR, i);
-      this.accentNet(res);
-      var va = this.accentGain * this.env, vwOn = this.aOn.s * va + this.aOn.c * this.vc, vw, aa, bb;
+      this.accentNet(res, this.accentGain);
+      var va = Math.max(0, this.accentGain * this.env - T303.accVd), vwOn = this.aOn.s * va + this.aOn.c * this.vc, vw, aa, bb;
       if (this.accentGain > 0 && va > vwOn) { vw = vwOn; aa = this.aOn.c; bb = this.aOn.s * va; }
       else { aa = this.aOff; bb = 0; vw = aa * this.vc; }
       // capacitor: dVc/dt = (Vw - Vc) / (Rb C) with Vw = aa Vc + bb, solved exactly over one sample
@@ -476,7 +487,7 @@ class Tb303Processor extends AudioWorkletProcessor {
       this.vc = vss + (this.vc - vss) * Math.exp(-dtS / tauC);
       this.vw = vw;
       var cut = pv(pC, i), m = envMap(cut, pv(pE, i));
-      var fc = clamp(cut * Math.pow(2, m.scaler * (this.env - m.offset)) + T303.accentHz * vw, T303.cutFloor, T303.cutCeil);
+      var fc = clamp(cut * Math.pow(2, m.scaler * (this.env - m.offset) + T303.accentOct * vw), T303.cutFloor, T303.cutCeil);
       // VCA: gate shape (delay, linear attack, hold, linear ramp) x (VEG + the MEG paths through the 1.55 ms network)
       this.stageT += dtS;
       if (this.stage === 1) { this.shape = this.shape0 * Math.max(0, 1 - this.stageT / T303.vcaDelay); if (this.stageT >= T303.vcaDelay) { this.stage = 2; this.stageT = 0; this.shape0 = this.shape; } }

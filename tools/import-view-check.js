@@ -347,6 +347,8 @@ function toast(t) { toasts.push(String(t)); }
       ok(!!dialog(), 'the import dialog opens after a file is picked');
       ok(dialog().getAttribute('role') === 'dialog' && dialog().getAttribute('aria-modal') === 'true', 'dialog has role and aria-modal');
       ok(/Drop stem files/.test(dialog().textContent) && !!button(/^Skip/) && !!button(/^Pick stem files/), 'browser: a stems step with drop, pick and skip');
+      var ss = byClass(dialog(), 'iv-sepstate')[0], body0 = byClass(dialog(), 'iv-dlg-body')[0];
+      ok(!!ss && body0 && body0.children[0] === ss && /^Stem separation: not set up\./.test(ss.textContent) && /setup-separation\.sh/.test(ss.textContent) && !hasClass(ss, 'ready'), 'browser without a separator: the first line says separation is not set up and how (C1 finding 4)');
       button(/^Skip/).click();
       return ticks();
     }).then(function () {
@@ -433,6 +435,8 @@ function toast(t) { toasts.push(String(t)); }
     var p = IV.importTrack(h, { toast: toast, shell: shell });
     return ticks().then(function () {
       ok(!!button(/^Separate into stems/) && !!button(/^Analyse the mix/), 'Electron: separate or analyse the mix');
+      var ss = byClass(dialog(), 'iv-sepstate')[0];
+      ok(!!ss && byClass(dialog(), 'iv-dlg-body')[0].children[0] === ss && /^Stem separation: ready/.test(ss.textContent) && hasClass(ss, 'ready'), 'Electron: the first line says separation is ready');
       button(/^Separate into stems/).click();
       return ticks();
     }).then(function () {
@@ -478,6 +482,29 @@ function toast(t) { toasts.push(String(t)); }
         sb.Project._defer.res({ saved: { name: 'x' } });
         return p2;
       });
+    });
+  }).then(function () {
+    // browser served by tools/serve.js: the dialog asks the page's server, then says ready or why not (C1 finding 4)
+    var keepLS = sb.Project.localSeparator, keepLN = sb.Project.localSeparatorNote, answer = true, note = '';
+    sb.Project.localSeparator = function () { return Promise.resolve(answer); };
+    sb.Project.localSeparatorNote = function () { return note; };
+    file = { name: 'song.wav', bytes: new Uint8Array(4) };
+    var p3 = IV.importTrack(h, { toast: toast, shell: null });
+    return ticks().then(function () {
+      var ss = byClass(dialog(), 'iv-sepstate')[0];
+      ok(!!ss && /^Stem separation: ready \(on this computer/.test(ss.textContent) && !!button(/^Separate into stems/), 'browser with the local server ready: the first line says ready, and Separate is offered');
+      button(/^Cancel$/).click();
+      return p3;
+    }).then(function () {
+      answer = false; note = 'The separator needs these Python packages: torch. Run tools/setup-separation.sh once.';
+      p3 = IV.importTrack(h, { toast: toast, shell: null });
+      return ticks();
+    }).then(function () {
+      var ss = byClass(dialog(), 'iv-sepstate')[0];
+      ok(!!ss && ss.textContent === 'Stem separation: not set up. ' + note && !button(/^Separate into stems/) && !!button(/^Pick stem files/), 'local server without the packages: the first line gives the server\'s reason, and the stems step is offered');
+      button(/^Cancel$/).click();
+      sb.Project.localSeparator = keepLS; sb.Project.localSeparatorNote = keepLN;
+      return p3;
     });
   });
 }).then(function () {

@@ -102,6 +102,8 @@
 .iv-stages li[data-state="fail"] { color: var(--arm); }
 .iv-stages li[data-state="fail"] .iv-sdot { background: var(--arm); border-color: var(--arm); }
 .iv-runstatus { min-height: 1.4em; color: var(--dim); }
+.iv-sepstate { margin: 0 0 10px; padding: 6px 8px; font-size: 12px; color: var(--fg); border-left: 3px solid var(--arm); background: var(--panel-raised); }
+.iv-sepstate.ready { border-left-color: var(--line); color: var(--dim); }
 .iv-runstatus.iv-err { color: var(--fg); border-left: 3px solid var(--arm); padding-left: 8px; }
 @keyframes iv-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .iv-stages li[data-state="run"] .iv-sdot { animation: none; } .iv-bar > i { transition: none; } }

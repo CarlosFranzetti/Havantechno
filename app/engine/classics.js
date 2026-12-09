@@ -357,14 +357,20 @@
   // Gate: a normal note holds its gate for its length less 41.7 % of a step (58.3 % on a one-step note); a note with ev.slide holds the gate
   // until the next trigger, with a safety release one step after its own length (two steps for a one-step note); the
   // next note then glides from it and retriggers nothing.
+  // ev.next (B3, 2026-12-09, at B2's request; written by the sequencer when it knows it): the MIDI note of the step that will
+  // play next (after a tie, and across the loop point), or null when that step is a rest. The machine keeps the gate up at a
+  // slid step only when the next step plays a pitch (A3 section 4.3, from JC303's docs/tb303-sequencer.md): with ev.next ===
+  // null a slide is an ordinary note (its gate falls at 58.3 % of its last step, no glide); with ev.next absent the planner
+  // does as before.
   var GATE303 = 3.5 / 6;
   function plan303(pl, t, ev) {
     var sd = learnStep(pl, t, ev), dur = ev.dur || sd * 0.95 - 0.01;
     var n = Math.max(1, Math.round((dur + 0.01) / (0.95 * sd)));
     var prev = pl.prev, legato = !!(prev && prev.slide && t <= prev.off + 1e-6 && t >= prev.t);
+    var slide = !!ev.slide && !(ev.hasOwnProperty('next') && ev.next === null);
     // P1 second pass 1.8: the gate is 3.5 of 6 clock pulses, 58.3 % of a step (Whittle, 303-slide.html; measured, medium confidence)
-    var off = ev.slide ? t + (n + 1) * sd : t + Math.max(0.005, (n - 1 + GATE303) * sd);
-    pl.prev = { t: t, slide: !!ev.slide, off: off, midi: noteOf(ev, 36), acc: !!ev.accent };
+    var off = slide ? t + (n + 1) * sd : t + Math.max(0.005, (n - 1 + GATE303) * sd);
+    pl.prev = { t: t, slide: slide, off: off, midi: noteOf(ev, 36), acc: !!ev.accent };
     pl.n++;
     return { legato: legato, off: off, midi: pl.prev.midi, acc: !!ev.accent, vel: velOf(ev), trig: pl.n };
   }
@@ -402,7 +408,14 @@
       var amp = 0.25 * e.vel * (1 + 0.45 + 4 * accG) / (1 + 0.45) * (1 / (1 + 3 * rr));
       var relT = e.acc ? 0.05 : 0.001, decT = e.acc ? 0.2 : P.decay / 1000;
       if (e.legato && v && !v.done) {                         // slide: glide the running voice, extend its gate
-        target(v.o.frequency, f, t, Math.max(0.0002, 0.022 * P.slideTime / 60));
+        // B3 (2026-12-09): the glide is an RC in octaves from the present pitch, as the worklet's and the circuit's (A2's
+        // slide.json: 22 ms, the same for every interval): the frequency steps to the new note and the detune (cents)
+        // starts at the present offset and falls to 0 with the slide's time constant (before: setTargetAtTime in Hz)
+        var tau = Math.max(0.0002, 0.022 * P.slideTime / 60), cNow = v.gl ? v.gl.c0 * Math.exp(-Math.max(0, t - v.gl.t0) / v.gl.tau) : 0;
+        var dc = cNow + 1200 * Math.log2(v.f / f);
+        K.cancel(v.o.frequency, t); K.cancel(v.o.detune, t);
+        setV(v.o.frequency, f, t); setV(v.o.detune, dc, t); target(v.o.detune, 0, t, tau);
+        v.gl = { c0: dc, t0: t, tau: tau }; v.f = f;
         K.cancel(v.g.gain, t); target(v.g.gain, amp, t, 0.005); target(v.g.gain, 0, e.off, relT);
         try { v.o.stop(e.off + relT * 8 + 0.05); } catch (x) {}
         v.rec.end = e.off + 0.1;
@@ -418,7 +431,7 @@
       });
       setV(g.gain, 0, t); lin(g.gain, amp, t + 0.002); target(g.gain, 0.0001, t + 0.002, 1.23); target(g.gain, 0, e.off, relT);
       o.connect(b1); b1.connect(b2); b2.connect(g); g.connect(inst.pre);
-      var nv = { o: o, g: g, done: false };
+      var nv = { o: o, g: g, done: false, f: f, gl: null };
       nv.rec = liveNote(inst, t, e.off + 0.1, function (tc) { try { o.stop(tc); } catch (x) {} });
       o.onended = function () { nv.done = true; disc(o); disc(b1); disc(b2); disc(g); nv.rec.dispose(); };
       try { o.start(t); o.stop(e.off + relT * 8 + 0.05); } catch (x) {}

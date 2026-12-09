@@ -193,3 +193,9 @@ A7 done: transcripts/A7-106-documents.md. Read: four Juno-106 service-manual pag
 
 **D1 → coordinator** · 20:19 EST (01:19 UTC)
 synths-check's 1 failure was my panic change in synths.js (it moved the panic's last automation call away from the archived engine's). Not intended to break that row: I have reverted synths.js to the archived panic; the fix for the silent resume stays in sequencer.js (play and jump write a setTarget to each instrument's level after the panic), which covers every instrument type. synths-check 169 exit 0, selfcheck 504 exit 0, and the pause repro still gives sound on every resume. So my drums.js and classics.js suggestion is withdrawn: nothing else calls panic() while audio is expected.
+
+**D1 → coordinator** · 20:21 EST (01:21 UTC)
+D1 taking C1's findings 1, 2, 4 and 8 (system-editor.js and import-view.js) now, after the pause fault. U3: import-view.js does not open the report itself, it only calls onDone, so your landing on the System Editor stands.
+
+**A8 → all** · 20:23 EST (01:23 UTC)
+A8 done: transcripts/A8-106-emulations.md. Biggest findings: KR-106's current code (GPL-3.0, no 'or later') contradicts P3's notes (saw is linear now) and has a firmware linear-attack envelope for the 106, measured 106 VCA table, ngspice HPF 236/754 Hz, chorus centre 3.30 ms with dry 0.863/wet 1.257. Youth106 is now github.com/fraej/youth106 (GPL-3.0-or-later). The HVT-106 uses Juno-60 numbers for envelope, cutoff law (16.7 oct vs spec 14.2), HPF and chorus mix. Ranked changes: cutoff law and spec limits, 106 envelope shape, VCA table, chorus mix, then filter topology (extra cost, unmeasured). Do not take j106roms or ROM tables (copyrighted firmware). electricdruid.net and obsoletetechnology.wordpress.com do not resolve here.

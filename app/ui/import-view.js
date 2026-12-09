@@ -706,6 +706,14 @@
         return;
       }
       if (web) hasPath = true;                       // the local server takes the file's bytes, not a path
+      // one line, before any button, that says whether separation can run here (C1 finding 4)
+      var localWhy = P0 && isFn(P0.localSeparatorNote) ? safe(function () { return P0.localSeparatorNote(); }, '') : '';
+      content.appendChild(el('p', 'iv-sepstate' + (sep.ok || web ? ' ready' : ''),
+        sep.ok ? 'Stem separation: ready (desktop app).'
+          : web ? 'Stem separation: ready (on this computer, through the local server).'
+          : localWhy ? 'Stem separation: not set up. ' + localWhy
+          : 'Stem separation: not set up. It runs in the desktop app, or in a browser served by node tools/serve.js after tools/setup-separation.sh.',
+        { role: 'note' }));
       if (sep.ok || web) {
         content.appendChild(el('h3', 'iv-step', 'Stems'));
         content.appendChild(el('p', null, web ? 'Separate the file into drums, bass, other and vocals first (HT-Demucs, on this computer through the local server; a few minutes), or place the mix as it is.' : hasPath ? 'Separate the file into drums, bass, other and vocals first (HT-Demucs, a few minutes), or analyse the mix as it is.' : 'This file has no path on disk, so it cannot be separated here; the mix will be analysed as one.'));
@@ -719,9 +727,7 @@
       } else {
         content.appendChild(el('h3', 'iv-step', 'Stems (optional)'));
         content.appendChild(el('p', null, 'If you separated this track already, drop its stem files here or pick them. Each file’s role comes from its name (drums, bass, other, vocals); change it below. Or skip and analyse the mix.'));
-        var localWhy = P0 && isFn(P0.localSeparatorNote) ? safe(function () { return P0.localSeparatorNote(); }, '') : '';
-        if (localWhy) content.appendChild(el('p', 'iv-why', 'Separation on this computer is not set up: ' + localWhy));
-        else if (sep.why) content.appendChild(el('p', 'iv-why', sep.why + ' In the browser, separate with tools/separate.py and add the stems here.'));
+        if (!localWhy && sep.why) content.appendChild(el('p', 'iv-why', 'Or separate with tools/separate.py and add the stems here.'));
         var stems = [];
         var zone = el('div', 'iv-drop', null, { tabindex: '0', role: 'button', 'aria-label': 'Drop stem files here, or press Enter to pick them' });
         zone.appendChild(el('span', null, 'Drop stem files here'));

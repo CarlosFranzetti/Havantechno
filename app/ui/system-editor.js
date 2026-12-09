@@ -245,20 +245,49 @@
       var d = document_(), p = pos_(), si = curIndex(p, d.sections), vw = viewOf(d, name, si, p), secName = d.sections[si].name;
       var ed = host.editor(), start = null;
       if (!ed) return;
+      var fresh = false;
       if (!vw.v) {
-        // the section does not play this track yet (a fresh sampler): the first edit makes it play its first variant here
-        var tr = findTrack(d, name), ks = tr && tr.variants ? Object.keys(tr.variants).sort() : [];
-        if (!ks.length) return;
-        start = has(tr.variants, 'A') ? 'A' : ks[0];
-        vw = { v: tr.variants[start], bar: 0, cells: tr.variants[start].cells.slice(0, STEPS) };
+        // the section does not play this track (C1 finding 1: the click used to do nothing for a track with no variant):
+        // the click gives the section an empty pattern and sets the step, as one undo step, and says so. An empty
+        // pattern no section plays (a fresh sampler's A) is reused; otherwise a new one takes a free letter.
+        var tr = findTrack(d, name);
+        if (!tr) return;
+        start = emptyUnplayed(d, tr) || freeLetter(d, tr);
+        if (!start) { setStatus('No free pattern letter left for ' + name + '.'); return; }
+        fresh = !has(tr.variants, start);
+        vw = { v: null, bar: 0, cells: [] };
       }
       var patch = patchFn(vw.cells[i]);
       var run = function (e) {
-        if (start) e.setPlay(secName, name, start);
+        if (start) {
+          if (fresh) e.setStep(name, start, 0, null);          // creates the one-bar empty pattern
+          e.setPlay(secName, name, start);
+        }
         return e.setStepInSection(secName, name, vw.bar * STEPS + i, patch);
       };
       if (isFn(ed.group)) ed.group(run); else run(ed);
       host.commit();
+      if (start) setStatus('New pattern ' + start + ' for ' + name + ' in ' + secName + '.');
+    }
+    // a variant of tr with no set cell that no section plays, or null
+    function emptyUnplayed(d, tr) {
+      var used = {}, ks = Object.keys(tr.variants || {}).sort(), i, j;
+      d.sections.forEach(function (sec) { var pl = sec.play && sec.play[tr.name]; if (pl === true) pl = 'A'; if (typeof pl === 'string') used[pl] = true; });
+      for (i = 0; i < ks.length; i++) {
+        if (used[ks[i]]) continue;
+        var cells = tr.variants[ks[i]].cells || [], empty = true;
+        for (j = 0; j < cells.length; j++) if (cells[j]) { empty = false; break; }
+        if (empty) return ks[i];
+      }
+      return null;
+    }
+    // a letter that is neither a variant of tr nor named by a section for it (a section naming a missing variant would
+    // start playing the new pattern without being asked)
+    function freeLetter(d, tr) {
+      var L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', named = {}, i;
+      d.sections.forEach(function (sec) { var pl = sec.play && sec.play[tr.name]; if (typeof pl === 'string') named[pl] = true; });
+      for (i = 0; i < L.length; i++) if (!has(tr.variants || {}, L.charAt(i)) && !named[L.charAt(i)]) return L.charAt(i);
+      return null;
     }
     function toggleStep(name, i) {
       editStep(name, i, function (cell) { return cell ? null : { vel: DEFAULT_VEL }; });

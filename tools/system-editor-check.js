@@ -563,4 +563,29 @@ function sampledTests() {
   return Promise.resolve();
 }
 
-samplerTests().then(programTests).then(drumTests).then(sampledTests).then(finish, function (e) { console.log('FAIL: ' + e.message); process.exitCode = 1; });
+// Operator Crew D1, C1 finding 1: a click on a step of a track the current section does not play used to do nothing;
+// it now gives the section an empty pattern and sets the step, in one undo step, and says so in the status line
+function inertTests() {
+  if (hostKind !== 'real Host.create()') { console.log('  (inert-cell cases skipped: need the real Host)'); return Promise.resolve(); }
+  function rowOf(n) { return mountEl.find(function (x) { return x.attrs['data-track'] === n; })[0]; }
+  var ed = host.editor(), si = host.transport.pos().section, sec = host.document().sections[si], name = 'kick';
+  ed.setPlay(sec.name, name, null); host.commit();
+  var before = Object.keys(host.document().tracks.filter(function (t) { return t.name === name; })[0].variants), u = ed._undo.length;
+  ok(!host.document().sections[si].play[name], 'set-up: ' + sec.name + ' does not play ' + name);
+  view.update();
+  rowOf(name).find(function (x) { return x.attrs['data-i'] === '3'; })[0].fire('click');
+  var d = host.document(), L = d.sections[si].play[name], tr = d.tracks.filter(function (t) { return t.name === name; })[0];
+  var v = L && tr.variants[L], others = v ? v.cells.filter(function (c, k) { return c && k !== 3; }).length : -1;
+  ok(typeof L === 'string' && before.indexOf(L) < 0 && v && v.bars === 1 && v.cells[3] && others === 0, 'a click on an empty track gives ' + sec.name + ' a new empty pattern (' + L + ') with only that step set');
+  ok(host.editor()._undo.length === u + 1, 'that click is one undo step (+' + (host.editor()._undo.length - u) + ')');
+  var st = mountEl.find(function (x) { return hasClass(x, 'se-status'); })[0];
+  ok(st && st.textContent === 'New pattern ' + L + ' for ' + name + ' in ' + sec.name + '.', 'the status line says so (' + (st && st.textContent) + ')');
+  host.editor().undo(); host.commit();
+  d = host.document();
+  ok(!d.sections[si].play[name] && !Object.prototype.hasOwnProperty.call(d.tracks.filter(function (t) { return t.name === name; })[0].variants, L), 'undo removes the pattern and the play entry together');
+  host.editor().undo(); host.commit();
+  ok(host.document().sections[si].play[name], 'set-up undone');
+  return Promise.resolve();
+}
+
+samplerTests().then(programTests).then(drumTests).then(sampledTests).then(inertTests).then(finish, function (e) { console.log('FAIL: ' + e.message); process.exitCode = 1; });

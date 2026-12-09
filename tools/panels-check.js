@@ -623,6 +623,48 @@ var rD2 = P.render(Object.assign({}, dD, { spec: spec2, id: 'track:renamed' }), 
 var have2 = controlsOf(rD2);
 ok(!have2.cutoff && !have2.freq, 'a spec without cutoff draws no cutoff knob, and the new row has no control (so everyRow would fail)');
 rD2.dispose();
+// ---- HVT-D printed scales, mixer, output and wheels against the reissue manual (P2, operator crew wave 3)
+var rDx = P.render(dD, host); rDx.update();
+function txt(g) { return g.find(function (n) { return n.tagName === 'TEXT'; }).map(function (n) { return n.textContent; }); }
+var cutT = txt(ctl(rDx, 'cutoff')).filter(function (t) { return /^-?\d$/.test(t); });
+ok(['-4', '-2', '0', '2', '4'].every(function (t) { return cutT.indexOf(t) >= 0; }) && cutT.indexOf('5') < 0 && cutT.indexOf('-5') < 0, 'HVT-D cutoff dial prints -4 to +4 as the manual does (' + cutT.join(' ') + ')');
+var cutC = ctl(rDx, 'cutoff'); cutC.fire('keydown', { key: 'End' });
+ok(/^\+4\.0$/.test(cutC.attrs['aria-valuetext']) && cutC.attrs['aria-valuemax'] === String(dD.spec.cutoff.max), 'cutoff at the end of its travel reads +4.0 on the printed scale, the row itself unchanged (' + cutC.attrs['aria-valuetext'] + ')');
+ok(txt(ctl(rDx, 'tune')).join(',').indexOf('-2,-1,0,1,2') >= 0, 'TUNE prints -2 -1 0 1 2');
+ok(txt(ctl(rDx, 'osc2Detune')).join(',').indexOf('-7,-5,-3,-1,1,3,5,7') >= 0, 'FREQUENCY prints -7 to 7 in steps of two with 0 at the top');
+['fAttack', 'fDecay', 'attack', 'decay'].forEach(function (pn) {
+  var tt = txt(ctl(rDx, pn)).filter(function (t) { return /^\d+$/.test(t); });
+  ok(['10', '200', '600', '1', '5'].every(function (t) { return tt.indexOf(t) >= 0; }) && tt.filter(function (t) { return t === '10'; }).length === 2, pn + ' dial prints 10 200 600 (m-sec) then 1 5 10 (sec)');
+});
+ok(txt(ctl(rDx, 'fSustain')).filter(function (t) { return /^\d+$/.test(t); }).join(',') === '0,2,4,6,8,10', 'sustain keeps 0 to 10');
+ok(q(rDx, function (n) { return n.attrs['class'] === 'pn-glyph'; }).length === 18, 'each waveform selector draws six waveform pictures (18)');
+var wv = ctl(rDx, 'osc3Wave');
+ok(/sawtooth|triangle|rectangle|square/i.test(wv.attrs['aria-valuetext']), 'waveform reads as the manual names it (' + wv.attrs['aria-valuetext'] + ')');
+ok(!q(rDx, function (n) { return /on\/off$/.test(n.attrs['aria-label'] || ''); }).length, 'without the engine rows there are no mixer on/off rockers and no main or A-440 switch');
+ok(!ctl(rDx, 'pitchWheel') && q(rDx, function (n) { return n.attrs['data-inactive'] === 'true' && /not connected/.test(n.textContent); }).length === 1, 'without a pitchWheel row the pitch wheel is drawn dim, inactive, and says so');
+var lamp0 = q(rDx, function (n) { return n.attrs['data-lamp'] === 'overload'; })[0];
+ok(lamp0 && lamp0.attrs['data-live'] === 'false' && /does not report/.test(lamp0.textContent), 'the overload lamp is dim and says the engine does not report overload');
+rDx.dispose();
+// the rows the engine will get (asked of B3): the panel draws their controls as soon as the spec has them
+var spec3 = JSON.parse(JSON.stringify(dD.spec)), onRow = function (v) { return { min: 0, max: 1, value: v, unit: '', basis: 'source' }; };
+['mixOsc1On', 'mixOsc2On', 'mixOsc3On', 'mixNoiseOn', 'mixFeedbackOn', 'mainOn'].forEach(function (k) { spec3[k] = onRow(1); });
+spec3.a440 = onRow(0); spec3.pitchWheel = { min: -1, max: 1, value: 0, unit: '', basis: 'source' };
+var dD3 = Object.assign({}, dD, { spec: spec3, id: 'track:modeld3', ref: { overload: 0 } });
+var rD3 = P.render(dD3, host); rD3.update();
+everyRow(rD3, spec3, 'HVT-D with the rows asked of B3');
+ok(['oscillator 1', 'oscillator 2', 'oscillator 3', 'noise', 'external input'].every(function (nm) { return q(rD3, function (n) { return n.attrs['aria-label'] === nm + ' on/off' && n.attrs.role === 'switch'; }).length === 1; }), 'five mixer on/off rockers, one per source');
+ok(ctl(rD3, 'mainOn').attrs['aria-label'] === 'main output on/off' && ctl(rD3, 'a440').attrs['aria-label'] === 'A-440 reference tone', 'MAIN OUTPUT and A-440 rockers');
+var pw3 = ctl(rD3, 'pitchWheel');
+ok(pw3 && pw3.attrs.role === 'slider' && pw3.attrs['aria-valuemin'] === '-1' && pw3.attrs['aria-valuemax'] === '1' && !q(rD3, function (n) { return n.attrs['data-inactive'] === 'true'; }).length, 'the pitch wheel is a live slider over -1..1 once the row exists');
+var l3 = q(rD3, function (n) { return n.attrs['data-lamp'] === 'overload'; })[0];
+ok(l3.attrs['data-live'] === 'true' && l3.attrs.fill === '#3a1510', 'overload lamp live and dark while the instrument reports 0');
+dD3.ref.overload = 1; rD3.update();
+ok(l3.attrs.fill === '#ff3b22', 'overload lamp lights when the instrument reports overload');
+calls.hold = [];
+q(rD3, function (n) { return n.attrs['aria-label'] === 'oscillator 2 on/off'; })[0].fire('click', {});
+ok(calls.hold[0] === 'modeld.mixOsc2On', 'a mixer rocker writes its own row (modeld.mixOsc2On), one hold');
+rD3.dispose();
+
 var dAud = [];
 var hostA = Object.create(host); hostA.audition = function (t, o) { dAud.push([t, o.midi]); return true; };
 var rDa = P.render(dD, hostA);

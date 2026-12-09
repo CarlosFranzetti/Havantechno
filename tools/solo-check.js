@@ -165,6 +165,8 @@ ok(Object.keys(vD).some(function (k) { return vD[k].bars === 2; }) && Object.key
    Object.keys(vD).some(function (k) { return vD[k].cells.some(function (c) { return c && c.len > 1; }); }), 'HVT-D: stored patterns use 32 steps, ratchets and ties');
 ok(Object.keys(vD).every(function (k) { return vD[k].cells.every(function (c) { return !c || !c.acc || c.vel === 1; }); }), 'HVT-D: accented steps carry vel 1 (the modeld reads velocity, not the accent flag)');
 pD.update();
+ok(pD.el.find(function (n) { return n.attrs['data-midi'] != null; }).length === 44 && pD.el.find(function (n) { return n.attrs['data-midi'] === '41'; }).length === 1 && pD.el.find(function (n) { return n.attrs['data-midi'] === '84'; }).length === 1, 'HVT-D page: the keyboard has 44 keys, F (41) to C (84), as the manual says of the original');
+ok(pD.el.find(function (n) { return n.attrs['data-param'] === 'cutoff'; }).length === 1 && pD.el.find(function (n) { return n.attrs['data-inactive'] === 'true'; }).length === (hD.device('track:modeld').spec.pitchWheel ? 0 : 1), 'HVT-D page: the pitch wheel is dim and marked while the engine has no pitchWheel row, live when it has');
 var kD = function (re) { return lab(pD.el, re)[0]; };
 var sk = lab(pD.el, /^Step \d+/);
 ok(sk.length === 16 && /Step 1: C2/.test(sk[0].attrs['aria-label']), 'HVT-D: sixteen step keys on the panel, step 1 reads C2 (' + sk[0].attrs['aria-label'] + ')');
