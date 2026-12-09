@@ -2236,7 +2236,7 @@
         return st.plist;
       }
       // the cells for a time list and a pitch list; returns [[index, patch|null], ...] for editCells
-      function flow(cells, time, plist) {
+      function flow(cells, time, plist, rebuild) {   // rebuild: a time edit (the quirks of a rebuilt list apply)
         var out = [], k = 0, n = time.length;
         for (var i = 0; i < n; i++) {
           if (time[i] === 'note') {
@@ -2246,11 +2246,11 @@
               while (j < n && time[j] === 'tie') { L++; j++; }
               // a slide into the same pitch is a tie (A3, from the firmware study quoted in jc303's sequencer notes): the second
               // note joins the first and keeps the first's accent and slide
-              if (p.slide && j < n && time[j] === 'note' && plist[k] && plist[k].note === p.note) { plist.splice(k, 1); time[j] = 'tie'; continue; }
+              if (rebuild && p.slide && j < n && time[j] === 'note' && plist[k] && plist[k].note === p.note) { plist.splice(k, 1); time[j] = 'tie'; continue; }
               break;
             }
             var nx = j < n ? j : 0;                // the step that plays next (the pattern's first step at its end)
-            if (p.slide && time[nx] === 'rest') p.slide = false;                  // a slide into a rest loses its flag (A3, same source)
+            if (rebuild && p.slide && time[nx] === 'rest') p.slide = false;                  // a slide into a rest loses its flag (A3, same source)
             var c = cells[i], patch = c && isNum(c.note) ? {} : { vel: DEFAULT_VEL };
             patch.note = p.note; patch.acc = p.acc ? true : null; patch.slide = p.slide ? true : null; patch.len = L > 1 ? L : null;
             var same = c && c.note === patch.note && !!c.acc === p.acc && !!c.slide === p.slide && Math.max(1, Math.round(c.len || 1)) === L;
@@ -2268,7 +2268,7 @@
           else if (v === 'tie' && time[i - 1] === 'rest') { st.msg = 'a tie after a rest holds nothing: written as a rest'; v = 'rest'; }
           time[i] = v;
           for (var j = i + 1; j < n && time[j] === 'tie' && v === 'rest'; j++) time[j] = 'rest';   // a tie after a new rest has nothing to hold
-          return flow(cells, time, st.plist);
+          return flow(cells, time, st.plist, true);
         });
         st.sel = (i + 1) % n; st.sig = '';
         if (i + 1 >= n) { st.mode = 'step'; st.sel = 0; st.msg = 'time written: back to STEP'; }     // A1 2.4 item 20: back to normal after the last step

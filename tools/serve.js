@@ -10,6 +10,9 @@
  *   POST   /api/separate?name=&model= -> the body is the audio file; {id, input: <url of the stored copy>}; 409 while one runs
  *   GET    /api/separate/<id>         -> {state: running|done|failed|cancelled, progress, error, model, log, stems: [{name, url}], residual}
  *   DELETE /api/separate/<id>         -> cancels a running job
+ *   POST   /api/store?name=           -> the body is an audio file; {url}: a copy kept under tools/out/separation/, so a
+ *                                        project imported in a browser without separation (the mix, or stems the user
+ *                                        picked) can load its audio again after a reload. GET /api/separate says store: true.
  * The work is done by app/shell/separation.js (the runner the desktop shell uses) and tools/separate.py. Files go to
  * tools/out/separation/ (git-ignored), which this server also serves, so a stem's url keeps working after a restart. */
 'use strict';
@@ -101,30 +104,40 @@ function sameOrigin(req) {
 function jobView(j) {
   return { id: j.id, state: j.state, progress: j.progress, error: j.error, model: j.model, log: j.log, stems: j.stems, residual: j.residual, input: j.input };
 }
+// store the request's body as tools/out/separation/uploads/<id>/<name>; then done(id, file, query). Answers errors itself.
+function receive(req, res, done) {
+  var q = {};
+  String(req.url.split('?')[1] || '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) { try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); } catch (e) {} } });
+  var base = path.basename(String(q.name || 'audio.wav')).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(-80) || 'audio.wav';
+  if (!AUDIO_EXT.test(base)) return json(res, 400, { error: 'not an audio file name: ' + base });
+  var len = parseInt(req.headers['content-length'] || '0', 10);
+  if (len > MAX_UPLOAD) return json(res, 413, { error: 'the file is larger than 2 GiB' });
+  var id = crypto.randomBytes(8).toString('hex'), dir = path.join(SEP_DIR, 'uploads', id), file = path.join(dir, base);
+  fs.mkdirSync(dir, { recursive: true });
+  var out = fs.createWriteStream(file), got = 0, dead = false;
+  var stop = function (code, msg) { if (dead) return; dead = true; try { out.destroy(); } catch (e) {} try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} json(res, code, { error: msg }); };
+  req.on('data', function (c) { got += c.length; if (got > MAX_UPLOAD) { stop(413, 'the file is larger than 2 GiB'); req.destroy(); } });
+  req.on('error', function () { stop(400, 'the upload was interrupted'); });
+  out.on('error', function (e) { stop(500, 'could not store the upload: ' + e.message); });
+  req.pipe(out);
+  out.on('finish', function () {
+    if (dead) return;
+    if (!got) return stop(400, 'the upload was empty');
+    done(id, file, q);
+  });
+}
 function api(req, res, pathname) {
   if (!loopback(req)) return json(res, 403, { error: 'separation is offered to this computer only' });
   if (!sameOrigin(req)) return json(res, 403, { error: 'separation is offered to pages from this server only' });
-  var parts = pathname.split('/').filter(Boolean);            // ['api', 'separate', id?]
-  if (parts.length === 2 && req.method === 'GET') return void checkSeparator().then(function (st) { json(res, 200, { available: st.ready, why: st.why, busy: !!(runner && runner.busy()) }); });
+  var parts = pathname.split('/').filter(Boolean);            // ['api', 'separate', id?] or ['api', 'store']
+  if (parts[1] === 'store') {
+    if (parts.length !== 2 || req.method !== 'POST') return json(res, 405, { error: 'POST /api/store?name=<file name> with the file as the body' });
+    return void receive(req, res, function (id, file) { json(res, 200, { id: id, url: urlOf(file) }); });
+  }
+  if (parts.length === 2 && req.method === 'GET') return void checkSeparator().then(function (st) { json(res, 200, { available: st.ready, why: st.why, busy: !!(runner && runner.busy()), store: true }); });
   if (parts.length === 2 && req.method === 'POST') {
-    var q = {};
-    String(req.url.split('?')[1] || '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) { try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); } catch (e) {} } });
-    var base = path.basename(String(q.name || 'audio.wav')).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(-80) || 'audio.wav';
-    if (!AUDIO_EXT.test(base)) return json(res, 400, { error: 'not an audio file name: ' + base });
     if (getRunner().busy()) return json(res, 409, { error: 'a separation is already running' });
-    var len = parseInt(req.headers['content-length'] || '0', 10);
-    if (len > MAX_UPLOAD) return json(res, 413, { error: 'the file is larger than 2 GiB' });
-    var id = crypto.randomBytes(8).toString('hex'), dir = path.join(SEP_DIR, 'uploads', id), file = path.join(dir, base);
-    fs.mkdirSync(dir, { recursive: true });
-    var out = fs.createWriteStream(file), got = 0, dead = false;
-    var stop = function (code, msg) { if (dead) return; dead = true; try { out.destroy(); } catch (e) {} try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} json(res, code, { error: msg }); };
-    req.on('data', function (c) { got += c.length; if (got > MAX_UPLOAD) { stop(413, 'the file is larger than 2 GiB'); req.destroy(); } });
-    req.on('error', function () { stop(400, 'the upload was interrupted'); });
-    out.on('error', function (e) { stop(500, 'could not store the upload: ' + e.message); });
-    req.pipe(out);
-    out.on('finish', function () {
-      if (dead) return;
-      if (!got) return stop(400, 'the upload was empty');
+    return void receive(req, res, function (id, file, q) {
       var j = jobs[id] = { id: id, state: 'running', progress: { stage: 'start', done: 0, total: 1, note: '' }, error: null, model: null, log: '', stems: [], residual: null, input: urlOf(file) };
       var r;
       try { r = getRunner().separate(file, { model: q.model || 'auto' }, function (ev) { j.progress = ev || j.progress; }); }
@@ -140,7 +153,6 @@ function api(req, res, pathname) {
       });
       json(res, 200, { id: id, input: j.input });
     });
-    return;
   }
   if (parts.length === 3 && /^[0-9a-f]{16}$/.test(parts[2]) && jobs[parts[2]]) {
     var job = jobs[parts[2]];
@@ -155,7 +167,7 @@ var server = http.createServer(function (req, res) {
   try { pathname = decodeURIComponent(req.url.split('?')[0].split('#')[0]); }
   catch (e) { return send(res, 400, 'Bad request'); }
   if (pathname.indexOf('\0') >= 0) return send(res, 400, 'Bad request');
-  if (pathname === '/api/separate' || pathname.indexOf('/api/separate/') === 0) return api(req, res, pathname);
+  if (pathname === '/api/separate' || pathname.indexOf('/api/separate/') === 0 || pathname === '/api/store') return api(req, res, pathname);
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
   var file = path.normalize(path.join(ROOT, pathname));
   if (file !== ROOT && file.indexOf(ROOT + path.sep) !== 0) return send(res, 403, 'Forbidden');

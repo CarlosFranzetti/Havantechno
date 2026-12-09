@@ -21,3 +21,11 @@ H1 (index): the transcript index of `docs/research/README.md` regenerated, 184 f
 - `README.md`: the Roundtable table lacks the Selector, Cutting and Operator crews.
 - `app/README.md`: two statements that `THIRD_PARTY.md` lists no entries (it has eleven rows; the Freeverb and mulberry32 rows A11 once suggested are still absent); `core.js` called byte-identical to the archive (it differs in the header line and one chord-table entry); "Next, as one change: the rename to Recut" (done on 27 November); dated check tables whose counts have moved (selfcheck 481, classics 151, presets 1908, shell-separate 97, drums 372, system-editor 105, faces 2499, analysis 26).
 H1 also saw `tools/panels-check.js` and `tools/solo-check.js` exit 1 at that moment: B2's files, mid-edit.
+
+## 2026-12-08 19:55 EST (00:55 UTC) — A1 handed back (the 303's documents)
+
+`transcripts/A1-303-documents.md`: the owner's manual (edition of December 1981, 92 pages) and the service notes (19 February 1982, 8 pages) read in full as text; the main-board schematic read as an image. A specification with sources, 66 numbered sequencer operations (posted to B2), the chip and transistor list with designators (IC8 uPD650C-133 CPU, IC3 to IC5 uPD444C RAM, IC15 BA662A VCA, AN6562 op-amps, the 2SC1583 pairs of the filter), and the adjustment targets that survived.
+
+Limits A1 states, which stand as open: both documents were read through a text layer made by character recognition, with no page images (the document reader's credits ran out and the hosts of the scans are refused by this session's network rules), so the tempo, clock and filter trimmer targets, the IC pin tables and some selector labels are lost or marked as inferred; page numbers of the manual are estimates where the text does not print them. Conflicts left open: the tuning range (±500 in the manual's text, about ±700 cents in the service notes), the pitch of the A key at adjustment (110 Hz in the notes, 220 Hz in the manual), the tolerance of the converter's resistors between two printings. Neither document gives numeric ranges for the five tone knobs, the slide time, or the oscillator's range in hertz.
+
+To ask the owner: the two PDFs uploaded, or the two hosts allowed, so the pages can be read as images.

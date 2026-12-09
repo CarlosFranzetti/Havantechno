@@ -271,6 +271,29 @@
   }
   // why the local separator is or is not usable, as its server said at the last probe ('' when there is no such server)
   function localSeparatorNote() { return sepWhy; }
+  // ---- keeping a picked file where a reload can find it: a browser cannot read a picked file again after a reload, so
+  // when the page's own server offers it (tools/serve.js: GET /api/separate says store: true), the file is sent to
+  // POST /api/store and the document keeps the copy's URL. Resolves the URL, or null (no such server, or it failed).
+  var storeProbe = null;
+  function localStore() {
+    if (storeProbe) return storeProbe;
+    if (typeof root.fetch !== 'function' || !root.location || !/^https?:$/.test(root.location.protocol || '')) return (storeProbe = Promise.resolve(false));
+    var p;
+    try { p = root.fetch('/api/separate', { cache: 'no-store' }); } catch (e) { p = Promise.reject(e); }
+    storeProbe = Promise.resolve(p).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (j) { return !!(j && j.store === true); }, function () { return false; });
+    return storeProbe;
+  }
+  function keepCopy(src, fname, sh) {
+    // only a browser's picked file (a Blob with no path) when there is no shell to read it again
+    if (!src || typeof src !== 'object' || typeof src.arrayBuffer !== 'function' || src.path || fn(sh, 'readFile')) return Promise.resolve(null);
+    var name = String(src.name || fname || 'audio.wav').split(/[\\/]/).pop();
+    return localStore().then(function (yes) {
+      if (!yes) return null;
+      return root.fetch('/api/store?name=' + encodeURIComponent(name), { method: 'POST', body: src, headers: { 'Content-Type': 'application/octet-stream' } }).then(function (r) {
+        return r.json().then(function (j) { return r.ok && j && typeof j.url === 'string' ? j.url : null; });
+      });
+    }).then(null, function (e) { warn('importTrack: could not keep a copy of ' + name + ' on the local server (' + ((e && e.message) || e) + '); it will be missing after a reload'); return null; });
+  }
   function bytesOf(file) {
     if (file && typeof file.arrayBuffer === 'function') return asPromise(file.arrayBuffer());
     if (file && file.bytes && typeof file.bytes !== 'function') return Promise.resolve(file.bytes);
@@ -355,6 +378,14 @@
       });
     }).then(function () {
       gate();
+      if (webJob) return null;
+      // no separation through the server: keep a copy of the picked file there, so the reference loads after a reload
+      return keepCopy(file, fname, sh).then(function (url) {
+        var d = host.document();
+        if (url && d && d.audio && d.audio[refId]) d.audio[refId].src = url;
+      });
+    }).then(function () {
+      gate();
       if (webJob) {
         prog('separate', 0, 1, 'separating ' + fname);
         return sepFollow(webJob.id, function (p) { prog('separate', p.done == null ? 0 : p.done, p.total == null ? 1 : p.total, p.note || p.message || ''); }, sig).then(function (j) {
@@ -373,10 +404,11 @@
         });
       }
       if (o.stems && o.stems.length) {
-        return o.stems.map(function (s, i) {
-          if (s && s.source != null) return { name: String(s.name || stemName(s.source, i)).toLowerCase(), source: s.source };
-          return { name: stemName(s, i), source: s };
-        });
+        // stems picked in a browser are kept on the local server too (when it offers that), and load from there
+        return Promise.all(o.stems.map(function (s, i) {
+          var st = (s && s.source != null) ? { name: String(s.name || stemName(s.source, i)).toLowerCase(), source: s.source } : { name: stemName(s, i), source: s };
+          return keepCopy(st.source, null, sh).then(function (url) { if (url) st.source = url; return st; });
+        }));
       }
       var path = file && typeof file === 'object' ? (file.path || (sh && typeof sh.pathForFile === 'function' ? (function () { try { return sh.pathForFile(file); } catch (e) { return null; } })() : null)) : null;
       if (!fn(sh, 'separate') || !path) {
@@ -631,7 +663,7 @@
     try { return asPromise(sh.appDataPath()).then(function (p) { return p || null; }, function () { return null; }); } catch (e) { return Promise.resolve(null); }
   }
 
-  root.Project = { localSeparator: localSeparator, localSeparatorNote: localSeparatorNote, exportAudio: exportAudio, hashBytes: hashBytes, saveBundle: saveBundle, openBundle: openBundle, BUNDLE_FILE: BUNDLE_FILE, serialize: serialize, parse: parse, savedAt: savedAt, save: save, open: open, pickAudio: pickAudio, pickFiles: pickFiles, importProgram: importProgram, importTrack: importTrack, missing: missing, autosave: autosave, restore: restore,
+  root.Project = { localSeparator: localSeparator, localSeparatorNote: localSeparatorNote, localStore: localStore, exportAudio: exportAudio, hashBytes: hashBytes, saveBundle: saveBundle, openBundle: openBundle, BUNDLE_FILE: BUNDLE_FILE, serialize: serialize, parse: parse, savedAt: savedAt, save: save, open: open, pickAudio: pickAudio, pickFiles: pickFiles, importProgram: importProgram, importTrack: importTrack, missing: missing, autosave: autosave, restore: restore,
                    restoreAsync: restoreAsync, clearAutosave: clearAutosave, appDataPath: appDataPath, fileName: fileName,
                    EXT: EXT, AUTOSAVE_KEY: AUTOSAVE_KEY, FORMAT: FORMAT };
 })();
