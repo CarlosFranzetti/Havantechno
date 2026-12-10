@@ -399,3 +399,7 @@ The second run finished: the one failing row is D1's half-written ruling-18 row 
 - Read from GitHub: the default branch is `main`, the repository is public. So the conversation's export, the recordings, `local/` and the import results go to the owner as files and not into the repository.
 - The cloud environment this session runs in is already named "Recut" (personal, a list of allowed hosts, no setup script). The fresh container needs `tools/setup-separation.sh` and ngspice.
 - Rulings 14 to 20 are not yet in `DISCUSSION.md`, and the Studio Crew has no report: both are left for the next session, with `HISTORY.md`'s entry for 10 December afternoon and the stale counts in `README.md`, `app/README.md` and `CLAUDE.md`.
+
+## 2026-12-10 13:21 EST (18:21 UTC): a correction to the entry above
+
+The entry above says the three agents "had been stopped by the usage limit a second time". That was an assumption. What the records show: resumed at 13:05 EST, each agent's own record was last written at 13:08:44 to 13:08:47 EST, and nothing in the working tree changed after the snapshot of 13:09 EST. The session was compacted and its worker restarted at about that time. Why they stopped the second time was not established. `memory.md`'s hand-over section says it this way.
