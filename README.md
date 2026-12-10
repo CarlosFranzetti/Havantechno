@@ -42,7 +42,7 @@ Version 0.2.0 (`app/package.json`). Each line names the file that implements it.
 Not working or not done: clips are not time-stretched, so a clip whose tempo differs from the song's drifts against the
 grid; the pages of the 303, D and 106 were reported to go silent after a few seconds where the 909 page does not, and
 that is being investigated (`docs/research/2026-12-10-studio-crew/BRIEF.md`); the app's toolbar folds below 760 px but
-the app has not been checked on a phone; nothing has been run on macOS or Windows; nothing is deployed. What comes next
+the app has not been checked on a real phone; nothing has been run on macOS or Windows; nothing is deployed. What comes next
 is in [`ROADMAP.md`](ROADMAP.md); what has been done, by date, is in [`HISTORY.md`](HISTORY.md).
 
 ## Run it
@@ -122,7 +122,7 @@ import through the real dialog, seen on screen to the end, is still to be done.
 
 | Instrument | Modelled on | One honest line |
 |---|---|---|
-| HVT-303 | a bass line synth of 1981 | An AudioWorklet synth whose voice is ported from Open303, with a second filter tier ("circuit", a port of JC303's diode ladder) behind a panel switch; the default tier is the older one. Panel and sequencer follow the owner's manual's operations, with 8 of its 64 pattern slots. Compared with a circuit simulation, never with a real unit. |
+| HVT-303 | the TB-303 | An AudioWorklet synth whose voice is ported from Open303, with a second filter tier ("circuit", a port of JC303's diode ladder) behind a panel switch; the default tier is the older one. Panel and sequencer follow the owner's manual's operations, with 8 of its 64 pattern slots. Compared with a circuit simulation, never with a real unit. |
 | HVT-D | the Minimoog Model D | An AudioWorklet mono synth with three oscillators, a ladder filter and a LOW or LAST note-priority switch. Its knob laws follow CA-72, a modern recreation, not an original unit; the service manual could not be read. |
 | HVT-106 | the Juno-106 | An AudioWorklet poly synth with six voices and a bucket-brigade chorus. Several envelope, LFO and chorus figures come from Juno-60 measurements, not from the 106; whether they are right for the 106 is unresolved. |
 | HVT-808 | the TR-808 | Sixteen synthesized voices, scored against the service notes' tables as part of 27 drum voices (`app/engine/drums.js`). |
@@ -137,8 +137,7 @@ from the three chip images, which are not in this repository; **LOAD ROM…** op
 by checksum and read inside the page, never uploaded). Each switch is one step of undo. Against the Rob Roy recordings the
 ROM hats measure about 0.4 octave darker. A kit and pattern menu does nothing on a sampled 909 kit yet.
 
-The HVT-303's panel and the HVT-D's panel both carry HAVANTECHNO and their model name, never a maker's logo. Patterns
-and presets are original.
+Panels carry HAVANTECHNO and the model name, never a maker's logo. Patterns and presets are original.
 
 ![A sampled 909 kit in the app, its panel open](docs/screenshots/app-909-sampled.png)
 

@@ -213,3 +213,127 @@ The two adjustment pages say nothing of an envelope-time, LFO-rate or chorus-rat
 ## 7. Messages and files
 
 Posted to A8 on the channel (what the schematic shows of the DCO, the voice modules and the CPUs). Final summary to `all` after this file. Files written: this file and `transcripts/log-A7.md`. Scratch (outside the repository): `/tmp/claude-0/a7/` (four GIFs, the text file, Wikipedia wikitext, PNG crops); none of it goes in the repository.
+
+---
+
+# Second pass: the whole service notes (written 2026-12-10 02:37 EST, 07:37 UTC)
+
+Added on 10 December 2026 after the usage limit stopped the first pass. The first pass above is left as written; where this section changes it, section S9 says so. **Source: SN, "JUNO-106 SERVICE NOTES, First Edition", 21 pages, image-only PDF found by A8 in a public repository, read in A8's scratch folder (outside the repository; nothing copied in).** I read all 21 pages as images (110 dpi all, 220 to 400 dpi crops of the parts list, p.9 text, the p.15 chorus, HPF, LFO and summer blocks). Page numbers are those printed at the foot of each page, written **SN p.N**. Tags: READ-IMAGE (I read it on the page), MEMORY, SEARCH. Confidence: **high** = legible at the crop, **medium** = legible but one character could be misread, **low** = overview size only, **not legible** = I looked and cannot read it. **The owner's manual is still unread** (hosts refused, section 0 above); no Juno-60 document was found. Nobody has listened to the HVT-106 and it has not been compared with a real unit; nothing here says otherwise.
+
+## S1. Page map of SN
+
+1 specifications and exploded views; 2 panel parts and PARTS CHANGE NOTES; 3 and 4 PARTS LIST; 5 block diagram; 6 and 7 circuit descriptions (general, CPU board, key assignment, tape); 8 and 9 module-board descriptions and IC DATA; 10 panel and CPU board layouts; 11 panel and CPU board schematic; 12 module board layout; 13 module board schematic; 14 MIDI and jack board layouts; 15 jack and MIDI board schematic (chorus); 16 bender, fuse and power supply boards; 17 IC DATA (logic); 18 and 19 ADJUSTMENT; 20 and 21 MIDI. The four emusic scans of the first pass are SN p.18 (called SM1), p.19 (SM2), p.5 (SM5), p.13 (SM13); the host's "Page 1" and "Page 2" labels are wrong.
+
+## S2. The specification page, SN p.1 (READ-IMAGE, high)
+
+| Item | Printed figure |
+|---|---|
+| Keyboard | 61 keys, 5 octaves, C scale |
+| DCO TUNE | +/-50 cents |
+| DCO LFO MOD | +/-400 cents |
+| DCO BENDER | +/-1200 cents |
+| VCF CUTOFF FREQ | 5 Hz to 50 kHz |
+| VCF RESONANCE | 0 to self oscillation |
+| VCF ENV MOD | +/-14 octaves |
+| VCF LFO MOD | +/-3.5 octaves |
+| VCF BENDER | +/-3.5 octaves |
+| VCF KEY FOLLOW | +3 / -2 octaves |
+| ENV ATTACK | 1.5 ms to 3 s |
+| ENV DECAY | 1.5 ms to 12 s |
+| ENV SUSTAIN | 0 to 100 % |
+| ENV RELEASE | 1.5 ms to 12 s |
+| LFO RATE | 0.1 Hz to 30 Hz |
+| LFO DELAY | 0 to 3 s |
+| AUDIO OUTPUT | L -30 dBm, M -15 dBm, H 0 dBm |
+| Size, weight, power | 992 x 320 x 120 mm; 10 kg; 25 W (20 W at 100 V) |
+
+These agree with the search summaries of the first pass (so SEARCH becomes READ-IMAGE there).
+
+## S3. CPU board, key assignment, firmware split (SN p.6, p.7, p.10, p.11; READ-IMAGE, high except p.11 values medium)
+
+- Two CPUs, master IC1 (CPU board) and slave IC29 (module board), joined by a serial link at 31.25 kbaud (p.6). Master: scans 61 keys and 42 switches (full scan 1.6 ms), reads 16 pots and the bender through 4052 multiplexers (panel board IC1, IC4), drives LEDs, key assignment, patch edit and store, MIDI, cassette (2500 baud, 1024-byte groups, p.7). Slave: key on/off, timbre parameters, MIDI bender and modulation; reads tune, portamento, bender and LFO sense; writes the divide data into the 8253 timers; **generates the envelope, the LFO and portamento by program** (p.6). The ADSR and LFO are therefore firmware shapes, not RC circuits; the engine's Juno-60 shapes (analogue RC) are a different kind. The envelope curve itself is **not stated** in the pages: not legible/absent.
+- Two key buffers (MIDI and keyboard) are ORed; no retrigger pulse when a held key is pressed on the other source (p.7).
+- Patch RAM 2048 bytes (128 patches), battery BR2325-1HC (p.4, p.7). The p.7 text says "IC13 of CPU board is a 2048-byte RAM" while the p.11 drawing labels the RAM IC3 and IC13 as M54562/4: the two pages disagree (medium).
+- CPU board designators (p.11): IC1 uPD7811G or 7810G; IC2 2764 (program EPROM); IC3 TC5517APL or MB8416-20L (RAM); IC4 TC40H000; IC5 TC40H032; IC6 TC40H373; IC7 TC40174BP; IC8, IC9 TC40H138; IC10 HD14555B (the sheet reads "4555"); IC11, IC12 4069UB; IC13 M54562P/M54564P; IC14 HD74LS03; IC15 M54522P or TD62084AP.
+- Key assignment as the **test program** names it (SN p.18): POLY 1 = UNISON, POLY 2 = NON ROTARY (CH1 to CH6 in order while held; a lone staccato key always CH1), both = ROTARY (7th key steals the 1st). The normal-play meaning of POLY I and II is not in the pages.
+- Switch matrix (p.6): bank 1 to 8, patch 1 to 8, range 16/8/4, waveform (pulse, saw), chorus off/1/2, PWM (LFO/MANUAL), ENV polarity (+/-), VCA (ENV/GATE), HPF 0 to 3, KEY TRANS, POLY 1, POLY 2, MIDI mode 1 to 3, GROUP, WRITE, SAVE, VERIFY, LOAD, MANUAL.
+
+## S4. Module board: DCO, wave generator, D/A (SN p.8, p.9, p.12, p.13; READ-IMAGE, p.8 and p.9 text high, p.13 values medium or low)
+
+- DCO: 8 MHz ceramic resonator (KMFC1034T1, parts list p.4), TC40H161P divider IC35 (divide by 2, 4 or 8 by range), two M82C53 timers IC33 and IC34 (six 16-bit counters). Divide data = key number plus LFO, bender, portamento and tune (p.8). Pitch is therefore a digital divide of one clock for all voices.
+- Wave generator MC5534A (IC4, IC8, IC12, two voices each) with 4052 range switches IC2, IC6, IC10 choosing integrator resistors R85, R86, R87 (p.9, p.12). Sub oscillator is a flip-flop square one octave down, level set by a transistor's supply. DCO CV scaled with key and range keeps saw and pulse near **12 Vp-p**. PWM CV: **50 % at +6 V, 95 % at +0.6 V, off = -0.8 V** (p.9, high).
+- Voice filter and VCA: module A1QH800170 (early) or A1QH80017A (later), fitted as IC13, IC11, IC9, IC7, IC5, IC3 for channels 1 to 6 (p.12). p.9 draws inside it a block "IR3109 chip" (exponential converter plus four OTA/buffer stages) and two BA662, one as resonance element and one as the VCA. VCF CV carries cutoff, ENV, LFO, key follow and bender; VCA CV carries ENV and GATE (p.9).
+- D/A: 12 bits (upper 6 on PB0-5, lower 6 on PC2-7) through 4050 buffers (IC30 to IC32) and an R-2R network RA3; op amps IC27, IC28; demultiplexers IC24 (DCO CV, sub level), IC23 (VCF CV, VCA level, PWM CV), IC26 (VCA CV, RES CV, noise level; level-shifted by IC25 7407); sample-and-hold op amps IC15 to IC22; frame 4.2 ms (p.8, p.13; medium).
+- Module-board ICs (p.13): IC1 M5218L (voice sum); IC2, IC6, IC10 4052; IC4, IC8, IC12 MC5534; IC14 BA662A (noise); IC15, IC18, IC21, IC22 TL064; IC16, IC19, IC20 TL072 or TL082; IC17 TL082; IC23, IC24, IC26 4051; IC25 7407; IC27, IC28 TL082; IC29 uPD7811G; IC30 to IC32 4050; IC33, IC34 82C53; IC35 TC40H161; IC36 TC40H000; IC37 2764; IC38 TC40H004; IC39 TC40H373; IC40 TC40174. (Medium: the "TL" prefix is from the parts list; the schematic prints only "064", "072/082".)
+
+## S5. Jack board and the chorus circuit (SN p.15, p.14; READ-IMAGE, 220 to 400 dpi crops, values high unless marked)
+
+**Chain.** SIG IN (jack-board pin 8) goes through C14 and the 4052 IC3 (see S6), M5218L IC4, the master VCA IC5 (uPC1252H2, level from the slave's VCA LEVEL), IC2b buffer, then two paths: **dry** straight to the summers, and **wet** through low-pass emitter followers Tr13 and Tr14, the BBD chips **MN3009 IC8 and IC10**, clock drivers **MN3101 IC9 and IC11**, followers Tr15 and Tr16, JFET followers **Tr11 and Tr12 (2SK30A)**. Both BBDs take the same input (via C44 and C47). Output summers: two inverting sections of **IC6 TA75558S**.
+
+**Summer polarity (answer to A8's question on IC6).** OUT1: dry through R71 47K, wet through R72 39K, feedback R70 100K. OUT2: dry through R73 47K, wet through R74 39K, feedback R67 100K. The other op-amp input is grounded, so each section is inverting for both inputs. Dry gain -100/47 = -2.13, wet gain -100/39 = -2.56 (my arithmetic from the printed values), ratio wet to dry 1.21. Dry and wet are **inverted equally at each output**; the drawing does not show the wet inverted relative to the dry. Whether the BBD path itself inverts is not determinable from passive values. OUT1's wet comes from IC8 via Tr11, OUT2's from IC10 via Tr12; the two clock drivers are fed in antiphase.
+
+**Chorus LFO** (IC1 TL062, IC2 M5218L): Schmitt trigger IC1a (R5 1M, R6 47K, R7 33K) and integrator IC1b (R8 2.2M, C3 0.1 uF). JFET Tr1 (2SK30A) with R4 680K and R3 2.2M switches the integrator resistance between two values, which is what the chorus mode switches (rate, not depth or delay). Triangle outputs TP4 (integrator) and TP3 (inverting stage IC2a) drive the two clock drivers in antiphase. **Rates are not printed.** My arithmetic from the values, assuming a symmetric output swing, C3 = 0.1 uF as read, the JFET fully on or off and its channel resistance neglected: thresholds are +/-0.70 of the supply swing (R7/R6); Tr1 on (680K shunt) about **0.55 Hz**; off (680K plus 2.2M) about **0.90 Hz**. Ratio 1:1.63. Which of I and II uses which state is **not determined** from the drawing. Three chorus states only: off, I, II.
+The BBD clock frequency and delay times are **not legible/not stated** (the clock-driver RC values were read at overview size only).
+
+## S6. The high-pass filter, four positions (SN p.15 crop h_hpf; READ-IMAGE, values medium, topology not settled)
+
+IC3 (4052) selects one of four networks by HPF A and B (from IC40 on the module board); Tr3 inhibits it. Printed values near the four channels: caps .0047 (C11), .015 (C10), .022 (C6), .047 (C9), .01 (C8), series 47K resistors (R25 to R28, 47K x4), R24 220K, R22 and R20 47K, R19 10K, R18 100K, R23 and R21 1M. The panel's four positions are 0 to 3; the MIDI table (p.21) calls position 0 "off" ("11: off, 10: 1, 01: 2, 00: 3"). **I could not trace which capacitor and resistor give each position's corner, so no corner frequency is stated.** The HVT-106 uses 65 Hz shelf, flat, 225 Hz and 720 Hz, from "P3, sources disagree"; none of them is confirmed or refuted by these pages.
+
+## S7. Power supply and bender (SN p.16; READ-IMAGE)
+Secondaries 9.5 Vrms at 0.9 A and 19 Vrms at 0.25 A; +5 V AN7805 IC1 and M5231L IC3 with VR2 (+5.0 V ADJ); +/-15 V M5230L IC2 with VR1 (-15 V ADJ), pass transistors 2SB1015 and 2SD1406; +9 V rail; reset Tr3, Tr4. Bender board: PB-9 lever with LFO TRIG contact; TL022 IC1 and IC2; VR1 VOLUME 10K x2, VR2 to VR4 DCO, VCF and LFO sensitivities 50K, VR5 PORTAMENTO 50K; SW1 portamento on/off.
+
+## S8. Adjustment and MIDI pages (SN p.18 to p.21; READ-IMAGE, high)
+Same targets as the first pass section 4 (there labelled SM1 and SM2): supplies -15 V +/-10 mV (VR1) and +5 V +/-10 mV (VR2), 10 min warm-up; DCO CV offset 0 V at TP3 (VR33); VCA bias 0.25 to 0.27 V at TP7 (VR34); resonance 4.8 Vp-p and VCA gain 6 Vp-p at C4; VCF frequency 248 Hz at C4 and width 992 Hz at C6 (per-voice trimmers, items interact, within +/-10 cents); noise 4 Vp-p (VR32); PWM 48 to 52 % at 50 and 93 to 97 % at 10 (VR31); chorus bias 10 Vp-p at 1 kHz into TP2 (jack board VR1, VR2), offset 0 mV at TP5 (VR3). A4 is labelled 442 Hz in the key drawing; 248 and 992 Hz are one semitone below C4 and C6 at A4 = 442 (my arithmetic). MIDI (p.20, p.21): notes 24 to 108, **velocity ignored**, bender 14 bit (low 6 bits ignored on receive), mod wheel = controller 1, hold = controller 64, program change 0 to 63 group A and 64 to 127 group B, no MONO mode.
+
+## S9. Parts list entries that matter to a model (SN p.3, p.4; READ-IMAGE, 220 dpi, medium to high)
+
+| Function | Part (designator) |
+|---|---|
+| CPUs | uPD7810G (CPU IC2? external ROM, per p.2 note), uPD7811G-101 (CPU board), uPD7811G-102 (module board); the notes list -033, -037, -076 variants (p.2) |
+| DCO | KMFC1034T1 8 MHz resonator, TC40H161P IC35, M82C53 IC33 and IC34 |
+| Wave generator | MC5534A IC4, IC8, IC12 (three versions exist: MC5534, MC5534-1, MC5534A, p.2) |
+| Filter and VCA | A1QH800170 or A1QH80017A, six per unit (compatible, but mixing versions in one unit not recommended, p.2); BA662A IC14 (noise); uPC1252H2 IC5 (jack board master VCA) |
+| Chorus | MN3009 IC8 and IC10; MN3101 IC9 and IC11; 2SK30A Tr11, Tr12, Tr1 |
+| Op amps and summers | M5218L, TL022 or IR9022, TL062, TL064, TL072, TL082, TA75558S |
+| Other | 2SC945 "selected for noise generator"; 12 MHz KMFC1007T31 resonator for the CPUs; TLP552 photocoupler (MIDI in); BR2325-1HC battery |
+
+Not in the parts list: datasheets, internal figures of MC5534, 80017A or MN3009.
+
+## S10. Figure by figure: the HVT-106 today against the service notes
+
+Engine figures read from `Classics.spec('juno')` rows in `app/engine/classics.js` (SPEC.juno, LAW.juno) and the `JU` constants and JunoProcessor in `app/engine/worklets/classics-processor.js`; no code edited. "Same" = equal figure; the SN figure is a printed range, not a measured curve.
+
+| Figure | HVT-106 now | Service notes | Differs? (page, confidence) |
+|---|---|---|---|
+| Master tune | +/-100 ct (prior) | +/-50 cents (p.1, high) | yes |
+| DCO LFO depth | 400 ct at full | +/-400 cents (p.1, high) | same |
+| Bender range | row 0 to 12 st, stored, no bend input | +/-1200 cents DCO, +/-3.5 oct VCF, LFO sens slider (p.1, p.16) | engine has no bender: lacks |
+| VCF LFO depth | 3.5 oct | +/-3.5 oct (p.1) | same |
+| VCF ENV depth | bipolar slider, 12 oct | +/-14 oct; polarity is a switch (p.1, p.6, p.21) | yes (range, and control kind) |
+| Cutoff range | 7.8 Hz x 2^(200 s/12), about 16.7 octaves by formula | 5 Hz to 50 kHz = 13.3 oct (p.1) | yes (top clamp in the engine not checked) |
+| Key follow | 1 oct per oct at full, zero at note 60 | +3 / -2 oct (p.1); 61 keys, so same at the ends by my arithmetic | same |
+| Resonance | self-oscillates at 1 | to self oscillation (p.1) | same in kind; pitch not compared |
+| Attack | 1 ms to 3.25 s (Juno-60 measure) | 1.5 ms to 3 s (p.1) | yes, small |
+| Decay, release | 2 ms to 19.8 s | 1.5 ms to 12 s (p.1) | yes (top end) |
+| Sustain | 0 to 1 | 0 to 100 % | same |
+| Envelope shape | analogue RC | slave CPU program; curve not stated (p.6) | cannot tell |
+| LFO rate | 0.3 to 22.22 Hz (Juno-60 table) | 0.1 to 30 Hz (p.1) | yes |
+| LFO delay | 0 to 2.79 s plus fade | 0 to 3 s (p.1) | yes, small |
+| PWM | duty 0.5 minus 0.45 w; modes lfo, manual, env | 50 % to 95 % (equivalent by symmetry, my reading), modes LFO or MANUAL only (p.9, p.21) | env mode is extra |
+| HPF | position 0 low shelf +6 dB under 65 Hz, 1 flat, 2 225 Hz, 3 720 Hz | position 0 called "off"; four networks on a 4052, corners not legible (p.15, p.21) | position 0 differs; corners cannot tell |
+| Chorus rates | 0.513 and 0.863 Hz | circuit gives about 0.55 and 0.90 Hz by my arithmetic (p.15, medium); not printed | yes (small); derived |
+| Chorus dry/wet | dry 0.44, wet 0.56 (ratio 1.27) | 100K/47K dry and 100K/39K wet, ratio 1.21 (p.15, high) | yes (small) |
+| Chorus states | off, I, II | off, I, II (p.6, p.11) | same |
+| Chorus stereo | two BBD lines, antiphase | two BBDs, two outputs, antiphase drivers (p.15) | same |
+| Output level | one gain | H, M, L switch -30, -15, 0 dBm (p.1) | lacks |
+| Velocity | ignored | ignored (p.20, p.21) | same |
+| Voices | 6 | 6 (p.5) | same |
+| Voice allocation | longest-released, else steal oldest; unison | rotary, non-rotary, unison named in test mode (p.18) | non-rotary lacks |
+| Portamento | time row 0 to 3 s | pot plus on/off switch; time not stated (p.16) | cannot tell |
+| Pitch reference | tune row, 440 or 442 not checked | A4 labelled 442 Hz (p.19) | cannot tell |
+
+## S11. Corrections to the first pass above
+1. "Page 1" and "Page 2" of the emusic scans are SN p.18 and p.19. 2. The 8 MHz and 12 MHz parts are ceramic resonators (KMFC1034T1, KMFC1007T31), not crystals. 3. The 4052 range switches are IC2, IC6, IC10, not IC10 only. 4. The 80017A inside is drawn on p.9 (an IR3109 chip block plus two BA662); the first pass said neither was drawn. 5. MN3009 and MN3101, the master CPU types, jack-board IC3, IC4, IC5, IC6 types and the transistor families are now read, not SEARCH or "not read". 6. New: ADSR and LFO are firmware; ENV polarity is a switch; HPF position 0 is "off" in the MIDI table; chorus has no I plus II state.
+
+## S12. Still unread or not legible
+The owner's manual (panel marks, slider scales, normal-mode meaning of POLY I and II, portamento and transpose ranges); any Juno-60 document; datasheets for MC5534, 80017A, MN3009; the envelope and LFO curves; the BBD clock frequency and delays; HPF corners; the chorus I and II state mapping; low-resolution parts of the module schematic (R and C values read at overview size). `tools/run-checks.sh` was not run: no code changed and the machine is shared.

@@ -123,14 +123,14 @@ Lead: B3 (Opus), with A2 (circuit) and B2/U1 (panel). Source for all rows: `docs
 
 ### 4b. HVT-808 (second)
 
-Lead: to be named (808 team). Source for all rows: `docs/plans/2026-11-09-roadmap.md`, `memory.md`, `docs/plans/2026-11-21-strategy.md`.
+Circuit engineer: A2 (resumed 10 December, building `tools/spice/808/`); the engine lead is named when A2's first tables exist. Source for all rows: `docs/plans/2026-11-09-roadmap.md`, `memory.md`, `docs/plans/2026-11-21-strategy.md`, the Studio Crew's channel.
 
 | Item | Done means | Status |
 |---|---|---|
-| Voices fitted to the manual's tables | 808 voices match the service manual's tables. | Done in two passes by the Patch Crew; `node tools/drums-score.js` reads 86 pass, 19 fail (exit 1 is the baseline; several rows are the scorer's expectations). The Roland manuals were lost when the cloud machine was replaced; they must be uploaded again for further work on the 808 and 909. |
-| Circuit models | 808 voices as circuit models. | Not started (strategy stage D). C2 found no open circuit-level 808 voice set, and no public simulator netlist. |
+| Voices fitted to the manual's tables | 808 voices match the service manual's tables. | Done in two passes by the Box Crew (`docs/research/2026-11-09-box-crew/REPORT.md`); `node tools/drums-score.js` reads 86 pass, 19 fail (exit 1 is the baseline; several rows are the scorer's expectations). The Roland manuals were lost when the cloud machine was replaced; they must be uploaded again for further work on the 808 and 909. |
+| Circuit models | A simulated reference for each 808 voice (decks, tables, hand checks), then the engine fitted to it. | In progress: A2, from 10 December. The TR-808 service notes cannot be fetched from this machine (the one reachable host has none; the others are refused), so the first decks rest on part values recorded second-hand in earlier transcripts and are marked so. Blocked on the owner for the drawings: the service notes' voice circuits, the trigger and accent circuit, the mixer sheet and the parts list. C2 found no open circuit-level 808 voice set and no public simulator netlist. |
 | Page and panel | HVT-808 page and panel. | Built (page published, panel, step sequencer; 909 page shares the drum page code). Not compared with a real machine. |
-| Chips | The actual ICs identified and read. | Not started for the 808; the owner asked for "the actual ic chips". No source lists the 808's chips. |
+| Chips | The actual ICs and transistors identified from the parts list. | Not started for the 808: it waits on the service notes' parts list (A2's ask of 10 December). |
 
 ### 4c. HVT-D (Model D), HVT-106, HVT-909 and the others
 
