@@ -1,0 +1,252 @@
+{
+ "what": "Minimoog Model D mixer into the filter input (ngspice AC) and the filter's distortion at levels equivalent to one, two and three oscillators at VOLUME 10 and 5 (ngspice transient)",
+ "deck": "tools/spice/modeld/mixer.cir and filter.cir",
+ "models": "tools/spice/modeld/models.lib",
+ "second_hand": "The mixer values (25K linear VOLUME pots, 33K per channel) are NOT from a drawing A6 read: they are a third party's transcription (idlefoundry/ca-72 docs/circuit/board4.md, commit bd7f5ad, GPL-3.0-or-later; from the service manual's Figure 9-17 and Moog dwg 1446). The oscillator level is the EARLY board's sawtooth output (osc.json), not the production board's.",
+ "span": "transfer: the source VO (behind ROSC = 1830 ohm, the early board's sawtooth output resistance R525 || (R526 || R527)) to pin 4 (pin4_over_source) and to Q29's base (q29_base_over_source) at 1 kHz; drive cases: VIN at pin 4 to v(out) as in filter-dist.json",
+ "transfer": [
+  {
+   "level": 0,
+   "knob": 0,
+   "pin4_over_source": 5.0938e-9,
+   "q29_base_over_source": 5.0909e-9,
+   "db": -165.86
+  },
+  {
+   "level": 0.1,
+   "knob": 1,
+   "pin4_over_source": 0.0011926,
+   "q29_base_over_source": 0.001192,
+   "db": -58.47
+  },
+  {
+   "level": 0.2,
+   "knob": 2,
+   "pin4_over_source": 0.0022708,
+   "q29_base_over_source": 0.0022695,
+   "db": -52.88
+  },
+  {
+   "level": 0.3,
+   "knob": 3,
+   "pin4_over_source": 0.0032891,
+   "q29_base_over_source": 0.0032872,
+   "db": -49.66
+  },
+  {
+   "level": 0.4,
+   "knob": 4,
+   "pin4_over_source": 0.0042895,
+   "q29_base_over_source": 0.0042871,
+   "db": -47.36
+  },
+  {
+   "level": 0.5,
+   "knob": 5,
+   "pin4_over_source": 0.005308,
+   "q29_base_over_source": 0.005305,
+   "db": -45.51
+  },
+  {
+   "level": 0.6,
+   "knob": 6,
+   "pin4_over_source": 0.0063796,
+   "q29_base_over_source": 0.0063759,
+   "db": -43.91
+  },
+  {
+   "level": 0.7,
+   "knob": 7,
+   "pin4_over_source": 0.0075423,
+   "q29_base_over_source": 0.0075379,
+   "db": -42.45
+  },
+  {
+   "level": 0.8,
+   "knob": 8,
+   "pin4_over_source": 0.008842,
+   "q29_base_over_source": 0.008837,
+   "db": -41.07
+  },
+  {
+   "level": 0.9,
+   "knob": 9,
+   "pin4_over_source": 0.010339,
+   "q29_base_over_source": 0.010333,
+   "db": -39.72
+  },
+  {
+   "level": 1,
+   "knob": 10,
+   "pin4_over_source": 0.012117,
+   "q29_base_over_source": 0.01211,
+   "db": -38.34
+  }
+ ],
+ "oscillator_peak_v": 1.0794,
+ "drive_cases": [
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "oscillators": 1,
+   "knob": 10,
+   "pin4_peak_v": 0.013079,
+   "out_fund_peak_v": 0.82342,
+   "gain_db": 35.98,
+   "harmonics_db_re_fund": [ -52.69, -44.19, -86.18, -80.5, -90.46, -92.37, -93.07, -94.08, -95
+   ],
+   "thd_pct": 0.65965
+  },
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "oscillators": 2,
+   "knob": 10,
+   "pin4_peak_v": 0.026158,
+   "out_fund_peak_v": 1.616,
+   "gain_db": 35.82,
+   "harmonics_db_re_fund": [ -46.51, -32.11, -73.7, -57.62, -87.28, -83.28, -93.52, -92.18, -95.07
+   ],
+   "thd_pct": 2.5271
+  },
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "oscillators": 3,
+   "knob": 10,
+   "pin4_peak_v": 0.039238,
+   "out_fund_peak_v": 2.3455,
+   "gain_db": 35.53,
+   "harmonics_db_re_fund": [ -43.05, -25.09, -62.98, -43.66, -77.17, -60.04, -92.59, -75.08, -96.51
+   ],
+   "thd_pct": 5.652
+  },
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "oscillators": 1,
+   "knob": 5,
+   "pin4_peak_v": 0.0057295,
+   "out_fund_peak_v": 0.36252,
+   "gain_db": 36.02,
+   "harmonics_db_re_fund": [ -60.23, -58.32, -87.02, -88.8, -90.53, -91.87, -93.02, -94.05, -94.96
+   ],
+   "thd_pct": 0.15579
+  },
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "oscillators": 2,
+   "knob": 5,
+   "pin4_peak_v": 0.011459,
+   "out_fund_peak_v": 0.72247,
+   "gain_db": 35.99,
+   "harmonics_db_re_fund": [ -53.88, -46.48, -86.7, -83.8, -90.51, -92.1, -93.06, -94.08, -94.99
+   ],
+   "thd_pct": 0.5158
+  },
+  {
+   "ictl": 0.0001,
+   "fc_hz": 2263.38,
+   "oscillators": 3,
+   "knob": 5,
+   "pin4_peak_v": 0.017189,
+   "out_fund_peak_v": 1.0773,
+   "gain_db": 35.94,
+   "harmonics_db_re_fund": [ -50.24, -39.44, -83.24, -71.98, -90.16, -94.7, -93.11, -94.02, -95.02
+   ],
+   "thd_pct": 1.1102
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "oscillators": 1,
+   "knob": 10,
+   "pin4_peak_v": 0.013079,
+   "out_fund_peak_v": 0.82618,
+   "gain_db": 36.01,
+   "harmonics_db_re_fund": [ -52.91, -55.7, -87.1, -89.86, -91.07, -92.4, -93.56, -94.58, -95.49
+   ],
+   "thd_pct": 0.27947
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "oscillators": 2,
+   "knob": 10,
+   "pin4_peak_v": 0.026158,
+   "out_fund_peak_v": 1.6321,
+   "gain_db": 35.9,
+   "harmonics_db_re_fund": [ -46.49, -43.71, -84.21, -94.42, -91.52, -92.3, -93.72, -94.74, -95.66
+   ],
+   "thd_pct": 0.80625
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "oscillators": 3,
+   "knob": 10,
+   "pin4_peak_v": 0.039238,
+   "out_fund_peak_v": 2.3974,
+   "gain_db": 35.72,
+   "harmonics_db_re_fund": [ -42.61, -36.45, -78.46, -78.76, -93.97, -89.85, -93.9, -94.96, -95.89
+   ],
+   "thd_pct": 1.6768
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "oscillators": 1,
+   "knob": 5,
+   "pin4_peak_v": 0.0057295,
+   "out_fund_peak_v": 0.36312,
+   "gain_db": 36.04,
+   "harmonics_db_re_fund": [ -60.59, -68.96, -87.45, -89.43, -91, -92.34, -93.5, -94.52, -95.43
+   ],
+   "thd_pct": 0.10025
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "oscillators": 2,
+   "knob": 5,
+   "pin4_peak_v": 0.011459,
+   "out_fund_peak_v": 0.72453,
+   "gain_db": 36.02,
+   "harmonics_db_re_fund": [ -54.13, -57.93, -87.23, -89.69, -91.05, -92.38, -93.54, -94.57, -95.48
+   ],
+   "thd_pct": 0.23415
+  },
+  {
+   "ictl": 0.001,
+   "fc_hz": 22633.78,
+   "oscillators": 3,
+   "knob": 5,
+   "pin4_peak_v": 0.017189,
+   "out_fund_peak_v": 1.0826,
+   "gain_db": 35.98,
+   "harmonics_db_re_fund": [ -50.4, -51.04, -86.57, -90.69, -91.14, -92.42, -93.6, -94.62, -95.54
+   ],
+   "thd_pct": 0.41246
+  }
+ ],
+ "drive_note": "Each case is a 220 Hz sine whose peak equals N in-phase sawtooth peaks (1.08 V each) through the mixer at that knob: an upper bound on the peak a real mix of detuned saws reaches, and a sine, not a saw. Emphasis off.",
+ "hand_checks": [
+  {
+   "name": "mixer: Q29 base over the source at level 10 (ratio)",
+   "hand": 0.01211,
+   "simulated": 0.01211,
+   "error_pct": 0.00010098,
+   "tolerance_pct": 1,
+   "ok": true,
+   "note": "hand: 25K||(33K + Rb)/(ROSC + that) x Rb/(33K + Rb), Rb = 33K||33K||470"
+  }
+ ],
+ "limits": "The pot law is taken as linear (the third party measured a different law on its reference: not used). Real oscillators at different pitches sum to a lower and wandering peak.",
+ "generated": {
+  "by": "tools/spice/modeld/run.js",
+  "ngspice": "42",
+  "date": "2026-12-09",
+  "quick": false
+ }
+}

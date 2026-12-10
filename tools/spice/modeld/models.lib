@@ -1,0 +1,18 @@
+* tools/spice/modeld/models.lib - device models shared by the Model D decks (A6, Operator Crew, 2026-12-09).
+* None of these is a fit to a Moog part or to a datasheet. They are generic cards chosen so the decks run; each line says
+* what it stands for. QGEN and PGEN are the same cards A2 chose for the 303 (tools/spice/303/models.lib), so the two
+* references share their device assumptions. A ladder's corner depends mainly on IS through the diode law (VT, which
+* every silicon junction shares) and on the capacitors, not on these dynamic parameters; beta, Early voltage,
+* saturation and the JFET's IDSS do matter for the oscillator's waveshapers and for the output amplifier's gain.
+*
+* QGEN: generic small-signal NPN standing in for TIS97 (ladder pairs Q2/Q3, Q10/Q11, Q9/Q20, Q23/Q24, Q29/Q30; output
+*       amplifier Q5-Q8; oscillator Q504/Q505, Q512), TIS92 (Q28, expo converter), 2N3392 (Q511, Q513, Q515) and
+*       2N4400 (Q506, Q509, Q510). Beta 250, VAF 100 V: A2's choice, no source.
+.model QGEN NPN (IS=1e-14 BF=250 BR=4 VAF=100 IKF=0.1 RB=20 RE=0.5 RC=2 CJE=8p CJC=4p TF=0.5n TR=50n)
+* PGEN: generic small-signal PNP standing in for TIS93 (Q26, expo converter) and 2N4058 (Q501-Q503, Q508, Q514).
+*       The expo converter's law needs IS(Q26) and IS(Q28) to be known; they are equal here (the drawing's note 3 asks
+*       for the pair to be matched to +-3 mV).
+.model PGEN PNP (IS=1e-14 BF=200 BR=4 VAF=80 IKF=0.1 RB=20 RE=0.5 RC=2 CJE=10p CJC=6p TF=0.6n TR=50n)
+* PJGEN: generic P-channel JFET standing in for 2N4360 'selected' (Q507, the sawtooth core's buffer). VTO and BETA are
+*       A6's choice (IDSS = BETA*VTO^2 = 6 mA); the drawing says the part is selected, for what is not written.
+.model PJGEN PJF (VTO=-2.0 BETA=1.5m LAMBDA=0.005 CGS=6p CGD=3p IS=1e-14)

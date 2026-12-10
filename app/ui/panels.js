@@ -1,4 +1,4 @@
-/* Havantechno app - ui/panels.js
+/* Recut app - ui/panels.js
  * Global `Panels`: hardware-style instrument panels for the floating device windows (Patch Crew, P4).
  * A panel is one SVG drawn after the original machine (looks, not marks: no maker's logo or model badge; Havantechno's
  * wordmark and a plain HVT model name), whose controls are live: they write the same parameters as the faces.
@@ -74,6 +74,12 @@
     return 0;
   }
   function canEdit(h) { return !!h && isFn(h.document) && isFn(h.editor) && isFn(h.commit); }
+  // the panel column a voice type belongs to: a sampled 909 voice (engine/sampled909.js, 'bd909s') is drawn and edited as
+  // its synthesized twin ('bd909'); parameter names and ranges are the same. Every other type is its own column.
+  function voiceType(t) {
+    var S9 = root.Sampled909, s = (S9 && isFn(S9.synthOf) && typeof t === 'string') ? safe(function () { return S9.synthOf(t); }, null) : null;
+    return s || t;
+  }
 
   // ------------------------------------------------------------------ render
   function render(device, host, opts) {
@@ -114,12 +120,12 @@
 
     function voice(type) {
       var dev = null, i;
-      if (!type || type === device.type) {
+      if (!type || type === voiceType(device.type)) {
         for (i = 0; i < state.devs.length; i++) if (state.devs[i].id === device.id) { dev = state.devs[i]; break; }
-        if (!dev && (!type || type === device.type)) dev = type ? null : device;
-        if (!dev && type) for (i = 0; i < state.devs.length; i++) if (state.devs[i].type === type) { dev = state.devs[i]; break; }
+        if (!dev && (!type || type === voiceType(device.type))) dev = type ? null : device;
+        if (!dev && type) for (i = 0; i < state.devs.length; i++) if (voiceType(state.devs[i].type) === type) { dev = state.devs[i]; break; }
       } else {
-        for (i = 0; i < state.devs.length; i++) if (state.devs[i].type === type) { dev = state.devs[i]; break; }
+        for (i = 0; i < state.devs.length; i++) if (voiceType(state.devs[i].type) === type) { dev = state.devs[i]; break; }
       }
       var spec = (dev && dev.spec) || safe(function () { return root.Drums && root.Drums.has && root.Drums.has(type) ? root.Drums.spec(type) : null; }, null) || {};
       return {
@@ -358,6 +364,12 @@
             var q = pt(0, 0, r + (st.numR || 17), a0 + sw * i / (o.numbers.length - 1));
             P.text(art, q[0], q[1] + 3, t, { fill: st.tick || '#d8d8d0', 'font-size': st.numSize || 8 });
           });
+          // numbersAt: [[value, text, colour?]] puts each printed number where the VALUE sits on the knob (a dial whose printing is
+          // not evenly spaced, or a printed scale that is not the row's own range)
+          if (o.numbersAt && c.sc) o.numbersAt.forEach(function (n) {
+            var q = pt(0, 0, r + (st.numR || 17), a0 + sw * c.sc.toPos(n[0]));
+            P.text(art, q[0], q[1] + 3, n[1], { fill: n[2] || st.tick || '#d8d8d0', 'font-size': st.numSize || 8 });
+          });
           sv('circle', { r: r, fill: st.skirt || '#1b1b1b', stroke: st.edge || '#000', 'stroke-width': 1 }, art);  // skirt
           if (st.flutes) for (var fi = 0; fi < st.flutes; fi++) {
             var fa = 360 * fi / st.flutes, f0 = pt(0, 0, r * (st.fluteIn || 0.74), fa), f1 = pt(0, 0, r - 1, fa);
@@ -455,7 +467,7 @@
       var opts = optionsOf(o.voice || null, o.param, o.options), n = Math.max(1, opts.length);
       var vo = voice(o.voice || null), path = vo.path(o.param), e = vo.entry(o.param);
       function idx(v) { for (var i = 0; i < opts.length; i++) if (same(opts[i], v)) return i; return 0; }
-      function lab(i) { var v = opts[clamp(Math.round(i), 0, n - 1)]; return (o.labels && o.labels[v] != null) ? o.labels[v] : String(v); }
+      function lab(i) { var v = opts[clamp(Math.round(i), 0, n - 1)]; return (o.names && o.names[v] != null) ? o.names[v] : (o.labels && o.labels[v] != null) ? o.labels[v] : String(v); }   // the reading (aria-valuetext)
       var song = vo.dev ? docValue(vo.dev, o.param) : undefined;
       var kn = knob(parent, { x: o.x, y: o.y, r: o.r, label: o.label, dataParam: o.param, caption: o.caption, captionY: o.captionY, captionSize: o.captionSize, kind: 'choice', step: 1,
         style: Object.assign({ sweep: o.sweep || Math.min(300, 40 * (n - 1)), ticks: n }, o.style || {}), format: lab,
@@ -468,7 +480,9 @@
         var sw = (o.style && o.style.sweep) || o.sweep || Math.min(300, 40 * (n - 1)), a0 = 270 - sw / 2, rr = o.r + (o.legendR || 17);
         opts.forEach(function (v, i) {
           var a = n > 1 ? a0 + sw * i / (n - 1) : 270, q = pt(o.x, o.y, rr, a);
-          P.text(parent, q[0], q[1] + 3.5, lab(i), { 'font-size': o.legendSize || 9, fill: (o.style && o.style.label) || '#eee', 'font-weight': 600 });
+          var gd = isFn(o.glyph) ? o.glyph(v) : null;      // a small drawing instead of the text (the waveform selectors)
+          if (gd) sv('path', { 'class': 'pn-glyph', d: gd, transform: 'translate(' + f2(q[0]) + ' ' + f2(q[1]) + ')', fill: 'none', stroke: (o.style && o.style.label) || '#eee', 'stroke-width': 1.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'data-legend': String(v) }, parent);
+          else P.text(parent, q[0], q[1] + 3.5, (o.labels && o.labels[v] != null) ? o.labels[v] : String(v), { 'font-size': o.legendSize || 9, fill: (o.style && o.style.label) || '#eee', 'font-weight': 600 });
         });
       }
       return kn;
@@ -783,7 +797,7 @@
   function machine(P, cfg) {
     var host = P.host, st = { sel: null, cellsSig: '', lastStep: -2, playing: null, bpm: null, mode: null, pending: null };
     var present = function (t) { return t === AC ? kit().length > 0 : !!P.voice(t).dev; };
-    st.sel = (cfg.voices.indexOf(P.device.type) >= 0) ? P.device.type : cfg.voices[0];
+    st.sel = (cfg.voices.indexOf(voiceType(P.device.type)) >= 0) ? voiceType(P.device.type) : cfg.voices[0];
     var api = { st: st, onSelect: [], AC: AC };
     P.machine = api;                                   // pages reach it as panel.kit.machine
     api.select = function (t) {
@@ -798,7 +812,7 @@
     function kit() {                                   // the kit's tracks, in document order: [{name, type}]
       var d = D(), out = [];
       if (!d || !d.tracks) return out;
-      d.tracks.forEach(function (t) { if (cfg.voices.indexOf(t.type) >= 0) out.push({ name: t.name, type: t.type }); });
+      d.tracks.forEach(function (t) { var vt = voiceType(t.type); if (cfg.voices.indexOf(vt) >= 0) out.push({ name: t.name, type: vt }); });
       return out;
     }
     function trackOf(type) { var vo = P.voice(type); return vo.dev ? vo.dev.track : null; }
@@ -1002,6 +1016,9 @@
       if (pos().sectionName === m) safe(function () { tr.loop(m); });
       else { safe(function () { tr.loop(null); }); st.pending = m; }        // finish this bar, then stay in the other
     }
+    // the pending loop is set when the other section starts (the Host's 'section' event), or by update() when the frame sees it
+    function settle(e) { if (st.pending && e && e.name === st.pending) { var m2 = st.pending; st.pending = null; safe(function () { host.transport.loop(m2); }); } }
+    if (isFn(host.on)) { safe(function () { host.on('section', settle); }); P.onDispose(function () { if (isFn(host.off)) safe(function () { host.off('section', settle); }); }); }
 
     // ---- mute (the engine's track mute: not in the document, no undo entry)
     function tracksOf(type) { return kit().filter(function (k) { return k.type === type; }).map(function (k) { return k.name; }); }
@@ -1022,6 +1039,8 @@
     };
 
     api.update = function () {
+      var selType = st.sel === AC ? '' : safe(function () { var vo = P.voice(st.sel); return vo.dev ? String(vo.dev.type) : ''; }, '');
+      if (selType !== st.selType) { var first = st.selType === undefined; st.selType = selType; if (!first) buildTrims(); }   // a voice source switch changes the trims
       var acc = st.sel === AC, fresh = (P.state.frame % 4 === 0 || st.cellsSig === '');
       var vw = fresh ? view(st.sel) : st.vw, cells = fresh ? (acc ? api.accentRow() : (vw ? vw.cells : null)) : st.cells;
       st.vw = vw; st.cells = cells;
@@ -1121,7 +1140,7 @@
   function muteButton(P, M, parent, o) {
     var C = o.C, b = P.button(parent, { x: o.x, y: o.y, w: o.w, h: o.h, rx: 2, label: o.label || 'MUTE', size: o.size || 8.5, fill: C.btn, ink: C.btnInk, stroke: C.edge,
       cls: 'pn-mute', aria: 'Mute', onClick: function () { M.toggleMute(o.type()); } });
-    var led = P.el('circle', { cx: o.led === false ? -99 : 6, cy: o.h / 2, r: 2.6, fill: C.ledOff }, b.g);
+    var led = P.el('circle', { cx: o.led === false ? -99 : Math.min(10, o.w * 0.12), cy: o.h / 2, r: 2.6, fill: C.ledOff }, b.g);
     var last = '';
     P.onUpdate(function () {
       var t = o.type(), on = M.muted(t), pres = t !== AC && M.present(t), sig = t + on + pres;
@@ -1145,7 +1164,8 @@
     P.text(svg, X0, 42, o.model, { 'text-anchor': 'start', fill: C.ink, 'font-size': 28, 'font-weight': 800, 'font-style': 'italic' });
     P.text(svg, X0 + IW, 40, 'HAVANTECHNO', { 'text-anchor': 'end', fill: C.brand, 'font-size': 18, 'font-weight': 800, 'letter-spacing': 3 });
     // instrument grid: tap selects; a red lamp = muted; dim = no track
-    var cols = 6, cw = (IW - (cols - 1) * 4) / cols, ch = 42, gy = 62, cells = [];
+    var cols = 6, cw = (IW - (cols - 1) * 4) / cols, ch = 42, gy = 62 + (o.headH || 0), cells = [];
+    if (o.head) o.head(svg, X0, 62, IW);
     o.grid.forEach(function (t, i) {
       var x = X0 + (i % cols) * (cw + 4), y = gy + Math.floor(i / cols) * (ch + 6);
       var b = P.button(svg, { x: x, y: y, w: cw, h: ch, rx: 4, label: t === AC ? 'AC' : abbr(t), size: 15, fill: C.btn, ink: C.btnInk, stroke: C.edge,
@@ -1265,6 +1285,7 @@
 
   Panels.define('hvt808', {
     label: 'HVT-808 rhythm machine', size: { w: 1200, h: 760 }, win: { w: 1080 },
+    page: { tempo: true },                          // its TEMPO knob: the solo page's bar has no second tempo field
     layouts: { landscape: { w: 1200, h: 760 }, portrait: { w: 560, h: portraitH(GRID808.length) } },
     match: function (d) { return d.kind === 'instrument' && V808.indexOf(d.type) >= 0; },
     build: function (P) {
@@ -1296,7 +1317,7 @@
       for (var sx = 60; sx < 1200; sx += 270) P.el('circle', { cx: sx, cy: 14, r: 3.2, fill: '#8a8a8a' }, svg);
       P.el('rect', { x: 18, y: 30, width: 1164, height: 446, rx: 4, fill: C.face, stroke: '#000', 'stroke-width': 1 }, svg);
       // wordmark (Havantechno's own) top left over the select; model name in the strip below the voices
-      P.text(svg, 30, 58, 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#ff5fa2', 'font-size': 19, 'font-weight': 800, 'letter-spacing': 3 });
+      P.text(svg, 30, 62, 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#ff5fa2', 'font-size': 19, 'font-weight': 800, 'letter-spacing': 3 });
 
       // ---- left block: instrument select, tempo
       var lb = P.g(svg, { 'class': 'pn-left' });
@@ -1369,7 +1390,7 @@
           colState.push(cs); return;
         }
         // per-column mute (the voice the column shows)
-        muteButton(P, M, g, { x: x + 8, y: 58, w: colW - 16, h: 17, C: MC, type: function () { return colVoice(ci); } });
+        muteButton(P, M, g, { x: x + 8, y: 38, w: colW - 16, h: 17, C: MC, type: function () { return colVoice(ci); } });
         col.voices.forEach(function (v, vi) {
           var vg = P.g(g, { 'class': 'pn-voice', 'data-voice': v });
           col.knobs.forEach(function (k, ri) {
@@ -1480,6 +1501,266 @@
     }
   });
 
+
+  // ------------------------------------------------------------------ HVT-909 voice source (G2): SYNTH / SAMPLE / ROM
+  // SYNTH: every voice synthesized (drums.js; the four ROM voices with their rom row off when a chip is loaded).
+  // SAMPLE: every 909 track switched to its sampled twin (engine/sampled909.js, Rob Roy's recordings of a 909; Sampled909.
+  //   sampledOf / synthOf; the parameters carry over because names and ranges match). Needs the sample files.
+  // ROM: the four voices the machine plays from its sample ROMs (closed and open hat, crash, ride) play the owner's chip
+  //   images through drums.js's rom row (Drums.loadRom); the other seven voices keep their source. Needs ROM images: with
+  //   none loaded, ROM opens a file picker; each file's bytes go to Drums.loadRom, which verifies the checksum. Nothing is
+  //   uploaded: the bytes stay in the page.
+  // A switch that changes the document (a track's type, a rom row) is one undo entry. The panel shows which source each
+  // group (drums; hats and cymbals) is using, and the chips present. P.source on the panel (panel.kit.source) is the API.
+  var ROMV909 = ['ch909', 'oh909', 'cr909', 'rd909'], CHIP909 = { ch909: 'hat', oh909: 'hat', cr909: 'crash', rd909: 'ride' };
+  var SOURCES = ['SYNTH', 'SAMPLE', 'ROM'], SRC_HEAD_H = 110;
+  var SRC_HELP = 'SYNTH: synthesized voices  \u00b7  SAMPLE: recordings of a real 909 (Rob Roy set)  \u00b7  ROM: hats and cymbals from the 909\u2019s own chips';
+  var manifest909;                                     // undefined: not asked; null: none; else app/assets/manifest.json (engine/assets.js)
+  function readManifest909() {
+    if (manifest909 !== undefined) return;
+    manifest909 = null;
+    var A = root.Assets;
+    if (A && isFn(A.manifest)) safe(function () { A.manifest().then(function (m) { manifest909 = m || null; }, function () {}); });
+  }
+  function source909(P) {
+    var host = P.host, S = { msg: '', results: null }, input = null;
+    readManifest909();
+    function Dr() { return root.Drums || null; }
+    function S9() { return root.Sampled909 || null; }
+    function tracks() {
+      var d = safe(function () { return host.document(); }, null), out = [];
+      if (d && d.tracks) d.tracks.forEach(function (t) { if (V909.indexOf(voiceType(t.type)) >= 0) out.push(t); });
+      return out;
+    }
+    S.chips = function () {
+      var D0 = Dr(), st = D0 && isFn(D0.romStatus) ? safe(function () { return D0.romStatus(); }, null) : null, out = {};
+      ['hat', 'crash', 'ride'].forEach(function (c) { var x = st && st.chips ? st.chips[c] : null; out[c] = x && x.loaded ? (x.verified ? 'verified' : 'unverified') : null; });
+      return out;
+    };
+    function chipOn(base) { return !!S.chips()[CHIP909[base]]; }
+    function romRow(t) { var v = t.params && t.params.rom; return v == null ? 1 : Number(v); }
+    S.of = function (t) {                               // one track's source
+      var b = voiceType(t.type);
+      if (b !== t.type) return 'SAMPLE';
+      if (ROMV909.indexOf(b) >= 0 && chipOn(b) && romRow(t) >= 0.5) return 'ROM';
+      return 'SYNTH';
+    };
+    function groupOf(list) { var seen = {}, n = 0, v = null; list.forEach(function (t) { var s = S.of(t); if (!seen[s]) { seen[s] = 1; n++; v = s; } }); return !n ? null : n === 1 ? v : 'MIXED'; }
+    S.groups = function () {
+      var ts = tracks();
+      return { drums: groupOf(ts.filter(function (t) { return ROMV909.indexOf(voiceType(t.type)) < 0; })),
+               hats: groupOf(ts.filter(function (t) { return ROMV909.indexOf(voiceType(t.type)) >= 0; })) };
+    };
+    S.value = function () {                             // the kit's source, or null when the groups differ (other than ROM)
+      var g = S.groups(), hs = tracks().filter(function (t) { return ROMV909.indexOf(voiceType(t.type)) >= 0; });
+      var romNow = hs.filter(function (t) { return S.of(t) === 'ROM'; }).length, romable = hs.filter(function (t) { return chipOn(voiceType(t.type)); }).length;
+      if (romNow && romNow === romable) return 'ROM';    // every voice whose chip is loaded plays it (a missing chip leaves its voice as it was)
+      if (g.drums && g.hats && g.drums !== g.hats) return null;
+      return g.drums || g.hats;
+    };
+    // why a source cannot be chosen now ('' = it can)
+    S.reason = function (s) {
+      if (!P.canEdit()) return 'switch it in the main window';
+      if (s === 'SAMPLE') {
+        var X = S9();
+        if (!X || !isFn(X.sampledOf)) return 'the sampled kit is not on this page';
+        if (isFn(X.available) && X.available()) return '';
+        if (manifest909 && manifest909['tr909-robroy'] === true) return '';
+        return manifest909 && manifest909['tr909-robroy'] === false ? 'the sample files are not installed' : 'the sample files are not loaded';
+      }
+      if (s === 'ROM') {
+        var D0 = Dr();
+        if (!D0 || !isFn(D0.loadRom)) return 'this engine has no ROM voices';
+        var c = S.chips();
+        return (c.hat || c.crash || c.ride) ? '' : 'no ROM images loaded';
+      }
+      return '';
+    };
+    S.say = function (t) { S.msg = String(t || ''); };
+    function snap(e) {                                  // one undo snapshot, as the editor's own operations take
+      if (isFn(e.snapshot)) { e.snapshot(); return; }
+      if (e._undo && e.doc) { e._undo.push(JSON.stringify(e.doc)); if (e._redo) e._redo.length = 0; }
+    }
+    // switch the kit; returns true when the document now uses that source. o.quiet: no message
+    S.set = function (s, o) {
+      o = o || {};
+      if (SOURCES.indexOf(s) < 0) return false;
+      var why = S.reason(s);
+      if (s === 'ROM' && why === 'no ROM images loaded') { S.pick(); return false; }
+      if (why) { S.say(s + ' is not available: ' + why + '.'); return false; }
+      var ed = safe(function () { return host.editor(); }, null); if (!ed) return false;
+      var X = S9(), plan = [];
+      tracks().forEach(function (t) {
+        var b = voiceType(t.type), isRom = ROMV909.indexOf(b) >= 0, type = t.type, rom = null;
+        if (s === 'SYNTH') { type = b; if (isRom && chipOn(b) && romRow(t) >= 0.5) rom = 0; }
+        else if (s === 'SAMPLE') type = (X && safe(function () { return X.sampledOf(b); }, null)) || t.type;
+        else if (isRom && chipOn(b)) { type = b; if (romRow(t) < 0.5) rom = 1; }
+        if (type !== t.type || rom != null) plan.push({ name: t.name, type: type, rom: rom });
+      });
+      if (plan.length) {
+        var run = function (e) {
+          snap(e);
+          plan.forEach(function (p) {
+            var tr = e.track(p.name); if (!tr) return;
+            if (tr.inst == null || tr.inst === tr.type) tr.inst = p.type;
+            tr.type = p.type;
+            if (p.rom != null) { tr.params = tr.params || {}; tr.params.rom = p.rom; }
+          });
+          return true;
+        };
+        if (isFn(ed.group)) ed.group(run); else run(ed);
+        safe(function () { host.commit(); });
+        P.refresh();
+      }
+      if (!o.quiet) {
+        var g = S.groups();
+        S.say(plan.length ? 'Source: drums ' + (g.drums || '—') + ', hats and cymbals ' + (g.hats || '—') + ' (Undo takes it back).' : 'The kit already plays ' + s + '.');
+      }
+      return true;
+    };
+    // the ROM file picker: an <input type=file> the panel keeps (removed with the panel)
+    S.pick = function () {
+      var D0 = Dr(), d = doc();
+      if (!D0 || !isFn(D0.loadRom) || !d || !d.body || !P.canEdit()) return false;
+      if (!input) {
+        input = d.createElement('input');
+        input.type = 'file'; input.multiple = true; input.accept = '.ic62,.ic69,.ic54,.bin,.rom';
+        input.className = 'pn-romfile'; input.setAttribute('aria-label', 'Load 909 ROM files');
+        input.style.position = 'fixed'; input.style.left = '-10000px'; input.style.top = '0'; input.style.width = '1px'; input.style.height = '1px'; input.style.opacity = '0';
+        input.addEventListener('change', function () {
+          var fl = []; for (var i = 0; input.files && i < input.files.length; i++) fl.push(input.files[i]);
+          try { input.value = ''; } catch (e) { /* ignore */ }
+          if (fl.length) S.loadFiles(fl);
+        });
+        d.body.appendChild(input);
+        P.onDispose(function () { if (input && input.parentNode) input.parentNode.removeChild(input); input = null; });
+      }
+      S.say('Choose the ROM chip files (hn61256p__c42.ic62, __c43.ic69, __c44.ic54; 32 KB each). They are read here and never uploaded.');
+      safe(function () { input.click(); });
+      return true;
+    };
+    S.input = function () { return input; };
+    function bytesOf(f) {
+      if (f && isFn(f.arrayBuffer)) return f.arrayBuffer();
+      return new Promise(function (res, rej) { var r = new root.FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; r.readAsArrayBuffer(f); });
+    }
+    function describe(r) {
+      if (!r) return 'refused';
+      if (r.chips) return r.chips.map(describe).join(', ');
+      if (r.ok) return r.chip + ' chip ' + (r.verified ? 'verified by checksum' : 'loaded, NOT verified');
+      var e = String(r.error || '');
+      if (/^size /.test(e)) return 'refused: ' + (r.size != null ? r.size : '?') + ' bytes, a 909 sample ROM has 32768';
+      if (/checksum/.test(e)) return 'refused: its checksum matches none of the three 909 sample ROMs';
+      return 'refused: ' + (e || 'not read');
+    }
+    // files: File objects (or {name, arrayBuffer()}) -> Promise<[{name, result, text}]>; a verified chip switches its voices to ROM
+    S.loadFiles = function (files) {
+      var D0 = Dr();
+      if (!D0 || !isFn(D0.loadRom)) return Promise.resolve([]);
+      return Promise.all((files || []).map(function (f) {
+        var name = (f && f.name) || 'file';
+        return Promise.resolve().then(function () { return bytesOf(f); }).then(function (ab) { return { name: name, result: D0.loadRom(ab) }; },
+          function () { return { name: name, result: { ok: false, error: 'could not be read' } }; });
+      })).then(function (res) {
+        res.forEach(function (x) { x.text = x.name + ': ' + describe(x.result); });
+        S.results = res;
+        var any = res.some(function (x) { return x.result && x.result.ok; });
+        if (any) S.set('ROM', { quiet: true });
+        S.say(res.map(function (x) { return x.text; }).join('  ·  '));
+        return res;
+      });
+    };
+    S.status = function () {                            // the text lines the panel draws
+      var g = S.groups(), c = S.chips(), mark = function (k) { return k + (c[k] === 'verified' ? ' ✓' : c[k] ? ' (unverified)' : ' —'); };
+      var why = [];
+      ['SAMPLE', 'ROM'].forEach(function (s) { var r = S.reason(s); if (r && r !== 'switch it in the main window') why.push(s + ': ' + r); });
+      function said(v, rom) {                           // MIXED spelled out per voice: 'ROM CH OH, SYNTH CR RD'
+        if (v !== 'MIXED') return v || '—';
+        var by = {}, order = [];
+        tracks().forEach(function (t) { if ((ROMV909.indexOf(voiceType(t.type)) >= 0) !== rom) return; var k = S.of(t); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(voiceType(t.type).slice(0, 2).toUpperCase()); });
+        return order.map(function (k) { return k + ' ' + by[k].join(' '); }).join(', ');
+      }
+      return { drums: 'DRUMS: ' + said(g.drums, false), hats: 'HATS + CYMBALS: ' + said(g.hats, true),
+               chips: 'ROM chips: ' + mark('hat') + '  ' + mark('crash') + '  ' + mark('ride') + (why.length ? '   ·   ' + why.join('   ·   ') : ''),
+               msg: S.msg || SRC_HELP };
+    };
+    P.source = S;
+    return S;
+  }
+  // wrap a line at about n characters
+  function wrapText(t, n) {
+    var out = [], line = '';
+    String(t).split(' ').forEach(function (w) { if ((line + ' ' + w).trim().length > n && line) { out.push(line); line = w; } else line = (line ? line + ' ' : '') + w; });
+    if (line) out.push(line);
+    return out;
+  }
+  // the source control: three segments, LOAD ROM…, the group sources, the chips and a help or message line.
+  // o: {portrait, x, y, w, C}
+  function sourceBlock(P, S, parent, o) {
+    var C = o.C, g = P.g(parent, { 'class': 'pn-source', role: 'radiogroup', 'aria-label': 'Voice source of the kit' }), btn = {}, i;
+    var L = o.portrait
+      ? { by: o.y, bh: 40, size: 14, ws: [104, 116, 84], load: 192, gap: 4, lines: [o.y + 57, o.y + 73, o.y + 88, o.y + 103], fs: [13, 11.5, 11.5, 11.5], wrap: 82 }
+      : { by: o.y, bh: 26, size: 11, ws: [62, 72, 50], load: 92, gap: 4, lines: [o.y + 12, o.y + 26, o.y + 48, o.y + 60], fs: [10.5, 10.5, 10, 10], wrap: 140 };
+    var x = o.x;
+    SOURCES.forEach(function (s, k) {
+      btn[s] = P.button(g, { x: x, y: L.by, w: L.ws[k], h: L.bh, rx: 3, label: s, size: L.size, fill: C.btn, ink: C.btnInk, stroke: C.edge,
+        role: 'radio', cls: 'pn-src', aria: s === 'SYNTH' ? 'Source: synthesized voices' : s === 'SAMPLE' ? 'Source: sampled voices (recordings of a 909)' : 'Source: ROM hats and cymbals',
+        onClick: function () { S.set(s); } });
+      btn[s].g.setAttribute('data-source', s);
+      x += L.ws[k] + L.gap;
+    });
+    var load = P.button(g, { x: x, y: L.by, w: L.load, h: L.bh, rx: 3, label: 'LOAD ROM…', size: L.size - 1, fill: C.tool || C.btn, ink: C.toolInk || C.btnInk, stroke: C.edge,
+      cls: 'pn-romload', aria: 'Load ROM files (the three 909 sample chip images)', onClick: function () { S.pick(); } });
+    var tx = [], lx = o.portrait ? o.x : x + L.load + 12;
+    if (o.portrait) {
+      for (i = 0; i < 4; i++) tx.push(P.text(g, o.x, L.lines[i], '', { 'text-anchor': 'start', fill: i === 0 ? C.ink : (C.dim || C.ink), 'font-size': L.fs[i], 'font-weight': i === 0 ? 700 : 500, 'class': 'pn-src-line' }));
+    } else {
+      tx.push(P.text(g, lx, L.lines[0], '', { 'text-anchor': 'start', fill: C.ink, 'font-size': L.fs[0], 'font-weight': 700, 'class': 'pn-src-line' }));
+      tx.push(P.text(g, lx, L.lines[1], '', { 'text-anchor': 'start', fill: C.ink, 'font-size': L.fs[1], 'font-weight': 700, 'class': 'pn-src-line' }));
+      tx.push(P.text(g, o.x - 200, L.lines[2], '', { 'text-anchor': 'start', fill: C.dim || C.ink, 'font-size': L.fs[2], 'class': 'pn-src-line' }));
+      tx.push(P.text(g, o.x - 200, L.lines[3], '', { 'text-anchor': 'start', fill: C.ink, 'font-size': L.fs[3], 'class': 'pn-src-line pn-src-msg' }));
+    }
+    var last = '';
+    function paint() {
+      var v = S.value(), st = S.status(), ed = P.canEdit();
+      var sig = v + '|' + st.drums + st.hats + st.chips + st.msg + ed;
+      if (sig === last) return;
+      last = sig;
+      SOURCES.forEach(function (s) {
+        var b = btn[s], on = v === s, why = S.reason(s), loader = s === 'ROM' && why === 'no ROM images loaded';
+        b.rect.setAttribute('fill', on ? C.on : C.btn);
+        if (b.txt) b.txt.setAttribute('fill', on ? C.onInk : C.btnInk);
+        b.g.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (loader) {                                    // unavailable, but a tap offers the file picker
+          b.setDisabled(false);
+          b.g.setAttribute('aria-disabled', 'true'); b.g.setAttribute('opacity', '0.55');
+          b.g.setAttribute('aria-label', 'Source: ROM hats and cymbals (unavailable: ' + why + '; tap to load ROM files)');
+        } else {
+          b.setDisabled(!!why);
+          b.g.setAttribute('aria-disabled', why ? 'true' : 'false'); b.g.setAttribute('opacity', why ? '0.4' : '1');
+          b.g.setAttribute('aria-label', (s === 'SYNTH' ? 'Source: synthesized voices' : s === 'SAMPLE' ? 'Source: sampled voices (recordings of a 909)' : 'Source: ROM hats and cymbals') + (why ? ' (unavailable: ' + why + ')' : ''));
+        }
+        b.g.setAttribute('data-reason', why || '');
+      });
+      load.setDisabled(!ed || S.reason('ROM') === 'this engine has no ROM voices');
+      if (o.portrait) {
+        tx[0].textContent = st.drums + '   ·   ' + st.hats;
+        var rest = [st.chips].concat(wrapText(st.msg, L.wrap));
+        for (var k = 1; k < 4; k++) tx[k].textContent = rest[k - 1] || '';
+        if (rest.length > 3) tx[3].textContent = rest.slice(2).join(' ').slice(0, L.wrap - 1) + '…';
+      } else {
+        tx[0].textContent = st.drums; tx[1].textContent = st.hats;
+        tx[2].textContent = st.chips;
+        var m = st.msg; tx[3].textContent = m.length > L.wrap ? m.slice(0, L.wrap - 1) + '…' : m;
+      }
+      tx[tx.length - 1].setAttribute('data-full', st.msg);
+      g.setAttribute('aria-description', st.drums + '; ' + st.hats + '; ' + st.chips + '; ' + st.msg);
+    }
+    P.onUpdate(paint);
+    paint();
+    return { buttons: btn, load: load, lines: tx, paint: paint };
+  }
+
   // ------------------------------------------------------------------ HVT-909
   // groups of knob columns, as on the hardware: [col, row, legend, voice, param]
   var GRP909 = [
@@ -1501,13 +1782,16 @@
 
   Panels.define('hvt909', {
     label: 'HVT-909 rhythm machine', size: { w: 1200, h: 720 }, win: { w: 1080 },
-    layouts: { landscape: { w: 1200, h: 720 }, portrait: { w: 560, h: portraitH(GRID909.length) } },
-    match: function (d) { return d.kind === 'instrument' && V909.indexOf(d.type) >= 0; },
+    page: { tempo: true },
+    layouts: { landscape: { w: 1200, h: 720 }, portrait: { w: 560, h: portraitH(GRID909.length) + SRC_HEAD_H } },
+    match: function (d) { return d.kind === 'instrument' && V909.indexOf(voiceType(d.type)) >= 0; },
     build: function (P) {
       if (P.layout === 'portrait') {
         var Mp = machine(P, { voices: V909, tempo: [37, 290], trimInk: P909.ink, columnParams: function () { return []; }, trimTitle: 'VOICE', trimLayer: null,
-          trimBox: portraitTrims(62 + Math.ceil(GRID909.length / 6) * 48 + 6 + 56, P909) });
-        return portraitMachine(P, Mp, { model: 'HVT-909', grid: GRID909, C: P909, swing: true });
+          trimBox: portraitTrims(62 + SRC_HEAD_H + Math.ceil(GRID909.length / 6) * 48 + 6 + 56, P909) });
+        var Sp = source909(P);
+        return portraitMachine(P, Mp, { model: 'HVT-909', grid: GRID909, C: P909, swing: true, headH: SRC_HEAD_H,
+          head: function (svg, x, y, w) { sourceBlock(P, Sp, svg, { portrait: true, x: x, y: y, w: w, C: P909 }); } });
       }
       var svg = P.svg, C = C909, colW = 64, x0 = 52, ROWY = [150, 238];
       var colParams = {};
@@ -1519,8 +1803,9 @@
       P.el('rect', { x: 10, y: 10, width: 1180, height: 410, rx: 6, fill: C.face, stroke: C.faceEdge, 'stroke-width': 2 }, svg);
       // model name top left (plain), wordmark top right
       P.text(svg, 40, 56, 'HVT-909', { 'text-anchor': 'start', fill: C.ink, 'font-size': 34, 'font-weight': 800, 'letter-spacing': 1, 'font-style': 'italic' });
-      P.el('rect', { x: 210, y: 36, width: 520, height: 6, fill: C.orange }, svg);
-      P.el('rect', { x: 210, y: 46, width: 520, height: 2, fill: C.orange }, svg);
+      P.el('rect', { x: 210, y: 36, width: 180, height: 6, fill: C.orange }, svg);
+      P.el('rect', { x: 210, y: 46, width: 180, height: 2, fill: C.orange }, svg);
+      sourceBlock(P, source909(P), svg, { portrait: false, x: 410, y: 14, w: 540, C: P909 });
       P.text(svg, 1160, 54, 'HAVANTECHNO', { 'text-anchor': 'end', fill: '#d9407e', 'font-size': 22, 'font-weight': 800, 'letter-spacing': 4 });
 
       var gx = x0, grpState = [];
@@ -1728,6 +2013,7 @@
   }
 
   // ------------------------------------------------------------------ HVT-303
+  var LETTERS303 = 'ABCDEFGH';
   var C303 = { cheek: '#121212', panel: '#c7cace', panelLo: '#b4b7bc', ink: '#161616', orange: '#e8671a', led: '#ff4a1a', ledOff: '#55301c',
     key: '#2a2a2c', keyInk: '#ecebe6', white: '#e9e9e4', black: '#1c1c1e', btn: '#3a3a3d' };
   // Two arrangements of the same controls, after P1's second pass (P1-303-second-pass.md section 3, the procedure card's
@@ -1736,24 +2022,51 @@
   // the one-octave key row, then DOWN/UP, ACCENT, SLIDE, the time keys (here TIE and REST) and BACK above WRITE/NEXT at
   // the far right. Not drawn: the track/pattern-group and mode rotaries, D.C., BAR RESET, FUNCTION, the jacks (this app has
   // no tracks, groups or modes). Added for a screen: the sixteen step keys and the pattern transpose in band 2.
+  // Operator Crew B2 (8 December): a sequencer row between band 2 and the keys (write mode STEP / PITCH / TIME, pattern keys
+  // 1 to 8, pattern length and the triplet setting, and the filter tier switch when the engine has one), and a NOTE time key
+  // beside TIE and REST. The row is inserted by moving everything from band 3 down (shift303 below).
   var L303 = {
     landscape: { w: 1200, h: 640, band2: [206, 300], band3: 300, bar: [30, 456, 1140, 178], word: [56, 40, 15], model: [760, 268, 36],
       wave: [92, 142], sep1: 162, sep2: 920, knobs: [[240, 142], [360, 142], [480, 142], [600, 142], [720, 142], [840, 142]], slide: [1000, 142],
       tempo: [86, 253, 30], vol: [1112, 253, 30], trans: { x0: 236, y: 236, w: 56, h: 38, pitch: 62, legend: [359, 226] },
       info: [40, 312, 1120, 28, 12.5], keys: { x0: 160, pitch: 980 / 16, w: 50, h: 46, rows: [380], per: 16 },
       notes: { x0: 160, y: 470, wk: 56, h: 150, bw: 34, bh: 92 },
-      btn: { clear: [40, 470, 100, 34], run: [40, 542, 100, 72], tie: [640, 478, 70, 40], rest: [722, 478, 70, 40], back: [1060, 478, 100, 40],
+      btn: { clear: [40, 470, 100, 34], run: [40, 542, 100, 72], note: [640, 478, 70, 40], tie: [722, 478, 70, 40], rest: [804, 478, 70, 40], back: [1060, 478, 100, 40],
              down: [640, 556, 70, 46], up: [722, 556, 70, 46], accent: [804, 556, 70, 46], slide: [886, 556, 70, 46], next: [1060, 532, 100, 72] },
-      legends: [['TIME', 716, 472], ['OCTAVE', 716, 550], ['STEP', 1110, 472]], oct: [990, 600], hint: [990, 620] },
+      legends: [['TIME', 757, 472], ['OCTAVE', 716, 550], ['STEP', 1110, 472]], oct: [990, 600], hint: [990, 620],
+      row: { dy: 70, y: 300, legendY: 314, by: 322, bh: 36, mode: [40, 70, 6], pat: [290, 46, 6], len: [730, 40], tri: [890, 90], filt: [1010, 150] } },
     portrait: { w: 560, h: 1188, band2: [352, 470], band3: 470, bar: [4, 784, 552, 398], word: [24, 40, 14], model: [540, 42, 26],
       wave: [70, 152], sep1: 0, sep2: 0, knobs: [[210, 152], [350, 152], [490, 152], [70, 292], [210, 292], [350, 292]], slide: [490, 292],
       tempo: [56, 412, 28], vol: [504, 412, 28], trans: { x0: 166, y: 396, w: 54, h: 44, pitch: 59, legend: [282, 384] },
       info: [8, 480, 544, 34, 13], keys: { x0: 8, pitch: 68, w: 62, h: 62, rows: [560, 684], per: 8 },
       notes: { x0: 8, y: 798, wk: 68, h: 170, bw: 42, bh: 104 },
-      btn: { clear: [8, 992, 100, 56], tie: [117, 992, 100, 56], rest: [226, 992, 100, 56], back: [335, 992, 100, 56], next: [444, 992, 108, 56],
+      btn: { clear: [8, 992, 84, 56], note: [99, 992, 84, 56], tie: [190, 992, 84, 56], rest: [281, 992, 84, 56], back: [372, 992, 84, 56], next: [463, 992, 89, 56],
              down: [8, 1082, 100, 56], up: [117, 1082, 100, 56], accent: [226, 1082, 100, 56], slide: [335, 1082, 100, 56], run: [444, 1082, 108, 56] },
-      legends: [], oct: [140, 1166], hint: [380, 1166] }
+      legends: [], oct: [140, 1166], hint: [380, 1166],
+      row: { dy: 150, y: 470, legendY: 486, by: 494, bh: 48, mode: [8, 64, 6], len: [220, 36], tri: [354, 66], filt: [428, 124], patY: 572, pat: [8, 62, 6] } }
   };
+  // move band 3 (and everything drawn in it) down by L.row.dy, making room for the sequencer row
+  function shift303(L) {
+    var o = JSON.parse(JSON.stringify(L)), d = o.row.dy, k;
+    o.h += d; o.band3 += d; o.bar[1] += d; o.info[1] += d; o.notes.y += d; o.oct[1] += d; o.hint[1] += d;
+    o.keys.rows = o.keys.rows.map(function (y) { return y + d; });
+    for (k in o.btn) if (has(o.btn, k)) o.btn[k][1] += d;
+    o.legends.forEach(function (lg) { lg[2] += d; });
+    return o;
+  }
+  L303 = { landscape: shift303(L303.landscape), portrait: shift303(L303.portrait) };
+  // a variant's timing (Operator Crew B2, needs D1's SongDoc change: v.steps = loop length in steps, v.div = steps per bar,
+  // 16 or 12): the length the panel shows and the step the playhead is on
+  function timingOf(v) {
+    var n = v && v.cells ? v.cells.length : STEPS;
+    return { steps: v && v.steps >= 1 && v.steps <= n ? v.steps | 0 : n, div: v && v.div === 12 ? 12 : 16 };
+  }
+  function timingStep(v, barInSection, step) {
+    var t = timingOf(v), p = (barInSection || 0) * STEPS + (step || 0);
+    if (!v || (t.div === 16 && t.steps === v.cells.length)) return ((barInSection || 0) % Math.max(1, (v && v.bars) || 1)) * STEPS + (step || 0);
+    return Math.floor(p * t.div / 16) % t.steps;
+  }
+  function canTiming(ed) { return !!(root.SongDoc && root.SongDoc.TIMING && ed && isFn(ed.setVariantTiming)); }
   function tiesOf(cells) {              // cont[i] = index of the note whose len runs through rest step i, else null
     var cont = [], end = -1, from = -1;
     for (var i = 0; i < cells.length; i++) {
@@ -1765,8 +2078,9 @@
     return cont;
   }
   Panels.define('hvt303', {
-    label: 'HVT-303 bass line synthesizer', size: { w: 1200, h: 640 }, win: { w: 1040 },
-    layouts: { landscape: { w: 1200, h: 640 }, portrait: { w: 560, h: 1188 } },
+    label: 'HVT-303 bass line synthesizer', size: { w: 1200, h: 710 }, win: { w: 1040 },
+    page: { tempo: true, patterns: true },          // the solo page's bar leaves out what this panel already has (solo.js)
+    layouts: { landscape: { w: 1200, h: 710 }, portrait: { w: 560, h: 1338 } },
     match: function (d) { return d.kind === 'instrument' && d.type === 'tb303'; },
     build: function (P) {
       var svg = P.svg, C = C303, host = P.host, L = L303[P.layout === 'portrait' ? 'portrait' : 'landscape'], W = L.w, H = L.h, wide = W > 600;
@@ -1774,6 +2088,7 @@
       P.el('rect', { x: 0, y: 0, width: W, height: H, rx: 14, fill: C.cheek }, svg);
       P.el('rect', { x: px, y: 6, width: pw, height: L.band2[0] - 6, fill: C.panel }, svg);                       // band 1
       P.el('rect', { x: px, y: L.band2[0], width: pw, height: L.band2[1] - L.band2[0], fill: '#b2b5ba' }, svg);   // band 2
+      P.el('rect', { x: px, y: L.row.y, width: pw, height: L.row.dy, fill: '#a9acb1' }, svg);                     // the sequencer row
       P.el('rect', { x: px, y: L.band3, width: pw, height: H - L.band3 - 6, fill: C.panelLo }, svg);               // band 3
       for (var gy = 10; gy < H - 8; gy += 4) P.el('line', { x1: px, x2: W - px, y1: gy, y2: gy, stroke: 'rgba(255,255,255,.06)', 'stroke-width': 1 }, svg);   // brushed metal
       P.el('line', { x1: px, x2: W - px, y1: L.band2[0], y2: L.band2[0], stroke: '#8d9095', 'stroke-width': 1.2 }, svg);
@@ -1817,7 +2132,8 @@
       });
 
       // band 3: the info line, the sixteen step keys (a screen's addition), then the keys on the black bar
-      var st = { sel: 0, oct: 36, sig: '', vw: null, cur: -2, playing: null, cont: [] };
+      var st = { sel: 0, oct: 36, sig: '', vw: null, cur: -2, playing: null, cont: [], mode: 'step', pi: 0, plist: null, pkey: '', msg: '', latch: 0, pend: null };
+      P.el('line', { x1: px, x2: W - px, y1: L.row.y, y2: L.row.y, stroke: '#8d9095', 'stroke-width': 1.2 }, svg);
       P.el('rect', { x: L.info[0], y: L.info[1], width: L.info[2], height: L.info[3], rx: 2, fill: '#2b2b2d' }, svg);
       var info = P.text(svg, L.info[0] + 12, L.info[1] + L.info[3] / 2 + L.info[4] * 0.36, '', { 'text-anchor': 'start', fill: '#f0efe9', 'font-size': L.info[4], 'font-weight': 600, 'class': 'pn-info' });
       var K = L.keys, keys = [];
@@ -1827,8 +2143,10 @@
         var led = P.el('circle', { cx: cx, cy: ky - 10, r: 4, fill: C.ledOff }, svg);
         var b = P.button(svg, { x: kx, y: ky, w: K.w, h: K.h, rx: 4, fill: C.key, cls: 'pn-key', label: String(i + 1), size: 12, ink: C.keyInk, aria: 'Step ' + (i + 1),
           onClick: function (e) {
+            if (i >= len()) return;
+            if (st.mode === 'pitch') { st.pi = i; st.sig = ''; return; }
             st.sel = i; st.sig = '';
-            if (e && e.shiftKey) cmd('accent'); else if (e && e.altKey) cmd('slide');
+            if (st.mode === 'step') { if (e && e.shiftKey) cmd('accent'); else if (e && e.altKey) cmd('slide'); }
           } });
         var tie = P.el('rect', { x: kx - (K.pitch - K.w) / 2 - 2, y: ky + K.h / 2 - 3, width: (K.pitch - K.w) + 4, height: 6, rx: 3, fill: C.orange, display: 'none', 'pointer-events': 'none' }, svg);
         var sel = P.el('rect', { x: kx - 3, y: ky - 3, width: K.w + 6, height: K.h + 6, rx: 6, fill: 'none', stroke: C.orange, 'stroke-width': 2.6, display: 'none', 'pointer-events': 'none' }, svg);
@@ -1852,6 +2170,7 @@
         noteKeys.push({ semi: bk[0], b: b, fill: '#2a2a2c' });
       });
       var FN = { clear: ['CLEAR', 'Clear the whole pattern'], run: ['RUN / STOP', 'Start or stop the song'], tie: ['TIE', 'Tie the selected step to the note before it (press again to untie)'],
+        note: ['NOTE', 'Time: make the selected step a note'],
         rest: ['REST', 'Make the selected step a rest'], back: ['BACK', 'Select the previous step'], next: ['NEXT', 'Select the next step'],
         down: ['DOWN', 'Selected step an octave down'], up: ['UP', 'Selected step an octave up'], accent: ['ACCENT', 'Accent on the selected step'], slide: ['SLIDE', 'Slide from the selected step'] };
       var fbtn = {};
@@ -1865,12 +2184,134 @@
       fbtn.run.setDisabled(!P.canTransport());
       L.legends.forEach(function (lg) { P.text(svg, lg[1], lg[2], lg[0], { fill: '#cfd0d2', 'font-size': 9, 'font-weight': 700, 'letter-spacing': 1 }); });
       var octTxt = P.text(svg, L.oct[0], L.oct[1], '', { fill: '#e8e8e4', 'font-size': 11, 'font-weight': 700 });
-      P.text(svg, L.hint[0], L.hint[1], wide ? 'click a step, then a note' : 'tap a step, then a note', { fill: '#a8a9ad', 'font-size': 10 });
+      var hint = P.text(svg, L.hint[0], L.hint[1], '', { fill: '#a8a9ad', 'font-size': 10 });
+      var HINT = { step: wide ? 'click a step, then a note' : 'tap a step, then a note', pitch: 'note keys write pitches in order; NEXT moves on',
+        time: 'NOTE, TIE or REST for each step in turn' };
+
+      // the sequencer row: write mode, pattern keys, length and triplet, filter tier
+      var R = L.row, RC = { btn: '#3a3a3d', on: '#e8671a', ink: '#ecebe6' };
+      var lgA = { fill: C.ink, 'font-size': 9.5, 'font-weight': 700, 'letter-spacing': 1, 'text-anchor': 'start' };
+      P.text(svg, R.mode[0], R.legendY, 'WRITE MODE', lgA);
+      var MODES = [['step', 'STEP', 'Write mode: edit any step directly'], ['pitch', 'PITCH', 'Pitch mode: the note keys write the pattern\'s pitches in order, with accent, slide and octave'],
+        ['time', 'TIME', 'Time mode: NOTE, TIE or REST for each step in turn']];
+      var modeBtn = MODES.map(function (m, j) {
+        var b = P.button(svg, { x: R.mode[0] + j * (R.mode[1] + R.mode[2]), y: R.by, w: R.mode[1], h: R.bh, rx: 4, label: m[1], size: 11, fill: RC.btn, ink: RC.ink, aria: m[2], role: 'radio', cls: 'pn-mode',
+          onClick: function () { setMode(m[0]); } });
+        b.mode = m[0]; return b;
+      });
+      var patY = R.patY != null ? R.patY : R.by, patLegY = R.patY != null ? R.patY - 8 : R.legendY;
+      P.text(svg, R.pat[0], patLegY, 'PATTERN', lgA);
+      var patBtn = [];
+      for (var pj = 0; pj < 8; pj++) (function (j) {
+        var b = P.button(svg, { x: R.pat[0] + j * (R.pat[1] + R.pat[2]), y: patY, w: R.pat[1], h: R.bh, rx: 4, label: String(j + 1), size: 12, fill: RC.btn, ink: RC.ink,
+          aria: 'Pattern ' + (j + 1) + ' (' + LETTERS303.charAt(j) + ')', role: 'radio', cls: 'pn-pat', onClick: function (e) { selectPattern(j, e); } });
+        b.led = P.el('circle', { cx: R.pat[0] + j * (R.pat[1] + R.pat[2]) + R.pat[1] - 7, cy: patY + 7, r: 3, fill: C.ledOff, 'pointer-events': 'none' }, svg);
+        patBtn.push(b);
+      })(pj);
+      P.text(svg, R.len[0], R.legendY, 'LENGTH', lgA);
+      var lenDown = P.button(svg, { x: R.len[0], y: R.by, w: R.len[1], h: R.bh, rx: 4, label: '−', size: 14, fill: RC.btn, ink: RC.ink, aria: 'Pattern length one step shorter', cls: 'pn-len', onClick: function () { setLength(-1); } });
+      var lenTxt = P.text(svg, R.len[0] + R.len[1] * 1.75, R.by + R.bh / 2 + 5, '16', { fill: C.ink, 'font-size': 14, 'font-weight': 800, 'class': 'pn-len-n' });
+      var lenUp = P.button(svg, { x: R.len[0] + R.len[1] * 2.5, y: R.by, w: R.len[1], h: R.bh, rx: 4, label: '+', size: 14, fill: RC.btn, ink: RC.ink, aria: 'Pattern length one step longer', cls: 'pn-len', onClick: function () { setLength(1); } });
+      var triBtn = P.button(svg, { x: R.tri[0], y: R.by, w: R.tri[1], h: R.bh, rx: 4, label: 'TRIPLET', size: 11, fill: RC.btn, ink: RC.ink, role: 'switch', aria: 'Triplet: three steps to a beat', cls: 'pn-tri', onClick: function () { setTriplet(); } });
+      triBtn.led = P.el('circle', { cx: R.tri[0] + R.tri[1] - 8, cy: R.by + 8, r: 3, fill: C.ledOff, 'pointer-events': 'none' }, svg);
+      // the filter tier (B1's 'filterModel' row): drawn only when the engine's spec has it
+      if (P.voice(null).entry('filterModel')) {
+        var fm = P.options(null, 'filterModel', ['draft', 'circuit']);
+        P.text(svg, R.filt[0], R.legendY, 'FILTER', lgA);
+        P.radio(svg, { x: R.filt[0], y: R.by, w: (R.filt[1] - 6) / 2, h: R.bh, ledY: 8, fill: RC.btn, ink: RC.ink, size: 10, param: 'filterModel', options: fm, label: 'Filter tier', labels: { draft: 'DRAFT', circuit: 'CIRCUIT' } });
+      }
 
       function cellAt(i) { return st.vw ? st.vw.cells[i] : null; }
+      function len() { return st.vw && st.vw.timing ? st.vw.timing.steps : STEPS; }
+      function audition(n) { if (isFn(host.audition)) safe(function () { host.audition(P.device.track, { midi: n, vel: DEFAULT_VEL, dur: 0.25 }); }); }
+      // ---- the machine's way of writing (Operator Crew B2): a pattern is a list of pitches (with accent, slide and octave)
+      // and a list of time values (note, tie, rest), one per step. Playing, the k-th note step takes the k-th pitch, so a time
+      // edit moves the pitches along. The document holds only the result (cells); pitches that no note step uses yet are kept
+      // by the panel (st.plist) while the window is open.
+      function timeOf(cells, n) {
+        var cont = tiesOf(cells), out = [];
+        for (var i = 0; i < n; i++) out.push(cells[i] && isNum(cells[i].note) ? 'note' : cont[i] != null ? 'tie' : 'rest');
+        return out;
+      }
+      function pitchesOf(cells, n) {
+        var out = [];
+        for (var i = 0; i < n; i++) { var c = cells[i]; if (c && isNum(c.note)) out.push({ note: c.note, acc: !!c.acc, slide: !!c.slide }); }
+        return out;
+      }
+      function samePitch(a, b) { return !!a && !!b && a.note === b.note && a.acc === b.acc && a.slide === b.slide; }
+      function syncPitches() {                    // the document's pitches first, then the panel's spare ones
+        st.vw = view();
+        var vw = st.vw, key = vw ? vw.track + ':' + vw.variant : '', cells = vw ? vw.cells : [], have = pitchesOf(cells, len());
+        if (key !== st.pkey || !st.plist) { st.pkey = key; st.plist = have; return st.plist; }
+        var tail = st.plist.slice(have.length);
+        st.plist = have.concat(tail);
+        return st.plist;
+      }
+      // the cells for a time list and a pitch list; returns [[index, patch|null], ...] for editCells
+      function flow(cells, time, plist, rebuild) {   // rebuild: a time edit at step rebuild (the quirks of a rebuilt list apply up to it)
+        var out = [], k = 0, n = time.length;
+        for (var i = 0; i < n; i++) {
+          if (time[i] === 'note') {
+            var p = plist[k] || (plist[k] = { note: st.oct, acc: false, slide: false }), L = 1, j = i + 1;
+            k++;
+            for (;;) {
+              while (j < n && time[j] === 'tie') { L++; j++; }
+              // a slide into the same pitch is a tie (A3, from the firmware study quoted in jc303's sequencer notes): the second
+              // note joins the first and keeps the first's accent and slide
+              if (rebuild != null && p.slide && j < n && j <= rebuild && time[j] === 'note' && plist[k] && plist[k].note === p.note) { plist.splice(k, 1); time[j] = 'tie'; continue; }
+              break;
+            }
+            var nx = j < n ? j : 0;                // the step that plays next (the pattern's first step at its end)
+            if (rebuild != null && p.slide && nx <= rebuild && time[nx] === 'rest') p.slide = false;                  // a slide into a rest loses its flag (A3, same source)
+            var c = cells[i], patch = c && isNum(c.note) ? {} : { vel: DEFAULT_VEL };
+            patch.note = p.note; patch.acc = p.acc ? true : null; patch.slide = p.slide ? true : null; patch.len = L > 1 ? L : null;
+            var same = c && c.note === patch.note && !!c.acc === p.acc && !!c.slide === p.slide && Math.max(1, Math.round(c.len || 1)) === L;
+            if (!same) out.push([i, patch]);
+          } else if (cells[i]) out.push([i, null]);
+        }
+        return out;
+      }
+      function writeTime(v) {                     // TIME mode: NOTE, TIE or REST on the selected step, then the next step
+        var i = st.sel, n = len();
+        syncPitches();
+        P.editCells(null, function (cells) {
+          var time = timeOf(cells, n);
+          if (v === 'tie' && i === 0) { st.msg = 'a tie on the first step is written as a note'; v = 'note'; }     // A1 2.4 item 19
+          else if (v === 'tie' && time[i - 1] === 'rest') { st.msg = 'a tie after a rest holds nothing: written as a rest'; v = 'rest'; }
+          time[i] = v;
+          for (var j = i + 1; j < n && time[j] === 'tie' && v === 'rest'; j++) time[j] = 'rest';   // a tie after a new rest has nothing to hold
+          return flow(cells, time, st.plist, i);
+        });
+        st.sel = (i + 1) % n; st.sig = '';
+        if (i + 1 >= n) { st.mode = 'step'; st.sel = 0; st.msg = 'time written: back to STEP'; }     // A1 2.4 item 20: back to normal after the last step
+      }
+      function writePitch(patchFn) {              // PITCH mode: change pitch st.pi; it sounds where its note step is
+        var pl = syncPitches(), k = st.pi, p = pl[k] ? { note: pl[k].note, acc: pl[k].acc, slide: pl[k].slide } : { note: st.oct, acc: false, slide: false };
+        for (var f = pl.length; f < k; f++) pl[f] = { note: st.oct, acc: false, slide: false };
+        patchFn(p); pl[k] = p;
+        var noteSteps = 0;
+        P.editCells(null, function (cells) {
+          var time = timeOf(cells, len());
+          time.forEach(function (t) { if (t === 'note') noteSteps++; });
+          return flow(cells, time, pl);
+        });
+        if (k >= noteSteps) st.msg = 'pitch ' + (k + 1) + ' kept: it plays once TIME gives the pattern ' + (k + 1) + ' note steps (now ' + noteSteps + ')';
+        st.sig = '';
+        return p;
+      }
+      function setMode(m) { st.mode = m; if (m === 'pitch') { syncPitches(); st.pi = 0; } if (m === 'time') st.sel = 0; st.sig = ''; }
       function setNote(semi) {
-        var c = cellAt(st.sel), base = c && isNum(c.note) ? Math.floor(c.note / 12) * 12 : st.oct, n = clamp(base + semi, 0, 127), i = st.sel;
-        st.oct = base;
+        st.vw = view();
+        if (st.mode === 'time') { audition(clamp(st.oct + semi, 0, 127)); return; }
+        if (st.mode === 'pitch') {
+          var lt = st.latch;                       // DOWN or UP held for this key (A1 2.3 item 13); a rewritten pitch loses its accent and slide (item 16)
+          var p = writePitch(function (q) { q.note = clamp(st.oct + semi + lt, 0, 127); q.acc = false; q.slide = false; });
+          st.latch = 0; audition(p.note);
+          st.pi = Math.min(STEPS - 1, st.pi + 1); st.sig = '';
+          return;
+        }
+        var c = cellAt(st.sel), base2 = c && isNum(c.note) ? Math.floor(c.note / 12) * 12 : st.oct, n = clamp(base2 + semi, 0, 127), i = st.sel;
+        st.oct = base2;
         P.editCells(null, function (cells) {
           var cont = tiesOf(cells), out = [];
           if (cont[i] != null) out.push([cont[i], { len: i - cont[i] > 1 ? i - cont[i] : null }]);      // a note on a tied step ends the tie there
@@ -1885,12 +2326,102 @@
           cells.forEach(function (c, i) { if (c && isNum(c.note)) out.push([i, { note: clamp(c.note + d, 0, 127) }]); });
           return out;
         });
+        if (st.plist) st.plist.forEach(function (p) { p.note = clamp(p.note + d, 0, 127); });
         st.oct = clamp(st.oct + d - (d % 12), 0, 120);
         st.sig = '';
       }
+      // ---- pattern keys 1..8 = the track's variants A..H in the section being viewed (one undo entry; a new letter starts empty)
+      function selectPattern(j, e) {
+        if (e && e.shiftKey) { if (isFn(P.opts.chain)) return chainTo(j); st.msg = 'in a song, the arrangement chains patterns (one per section)'; st.sig = ''; return false; }
+        if (isFn(P.opts.chain) && chainOn()) { safe(function () { P.opts.chain([LETTERS303.charAt(j)]); }); st.plist = null; st.sig = ''; return true; }
+        if (safe(function () { return host.transport.playing; }, false) && !st.pendNow) { st.pend = j; st.msg = 'pattern ' + (j + 1) + ' starts with the next measure'; st.sig = ''; return true; }
+        st.pendNow = false;
+        st.vw = view();
+        var Lt = LETTERS303.charAt(j), vw = st.vw;
+        if (!P.canEdit() || !vw) return false;
+        var ed = safe(function () { return host.editor(); }, null); if (!ed) return false;
+        if (vw.variant === Lt && vw.tr.variants[Lt]) return true;
+        var run = function (e) {
+          if (!e.track(vw.track).variants[Lt] && isFn(e.setVariantBars)) e.setVariantBars(vw.track, Lt, 1, 'empty');
+          e.setPlay(vw.section, vw.track, Lt);
+          return true;
+        };
+        if (isFn(ed.group)) ed.group(run); else run(ed);
+        safe(function () { host.commit(); });
+        st.sel = 0; st.pi = 0; st.plist = null; st.sig = '';
+        return true;
+      }
+      // two keys of one block (1-4 or 5-8) chain the patterns between them, lower to higher (A1 2.9 items 41, 42): Shift-click
+      // (Shift+Enter) the second key. The page that hosts the panel plays the chain (opts.chain(letters)); in a song the
+      // arrangement does this, so a device window shows a note instead.
+      function chainTo(j) {
+        var d = safe(function () { return host.document(); }, null), s0 = d && d.sections && d.sections[0], cur = s0 ? LETTERS303.indexOf(variantName(s0, P.device.track)) : -1;
+        if (cur < 0 || Math.floor(cur / 4) !== Math.floor(j / 4) || cur === j) { st.msg = 'a chain runs from a lower to a higher key of the same block (1-4 or 5-8)'; st.sig = ''; return false; }
+        var a = Math.min(cur, j), b = Math.max(cur, j), list = [];
+        for (var q = a; q <= b; q++) list.push(LETTERS303.charAt(q));
+        st.plist = null; st.sig = '';
+        safe(function () { P.opts.chain(list); });
+        return true;
+      }
+      function chainOn() { var d = safe(function () { return host.document(); }, null); return !!(d && d.sections && d.sections.length > 1); }
+      function chainList() {
+        if (!isFn(P.opts.chain) || !chainOn()) return [];
+        return host.document().sections.map(function (x) { return variantName(x, P.device.track); });
+      }
+      // ---- length and triplet: need the engine's variant timing (feature-tested); a variant of one bar only
+      function timingReason() {
+        var ed = safe(function () { return host.editor(); }, null), vw = st.vw;
+        if (!P.canEdit() || !ed) return 'step editing is in the main window';
+        if (!canTiming(ed)) return 'this engine has no pattern length yet';
+        if (!vw || !vw.variant) return 'no pattern plays here';
+        if (vw.bars > 1) return 'a pattern of more than one bar';
+        return '';
+      }
+      function setTiming(patch, also) {          // also(e, vw, letter): more edits in the same undo entry
+        if (timingReason()) return false;
+        var vw = st.vw, ed = host.editor(), ok = false;
+        var run = function (e) {
+          var Lt = vw.variant;
+          if (isFn(e.variantUsage) && e.variantUsage(vw.track, Lt).length > 1 && isFn(e.forkVariant)) { var f = e.forkVariant(vw.track, Lt); if (f) { e.setPlay(vw.section, vw.track, f); Lt = f; } }
+          ok = e.setVariantTiming(vw.track, Lt, patch) != null;
+          if (also) also(e, vw, Lt);
+          return ok;
+        };
+        if (isFn(ed.group)) ed.group(run); else run(ed);
+        safe(function () { host.commit(); });
+        st.sig = '';
+        return ok;
+      }
+      // A1 2.7: up to 16 steps in sixteenths, 15 in triplets; triplet mode sets 12 steps and only CLEAR returns to sixteenths
+      function setLength(d) {
+        st.vw = view();
+        var t = st.vw && st.vw.timing || { steps: STEPS, div: 16 }, max = t.div === 12 ? 15 : STEPS, n = clamp(t.steps + d, 1, max);
+        if (n === t.steps) return;
+        setTiming({ steps: n === STEPS ? null : n });
+        if (st.sel >= n) st.sel = n - 1;
+      }
+      function setTriplet() {
+        st.vw = view();
+        var t = st.vw && st.vw.timing || { div: 16 };
+        if (t.div === 12) { st.msg = 'back to sixteenths: CLEAR the pattern (as the machine)'; st.sig = ''; return; }
+        setTiming({ div: 12, steps: 12 });
+        if (st.sel >= 12) st.sel = 11;
+      }
       function cmd(k) {
-        var c = cellAt(st.sel), i = st.sel;
-        if (k === 'next' || k === 'back') { st.sel = (st.sel + (k === 'next' ? 1 : STEPS - 1)) % STEPS; st.sig = ''; return; }
+        st.vw = view();
+        var c = cellAt(st.sel), i = st.sel, n = len();
+        if (k === 'next' || k === 'back') {
+          if (st.mode === 'pitch') { st.pi = (st.pi + (k === 'next' ? 1 : STEPS - 1)) % STEPS; var pp0 = syncPitches()[st.pi]; if (pp0) audition(pp0.note); }
+          else st.sel = (st.sel + (k === 'next' ? 1 : n - 1)) % n;
+          st.sig = ''; return;
+        }
+        if (st.mode === 'time' && (k === 'note' || k === 'tie' || k === 'rest')) { writeTime(k); return; }
+        if (st.mode === 'pitch' && (k === 'down' || k === 'up' || k === 'accent' || k === 'slide')) {
+          if (k === 'down' || k === 'up') { var want = k === 'up' ? 12 : -12; st.latch = st.latch === want ? 0 : want; st.sig = ''; return; }
+          if (!(syncPitches()[st.pi])) { st.msg = 'pitch ' + (st.pi + 1) + ' is not written yet'; st.sig = ''; return; }
+          writePitch(function (q) { if (k === 'accent') q.acc = !q.acc; else q.slide = !q.slide; });
+          return;
+        }
         if (k === 'down' || k === 'up') {
           var d = k === 'up' ? 12 : -12;
           if (c && isNum(c.note)) P.editCell(null, i, function (cell) { return cell && isNum(cell.note) ? { note: clamp(cell.note + d, 0, 127) } : undefined; });
@@ -1898,6 +2429,14 @@
         } else if (k === 'accent' || k === 'slide') {
           var f = k === 'accent' ? 'acc' : 'slide';
           P.editCell(null, i, function (cell) { if (!cell) return undefined; var o = {}; o[f] = cell[f] ? null : true; return o; });
+        } else if (k === 'note') {
+          P.editCells(null, function (cells) {
+            if (cells[i] && isNum(cells[i].note)) return [];
+            var cont = tiesOf(cells), out = [];
+            if (cont[i] != null) out.push([cont[i], { len: i - cont[i] > 1 ? i - cont[i] : null }]);
+            out.push([i, { note: st.oct, vel: DEFAULT_VEL, len: 1 }]);
+            return out;
+          });
         } else if (k === 'rest') {
           P.editCells(null, function (cells) {
             var cont = tiesOf(cells);
@@ -1915,60 +2454,132 @@
             if (cells[i]) out.push([i, null]);
             return out;
           });
-        } else if (k === 'clear') {
-          P.editCells(null, function (cells) { var out = []; cells.forEach(function (c2, j) { if (c2) out.push([j, null]); }); return out; });
+        } else if (k === 'clear') {               // A1 2.2 item 8: clearing also sets sixteenth steps and 16 steps
+          var vt = st.vw && st.vw.timing, reset = vt && (vt.steps !== STEPS || vt.div !== 16) && !timingReason();
+          if (reset) setTiming({ steps: null, div: null }, function (e, vw, Lt) { for (var j = 0; j < STEPS; j++) if (vw.cells[j]) e.setStep(vw.track, Lt, j, null); });
+          else P.editCells(null, function (cells) { var out = []; cells.forEach(function (c2, j) { if (c2) out.push([j, null]); }); return out; });
+          st.plist = []; st.pi = 0; st.sel = 0;
         }
         st.sig = '';
       }
+      function view() {
+        var vw = P.stepView(null);
+        if (vw && vw.variant && vw.tr && vw.tr.variants[vw.variant]) vw.timing = timingOf(vw.tr.variants[vw.variant]);
+        return vw;
+      }
+      function curStep() {
+        if (!safe(function () { return host.transport.playing; }, false)) return -1;
+        var vw = st.vw, v = vw && vw.variant && vw.tr ? vw.tr.variants[vw.variant] : null;
+        if (!v || !vw.timing || (vw.timing.div === 16 && vw.timing.steps === v.cells.length)) return P.playStep();
+        var p = safe(function () { return host.transport.pos(); }, null);
+        return p && isNum(p.step) ? timingStep(v, p.barInSection, p.step % STEPS) : -1;
+      }
       P.onUpdate(function () {
-        if (P.state.frame % 4 === 0 || st.sig === '') st.vw = P.stepView(null);
-        var vw = st.vw, edit = P.canEdit() && !!vw;
-        var sig = (vw ? vw.si + ':' + vw.variant + ':' + vw.bar + ':' + JSON.stringify(vw.cells) : 'none') + '|' + st.sel + '|' + st.oct + '|' + edit;
+        if (P.state.frame % 4 === 0 || st.sig === '') st.vw = view();
+        var vw = st.vw, edit = P.canEdit() && !!vw, n = len(), pm = st.mode === 'pitch', tm = st.mode === 'time';
+        if (st.sel >= n) st.sel = n - 1;
+        var tr = timingReason(), tmg = (vw && vw.timing) || { steps: STEPS, div: 16 };
+        var sig = (vw ? vw.si + ':' + vw.variant + ':' + vw.bar + ':' + JSON.stringify(vw.cells) + ':' + tmg.steps + '/' + tmg.div : 'none') + '|' + st.sel + '|' + st.oct + '|' + edit + '|' + st.mode + '|' + st.pi + '|' + tr + '|' + st.msg + '|' + st.pend + '|' + st.latch + '|' + chainList().join('');
         if (sig !== st.sig) {
           st.sig = sig;
-          var cells = vw ? vw.cells : [], cont = tiesOf(cells);
+          var cells = vw ? vw.cells : [], cont = tiesOf(cells), pl = pm ? syncPitches() : null, used = 0;
+          if (pm) cells.forEach(function (c2, j) { if (j < n && c2 && isNum(c2.note)) used++; });
           st.cont = cont;
           keys.forEach(function (k, i) {
-            var c = cells[i] || null, note = c && isNum(c.note) ? c.note : null, tied = cont[i] != null;
-            k.nm.textContent = c ? noteName(note != null ? note : st.oct) : tied ? 'tie' : 'rest';
-            k.nm.setAttribute('fill', c ? C.ink : tied ? C.orange : '#6c6e72');
-            k.nm.setAttribute('font-weight', c ? '700' : '500');
-            k.led.setAttribute('fill', c ? C.led : tied ? '#a8471a' : C.ledOff);
-            k.tie.setAttribute('display', tied ? 'inline' : 'none');
-            k.sel.setAttribute('display', i === st.sel ? 'inline' : 'none');
-            k.ma.setAttribute('fill', c && c.acc ? C.orange : '#8a8c90');
-            k.ms.setAttribute('fill', c && c.slide ? C.orange : '#8a8c90');
-            k.b.g.setAttribute('aria-pressed', i === st.sel ? 'true' : 'false');
-            k.b.g.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + (c ? noteName(note) + (c.acc ? ', accent' : '') + (c.slide ? ', slide' : '') + (c.len > 1 ? ', tied over ' + (Math.round(c.len) - 1) : '') : tied ? 'tie from step ' + (cont[i] + 1) : 'rest') + (i === st.sel ? ' (selected)' : ''));
+            var c = cells[i] || null, note = c && isNum(c.note) ? c.note : null, tied = cont[i] != null, out = i >= n;
+            if (pm) {                                   // the keys show the pitch list: slot i, used by a note step or waiting
+              var p = pl[i] || null;
+              k.nm.textContent = p ? noteName(p.note) : '·';
+              k.nm.setAttribute('fill', p ? (i < used ? C.ink : '#6c6e72') : '#8a8c90');
+              k.led.setAttribute('fill', p && i < used ? C.led : C.ledOff);
+              k.tie.setAttribute('display', 'none');
+              k.sel.setAttribute('display', i === st.pi ? 'inline' : 'none');
+              k.ma.setAttribute('fill', p && p.acc ? C.orange : '#8a8c90');
+              k.ms.setAttribute('fill', p && p.slide ? C.orange : '#8a8c90');
+              k.b.g.setAttribute('aria-pressed', i === st.pi ? 'true' : 'false');
+              k.b.g.setAttribute('aria-label', 'Pitch ' + (i + 1) + ': ' + (p ? noteName(p.note) + (p.acc ? ', accent' : '') + (p.slide ? ', slide' : '') + (i < used ? '' : ', waiting for a note step') : 'not written') + (i === st.pi ? ' (selected)' : ''));
+            } else {
+              k.nm.textContent = out ? '' : c ? noteName(note != null ? note : st.oct) : tied ? 'tie' : 'rest';
+              k.nm.setAttribute('fill', c ? C.ink : tied ? C.orange : '#6c6e72');
+              k.nm.setAttribute('font-weight', c ? '700' : '500');
+              k.led.setAttribute('fill', out ? C.ledOff : c ? C.led : tied ? '#a8471a' : C.ledOff);
+              k.tie.setAttribute('display', tied && !out ? 'inline' : 'none');
+              k.sel.setAttribute('display', i === st.sel ? 'inline' : 'none');
+              k.ma.setAttribute('fill', c && c.acc ? C.orange : '#8a8c90');
+              k.ms.setAttribute('fill', c && c.slide ? C.orange : '#8a8c90');
+              k.b.g.setAttribute('aria-pressed', i === st.sel ? 'true' : 'false');
+              k.b.g.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + (out ? 'beyond the pattern length' : c ? noteName(note) + (c.acc ? ', accent' : '') + (c.slide ? ', slide' : '') + (c.len > 1 ? ', tied over ' + (Math.round(c.len) - 1) : '') : tied ? 'tie from step ' + (cont[i] + 1) : 'rest') + (i === st.sel ? ' (selected)' : ''));
+            }
+            k.b.g.setAttribute('opacity', out ? '0.35' : '1');
           });
           var c = cellAt(st.sel), selNote = c && isNum(c.note) ? c.note : null, selTied = cont[st.sel] != null;
+          var pp = pm ? pl[st.pi] || null : null, litNote = pm ? (pp ? pp.note : null) : selNote;
           noteKeys.forEach(function (nk) {
-            var lit = selNote != null && (selNote % 12) === (nk.semi % 12) && nk.semi !== 12;
+            var lit = litNote != null && (litNote % 12) === (nk.semi % 12) && nk.semi !== 12;
             nk.b.rect.setAttribute('fill', lit ? '#f09a5c' : nk.fill);
             nk.b.setDisabled(!edit);
           });
-          fbtn.accent.led.setAttribute('fill', c && c.acc ? C.led : C.ledOff);
-          fbtn.slide.led.setAttribute('fill', c && c.slide ? C.led : C.ledOff);
-          fbtn.tie.led.setAttribute('fill', selTied ? C.led : C.ledOff);
-          ['down', 'up', 'accent', 'slide', 'rest', 'tie', 'clear'].forEach(function (k) { fbtn[k].setDisabled(!edit); });
+          fbtn.accent.led.setAttribute('fill', (pm ? pp && pp.acc : c && c.acc) ? C.led : C.ledOff);
+          fbtn.slide.led.setAttribute('fill', (pm ? pp && pp.slide : c && c.slide) ? C.led : C.ledOff);
+          fbtn.tie.led.setAttribute('fill', !pm && selTied ? C.led : C.ledOff);
+          fbtn.down.rect.setAttribute('fill', pm && st.latch < 0 ? RC.on : C.btn); fbtn.up.rect.setAttribute('fill', pm && st.latch > 0 ? RC.on : C.btn);
+          ['down', 'up', 'accent', 'slide'].forEach(function (k) { fbtn[k].setDisabled(!edit || tm); });
+          ['note', 'rest', 'tie'].forEach(function (k) { fbtn[k].setDisabled(!edit || pm); });
+          fbtn.clear.setDisabled(!edit);
           ['back', 'next'].forEach(function (k) { fbtn[k].setDisabled(false); });
+          fbtn.next.txt.textContent = tm || pm ? 'WRITE / NEXT' : 'NEXT';
           tbtn.forEach(function (b) { b.setDisabled(!edit); });
-          octTxt.textContent = 'OCTAVE ' + (Math.floor((selNote != null ? selNote : st.oct) / 12) - 1);
-          var t = 'STEP ' + (st.sel + 1) + '  ·  ' + (c ? noteName(selNote) + (c.acc ? '  ·  accent' : '') + (c.slide ? '  ·  slide' : '') + (c.len > 1 ? '  ·  tied over ' + (Math.round(c.len) - 1) : '') : selTied ? 'tie from step ' + (cont[st.sel] + 1) : 'rest') + '   —   ';
+          modeBtn.forEach(function (b) { var on = b.mode === st.mode; b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : RC.btn); b.setDisabled(!P.canEdit()); });
+          var curL = vw && vw.variant ? vw.variant : null, chl = chainList();
+          patBtn.forEach(function (b, j) {
+            var Lt = LETTERS303.charAt(j), on = curL === Lt, has_ = !!(vw && vw.tr && vw.tr.variants && vw.tr.variants[Lt]), inCh = chl.indexOf(Lt) >= 0, pend = st.pend === j;
+            // a key whose pattern holds nothing (no variant yet) is drawn empty: a darker face, a dashed edge and a dim number
+            // (still pressable: it starts that pattern), not like a key that failed to draw
+            var empty = !has_ && !on && !inCh;
+            b.g.setAttribute('aria-checked', on ? 'true' : 'false'); b.rect.setAttribute('fill', on ? RC.on : inCh ? '#8a4a22' : empty ? '#2a2a2c' : RC.btn);
+            b.rect.setAttribute('stroke', pend ? RC.on : empty ? '#77777c' : 'rgba(0,0,0,.5)'); b.rect.setAttribute('stroke-width', pend ? 3 : 1);
+            b.rect.setAttribute('stroke-dasharray', empty && !pend ? '4 3' : '');
+            if (b.txt) b.txt.setAttribute('fill', empty ? '#8d8d92' : RC.ink);
+            b.led.setAttribute('fill', has_ ? C.led : C.ledOff);
+            b.g.setAttribute('aria-label', 'Pattern ' + (j + 1) + ' (' + Lt + (has_ ? '' : ', empty') + (inCh ? ', in the chain' : '') + (pend ? ', next' : '') + ')');
+            b.setDisabled(!P.canEdit() || !vw);
+          });
+          lenTxt.textContent = String(tmg.steps);
+          lenDown.setDisabled(!!tr || tmg.steps <= 1); lenUp.setDisabled(!!tr || tmg.steps >= STEPS);
+          triBtn.setDisabled(!!tr);
+          triBtn.g.setAttribute('aria-checked', tmg.div === 12 ? 'true' : 'false');
+          triBtn.led.setAttribute('fill', tmg.div === 12 ? C.led : C.ledOff);
+          [lenDown, lenUp, triBtn].forEach(function (b) { b.g.setAttribute('aria-description', tr ? 'unavailable: ' + tr : ''); });
+          // the keys' octave, in the step names' own convention (scientific pitch: C4 = middle C = MIDI 60, so MIDI 36 is C2).
+          // It is where the next note key writes: in STEP mode the selected step's octave (a rest: the last one used), in PITCH
+          // and TIME mode the fixed key octave (st.oct) moved by a pending DOWN or UP. The pitch under the cursor can sit in
+          // another octave, so it is not what this reads.
+          var ko = pm || tm ? clamp(st.oct + (pm ? st.latch : 0), 0, 127) : (selNote != null ? Math.floor(selNote / 12) * 12 : st.oct);
+          var on_ = Math.floor(ko / 12) - 1;
+          octTxt.textContent = 'OCTAVE ' + on_;
+          hint.textContent = 'keys C' + on_ + ' to B' + on_ + ' · ' + HINT[st.mode];
+          var t;
+          if (pm) t = 'PITCH ' + (st.pi + 1) + '  ·  ' + (pp ? noteName(pp.note) + (pp.acc ? '  ·  accent' : '') + (pp.slide ? '  ·  slide' : '') : 'not written') + '  ·  ' + used + ' note steps';
+          else t = (tm ? 'TIME ' : 'STEP ') + (st.sel + 1) + (n < STEPS ? '/' + n : '') + '  ·  ' + (c ? noteName(selNote) + (c.acc ? '  ·  accent' : '') + (c.slide ? '  ·  slide' : '') + (c.len > 1 ? '  ·  tied over ' + (Math.round(c.len) - 1) : '') : selTied ? 'tie from step ' + (cont[st.sel] + 1) : 'rest');
+          t += '   —   ';
           if (!vw) t += P.canEdit() ? 'no pattern' : 'step editing is in the main window';
-          else t += 'section ' + vw.section + (vw.variant ? '  ·  pattern ' + vw.variant + (vw.bars > 1 ? '  ·  bar ' + (vw.bar + 1) + '/' + vw.bars : '') : '  ·  not playing here yet');
+          else t += 'section ' + vw.section + (vw.variant ? '  ·  pattern ' + vw.variant + (vw.bars > 1 ? '  ·  bar ' + (vw.bar + 1) + '/' + vw.bars : '') + (tmg.div === 12 ? '  ·  triplet' : '') : '  ·  not playing here yet');
+          if (st.msg) { t += '  ·  ' + st.msg; st.msg = ''; }
           info.textContent = t;
         }
-        var step = P.playStep();
+        var step = curStep();
+        if (st.pend != null && (step === 0 && st.cur !== 0 || !safe(function () { return host.transport.playing; }, false))) { var pj = st.pend; st.pend = null; st.pendNow = true; selectPattern(pj); }
         if (step !== st.cur) { st.cur = step; keys.forEach(function (k, i) { k.cur.setAttribute('display', i === step ? 'inline' : 'none'); k.led.setAttribute('stroke', i === step ? '#fff' : 'none'); }); }
-        var pl = step >= 0 || !!safe(function () { return host.transport.playing; }, false);
-        if (pl !== st.playing) { st.playing = pl; fbtn.run.led.setAttribute('fill', pl ? C.led : C.ledOff); }
+        var pl2 = step >= 0 || !!safe(function () { return host.transport.playing; }, false);
+        if (pl2 !== st.playing) { st.playing = pl2; fbtn.run.led.setAttribute('fill', pl2 ? C.led : C.ledOff); }
         var bt = isNum(tempo.v) ? (Math.round(tempo.v * 10) / 10).toFixed(1) + ' BPM' : '';
         if (bpm.textContent !== bt) bpm.textContent = bt;
       });
-      return {};
+      return { st: st, mode: setMode, pattern: selectPattern, length: setLength, triplet: setTriplet, cmd: cmd };
     }
   });
+
+  Panels.b3 = true;                     // the HVT-303 draws B1's filterModel row (FILTER DRAFT / CIRCUIT on the sequencer row)
 
   // ------------------------------------------------------------------ step sequencer for the HVT-D (mono) and HVT-106 (poly)
   // On the panel in the manner of current analogue monos: up to 32 steps (the variant's bars, 1 or 2) shown 16 at a time with a
@@ -2262,11 +2873,29 @@
       var big = Object.assign({}, ks, { capR: 0.58 }), N10 = ['0', '2', '4', '6', '8', '10'], N5 = ['-5', '-3', '-1', '+1', '+3', '+5'];
       var wedgeSt = { skirt: '#151515', wedge: '#1d1d1d', pointer: C.ivory, ticks: 6, tick: C.line, label: C.ink, shine: false };
       var K = function (x, y, p, cap, o) { o = o || {}; return P.knob(G, Object.assign({ x: x, y: y, r: o.r || 22, param: p, label: cap.toLowerCase(), caption: cap, captionY: -(o.r || 22) - 24, captionSize: 9.5, style: o.st || ks, numbers: o.numbers || N10 }, o.extra || {})); };
-      var R = function (x, y, p, cap, colour, values) {
-        var t = P.toggle(G, { x: x, y: y, w: 18, h: 30, param: p, label: cap.toLowerCase(), values: values, draw: rocker(colour) });
-        if (t) P.text(G, x, y + 30, cap, { fill: C.ink, 'font-size': 8.5, 'font-weight': 700 });
+      var R = function (x, y, p, cap, colour, values, aria) {
+        var t = P.toggle(G, { x: x, y: y, w: 18, h: 30, param: p, label: aria || cap.toLowerCase(), values: values, draw: rocker(colour) });
+        if (t && cap) P.text(G, x, y + 30, cap, { fill: C.ink, 'font-size': 8.5, 'font-weight': 700 });
         return t;
       };
+      // Printed scales as the reissue manual shows them (RM p.16 and p.28, rendered at 400 dpi and counted): numbers where the manual
+      // prints them, ticks where it has ticks, the travel is the engine row's own. CUTOFF: 11 ticks, numbers -4 -2 0 2 4 (the end ticks,
+      // -5 and +5, carry none); TUNE: 11 ticks, numbers -2 -1 0 1 2 on ticks 1, 3, 5, 7, 9 (the end ticks carry none); FREQUENCY: 17 ticks,
+      // numbers -7 to 7 at the odd ticks (the end ticks, beyond 7, carry none). The manual's text gives no range for TUNE or FREQUENCY.
+      function atPos(param, list) {      // [[position 0..1 along the travel, text]] -> [[value, text]] on the row's range
+        var e = P.voice(null).entry(param); if (!e) return [];
+        return list.map(function (n) { return [e.min + n[0] * (e.max - e.min), n[1]]; });
+      }
+      function signed(v) { var x = Math.round(v * 10) / 10; return (x > 0 ? '+' : '') + x.toFixed(1); }
+      var CUT_AT = [-4, -2, 0, 2, 4].map(function (m) { return [m, String(m)]; });
+      var TUNE_AT = atPos('tune', [[0.1, '-2'], [0.3, '-1'], [0.5, '0'], [0.7, '1'], [0.9, '2']]);
+      var FREQ_AT = {}; [2, 3].forEach(function (n) { FREQ_AT[n] = atPos('osc' + n + 'Detune', [-7, -5, -3, -1, 1, 3, 5, 7].map(function (v) { return [(v + 8) / 16, String(v)]; })); });
+      var SECS = '#e8a460';                         // the seconds half of the contour dials is printed apart from the milliseconds
+      var TIME_AT = [[1, '10'], [2, '200'], [4, '600'], [6, '1', SECS], [8.5, '5', SECS], [10, '10', SECS]];   // M-SEC then SEC, where the engine reads them (timePts)
+      var GLYPH = { tri: 'M-6 3 L-3 -3 L0 3 L3 -3 L6 3', shark: 'M-6 3 L-2 -3 L0 3 L4 -3 L6 3', revsaw: 'M-6 -3 L0 3 L0 -3 L6 3', saw: 'M-6 3 L0 -3 L0 3 L6 -3',
+        square: 'M-6 3 V-3 H0 V3 H6 V-3', wide: 'M-6 3 V-3 H-2 V3 H6', narrow: 'M-6 3 V-3 H-4 V3 H6' };
+      function glyph(v) { return GLYPH[v] || null; }
+      var WNAME = { tri: 'Triangle', shark: 'Triangle / sawtooth', revsaw: 'Reverse sawtooth', saw: 'Sawtooth', square: 'Square (pulse 1)', wide: 'Wide rectangle (pulse 2)', narrow: 'Narrow rectangle (pulse 3)' };
       function section(x0, x1, title) {
         P.el('line', { x1: x0 + 8, x2: x1 - 8, y1: 444, y2: 444, stroke: C.line, 'stroke-width': 1 }, G);
         P.el('line', { x1: x0 + 8, x2: x0 + 8, y1: 436, y2: 444, stroke: C.line, 'stroke-width': 1 }, G);
@@ -2277,11 +2906,12 @@
       }
       // CONTROLLERS
       group('ctrl'); section(62, 236, 'CONTROLLERS');
-      K(120, 92, 'tune', 'TUNE', { numbers: N5 });
+      K(120, 92, 'tune', 'TUNE', { numbers: [], extra: { numbersAt: TUNE_AT } });
       K(120, 212, 'glide', 'GLIDE');
       K(120, 332, 'modMix', 'MOD MIX', { numbers: ['OSC3', '', '', '', '', 'NOISE'] });
-      R(198, 120, 'oscMod', 'OSC MOD', C.orange);
-      R(198, 240, 'filterMod', 'FILT MOD', C.orange);
+      R(198, 120, 'oscMod', 'OSC MOD', C.orange, null, 'oscillator modulation');
+      R(198, 240, 'filterMod', 'FILT MOD', C.orange, null, 'filter modulation');
+      R(198, 340, 'priority', 'LOW/LAST', C.ivory, P.options(null, 'priority', ['low', 'last']).slice(0, 2));   // note priority (engine row added 26 Nov)
       // OSCILLATOR BANK
       group('osc'); section(236, 600, 'OSCILLATOR BANK');
       var RL = { lo: 'LO', 32: "32'", 16: "16'", 8: "8'", 4: "4'", 2: "2'" };
@@ -2290,31 +2920,54 @@
         var y = 96 + j * 118;
         P.text(G, 248, y - 44, 'OSC ' + n, { 'text-anchor': 'start', fill: C.ink, 'font-size': 9.5, 'font-weight': 700 });
         P.choice(G, { x: 300, y: y, r: 20, param: 'osc' + n + 'Range', options: ['lo', '32', '16', '8', '4', '2'], labels: RL, label: 'oscillator ' + n + ' range', style: wedgeSt, sweep: 220, legendR: 17, legendSize: 8 });
-        if (n > 1) K(418, y, 'osc' + n + 'Detune', 'FREQUENCY', { r: 25, st: big, numbers: ['-7', '', '', '0', '', '', '+7'], extra: { label: 'oscillator ' + n + ' frequency' } });
-        else R(418, y, 'osc3Keys', 'OSC 3 CTRL', C.blue);
-        P.choice(G, { x: 536, y: y, r: 20, param: 'osc' + n + 'Wave', options: n === 3 ? ['tri', 'revsaw', 'saw', 'square', 'wide', 'narrow'] : ['tri', 'shark', 'saw', 'square', 'wide', 'narrow'], labels: WL, label: 'oscillator ' + n + ' waveform', style: wedgeSt, sweep: 220, legendR: 17, legendSize: 8 });
+        if (n > 1) K(418, y, 'osc' + n + 'Detune', 'FREQUENCY', { r: 25, st: Object.assign({}, big, { ticks: 17, numSize: 7.5 }), numbers: [], extra: { label: 'oscillator ' + n + ' frequency', numbersAt: FREQ_AT[n] } });
+        else R(418, y, 'osc3Keys', 'OSC 3 CONTROL', C.blue, null, 'oscillator 3 control');
+        P.choice(G, { x: 536, y: y, r: 20, param: 'osc' + n + 'Wave', options: n === 3 ? ['tri', 'revsaw', 'saw', 'square', 'wide', 'narrow'] : ['tri', 'shark', 'saw', 'square', 'wide', 'narrow'], labels: WL, names: WNAME, glyph: glyph, label: 'oscillator ' + n + ' waveform', style: wedgeSt, sweep: 220, legendR: 17, legendSize: 8 });
       });
       // MIXER
       group('mix'); section(600, 850, 'MIXER');
-      [['mixOsc1', 'OSC 1'], ['mixFeedback', 'EXT IN'], ['mixOsc2', 'OSC 2'], ['mixNoise', 'NOISE'], ['mixOsc3', 'OSC 3']].forEach(function (m, j) {
-        var y = 62 + j * 78;
-        if (K(680, y + 8, m[0], '', { r: 18, numbers: [], extra: { label: m[1].toLowerCase() + ' level' } })) P.text(G, 725, y + 12, m[1], { 'text-anchor': 'start', fill: C.ink, 'font-size': 9.5, 'font-weight': 700 });
+      // As the manual lays it out (RM p.26): the three oscillators down the left, the external input and the noise on the right with
+      // the overload lamp and the white / pink switch below; each source has a volume (0 to 10) and an ON/OFF rocker that keeps the
+      // knob where it is. The rockers appear when the engine has the row (mixOsc1On ... mixFeedbackOn), the lamp lights when the
+      // instrument reports overload (device.ref.overload); until then the rockers are not drawn and the lamp is drawn dim.
+      var mkn = Object.assign({}, ks, { numR: 14, numSize: 7 });
+      [['mixOsc1', 'OSC 1', 'mixOsc1On', 646, 100, 'oscillator 1'], ['mixOsc2', 'OSC 2', 'mixOsc2On', 646, 200, 'oscillator 2'], ['mixOsc3', 'OSC 3', 'mixOsc3On', 646, 300, 'oscillator 3'],
+       ['mixFeedback', 'EXT INPUT', 'mixFeedbackOn', 756, 100, 'external input'], ['mixNoise', 'NOISE', 'mixNoiseOn', 756, 200, 'noise']].forEach(function (m) {
+        if (K(m[3], m[4], m[0], '', { r: 17, st: mkn, extra: { label: m[5] + ' level' } })) {
+          P.text(G, m[3], m[4] - 36, m[1], { fill: C.ink, 'font-size': 9.5, 'font-weight': 700 });
+          P.toggle(G, { x: m[3] + 54, y: m[4], w: 18, h: 30, param: m[2], label: m[5] + ' on/off', draw: rocker(C.blue) });
+        }
       });
-      R(806, 296, 'noiseType', 'WHITE/PINK', C.ivory, P.options(null, 'noiseType', ['white', 'pink']).slice(0, 2));
+      var ovLamp = P.el('circle', { 'class': 'pn-lamp', 'data-lamp': 'overload', cx: 756, cy: 258, r: 6, fill: '#3a1510', stroke: '#000', 'stroke-width': 1 }, G);
+      P.text(G, 756, 278, 'OVERLOAD', { fill: C.ink, 'font-size': 8, 'font-weight': 700 });
+      var ovTitle = P.el('title', null, ovLamp);
+      P.onUpdate(function () {
+        var d = P.device, ov = d && d.ref ? d.ref.overload : undefined, live = typeof ov === 'number' || typeof ov === 'boolean', lit = live && Number(ov) > 0;
+        if (ovLamp.__live === live && ovLamp.__lit === lit) return;
+        ovLamp.__live = live; ovLamp.__lit = lit;
+        ovLamp.setAttribute('fill', lit ? '#ff3b22' : '#3a1510'); ovLamp.setAttribute('opacity', live ? '1' : '0.4');
+        ovLamp.setAttribute('data-live', live ? 'true' : 'false');
+        ovTitle.textContent = live ? 'Overload: lit while the mixer is driven into overload' : 'Overload lamp: the engine does not report overload yet';
+      });
+      R(756, 310, 'noiseType', 'WHITE/PINK', C.ivory, P.options(null, 'noiseType', ['white', 'pink']).slice(0, 2), 'noise white / pink');
       // MODIFIERS
       group('mod'); section(850, 1214, 'MODIFIERS');
       P.text(G, 1032, 40, 'FILTER', { fill: C.ink, 'font-size': 10, 'font-weight': 700, 'letter-spacing': 1 });
-      K(930, 104, 'cutoff', 'CUTOFF', { r: 26, st: big, numbers: N5 });
+      K(930, 104, 'cutoff', 'CUTOFF', { r: 26, st: big, numbers: [], extra: { numbersAt: CUT_AT, format: signed } });
       K(1040, 104, 'emphasis', 'EMPHASIS', { r: 22 });
-      K(1150, 104, 'contour', 'CONTOUR AMT', { r: 22 });
-      R(868, 186, 'keyTrack1', 'KBD 1', C.blue); R(902, 186, 'keyTrack2', 'KBD 2', C.blue);
+      K(1150, 104, 'contour', 'AMOUNT OF CONTOUR', { r: 22 });
+      R(868, 186, 'keyTrack1', 'KBD 1', C.blue, null, 'keyboard control 1 (1/3 tracking)'); R(902, 186, 'keyTrack2', 'KBD 2', C.blue, null, 'keyboard control 2 (2/3 tracking)');
       P.text(G, 1032, 196, 'FILTER CONTOUR', { fill: C.ink, 'font-size': 9.5, 'font-weight': 700, 'letter-spacing': 1 });
-      K(960, 252, 'fAttack', 'ATTACK'); K(1060, 252, 'fDecay', 'DECAY'); K(1160, 252, 'fSustain', 'SUSTAIN');
+      var TK = { numbers: [], extra: { numbersAt: TIME_AT } };
+      K(960, 252, 'fAttack', 'ATTACK', TK); K(1060, 252, 'fDecay', 'DECAY', TK); K(1160, 252, 'fSustain', 'SUSTAIN');
       P.text(G, 1032, 316, 'LOUDNESS CONTOUR', { fill: C.ink, 'font-size': 9.5, 'font-weight': 700, 'letter-spacing': 1 });
-      K(960, 372, 'attack', 'ATTACK'); K(1060, 372, 'decay', 'DECAY'); K(1160, 372, 'sustain', 'SUSTAIN');
+      K(960, 372, 'attack', 'ATTACK', TK); K(1060, 372, 'decay', 'DECAY', TK); K(1160, 372, 'sustain', 'SUSTAIN');
       // OUTPUT
       group('out'); section(1214, 1338, 'OUTPUT');
       K(1276, 104, 'level', 'VOLUME', { r: 26, st: big });
+      // MAIN OUTPUT and A-440 (RM p.33): drawn when the engine has the rows (mainOn, a440); the manual's PHONES jack, its own volume and the
+      // POWER switch have no engine behind them (one output, no jacks in a browser) and are not drawn
+      R(1250, 200, 'mainOn', 'MAIN OUT', C.ivory, null, 'main output on/off'); R(1302, 200, 'a440', 'A-440', C.ivory, null, 'A-440 reference tone');
       P.text(G, 1276, 300, 'HVT-D', { fill: C.ink, 'font-size': 30, 'font-weight': 300, 'letter-spacing': 2 });
 
       // the step sequencer
@@ -2329,22 +2982,32 @@
         P.text(G, 80, 497, 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#ff5fa2', 'font-size': 15, 'font-weight': 800, 'letter-spacing': 3 });
       } else group('wheels');
       R(98, 548, 'decaySwitch', 'DECAY', C.ivory); R(150, 548, 'glideOn', 'GLIDE', C.ivory);
-      P.el('rect', { x: 78, y: 596, width: 34, height: 96, rx: 4, fill: '#050505' }, G);
-      P.el('rect', { x: 84, y: 602, width: 22, height: 84, rx: 6, fill: '#2a2a2a' }, G);
-      for (var wl = 0; wl < 8; wl++) P.el('line', { x1: 86, x2: 104, y1: 610 + wl * 10, y2: 610 + wl * 10, stroke: '#444', 'stroke-width': 1.2 }, G);
-      P.text(G, 95, 592, 'PITCH', { fill: '#8a8880', 'font-size': 8 });
-      P.control(G, { x: 152, y: 644, r: 42, hit: { w: 34, h: 96 }, param: 'modAmount', label: 'Mod wheel (modulation amount)', kind: 'wheel',
-        draw: function (art, pos, c) {
+      // the two wheels. A wheel is one drawing (ridges that roll with the position, a white mark on the rim); the pitch wheel also
+      // has a centre mark. The pitch wheel is live when the engine has the row (pitchWheel); until then it is drawn dim, marked
+      // inactive and says so, as the HVT-106's bend fader does.
+      function wheelArt(centre) {
+        return function (art, pos, c) {
           if (!c.built) {
             c.built = true;
             sv('rect', { x: -17, y: -48, width: 34, height: 96, rx: 4, fill: '#050505' }, art);
             sv('rect', { x: -11, y: -42, width: 22, height: 84, rx: 6, fill: '#2f2f2f' }, art);
+            if (centre) sv('line', { x1: -17, x2: -12, y1: 0, y2: 0, stroke: '#e8e3d0', 'stroke-width': 1.4 }, art);
             c.ridges = sv('g', null, art);
           }
           while (c.ridges.firstChild) c.ridges.removeChild(c.ridges.firstChild);
           for (var k = 0; k < 9; k++) { var yy = -40 + ((k * 10 + (1 - pos) * 40) % 80); sv('line', { x1: -9, x2: 9, y1: f2(yy), y2: f2(yy), stroke: '#555', 'stroke-width': 1.2 }, c.ridges); }
           sv('rect', { x: -11, y: f2(-42 + 84 * (1 - pos) - 2), width: 22, height: 4, fill: '#e8e3d0' }, c.ridges);
-        } });
+        };
+      }
+      if (P.voice(null).entry('pitchWheel')) {
+        P.control(G, { x: 95, y: 644, r: 42, hit: { w: 34, h: 96 }, param: 'pitchWheel', label: 'Pitch wheel (centre = no bend)', kind: 'wheel', draw: wheelArt(true) });
+      } else {
+        var pw = P.g(G, { 'class': 'pn-wheel-inactive', 'data-inactive': 'true', opacity: 0.45, transform: 'translate(95 644)', 'aria-description': 'inactive: the engine has no pitch-wheel row yet' });
+        wheelArt(true)(pw, 0.5, {});
+        P.el('title', null, pw).textContent = 'Pitch wheel: not connected, the engine has no pitch-wheel row yet';
+      }
+      P.text(G, 95, 592, 'PITCH', { fill: P.voice(null).entry('pitchWheel') ? C.ink : '#8a8880', 'font-size': 8, 'font-weight': P.voice(null).entry('pitchWheel') ? 700 : 400 });
+      P.control(G, { x: 152, y: 644, r: 42, hit: { w: 34, h: 96 }, param: 'modAmount', label: 'Mod wheel (modulation amount)', kind: 'wheel', draw: wheelArt(false) });
       P.text(G, 152, 592, 'MOD', { fill: C.ink, 'font-size': 8, 'font-weight': 700 });
       var onNotes = P.canEdit() ? function (ns, e) { SQ.enter(ns, e); } : null;
       if (!port) kb = keyboard(P, bed, { x: 200, y: 512, w: 1130, h: 180, lo: 41, hi: 84, dur: 0.4, onNotes: onNotes });

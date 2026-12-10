@@ -1,0 +1,332 @@
+{
+ "what": "Minimoog Model D VCF self-oscillation (ngspice transient, no input but a 1 mV step at 1 ms): does it oscillate, at what frequency and level, against REMPH",
+ "deck": "tools/spice/modeld/filter.cir",
+ "models": "tools/spice/modeld/models.lib",
+ "span": "VIN (pin 4, AUDIO INPUT, the source side of C27) to out (Q7's collector, the node the drawing marks \"to VCA\"); the panel EMPHASIS control is the assumed series resistance REMPH from pin 7 to pin 6",
+ "columns": {
+  "last10ms_pp_v": "peak-to-peak of v(out) over the last 10 ms of 60 ms (V)",
+  "oscillates": "last10ms_pp_v > 50 mV with a steady period",
+  "freq_hz": "mean frequency from rising crossings of the mean",
+  "out_mean_v": "mean of v(out) over the same window (V)"
+ },
+ "cases": [
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 10000,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.00033228,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8366
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 3000,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.00012985,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 1000,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.00007053,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8365
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 800,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.00009272,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8365
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 700,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.00018149,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8365
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 600,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.00084211,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8365
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 500,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.0062046,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 400,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.063148,
+   "oscillates": true,
+   "freq_hz": 577.25,
+   "freq_over_fc": 1.0202,
+   "out_mean_v": 4.8374
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 300,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 0.62363,
+   "oscillates": true,
+   "freq_hz": 575.8,
+   "freq_over_fc": 1.0176,
+   "out_mean_v": 4.8271
+  },
+  {
+   "ictl": 0.000025,
+   "remph_ohms": 0.01,
+   "fc_hz": 565.84,
+   "last10ms_pp_v": 1.3541,
+   "oscillates": true,
+   "freq_hz": 552.7,
+   "freq_over_fc": 0.97676,
+   "out_mean_v": 4.8594
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 10000,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 0.00033588,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8366
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 3000,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 0.00014379,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 1000,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 0.000066,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 800,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 0.00009686,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 700,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 0.00011313,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 600,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 0.00063657,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 500,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 0.55485,
+   "oscillates": true,
+   "freq_hz": 2234.2,
+   "freq_over_fc": 0.98711,
+   "out_mean_v": 4.8396
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 400,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 0.90761,
+   "oscillates": true,
+   "freq_hz": 2210.5,
+   "freq_over_fc": 0.97662,
+   "out_mean_v": 4.837
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 300,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 1.1363,
+   "oscillates": true,
+   "freq_hz": 2189.8,
+   "freq_over_fc": 0.96748,
+   "out_mean_v": 4.835
+  },
+  {
+   "ictl": 0.0001,
+   "remph_ohms": 0.01,
+   "fc_hz": 2263.38,
+   "last10ms_pp_v": 1.5601,
+   "oscillates": true,
+   "freq_hz": 2141,
+   "freq_over_fc": 0.94594,
+   "out_mean_v": 4.8273
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 10000,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 0.00033366,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8367
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 3000,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 0.00015063,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 1000,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 0.00005953,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 800,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 0.0000908,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 700,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 0.00010737,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 600,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 0.00017691,
+   "oscillates": false,
+   "freq_hz": null,
+   "freq_over_fc": null,
+   "out_mean_v": 4.8364
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 500,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 0.68876,
+   "oscillates": true,
+   "freq_hz": 8795,
+   "freq_over_fc": 0.97144,
+   "out_mean_v": 4.836
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 400,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 1.0005,
+   "oscillates": true,
+   "freq_hz": 8704.4,
+   "freq_over_fc": 0.96144,
+   "out_mean_v": 4.8356
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 300,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 1.2169,
+   "oscillates": true,
+   "freq_hz": 8623.6,
+   "freq_over_fc": 0.95252,
+   "out_mean_v": 4.8352
+  },
+  {
+   "ictl": 0.0004,
+   "remph_ohms": 0.01,
+   "fc_hz": 9053.51,
+   "last10ms_pp_v": 1.6271,
+   "oscillates": true,
+   "freq_hz": 8433,
+   "freq_over_fc": 0.93146,
+   "out_mean_v": 4.8359
+  }
+ ],
+ "hand_checks": [
+  {
+   "name": "filter: self-oscillation frequency at 100 uA, REMPH 0.01 (Hz)",
+   "hand": 2263.4,
+   "simulated": 2141,
+   "error_pct": 5.4069,
+   "tolerance_pct": 10,
+   "ok": true,
+   "note": "hand: an ideal four-pole ladder oscillates at fc = I/(8 pi VT C) when k = 4; the coupling high-passes and the loop's extra gain move it"
+  }
+ ],
+ "limits": "The level of a self-oscillation is set by the input pair's and the output pair's limiting with generic models, and by REGEN CAL (here at mid travel, assumed). 60 ms may not reach the final level near the threshold.",
+ "generated": {
+  "by": "tools/spice/modeld/run.js",
+  "ngspice": "42",
+  "date": "2026-12-09",
+  "quick": false
+ }
+}

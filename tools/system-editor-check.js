@@ -182,6 +182,8 @@ ok(rows.length === 13, 'thirteen track rows (got ' + rows.length + ')');
 var heads = mountEl.find(function (n) { return hasClass(n, 'se-gtoggle'); });
 ok(heads.length === 4, 'four stem group headers (got ' + heads.length + ')');
 ok(/DRUMS/.test(heads[0].textContent) && /BASS/.test(heads[1].textContent) && /OTHER/.test(heads[2].textContent) && /FX/.test(heads[3].textContent), 'group order DRUMS BASS OTHER FX');
+// Operator Crew D1: the group heads no longer say 'stem lane: empty' (seen on 9 December over an import's stem tracks)
+ok(mountEl.find(function (n) { return hasClass(n, 'se-gstem') && /empty/.test(n.textContent); }).length === 0, 'no group head claims an empty stem lane');
 var secs = host.document().sections;
 var blocks = mountEl.find(function (n) { return hasClass(n, 'se-blk'); });
 ok(blocks.length === secs.length, 'one ruler block per section (' + blocks.length + ')');
@@ -525,4 +527,105 @@ function drumTests() {
   return Promise.resolve();
 }
 
-samplerTests().then(programTests).then(drumTests).then(finish, function (e) { console.log('FAIL: ' + e.message); process.exitCode = 1; });
+// ------------------------------------------------------------------ the sampled TR-909 kit (Pressing Crew G2; engine/sampled909.js, K1)
+function sampledTests() {
+  if (hostKind !== 'real Host.create()' || !sb.Drums) { console.log('  (sampled 909 cases skipped: need the real Host and Drums)'); return Promise.resolve(); }
+  function plus() { return mountEl.find(function (x) { return hasClass(x, 'se-btn') && x.textContent === '+ track'; })[0]; }
+  function items() { return mountEl.find(function (x) { return hasClass(x, 'se-menuitem'); }); }
+  function item(re) { return items().filter(function (x) { return re.test(x.textContent); })[0]; }
+  function undoN() { return host.editor()._undo.length; }
+  function close() { var m = mountEl.find(function (x) { return hasClass(x, 'se-menu'); })[0]; if (m) plus().fire('click'); }
+  plus().fire('click');
+  var off = item(/TR-909 kit \(sampled\)/);
+  ok(off && off.disabled && /not on this page/.test(off.textContent), 'without sampled909.js the sampled kit is listed, disabled, with its reason (' + (off && off.textContent) + ')');
+  close();
+  load('engine/sampled909.js');
+  ok(!!sb.Sampled909, 'sampled909.js loads');
+  var n0 = host.document().tracks.length, u0 = undoN();
+  plus().fire('click');
+  var on = item(/TR-909 kit \(sampled\)/);
+  ok(on && !on.disabled && item(/^TR-909 kit$/), '"TR-909 kit (sampled)" sits beside "TR-909 kit" and is enabled');
+  on.fire('click');
+  var a = host.document().tracks.slice(n0);
+  ok(a.map(function (t) { return t.type; }).join() === 'bd909s,sd909s,cp909s,ch909s,oh909s,lt909s,mt909s,ht909s,rs909s,cr909s,rd909s' && a.every(function (t) { return t.inst === t.type && t.family === 'drums'; }) && undoN() === u0 + 1,
+    'the sampled kit adds eleven sampled voices in one undo entry (' + a.map(function (t) { return t.type; }).join(',') + ')');
+  plus().fire('click'); item(/Drum voice/).fire('click');
+  ok(items().length === sb.Drums.types().length + 11 && item(/^bd909s .*\(sampled\)/), 'Drum voice... also lists the eleven sampled voices, labelled (sampled)');
+  close();
+  view.select('sd909s');
+  plus().fire('click');
+  var rm = item(/Remove track/);
+  ok(rm && !rm.disabled && /sd909s/.test(rm.textContent), 'Remove track is offered for a sampled voice (' + (rm && rm.textContent) + ')');
+  var u1 = undoN(); rm.fire('click');
+  ok(!host.document().tracks.some(function (t) { return t.name === 'sd909s'; }) && undoN() === u1 + 1, 'Remove track removes the sampled voice, one undo entry');
+  host.editor().undo(); host.commit(); host.editor().undo(); host.commit();
+  ok(host.document().tracks.length === n0, 'undo brings the document back');
+  return Promise.resolve();
+}
+
+// Operator Crew D1, C1 finding 1: a click on a step of a track the current section does not play used to do nothing;
+// it now gives the section an empty pattern and sets the step, in one undo step, and says so in the status line
+function inertTests() {
+  if (hostKind !== 'real Host.create()') { console.log('  (inert-cell cases skipped: need the real Host)'); return Promise.resolve(); }
+  function rowOf(n) { return mountEl.find(function (x) { return x.attrs['data-track'] === n; })[0]; }
+  var ed = host.editor(), si = host.transport.pos().section, sec = host.document().sections[si], name = 'kick';
+  ed.setPlay(sec.name, name, null); host.commit();
+  var before = Object.keys(host.document().tracks.filter(function (t) { return t.name === name; })[0].variants), u = ed._undo.length;
+  ok(!host.document().sections[si].play[name], 'set-up: ' + sec.name + ' does not play ' + name);
+  view.update();
+  rowOf(name).find(function (x) { return x.attrs['data-i'] === '3'; })[0].fire('click');
+  var d = host.document(), L = d.sections[si].play[name], tr = d.tracks.filter(function (t) { return t.name === name; })[0];
+  var v = L && tr.variants[L], others = v ? v.cells.filter(function (c, k) { return c && k !== 3; }).length : -1;
+  ok(typeof L === 'string' && before.indexOf(L) < 0 && v && v.bars === 1 && v.cells[3] && others === 0, 'a click on an empty track gives ' + sec.name + ' a new empty pattern (' + L + ') with only that step set');
+  ok(host.editor()._undo.length === u + 1, 'that click is one undo step (+' + (host.editor()._undo.length - u) + ')');
+  var st = mountEl.find(function (x) { return hasClass(x, 'se-status'); })[0];
+  ok(st && st.textContent === 'New pattern ' + L + ' for ' + name + ' in ' + sec.name + '.', 'the status line says so (' + (st && st.textContent) + ')');
+  host.editor().undo(); host.commit();
+  d = host.document();
+  ok(!d.sections[si].play[name] && !Object.prototype.hasOwnProperty.call(d.tracks.filter(function (t) { return t.name === name; })[0].variants, L), 'undo removes the pattern and the play entry together');
+  host.editor().undo(); host.commit();
+  ok(host.document().sections[si].play[name], 'set-up undone');
+  return Promise.resolve();
+}
+
+// Operator Crew D1, C1 findings 8 and 2: a classic synth from the + track menu is named by its model and its device
+// gets an Open panel button; the track list and the device row are two regions with a bar between them
+function classicTests() {
+  if (hostKind !== 'real Host.create()' || !sb.Classics) { console.log('  (classic synth cases skipped: need the real Host and Classics)'); return Promise.resolve(); }
+  function plus() { return mountEl.find(function (x) { return hasClass(x, 'se-btn') && x.textContent === '+ track'; })[0]; }
+  function item(re) { return mountEl.find(function (x) { return hasClass(x, 'se-menuitem') && re.test(x.textContent); })[0]; }
+  var keepP = sb.Panels, keepOpen = sb.Windows.open, keepSel = sb.Windows.onSelect, opened = [];
+  sb.Windows.onSelect = function () {};           // the real windows.js would draw a panel through the stub below
+  sb.Panels = { for: function (dev) { return dev && dev.type === 'tb303' ? 'hvt303' : null; } };
+  sb.Windows.open = function (id, h, o) { opened.push([id, h === host, o && o.view]); };
+  plus().fire('click');
+  var it = item(/HVT-303/);
+  ok(!!it, 'the + track menu offers the HVT-303');
+  it.fire('click');
+  var names = host.document().tracks.map(function (t) { return t.name; });
+  ok(names.indexOf('HVT-303') >= 0 && names.indexOf('tb303') < 0, 'a new 303 track is named by the model: HVT-303');
+  var st = mountEl.find(function (x) { return hasClass(x, 'se-status'); })[0];
+  ok(/^Added track HVT-303 \(bass line synth\)/.test(st.textContent), 'the status names the track and what it is (' + st.textContent + ')');
+  var btn = mountEl.find(function (x) { return hasClass(x, 'se-openpanel'); });
+  ok(btn.length === 1 && btn[0].textContent === 'Open panel', 'its device shows one Open panel button');
+  btn[0].fire('click');
+  ok(opened.length === 1 && opened[0][0] === 'track:HVT-303' && opened[0][1] && opened[0][2] === 'panel', 'Open panel opens the window on the panel view (' + JSON.stringify(opened) + ')');
+  plus().fire('click'); item(/HVT-303/).fire('click');
+  ok(host.document().tracks.some(function (t) { return t.name === 'HVT-303_2'; }), 'a second one is HVT-303_2');
+  view.select('kick');
+  ok(mountEl.find(function (x) { return hasClass(x, 'se-openpanel'); }).length === 0, 'a device with no panel has no Open panel button');
+  sb.Panels = keepP; sb.Windows.open = keepOpen; sb.Windows.onSelect = keepSel;
+  host.editor().undo(); host.commit(); host.editor().undo(); host.commit();
+  // finding 2: regions
+  var se = mountEl.find(function (x) { return hasClass(x, 'se'); })[0], kids = se.children.map(function (x) { return x.className; });
+  ok(kids.join('|') === 'se-tracks|se-split|se-devrow', 'the editor is the track list, a bar, then the device row (' + kids.join('|') + ')');
+  var bar = se.children[1];
+  ok(bar.attrs.role === 'separator' && bar.attrs.tabindex === '0' && bar.attrs['aria-valuenow'] === '40', 'the bar is a focusable separator at 40 %');
+  bar.fire('keydown', { key: 'ArrowUp', preventDefault: function () {} });
+  ok(bar.attrs['aria-valuenow'] === '45', 'ArrowUp gives the device row 5 % more');
+  bar.fire('dblclick');
+  ok(bar.attrs['aria-valuenow'] === '40', 'double-click puts it back at 40 %');
+  return Promise.resolve();
+}
+
+samplerTests().then(programTests).then(drumTests).then(sampledTests).then(inertTests).then(classicTests).then(finish, function (e) { console.log('FAIL: ' + e.message); process.exitCode = 1; });

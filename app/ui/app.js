@@ -3,14 +3,14 @@
  *
  * Main window: App.boot() -> control bar in #frame, view in #view, floating windows via Windows (ui/windows.js).
  * Device window (Electron child, index.html?device=<id>): renders only that device's window, bound to
- * window.opener.HavantechnoBridge, which this file defines on the main window.
+ * window.opener.RecutBridge, which this file defines on the main window.
  *
  * Design sources: CONTRACT.md "App (A6)" and "Shell (A6)"; round5-FO1 (one frame, two modes; Tab, V, Esc);
  * round5-FH2 (window rules); round5-FO2 (same-origin child windows share the process). */
 (function (root) {
   'use strict';
   var doc = root.document;
-  var shell = root.HavantechnoShell || null;
+  var shell = root.RecutShell || null;
 
   var LS_VIEW = 'hv.view';
   // Pressing Crew V2: Mixer (ui/mixer-view.js) and Clips (ui/clip-view.js) join the switch; Tab switches System Editor
@@ -19,7 +19,7 @@
     { id: 'system', label: 'System Editor', global: 'SystemEditor', key: '1' },
     { id: 'step', label: 'Step View', global: 'StepView', key: '2' },
     { id: 'mixer', label: 'Mixer', global: 'MixerView', key: '3' },
-    { id: 'clips', label: 'Clips', global: 'ClipView', key: '4' }
+    { id: 'clips', label: 'Sections', global: 'ClipView', key: '4' }
   ];
 
   // ------------------------------------------------------------------ helpers
@@ -66,7 +66,8 @@
     '.ap-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;min-height:40px;box-sizing:border-box;font-size:12px}',
     '.ap-grp{display:inline-flex;align-items:center;gap:4px}',
     '.ap-sep{width:1px;align-self:stretch;background:var(--line,#2a2a3a);margin:2px 2px}',
-    '.ap-mark{font-weight:800;letter-spacing:.1em;color:var(--brand,#ff5fa2);font-size:13px;margin-right:2px;user-select:none}',
+    '.ap-mark{display:inline-flex;align-items:center;color:var(--brand,#ff5fa2);margin-right:4px;user-select:none;line-height:0}',
+    '.ap-mark svg{height:18px;width:auto;display:block}',
     '.ap-btn{font:inherit;color:var(--fg,#d8d8e6);background:var(--panel-raised,#1b1b26);border:1px solid var(--line,#2a2a3a);border-radius:4px;min-height:28px;min-width:28px;padding:3px 8px;cursor:pointer;white-space:nowrap}',
     '.ap-btn:hover:not(:disabled){border-color:var(--dim,#8a8aa0)}',
     '.ap-btn:focus-visible,.ap-in:focus-visible,.ap-mi:focus-visible{outline:2px solid var(--fg,#d8d8e6);outline-offset:1px}',
@@ -99,14 +100,36 @@
     '.ap-toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:950;background:var(--panel-raised,#1b1b26);border:1px solid var(--line,#2a2a3a);border-radius:6px;padding:8px 14px;color:var(--fg,#d8d8e6);max-width:80vw;box-shadow:0 8px 24px rgba(0,0,0,.6)}',
     '.ap-toast[hidden]{display:none}',
     '.hv-start-card{background:var(--panel,#15151e);border:1px solid var(--line,#2a2a3a);border-radius:10px;padding:32px 40px;text-align:center;max-width:90vw}',
-    '.hv-start-mark{font-weight:800;letter-spacing:.2em;color:var(--brand,#ff5fa2);font-size:20px}',
+    '.hv-start-mark{color:var(--brand,#ff5fa2);line-height:0}',
+    '.hv-start-mark svg{height:44px;width:auto;display:block;margin:0 auto}',
     '.hv-start-note{color:var(--dim,#8a8aa0);margin:12px 0 20px}',
     '.hv-start-btn{font:inherit;font-size:16px;font-weight:700;color:#16060d;background:var(--brand,#ff5fa2);border:0;border-radius:6px;padding:12px 28px;min-height:44px;cursor:pointer}',
     '.hv-start-btn:disabled{opacity:.6;cursor:default}',
     '.hv-start-btn:focus-visible{outline:2px solid var(--fg,#d8d8e6);outline-offset:3px}',
     '.hv-start-status{min-height:1.3em;margin:14px 0 0;color:var(--dim,#8a8aa0)}',
     'body.device-window{background:var(--panel,#15151e)}',
-    '@media (max-width:760px){.ap-pos{min-width:0}.ap-meter{min-width:60px}}'
+    // Operator Crew U3: the question before a song with unsaved edits is replaced (New, Open, Import)
+    '.ap-modal{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,10,12,.72)}',
+    '.ap-dlg{background:var(--panel,#15151e);color:var(--fg,#d8d8e6);border:1px solid var(--line,#2a2a3a);border-radius:8px;padding:18px 20px;width:100%;max-width:440px;box-sizing:border-box;box-shadow:0 12px 36px rgba(0,0,0,.7)}',
+    '.ap-dlg h2{margin:0 0 8px;font-size:15px;font-weight:700}',
+    '.ap-dlg p{margin:0 0 16px;color:var(--dim,#8a8aa0)}',
+    '.ap-dlg-b{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}',
+    '.ap-primary{background:var(--brand,#ff5fa2);border-color:var(--brand,#ff5fa2);color:#16060d;font-weight:700}',
+    '.ap-btn.ap-primary:hover:not(:disabled){border-color:var(--fg,#d8d8e6)}',
+    // the toolbar on a phone (C1 finding 5): below 760 px one row keeps the mark, the transport, the position and a More
+    // button; More shows the rest, wrapped, so the page is never wider than the screen
+    '.ap-more{display:none}',
+    '@media (max-width:760px){',
+    ' .ap-pos{min-width:0}.ap-meter{min-width:60px}',
+    ' .ap-bar{gap:4px 6px;padding:4px 8px}',
+    ' .ap-more{display:inline-flex;margin-left:auto;order:5}',
+    ' .ap-mark{order:1}.ap-tr{order:2}.ap-pos{order:3}',
+    ' .ap-views,.ap-num,.ap-ref,.ap-meter,.ap-right{order:10;display:none}',
+    ' .ap-bar.ap-open .ap-views,.ap-bar.ap-open .ap-num,.ap-bar.ap-open .ap-ref,.ap-bar.ap-open .ap-meter{display:inline-flex}',
+    ' .ap-bar.ap-open .ap-right{display:flex;flex-wrap:wrap;margin-left:0;width:100%}',
+    ' .ap-bar .ap-ref{flex-wrap:wrap;max-width:100%}',
+    ' .ap-toast{max-width:calc(100vw - 24px);box-sizing:border-box}',
+    '}'
   ].join('\n');
 
   function injectStyles() {
@@ -141,8 +164,142 @@
     showReport: function () { return openReport(); },
     closeReport: function () { return closeReport(); },
     toggleAB: function () { return toggleAB(); },
+    // Operator Crew U3 (C1 findings 4 and 8)
+    newSong: function () { return doNew(); },
+    isDirty: function () { return isDirty(); },
+    confirmReplace: function (what) { return confirmReplace(what); },
+    newSongDocument: function () { return newSongDocument(); },
+    // Studio Crew D1: the demo song (the Guidance track, Song.document) stays in the app as the demo and the test song
+    openDemo: function () { return doDemo(); },
     boot: boot
   };
+
+  var LOGO_SVG = '<svg viewBox="0 0 377 100" role="img" aria-label="Recut" focusable="false"><title>Recut</title><path style="fill:currentColor" d="M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z"/><g transform="translate(118 25)" fill="none" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter" style="stroke:var(--fg,#d8d8e6)"><path d="M5 0V50M5 26C5 11 14 4.5 30 4.5"/><path transform="translate(41 0)" d="M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37"/><path transform="translate(102 0)" d="M45 14C41 8 34 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C34 45.5 41 42 45 36"/><path transform="translate(163 0)" d="M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50"/><path transform="translate(224 0)" d="M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31"/></g></svg>';
+  var RELEASE_TIP = 'Held knobs: a control you moved by hand keeps your value, and the arrangement\u2019s changes to it are ignored. ' +
+                    'Click to hand them all back to the arrangement.';
+  function RELEASE_LABEL(n) { return 'Release held knobs (' + n + ')'; }
+
+  // ---- unsaved edits (C1 finding 4). The song counts as saved when its canonical form (SongDoc.save) hashes to the value
+  // recorded at the last Save, Open, New or import (kept in localStorage so a restored session knows it), or to the song
+  // the app started with (the demo, which can always be had again).
+  var LS_CLEAN = 'hv.cleanHash';
+  function fnv(str) {
+    var x = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = (x + ((x << 1) + (x << 4) + (x << 7) + (x << 8) + (x << 24))) >>> 0; }
+    return x.toString(16) + ':' + str.length;
+  }
+  function docHash() {
+    var h = S.host; if (!h) return '';
+    try {
+      var d = h.document(), SD = root.SongDoc;
+      return fnv(SD && typeof SD.save === 'function' ? SD.save(d) : JSON.stringify(d));
+    } catch (e) { report('docHash', e); return ''; }
+  }
+  function markClean() { S.clean = docHash(); lsSet(LS_CLEAN, S.clean); }
+  function isDirty() {
+    if (!S.host) return false;
+    var now = docHash();
+    return !!now && now !== S.clean && now !== S.base;
+  }
+  function songName() { try { var d = S.host.document(); return (d && d.name) || 'this song'; } catch (e) { return 'this song'; } }
+
+  // confirmReplace(what): resolves true to go on (nothing unsaved, "Replace", or "Save first" and the save went through),
+  // false on Cancel, Escape or a save that did not happen. what: a phrase that starts the sentence ("A new song").
+  function confirmReplace(what) {
+    if (S.modal) return Promise.resolve(false);
+    if (!isDirty()) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var back = el('div', 'ap-modal');
+      var dlg = el('div', 'ap-dlg', null, { role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'ap-dlg-t', 'aria-describedby': 'ap-dlg-d' });
+      dlg.appendChild(el('h2', '', 'Replace this song?', { id: 'ap-dlg-t' }));
+      dlg.appendChild(el('p', '', '\u201C' + songName() + '\u201D has changes that are not saved in a file. ' + (what || 'This') +
+        ' replaces it, and those changes are lost unless you save first.', { id: 'ap-dlg-d' }));
+      var row = el('div', 'ap-dlg-b');
+      var bSave = button('ap-primary', 'Save first', 'Save this song to a file, then go on');
+      var bRep = button('', 'Replace', 'Go on without saving: the changes are lost');
+      var bCan = button('', 'Cancel', 'Keep this song as it is (Esc)');
+      bSave.setAttribute('data-choice', 'save'); bRep.setAttribute('data-choice', 'replace'); bCan.setAttribute('data-choice', 'cancel');
+      row.appendChild(bCan); row.appendChild(bRep); row.appendChild(bSave);
+      dlg.appendChild(row); back.appendChild(dlg);
+      var before = doc.activeElement, done = false;
+      S.modal = back;
+      function close(v) {
+        if (done) return; done = true;
+        S.modal = null;
+        if (back.parentNode) back.parentNode.removeChild(back);
+        if (!v && before && before.focus) { try { before.focus(); } catch (e) { /* gone */ } }
+        resolve(v);
+      }
+      bCan.addEventListener('click', function () { close(false); });
+      bRep.addEventListener('click', function () { close(true); });
+      bSave.addEventListener('click', function () {
+        bSave.disabled = bRep.disabled = true;
+        doSave().then(function (r) {
+          if (r) close(true);
+          else { bSave.disabled = bRep.disabled = false; toast('The song was not saved, so nothing was replaced.', 5000); close(false); }
+        });
+      });
+      // keys stay inside the question: Escape cancels, Tab cycles the three buttons, Space and Enter press the focused one
+      // (stopped here so the transport and the view keys do not see them)
+      function keys(ev) {
+        ev.stopPropagation();
+        if (ev.type !== 'keydown') return;
+        if (ev.key === 'Escape') { ev.preventDefault(); close(false); return; }
+        if (ev.key === 'Tab') {
+          var list = [bCan, bRep, bSave], i = list.indexOf(doc.activeElement);
+          ev.preventDefault();
+          list[(i + (ev.shiftKey ? list.length - 1 : 1) + list.length) % list.length].focus();
+        }
+      }
+      back.addEventListener('keydown', keys); back.addEventListener('keyup', keys);
+      doc.body.appendChild(back);
+      bSave.focus();
+    });
+  }
+
+  // ---- New and the start (Studio Crew D1, the owner's message of 10 December: "start with a blank project and let me
+  // import audio ... or just add machines"): the blank project of SongDoc.blank(), no tracks, one empty 8-bar section,
+  // 120 BPM. The empty System Editor offers Import audio, Add a machine and Open the demo song. (Was, from U3: a kick and a
+  // bass at 126 BPM.)
+  function newSongDocument() {
+    var SD = root.SongDoc;
+    if (SD && typeof SD.blank === 'function') return SD.blank();
+    return { v: 1, name: 'Untitled', bpm: 120, swing: 0, key: null, progression: [], tracks: [], sections: [{ name: 'section 1', bars: 8, play: {} }] };
+  }
+  // ?demo=1 (or ?song=v2) in the address starts on the demo song instead of the blank project: for checks and render tools
+  // that drive the app page and need the demo's tracks
+  function wantsDemo() {
+    try { var q = new root.URLSearchParams(root.location.search); return q.get('demo') === '1' || q.get('song') === 'v2'; } catch (e) { return false; }
+  }
+  function doDemo() {
+    var h = S.host; if (!h || S.busy || !root.Song || typeof root.Song.document !== 'function') return Promise.resolve(false);
+    return confirmReplace('The demo song').then(function (go) {
+      if (!go) return false;
+      try {
+        try { h.transport.stop(); } catch (e0) { /* not started */ }
+        closeReport();
+        h.loadDocument(root.Song.document());
+        markClean();
+        toast('The demo song: a recreation of an electro track, used to test the app. New (in the toolbar) starts an empty project again.', 7000);
+        return true;
+      } catch (e) { report('demo', e); toast('Could not open the demo song: ' + (e && e.message ? e.message : e)); return false; }
+    });
+  }
+  function doNew() {
+    var h = S.host; if (!h || S.busy) return Promise.resolve(false);
+    return confirmReplace('A new song').then(function (go) {
+      if (!go) return false;
+      try {
+        try { h.transport.stop(); } catch (e0) { /* not started */ }
+        closeReport();
+        S.viewId = 'system';
+        h.loadDocument(newSongDocument());
+        markClean();
+        toast('New empty project at 120 BPM. Import audio, or add a machine with + track.', 7000);
+        return true;
+      } catch (e) { report('new', e); toast('Could not start a new song: ' + (e && e.message ? e.message : e)); return false; }
+    });
+  }
 
   // toast(msg, ms, {label, run}): an optional action button inside the message
   function toast(msg, ms, action) {
@@ -239,7 +396,13 @@
   function doSave() {
     var h = S.host; if (!h || !root.Project) { toast('Saving is not available.'); return Promise.resolve(null); }
     return root.Project.save(h.document(), { shell: shell }).then(function (r) {
-      if (r) toast('Saved ' + (r.name || 'project'));
+      // C1 finding 9: say where the file went. Desktop: the path the save dialog chose; browser: the downloads folder
+      if (r) {
+        markClean();
+        if (r.path) toast('Saved to ' + r.path, 6000);
+        else if (shell) toast('Saved ' + (r.name || 'the song'), 5000);
+        else toast('Saved ' + (r.name || 'the song') + ' to your browser\u2019s downloads folder', 6000);
+      } else if (shell) toast('Not saved (the save dialog was cancelled)', 3000);
       return r;
     }, function (e) { report('save', e); toast('Could not save: ' + (e && e.message ? e.message : e)); return null; });
   }
@@ -248,8 +411,11 @@
     var h = S.host; if (!h || !root.Project) { toast('Opening is not available.'); return Promise.resolve(null); }
     // Project.open loads the song into the host, reloads its audio files (project folder as base for relative
     // paths) and resolves after that; missing samples play silent and are listed by host.audio().
-    return root.Project.open({ shell: shell, host: h }).then(function (d) {
+    return confirmReplace('Opening a song').then(function (go) {
+      return go ? root.Project.open({ shell: shell, host: h }) : null;
+    }).then(function (d) {
       if (!d) return null;
+      markClean();
       var miss = missingAudio().length;
       toast(miss ? 'Opened song; ' + miss + ' sample' + (miss === 1 ? '' : 's') + ' missing' : 'Opened song', miss ? 12000 : 4000,
             miss ? { label: 'Re-add\u2026', run: relinkMissing } : null);
@@ -263,7 +429,7 @@
     var b = S.bar.export;
     if (b) { b.disabled = true; b.textContent = 'Rendering…'; }
     toast('Rendering the whole song…', 60000);
-    var name = ((h.document() && h.document().name) || 'havantechno').replace(/[\\\/:*?"<>|]+/g, ' ').trim() || 'havantechno';
+    var name = ((h.document() && h.document().name) || 'recut').replace(/[\\\/:*?"<>|]+/g, ' ').trim() || 'recut';
     return Promise.resolve(h.render({})).then(function (buf) {
       var ab = h.wav(buf);
       if (shell && typeof shell.saveFile === 'function') {
@@ -291,37 +457,19 @@
   function doImportAudio() {
     var h = S.host, xd = XD();
     if (!h) return Promise.resolve([]);
-    if (!xd || typeof xd.importAudio !== 'function') { toast('Import audio is not available: ui/export-dialog.js did not load.'); return Promise.resolve([]); }
+    if (!xd || typeof xd.importAudio !== 'function') { toast('Adding audio files could not load. Reload the page; if it stays like this, the app is incomplete.', 6000); return Promise.resolve([]); }
     return xd.importAudio(h, { shell: shell, toast: toast });
   }
   function importAudioWhy() {
     var h = S.host;
-    if (!XD()) return 'ui/export-dialog.js did not load.';
-    if (!h || typeof h.addAudioTrack !== 'function') return 'Audio tracks are not in this engine yet (host.addAudioTrack is missing).';
+    if (!XD()) return 'Adding audio files could not load. Reload the page; if it stays like this, the app is incomplete.';
+    if (!h || typeof h.addAudioTrack !== 'function') return 'This version of the engine has no audio tracks yet.';
     return '';
   }
   function openSettings(tab) {
     var St = root.Settings;
-    if (!St || typeof St.open !== 'function') { toast('Settings are not available: ui/settings.js did not load.'); return false; }
+    if (!St || typeof St.open !== 'function') { toast('Settings could not load. Reload the page; if it stays like this, the app is incomplete.', 6000); return false; }
     return St.open(tab);
-  }
-  // device windows open on the panel or the controls (Settings 'view.deviceOpen'): Windows remembers the view per device
-  // in hv.win.<id>; a device opened for the first time gets 'controls' written there before Windows.open reads it
-  function wrapWindows() {
-    var W = root.Windows;
-    if (!W || W.__v2wrapped || typeof W.open !== 'function') return;
-    var orig = W.open;
-    W.open = function (id) {
-      try {
-        if (root.Settings && root.Settings.get('view.deviceOpen') === 'controls' && id) {
-          var k = 'hv.win.' + id, sv = null;
-          try { sv = JSON.parse(root.localStorage.getItem(k) || 'null'); } catch (e1) { sv = null; }
-          if (!sv || !sv.v) { sv = sv && typeof sv === 'object' ? sv : {}; sv.v = 'controls'; try { root.localStorage.setItem(k, JSON.stringify(sv)); } catch (e2) { /* blocked */ } }
-        }
-      } catch (e) { report('deviceOpen', e); }
-      return orig.apply(W, arguments);
-    };
-    W.__v2wrapped = true;
   }
   // saved audio options (Settings 'audio.*'): passed to Host.create as opts.audio (bootMain); only the output device is
   // applied again once audio runs (setSinkId needs a running context; the rate and latency are already in it)
@@ -338,8 +486,24 @@
   function doImport() {
     var h = S.host, iv = IV();
     if (!h) return Promise.resolve(null);
-    if (!iv || typeof iv.importTrack !== 'function') { toast('Import is not available: ui/import-view.js did not load.'); return Promise.resolve(null); }
-    return iv.importTrack(h, { shell: shell, toast: toast, onDone: function () { openReport(); } });
+    if (!iv || typeof iv.importTrack !== 'function') { toast('Import could not load. Reload the page; if it stays like this, the app is incomplete.', 6000); return Promise.resolve(null); }
+    // C1 finding 4: ask before an edited song is replaced; after the import the song is shown (System Editor) and the
+    // report is one click away (the toast's Report button, the toolbar's Report), not put in front of the song
+    var last = '';
+    function tst(t, ms, a) { last = String(t || ''); toast(t, ms, a); }
+    return confirmReplace('Importing a track').then(function (go) {
+      if (!go) return null;
+      S.importing = true;
+      return Promise.resolve(iv.importTrack(h, { shell: shell, toast: tst, onDone: function () {
+        S.importing = false;
+        closeReport();
+        if (S.viewId !== 'system') showView('system');
+        markClean();
+        S.known = trackNames();
+        toast((/^Imported /.test(last) ? last : 'Imported.') + ' The analysis is under Report.', 12000, { label: 'Report', run: function () { openReport(); } });
+      } })).then(function (r) { S.importing = false; S.known = trackNames(); return r; },
+                 function (e) { S.importing = false; report('import', e); return null; });
+    });
   }
   function openReport() {
     var h = S.host, iv = IV();
@@ -362,15 +526,51 @@
   }
   function reportWhy() {
     var h = S.host;
-    if (!IV()) return 'The report view did not load (ui/import-view.js).';
-    if (!h || typeof h.analysis !== 'function') return 'This engine keeps no analysis yet (host.analysis is missing).';
+    if (!IV()) return 'The report could not load. Reload the page; if it stays like this, the app is incomplete.';
+    if (!h || typeof h.analysis !== 'function') return 'This version of the engine keeps no analysis.';
     var a = null; try { a = h.analysis(); } catch (e) { a = null; }
     return a ? '' : 'No analysis in this song: import a track first.';
   }
   function toggleAB() {
     if (S.bar.abCtl) return S.bar.abCtl.toggle();
-    toast('A/B is not available: ui/import-view.js did not load.');
+    toast('A/B against a reference could not load. Reload the page; if it stays like this, the app is incomplete.', 6000);
     return null;
+  }
+
+  // ---- a new instrument track with a hardware-style panel opens its device window once, on the panel (C1 finding 8)
+  var PANEL_MODEL = { hvt303: 'HVT-303', hvtd: 'HVT-D', hvt106: 'HVT-106', hvt808: 'HVT-808', hvt909: 'HVT-909' };
+  function trackNames() {
+    try { var d = S.host.document(); return (d && d.tracks ? d.tracks : []).map(function (t) { return t.name; }); } catch (e) { return []; }
+  }
+  function instrumentOf(name) {
+    var list = [];
+    try { list = S.host.devices(); } catch (e) { list = []; }
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].kind === 'instrument' && (list[i].track === name || list[i].name === name)) return list[i];
+    return null;
+  }
+  function panelOf(dev) {
+    var Pn = root.Panels;
+    if (!dev || !Pn || typeof Pn.for !== 'function') return null;
+    try { return Pn.for(dev, S.host) || null; } catch (e) { return null; }
+  }
+  // On each 'document' event: a load (New, Open, restore, import) resets the list; a commit that added tracks while no
+  // import runs opens one window, for the first added track whose instrument has a panel (a kit of 11 opens one).
+  function watchNewTracks(e) {
+    var now = trackNames(), prev = S.known || [];
+    S.known = now;
+    if (!e || e.reason === 'load') { S.opened = {}; return; }
+    if (e.reason !== 'commit' || S.importing || !S.started || !root.Windows || typeof root.Windows.open !== 'function') return;
+    var added = now.filter(function (n) { return prev.indexOf(n) < 0 && !S.opened[n]; });
+    for (var i = 0; i < added.length; i++) {
+      S.opened[added[i]] = true;
+      var dev = instrumentOf(added[i]), key = panelOf(dev);
+      if (!key) continue;
+      for (var j = i + 1; j < added.length; j++) S.opened[added[j]] = true;
+      var w = null;
+      try { w = root.Windows.open(dev.id, S.host, { view: 'panel' }); } catch (x) { report('open panel', x); }
+      if (w) toast((PANEL_MODEL[key] || 'Its') + ' panel opened for track ' + added[i] + '. To open it again, double-click the track\u2019s device title; V hides all windows.', 8000);
+      return;
+    }
   }
 
   // ---- views
@@ -393,7 +593,7 @@
     lsSet(LS_VIEW, id);
     refreshSwitch();
     if (!viewAvailable(id)) {
-      vh.appendChild(el('div', 'ap-note', spec.label + ' is not loaded.'));
+      vh.appendChild(el('div', 'ap-note', spec.label + ' could not load. Reload the page; if it stays like this, the app is incomplete.'));
       return false;
     }
     try {
@@ -427,7 +627,7 @@
   // ---- keyboard. k: {key, code, ctrl, meta, shift, alt, inField, repeat}. Returns true when handled.
   function handleKey(k) {
     var h = S.host;
-    if (!h || !S.started) return false;
+    if (!h || !S.started || S.modal) return false;
     var mod = k.ctrl || k.meta;
     var key = (k.key || '').toLowerCase();
     if (mod && !k.alt) {
@@ -471,23 +671,26 @@
     var bar = el('div', 'ap-bar');
     var B = S.bar = {};
 
-    bar.appendChild(el('span', 'ap-mark', 'HAVANTECHNO'));
+    // the logo (app/assets/brand/recut-logo.svg) drawn inline: the mark in the theme's brand colour (currentColor), the
+    // lowercase wordmark in the theme's text colour, so the themes recolour both and no file is fetched
+    var mark = el('span', 'ap-mark'); mark.innerHTML = LOGO_SVG;
+    bar.appendChild(mark);
 
-    var seg = el('div', 'ap-seg');
+    var seg = el('div', 'ap-seg ap-views');
     seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'View');
     B.viewBtns = {};
     VIEWS.forEach(function (v) {
-      var b = button('', v.label, v.label + ' (Ctrl/Cmd+' + v.key + ' or Alt+' + v.key + '; Tab switches it with ' + (v.id === 'system' ? 'Step View' : v.id === 'step' ? 'the System Editor' : v.id === 'mixer' ? 'Clips' : 'the Mixer') + ')');
+      var b = button('', v.label, v.label + ' (Ctrl/Cmd+' + v.key + ' or Alt+' + v.key + '; Tab switches it with ' + (v.id === 'system' ? 'Step View' : v.id === 'step' ? 'the System Editor' : v.id === 'mixer' ? 'Sections' : 'the Mixer') + ')');
       b.setAttribute('aria-pressed', 'false');
       b.setAttribute('data-view-switch', v.id);
-      if (!viewAvailable(v.id)) { b.disabled = true; b.title = v.label + ': its file did not load'; }
+      if (!viewAvailable(v.id)) { b.disabled = true; b.title = v.label + ' could not load. Reload the page; if it stays like this, the app is incomplete.'; }
       b.addEventListener('click', function () { showView(v.id); });
       B.viewBtns[v.id] = b;
       seg.appendChild(b);
     });
     bar.appendChild(seg);
 
-    var tr = el('div', 'ap-grp');
+    var tr = el('div', 'ap-grp ap-tr');
     tr.setAttribute('role', 'group'); tr.setAttribute('aria-label', 'Transport');
     B.rew = button('', '⏮', 'Rewind to the start');
     B.play = button('ap-play', 'Play', 'Play');
@@ -501,7 +704,7 @@
     bar.appendChild(tr);
 
     function numField(label, id, min, max, step, param, digits) {
-      var g = el('label', 'ap-grp');
+      var g = el('label', 'ap-grp ap-num');
       g.appendChild(el('span', 'ap-lbl', label));
       var inp = el('input', 'ap-in', null, { type: 'number', min: String(min), max: String(max), step: String(step), id: id });
       inp.setAttribute('aria-label', label);
@@ -534,13 +737,26 @@
 
     // A/B, level match and reference gain (D2, ui/import-view.js); the placeholder stays if that file is missing
     if (IV() && typeof IV().abControl === 'function') {
-      try { B.abCtl = IV().abControl(host, { toast: toast }); bar.appendChild(B.abCtl.el); } catch (e) { report('abControl', e); B.abCtl = null; }
+      try { B.abCtl = IV().abControl(host, { toast: toast }); if (B.abCtl.el.classList) B.abCtl.el.classList.add('ap-ref'); bar.appendChild(B.abCtl.el); } catch (e) { report('abControl', e); B.abCtl = null; }
     }
     if (!B.abCtl) {
-      B.ab = button('', 'A/B', 'A/B is not available: ui/import-view.js did not load');
+      B.ab = button('ap-ref', 'A/B', 'A/B against a reference could not load. Reload the page to try again.');
       B.ab.disabled = true;
       bar.appendChild(B.ab);
     }
+
+    // C1 finding 5: on a phone the rest of the bar folds behind this button (CSS below 760 px; hidden on wider screens)
+    B.more = button('ap-more', 'More \u25BE', 'Show the rest of the toolbar: views, tempo, A/B and the song actions');
+    B.more.setAttribute('aria-expanded', 'false');
+    B.more.addEventListener('click', function () {
+      var open = !/\bap-open\b/.test(bar.className);
+      bar.className = 'ap-bar' + (open ? ' ap-open' : '');
+      B.more.setAttribute('aria-expanded', open ? 'true' : 'false');
+      B.more.textContent = open ? 'Less \u25B4' : 'More \u25BE';
+      B.more.title = open ? 'Fold the toolbar back to one row' : 'Show the rest of the toolbar: views, tempo, A/B and the song actions';
+      B.more.setAttribute('aria-label', B.more.title);
+    });
+    bar.appendChild(B.more);
 
     var mw = el('span', 'ap-meter');
     mw.title = 'Master level';
@@ -558,7 +774,8 @@
     var right = el('div', 'ap-grp ap-right');
     bar.appendChild(right);
 
-    B.rel = button('', 'Re-enable arranged (0)', 'Hand held parameters back to the arrangement');
+    // C1 finding 9: "held" explained. A control moved by hand keeps the hand's value over the arrangement's changes
+    B.rel = button('', RELEASE_LABEL(0), RELEASE_TIP);
     B.rel.disabled = true;
     B.rel.addEventListener('click', function () { try { host.releaseAll(); } catch (e) { report('releaseAll', e); } });
     right.appendChild(B.rel);
@@ -573,6 +790,11 @@
     right.appendChild(ur);
 
     var sv = el('div', 'ap-seg');
+    // C1 finding 4: New makes a small empty song; it asks first when the current song has edits that are not in a file
+    B.newSong = button('', 'New', 'New empty project: no tracks, one section, 120 BPM (asks first if this song has unsaved changes)');
+    B.newSong.setAttribute('data-action', 'new');
+    B.newSong.addEventListener('click', function () { doNew(); });
+    sv.appendChild(B.newSong);
     B.save = button('', 'Save', 'Save the song (Ctrl/Cmd+S)');
     B.open = button('', 'Open', 'Open a song (Ctrl/Cmd+O)');
     B.save.addEventListener('click', doSave);
@@ -689,7 +911,7 @@
     if (B.abCtl && S.frame % 4 === 0) { try { B.abCtl.update(); } catch (e6) { report('abControl', e6); } }
     if (S.frame % 4 === 0) {
       var n = 0; try { n = h.heldCount(); } catch (e4) { n = 0; }
-      if (B._held !== n) { B._held = n; B.rel.textContent = 'Re-enable arranged (' + n + ')'; B.rel.disabled = n === 0; }
+      if (B._held !== n) { B._held = n; B.rel.textContent = RELEASE_LABEL(n); B.rel.disabled = n === 0; }
     }
     if (S.frame % 8 === 0) {
       var cu = false, cr = false;
@@ -753,7 +975,7 @@
     btn.focus();
     btn.addEventListener('click', function () {
       if (starting) return;
-      if (failed) { overlay.hidden = true; S.started = true; afterStart(host, false); return; }
+      if (failed) { overlay.hidden = true; S.started = true; status.textContent = ''; afterStart(host, false); return; }
       starting = true; btn.disabled = true;
       status.textContent = 'Starting audio…';
       var done = false;
@@ -767,6 +989,7 @@
           return;
         }
         overlay.hidden = true; S.started = true;
+        status.textContent = '';                 // C1 finding 9: "Starting audio…" must not linger in the status region
         applyAudioSettings(host);
         afterStart(host, true);
       }
@@ -780,6 +1003,10 @@
       if (d) {
         try {
           host.loadDocument(d);
+          // a restored session is saved if it is what was last saved or opened (or still the demo); otherwise it holds
+          // edits that are in no file, and New, Open and Import ask first
+          S.clean = lsGet(LS_CLEAN) || S.base;
+          S.known = trackNames();
           var after = function () {
             var m = missingAudio().length;
             if (m) toast('Restored your last session; ' + m + ' sample' + (m === 1 ? '' : 's') + ' missing', 12000, { label: 'Re-add\u2026', run: relinkMissing });
@@ -802,7 +1029,7 @@
   function bootMain() {
     var viewEl = doc.getElementById('view');
     if (!root.Host || typeof root.Host.create !== 'function') {
-      viewEl.appendChild(el('div', 'ap-note', 'The engine (engine/host.js) did not load, so the app cannot start.'));
+      viewEl.appendChild(el('div', 'ap-note', 'The sound engine could not load, so the app cannot start. Reload the page; if it stays like this, the app is incomplete.'));
       var ov = doc.getElementById('start-overlay'); if (ov) ov.hidden = true;
       return;
     }
@@ -810,6 +1037,7 @@
     var opts = {};
     try {
       if (new root.URLSearchParams(root.location.search).get('song') === 'v2' && root.Song && typeof root.Song.documentV2 === 'function') opts.doc = root.Song.documentV2();
+      else if (!wantsDemo()) opts.doc = newSongDocument();       // Studio Crew D1: the app starts on a blank project
     } catch (e0) { report('song param', e0); }
     // V2: the saved audio options (Settings 'audio.*') go to the engine before its context exists (V1's opts.audio)
     try {
@@ -823,15 +1051,17 @@
       return;
     }
     S.host = host;
-    root.HavantechnoBridge = makeBridge(host);
-    root.HavantechnoApp = { host: host, app: App };
+    S.base = S.clean = docHash();
+    S.known = trackNames();
+    S.opened = {};
+    root.RecutBridge = makeBridge(host);
+    root.RecutApp = { host: host, app: App };
 
     S.toastEl = el('div', 'ap-toast');
     S.toastEl.setAttribute('role', 'status'); S.toastEl.setAttribute('aria-live', 'polite'); S.toastEl.hidden = true;
     doc.body.appendChild(S.toastEl);
 
     if (root.Windows) root.Windows.init({ host: host, layer: doc.getElementById('windows') });
-    wrapWindows();
     if (root.Settings && typeof root.Settings.attach === 'function') { try { root.Settings.attach(host, { shell: shell, toast: toast }); } catch (e1) { report('Settings.attach', e1); } }
     buildBar(host);
     S.viewHost = el('div', 'ap-view');
@@ -844,6 +1074,7 @@
 
     try {
       host.on('document', function (e) {
+        try { watchNewTracks(e); } catch (e5) { report('new track window', e5); }
         if (e && e.reason === 'load') { showView(S.viewId); }
         if (e && e.reason === 'start') return;
         scheduleAutosave();
@@ -876,8 +1107,8 @@
     function message(t) { holder.textContent = ''; holder.appendChild(el('div', 'ap-note', t)); }
 
     var op = null, bridge = null;
-    try { op = root.opener; bridge = op && op.HavantechnoBridge; } catch (e) { bridge = null; }
-    if (!bridge) { message('This window shows one device of a running Havantechno. Open it from the main window.'); return; }
+    try { op = root.opener; bridge = op && op.RecutBridge; } catch (e) { bridge = null; }
+    if (!bridge) { message('This window shows one device of a running Recut. Open it from the main window.'); return; }
 
     var subs = [];
     var h = {};

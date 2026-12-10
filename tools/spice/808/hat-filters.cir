@@ -1,0 +1,24 @@
+* TR-808 metal-voice filters as B2 read them from the service notes (voicing board p. 13; Box Crew, 11 Nov 2026):
+* IC3 stage a, multiple-feedback band-pass (input R55 22k, R58 560 to ground, R59 82k feedback, C15 = C16
+*         3300 pF); IC3 stage b (R52 33k, R53 1k, R57 82k, C13 = C14 6800 pF); unity-gain
+*         Sallen-Key high-passes, OH (C66 = C68 1500 pF, R147 2.7k, R146 68k), CH (C72 = C73 1000 pF, R153 2.7k,
+*         R155 68k), cymbal IC5a (C53 = C54 1000 pF, R106 6.8k, R109 18k). A2, Studio Crew, 2026-12-10.
+* Topology assumptions (A2): the band-pass is the textbook Deliyannis circuit, which B2's centre formula implies; in
+* each high-pass the smaller resistor is the one to the output (the feedback) and the larger the one to ground, which
+* gives a resonant corner; SWAP=1 exchanges them. Both are uncertain until the drawing is read again.
+.param RA=22k RB=560 RF=82k C=3300p HRA=2.7k HRB=68k HC=1500p SWAP=0 GBW=100meg
+.include models.lib
+VIN in 0 AC 1
+* band-pass
+RBA in bpa {RA}
+RBB bpa 0 {RB}
+CB1 bpa bpm {C}
+CB2 bpa bpo {C}
+RBF bpo bpm {RF}
+XB 0 bpm bpo OPA GBW={GBW}
+* high-pass
+CH1 in hpa {HC}
+CH2 hpa hpb {HC}
+RHA hpa hpo {HRA*(1-SWAP)+HRB*SWAP}
+RHB hpb 0 {HRB*(1-SWAP)+HRA*SWAP}
+XH hpb hpo hpo OPA GBW={GBW}

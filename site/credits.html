@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credits and licences · Recut</title>
+<meta name="description" content="Everything in Recut that comes from elsewhere, with its origin and licence, read live from THIRD_PARTY.md.">
+<meta name="theme-color" content="#0b0b10">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="../app/assets/brand/favicon.svg">
+<link rel="icon" href="../app/assets/brand/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../app/assets/brand/apple-touch-icon.png">
+<link rel="manifest" href="../app/assets/brand/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Recut">
+<meta property="og:title" content="Credits and licences · Recut">
+<meta property="og:description" content="Everything in Recut that comes from elsewhere, with its origin and licence, read live from THIRD_PARTY.md.">
+<meta property="og:image" content="../app/assets/brand/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../app/ui/theme.css">
+<link rel="stylesheet" href="../site/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brandlink" href="../index.html" aria-label="Recut, front page"><img src="../app/assets/brand/recut-logo.svg" alt="Recut" width="106" height="28"></a>
+  <nav aria-label="Site"><a href="../index.html#play">Play</a><a href="../site/about.html">About</a><a href="../site/video.html">Video</a><a href="../site/docs.html">Docs</a><a href="../site/credits.html" aria-current="page">Credits</a><a href="https://github.com/CarlosFranzetti/Havantechno">Source</a></nav>
+</div></header>
+<main><div class="wrap narrow">
+<div class="page-head"><p class="eyebrow">Credits and licences</p><h1>What Recut stands on</h1>
+<p class="lede">Recut is made by its owner with Claude and is licensed under the GNU Affero General Public License, version 3 or later (the <a href="../LICENSE">LICENSE</a> file). Some material came from other projects or keeps its own terms.</p></div>
+<section><h2>In short</h2><ul class="list">
+<li><b>The Rob Roy TR-909 sample set</b> (<code>app/assets/tr909-robroy/</code>) has its own terms: free to copy, not to be changed, not for profit. The 909 page plays it. It is not covered by the AGPL, and a commercial release must leave it out.</li>
+<li><b>Ported code</b> carries the licence of its source: the HVT-303's voice from Open303 (MIT) and its second filter tier from JC303 (AGPL-3.0-or-later), the HVT-D's filter from ImprovedMoog (ISC), the HVT-106's chorus constants from BBDDelay (BSD-3-Clause).</li>
+<li><b>Values read from other projects and papers</b> (andremichelle/tr-909, CA-72, Junox, Juno60, the TR-808 papers) are listed below with their licences.</li>
+<li><b>Manufacturers' documents and chip images</b> are not in the repository or on this site. No maker's logo is used as decoration.</li>
+<li><b>Separation models</b> are downloaded by the desktop app's tools when they run, not shipped here.</li></ul></section>
+<section><h2>The full list</h2>
+<p class="dim">This list is not copied: the page fetches <a href="../THIRD_PARTY.md"><code>THIRD_PARTY.md</code></a> when it opens and draws it, so it is always the file's current content. Without scripts, read the file itself.</p>
+<p id="credits-status" class="dim" role="status">Loading the list&hellip;</p>
+<div id="credits"></div></section>
+
+</div></main>
+<footer><div class="wrap">
+  <p>Recut is made by its owner with Claude. Havantechno is the maker's mark on the instrument panels. Nothing here is for sale; the source is under the AGPL-3.0-or-later licence.</p>
+  <p><a href="https://github.com/CarlosFranzetti/Havantechno">Source on GitHub</a> · <a href="https://github.com/CarlosFranzetti/Havantechno/tree/main">main branch</a> · <a href="../site/credits.html">Credits and licences</a> · <a href="../site/about.html">About</a></p>
+  <p>Nobody has listened to Recut's instruments in a considered way, and none has been compared with a real unit.</p>
+</div></footer>
+<script>
+(function () {
+  // Renders ../THIRD_PARTY.md at run time, so the page cannot drift from the file. The file is served by the site as plain text.
+  var host = document.getElementById('credits'), status = document.getElementById('credits-status');
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function inline(s) {
+    return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
+  }
+  function cells(line) { return line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split(/\s\|\s/).map(function (c) { return c.trim(); }); }
+  fetch('../THIRD_PARTY.md').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (md) {
+    var lines = md.split('\n'), out = [], head = null, i;
+    for (i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      if (/^#\s/.test(l)) continue;
+      if (/^\s*\|/.test(l)) {
+        if (!head) { head = cells(l); i++; continue; }
+        var c = cells(l);
+        out.push('<article class="credit"><h3>' + inline(c[0] || '') + '</h3><dl>' +
+          [1, 2, 3].map(function (k) { return c[k] ? '<dt>' + esc(head[k] || '') + '</dt><dd>' + inline(c[k]) + '</dd>' : ''; }).join('') + '</dl></article>');
+      } else if (l.trim()) out.push('<p>' + inline(l) + '</p>');
+    }
+    host.innerHTML = out.join('\n');
+    status.hidden = true;
+  }).catch(function (e) {
+    status.textContent = 'The list could not be loaded (' + e.message + '). It is the file THIRD_PARTY.md in the repository.';
+  });
+}());
+</script>
+</body>
+</html>

@@ -2,14 +2,14 @@
  *
  *   Settings.get(key) -> value (the default when unset); Settings.get() -> a copy of every value
  *   Settings.set(key, value) -> bool          (validated; stored; emits 'change' {key, value, old})
- *   Settings.open(tab)                         ('audio' | 'view' | 'about'; the dialog, modal, Escape closes)
+ *   Settings.open(tab)                         ('audio' | 'appearance' | 'view' | 'about'; the dialog, modal, Escape closes)
  *   Settings.on('change', fn) / Settings.off('change', fn)
  *   Settings.close(), Settings.isOpen(), Settings.defaults(), Settings.keys()
  *   Settings.attach(host, {shell, toast})      (the Host the Audio tab reports on; app.js calls it at boot)
- *   Settings.apply()                           (density and zoom on <html>; called at load and on every change)
+ *   Settings.apply()                           (density and zoom on <html>, and the appearance through ui/appearance.js; called at load and on every change)
  *
  * Storage: localStorage 'hv.settings' (JSON, every access in try/catch) and, in Electron, the app-data file
- * 'settings.json' through HavantechnoShell.readAppData / writeAppData (read once at load: the file wins).
+ * 'settings.json' through RecutShell.readAppData / writeAppData (read once at load: the file wins).
  * The Audio tab feature-detects V1's Host calls (outputDevices, audioOptions, setAudioOptions); a missing call
  * disables its control with a visible reason. Design notes: docs/research/2026-11-26-pressing-crew/transcripts/log-V2.md.
  */
@@ -32,7 +32,11 @@
     'view.zoom': 100,
     'view.meterDecay': 20,
     'view.peakHold': 1.5,
-    'view.deviceOpen': 'panel'
+    'view.deviceOpen': 'panel',
+    'view.theme': 'default',
+    'view.fontUi': 'system',
+    'view.fontMono': 'system',
+    'view.textSize': 'default'
   };
   var ONE_OF = {
     'audio.latencyHint': ['interactive', 'balanced', 'playback'],
@@ -41,7 +45,12 @@
     'export.sampleRate': RATES,
     'view.default': ['last', 'system', 'step', 'mixer', 'clips'],
     'view.density': ['compact', 'normal', 'large'],
-    'view.deviceOpen': ['panel', 'controls']
+    'view.deviceOpen': ['panel', 'controls'],
+    // the ids of ui/appearance.js (tools/themes-check.js proves the two lists agree)
+    'view.theme': ['system', 'default', 'light', 'contrast', 'tape', 'graphite', 'night'],
+    'view.fontUi': ['system', 'humanist', 'geometric', 'rounded', 'serif'],
+    'view.fontMono': ['system', 'code', 'typewriter'],
+    'view.textSize': ['small', 'default', 'large']
   };
   var RANGE = { 'export.tail': [0, 30], 'view.zoom': [80, 150], 'view.meterDecay': [3, 96], 'view.peakHold': [-1, 10] };
 
@@ -108,7 +117,7 @@
     }
   }
   var fileTimer = 0;
-  function shell() { return root.HavantechnoShell || null; }
+  function shell() { return root.RecutShell || null; }
   function persist() {
     var text = JSON.stringify(values);
     try { if (root.localStorage) root.localStorage.setItem(LS_KEY, text); } catch (e) { /* storage blocked */ }
@@ -135,7 +144,7 @@
     return true;
   }
   function emit(e) {
-    if (/^view\.(density|zoom)$/.test(e.key)) apply();
+    if (/^view\.(density|zoom|theme|fontUi|fontMono|textSize)$/.test(e.key)) apply();
     listeners.slice().forEach(function (fn) { try { fn(e); } catch (x) { if (root.console) root.console.error('[Settings] listener', x); } });
   }
   function onFn(type, fn) { if (type === 'change' && isFn(fn)) listeners.push(fn); return Settings; }
@@ -148,6 +157,11 @@
     safe(function () { de.setAttribute('data-density', get('view.density')); });
     var z = get('view.zoom');
     safe(function () { if (de.style) de.style.zoom = z === 100 ? '' : String(z / 100); });
+    // theme, fonts and text size: ui/appearance.js owns the <html> attributes and tokens (it also ran in <head> before first paint)
+    safe(function () {
+      if (root.Appearance) root.Appearance.apply({ theme: get('view.theme'), fontUi: get('view.fontUi'), fontMono: get('view.fontMono'), textSize: get('view.textSize') });
+    });
+    safe(function () { if (root.Widgets && isFn(root.Widgets.refreshTheme)) root.Widgets.refreshTheme(); });   // canvases re-read the tokens on their next draw
   }
 
   // ------------------------------------------------------------------ attach and the host's audio calls
@@ -205,23 +219,23 @@
 
   // ------------------------------------------------------------------ the dialog
   var D = null;            // {overlay, dlg, tabs, panels, prevFocus, timer, tab}
-  var TABS = [{ id: 'audio', label: 'Audio' }, { id: 'view', label: 'View' }, { id: 'about', label: 'About' }];
+  var TABS = [{ id: 'audio', label: 'Audio' }, { id: 'appearance', label: 'Appearance' }, { id: 'view', label: 'View' }, { id: 'about', label: 'About' }];
   var uid = 0;
 
   function field(label, control, hint) {
-    var id = control.id || ('sv-f' + (++uid));
+    var id = control.id || ('hvs-f' + (++uid));
     control.id = id; control.setAttribute('id', id);
-    var row = el('div', 'sv-row');
-    row.appendChild(el('label', 'sv-lbl', label, { 'for': id }));
-    var c = el('div', 'sv-ctl');
+    var row = el('div', 'hvs-row');
+    row.appendChild(el('label', 'hvs-lbl', label, { 'for': id }));
+    var c = el('div', 'hvs-ctl');
     c.appendChild(control);
-    if (hint) { var hn = el('p', 'sv-hint', hint); hn.id = id + '-hint'; hn.setAttribute('id', id + '-hint'); control.setAttribute('aria-describedby', id + '-hint'); c.appendChild(hn); row._hint = hn; }
+    if (hint) { var hn = el('p', 'hvs-hint', hint); hn.id = id + '-hint'; hn.setAttribute('id', id + '-hint'); control.setAttribute('aria-describedby', id + '-hint'); c.appendChild(hn); row._hint = hn; }
     row.appendChild(c);
     row._control = control;
     return row;
   }
   function selectOf(options, value, onChange) {
-    var s = el('select', 'sv-select');
+    var s = el('select', 'hvs-select');
     options.forEach(function (o, i) { var op = el('option', null, o.label, { value: String(i) }); s.appendChild(op); });
     function paint(v) { for (var i = 0; i < options.length; i++) if (options[i].value === v || String(options[i].value) === String(v)) { s.value = String(i); return; } }
     paint(value);
@@ -241,7 +255,7 @@
 
   function buildAudio(panel) {
     var h = H.host, av = availability(h);
-    var status = el('p', 'sv-status', '', { role: 'status', 'aria-live': 'polite' });
+    var status = el('p', 'hvs-status', '', { role: 'status', 'aria-live': 'polite' });
     function say(t) { status.textContent = t || ''; }
     function applyAudio() {
       var a = availability(H.host).setAudioOptions;
@@ -257,7 +271,7 @@
       }, function (e) { say('The engine refused: ' + msg(e)); return false; });
     }
 
-    panel.appendChild(el('h3', 'sv-h', 'Output'));
+    panel.appendChild(el('h3', 'hvs-h', 'Output'));
     // output device
     var devOpts = [{ value: '', label: 'Default output' }];
     var cur = get('audio.sinkId');
@@ -266,12 +280,12 @@
     var devRow = field('Output device', devSel, '');
     panel.appendChild(devRow);
     function devHint(t) { hint.textContent = t; }
-    var hint = el('p', 'sv-hint', '', { id: 'sv-devhint' });
-    devSel.setAttribute('aria-describedby', 'sv-devhint');
+    var hint = el('p', 'hvs-hint', '', { id: 'hvs-devhint' });
+    devSel.setAttribute('aria-describedby', 'hvs-devhint');
     devSel.parentNode.appendChild(hint);
     if (!av.outputDevices.ok) { setOff(devSel, true, av.outputDevices.why); devHint(av.outputDevices.why); }
     else {
-      var askBtn = btn('sv-ask', 'Show device names…', 'Ask for microphone access once, which is what lets the browser name the output devices; nothing is recorded');
+      var askBtn = btn('hvs-ask', 'Show device names…', 'Ask for microphone access once, which is what lets the browser name the output devices; nothing is recorded');
       askBtn.hidden = true;
       on(askBtn, 'click', function () { listDevices(true); });
       hint.parentNode.appendChild(askBtn);
@@ -305,14 +319,15 @@
       { value: 'balanced', label: 'Balanced' },
       { value: 'playback', label: 'Playback (most stable, highest latency)' }
     ], 'Latency', 'Lower latency answers knobs and keys faster; higher latency is safer against dropouts on a busy machine.', applyAudio));
+    panel.appendChild(el('p', 'hvs-hint hvs-buffer', 'Buffer size: a browser or Electron page cannot set the device buffer; the latency hint is the nearest control, and the base latency below is what the engine was given.'));
     if (!av.setAudioOptions.ok) {
-      var note = el('p', 'sv-note', av.setAudioOptions.why, { role: 'note' });
+      var note = el('p', 'hvs-note', av.setAudioOptions.why, { role: 'note' });
       panel.appendChild(note);
     }
     panel.appendChild(status);
 
-    panel.appendChild(el('h3', 'sv-h', 'What the engine reports'));
-    var dl = el('dl', 'sv-report');
+    panel.appendChild(el('h3', 'hvs-h', 'What the engine reports'));
+    var dl = el('dl', 'hvs-report');
     var cells = {};
     [['sampleRate', 'Sample rate'], ['baseLatency', 'Base latency'], ['outputLatency', 'Output latency'], ['state', 'State'], ['sinkId', 'Output'], ['worklets', 'Synth engine']].forEach(function (p) {
       dl.appendChild(el('dt', null, p[1]));
@@ -333,36 +348,74 @@
     D.timer = setInterval(function () { if (D && D.tab === 'audio') refreshReport(); }, 700);
 
     var tone = btn('', 'Play test tone', 'Play a 1 kHz tone at -18 dBFS for one second');
-    var toneSay = el('span', 'sv-hint', '', { role: 'status', 'aria-live': 'polite' });
+    var toneSay = el('span', 'hvs-hint', '', { role: 'status', 'aria-live': 'polite' });
     on(tone, 'click', function () { testTone(H.host).then(function (r) { toneSay.textContent = r.ok ? '1 kHz at -18 dBFS, one second.' : r.why; }); });
-    var tr = el('div', 'sv-row sv-inline'); tr.appendChild(tone); tr.appendChild(toneSay);
+    var tr = el('div', 'hvs-row hvs-inline'); tr.appendChild(tone); tr.appendChild(toneSay);
     panel.appendChild(tr);
 
-    panel.appendChild(el('h3', 'sv-h', 'Export defaults'));
+    panel.appendChild(el('h3', 'hvs-h', 'Export defaults'));
     panel.appendChild(settingSelect('export.bitDepth', [{ value: 16, label: '16-bit' }, { value: 24, label: '24-bit' }, { value: 32, label: '32-bit float' }], 'Bit depth', null));
     panel.appendChild(settingSelect('export.sampleRate', rateOptions('Engine rate'), 'Sample rate', null));
-    var tail = el('input', 'sv-num', null, { type: 'number', min: '0', max: '30', step: '0.5' });
+    var tail = el('input', 'hvs-num', null, { type: 'number', min: '0', max: '30', step: '0.5' });
     tail.value = String(get('export.tail'));
     on(tail, 'change', function () { if (!set('export.tail', tail.value)) tail.value = String(get('export.tail')); else tail.value = String(get('export.tail')); });
     panel.appendChild(field('Tail (seconds)', tail, 'Rendered after the last bar so reverb and delay can ring out.'));
   }
 
+  // Appearance: each choice is stored and applied at once (apply() runs on the 'change' event)
+  var APPEARANCE_KEYS = ['view.theme', 'view.fontUi', 'view.fontMono', 'view.textSize'];
+  function appearanceLists() {
+    var A = root.Appearance || {};
+    function opts(list, fallback) { return (list || fallback).map(function (x) { return { value: x.id, label: x.label + (x.note ? ' - ' + x.note : '') }; }); }
+    var themes = [{ value: 'system', label: 'System - follows the operating system, dark or light' }].concat(opts(A.THEMES, [{ id: 'default', label: 'Recut dark' }]));
+    return {
+      themes: themes,
+      ui: opts(A.FONTS_UI, [{ id: 'system', label: 'System' }]),
+      mono: opts(A.FONTS_MONO, [{ id: 'system', label: 'System' }]),
+      size: opts(A.SIZES, [{ id: 'default', label: 'Default' }])
+    };
+  }
+  function buildAppearance(panel) {
+    var L = appearanceLists(), selects = [];
+    panel.appendChild(el('h3', 'hvs-h', 'Theme'));
+    selects.push(settingSelect('view.theme', L.themes, 'Theme', 'Colours of the toolbar, views, dialogs and the frames around device panels. The instrument panels keep their own look.'));
+    panel.appendChild(selects[0]);
+    panel.appendChild(el('h3', 'hvs-h', 'Type'));
+    selects.push(settingSelect('view.fontUi', L.ui, 'Interface font', 'Fonts already on this computer; none are downloaded.'));
+    selects.push(settingSelect('view.fontMono', L.mono, 'Numbers font', 'For values, positions and readouts.'));
+    selects.push(settingSelect('view.textSize', L.size, 'Text size', 'Scales the interface text; the layout adapts.'));
+    for (var i = 1; i < selects.length; i++) panel.appendChild(selects[i]);
+    var pv = el('div', 'hvs-preview', null, { 'aria-hidden': 'true' });
+    pv.appendChild(el('span', 'hvs-pv-ui', 'Kick  Bass  Pad  Sections'));
+    pv.appendChild(el('span', 'hvs-pv-num mono', '126.0 BPM   001.2.3   -6.0 dB'));
+    panel.appendChild(pv);
+    var row = el('div', 'hvs-row hvs-inline');
+    var reset = btn('', 'Reset appearance', 'Back to Recut dark, the system fonts and the default text size');
+    on(reset, 'click', function () {
+      APPEARANCE_KEYS.forEach(function (k) { set(k, DEFAULTS[k]); });
+      selects.forEach(function (r) { var c = r._control; if (c && c._paint) c._paint(get(c._key)); });
+    });
+    row.appendChild(reset);
+    panel.appendChild(row);
+    selects.forEach(function (r, i) { r._control._key = APPEARANCE_KEYS[i]; });
+  }
+
   function buildView(panel) {
-    panel.appendChild(el('h3', 'sv-h', 'Views'));
+    panel.appendChild(el('h3', 'hvs-h', 'Views'));
     panel.appendChild(settingSelect('view.default', [
       { value: 'last', label: 'The last view used' }, { value: 'system', label: 'System Editor' }, { value: 'step', label: 'Step View' },
-      { value: 'mixer', label: 'Mixer' }, { value: 'clips', label: 'Clips' }
+      { value: 'mixer', label: 'Mixer' }, { value: 'clips', label: 'Sections' }
     ], 'View on start', null));
     panel.appendChild(settingSelect('view.density', [{ value: 'compact', label: 'Compact' }, { value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }],
-      'Density', 'Control size and spacing in the toolbar, the mixer, the clip view and the dialogs.'));
+      'Density', 'Control size and spacing in the toolbar, the mixer, the sections grid and the dialogs.'));
     panel.appendChild(settingSelect('view.zoom', [80, 90, 100, 110, 125, 150].map(function (z) { return { value: z, label: z + ' %' }; }),
       'Interface zoom', 'Scales the whole window. The toolbar wraps instead of cutting anything off.'));
-    panel.appendChild(el('h3', 'sv-h', 'Meters'));
+    panel.appendChild(el('h3', 'hvs-h', 'Meters'));
     panel.appendChild(settingSelect('view.meterDecay', [{ value: 6, label: 'Slow (6 dB/s)' }, { value: 12, label: 'Medium (12 dB/s)' }, { value: 20, label: 'Normal (20 dB/s)' }, { value: 48, label: 'Fast (48 dB/s)' }],
       'Meter fall', 'How fast a meter falls after a peak.'));
     panel.appendChild(settingSelect('view.peakHold', [{ value: 0, label: 'Off' }, { value: 1, label: '1 s' }, { value: 1.5, label: '1.5 s' }, { value: 3, label: '3 s' }, { value: -1, label: 'Until clicked' }],
       'Peak hold', 'How long the peak marker and the peak readout stay before they fall.'));
-    panel.appendChild(el('h3', 'sv-h', 'Device windows'));
+    panel.appendChild(el('h3', 'hvs-h', 'Device windows'));
     panel.appendChild(settingSelect('view.deviceOpen', [{ value: 'panel', label: 'The panel (when the device has one)' }, { value: 'controls', label: 'The controls' }],
       'Open on', 'Applies to devices you have not opened before; a window remembers the view you last chose for it.'));
   }
@@ -370,12 +423,18 @@
   function buildAbout(panel) {
     var sh = H.shell || shell();
     var ver = el('dd', null, '…');
-    var dl = el('dl', 'sv-report');
+    var dl = el('dl', 'hvs-report');
     dl.appendChild(el('dt', null, 'Version')); dl.appendChild(ver);
     dl.appendChild(el('dt', null, 'Runs as')); dl.appendChild(el('dd', null, sh ? 'desktop app (Electron)' : 'web page'));
     dl.appendChild(el('dt', null, 'Licence')); dl.appendChild(el('dd', null, 'GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)'));
     dl.appendChild(el('dt', null, 'Source')); dl.appendChild(el('dd', null, 'LICENSE and THIRD_PARTY.md sit at the top of the source folder.'));
-    panel.appendChild(el('h3', 'sv-h', 'Havantechno'));
+    // the logo (app/assets/brand/recut-logo.svg): the mark in --brand, the lowercase wordmark in --fg, so each theme recolours it
+    var logo = el('div', 'hvs-logo', null, { role: 'img', 'aria-label': 'Recut' });
+    safe(function () {
+      logo.innerHTML = '<svg viewBox="0 0 377 100" aria-hidden="true" focusable="false"><path fill="var(--brand)" d="M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z"/><g transform="translate(118 25)"><g fill="none" stroke="var(--fg)" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter"><path d="M5 0V50M5 26C5 11 14 4.5 30 4.5"/><path transform="translate(41 0)" d="M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37"/><path transform="translate(102 0)" d="M45 14C41 8 34 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C34 45.5 41 42 45 36"/><path transform="translate(163 0)" d="M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50"/><path transform="translate(224 0)" d="M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31"/></g></g></svg>';
+    });
+    panel.appendChild(logo);
+    panel.appendChild(el('h3', 'hvs-h', 'Recut'));
     panel.appendChild(dl);
     function setVer(v) { ver.textContent = v; }
     var got = sh && isFn(sh.appVersion) ? safe(function () { return sh.appVersion(); }, null) : null;
@@ -384,7 +443,7 @@
       root.fetch('package.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { setVer(j && j.version ? j.version + ' (web build)' : 'web build'); }, function () { setVer('web build'); });
     } else setVer('web build');
     var third = btn('', 'Show third-party notices', 'Show THIRD_PARTY.md: code and data from other projects and their licences');
-    var pre = el('pre', 'sv-pre', '');
+    var pre = el('pre', 'hvs-pre', '');
     pre.hidden = true;
     on(third, 'click', function () {
       if (!pre.hidden) { pre.hidden = true; third.textContent = 'Show third-party notices'; return; }
@@ -424,7 +483,7 @@
       b.setAttribute('aria-selected', sel ? 'true' : 'false');
       b.setAttribute('tabindex', sel ? '0' : '-1');
       p.hidden = !sel;
-      if (sel && !p._built) { p._built = true; (t.id === 'audio' ? buildAudio : t.id === 'view' ? buildView : buildAbout)(p); }
+      if (sel && !p._built) { p._built = true; (t.id === 'audio' ? buildAudio : t.id === 'appearance' ? buildAppearance : t.id === 'view' ? buildView : buildAbout)(p); }
     });
   }
 
@@ -432,21 +491,21 @@
     if (!doc) return false;
     if (D) { showTab(tab || D.tab); safe(function () { D.tabs[D.tab].focus(); }); return true; }
     var prev = doc.activeElement;
-    var overlay = el('div', 'sv-modal');
-    var dlg = el('div', 'sv-dlg', null, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sv-title' });
-    var head = el('div', 'sv-head');
-    head.appendChild(el('h2', 'sv-title', 'Settings', { id: 'sv-title' }));
-    var x = btn('sv-x', 'Close', 'Close settings (Esc)');
+    var overlay = el('div', 'hvs-modal');
+    var dlg = el('div', 'hvs-dlg', null, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hvs-title' });
+    var head = el('div', 'hvs-head');
+    head.appendChild(el('h2', 'hvs-title', 'Settings', { id: 'hvs-title' }));
+    var x = btn('hvs-x', 'Close', 'Close settings (Esc)');
     head.appendChild(x);
-    var list = el('div', 'sv-tabs', null, { role: 'tablist', 'aria-label': 'Settings sections' });
-    var body = el('div', 'sv-body');
+    var list = el('div', 'hvs-tabs', null, { role: 'tablist', 'aria-label': 'Settings sections' });
+    var body = el('div', 'hvs-body');
     D = { overlay: overlay, dlg: dlg, tabs: {}, panels: {}, prevFocus: prev, timer: 0, tab: null };
     TABS.forEach(function (t) {
-      var b = el('button', 'sv-tab', t.label, { role: 'tab', id: 'sv-tab-' + t.id, 'aria-controls': 'sv-panel-' + t.id, type: 'button' });
+      var b = el('button', 'hvs-tab', t.label, { role: 'tab', id: 'hvs-tab-' + t.id, 'aria-controls': 'hvs-panel-' + t.id, type: 'button' });
       b.type = 'button';
       on(b, 'click', function () { showTab(t.id); });
       list.appendChild(b);
-      var p = el('div', 'sv-panel', null, { role: 'tabpanel', id: 'sv-panel-' + t.id, 'aria-labelledby': 'sv-tab-' + t.id });
+      var p = el('div', 'hvs-panel', null, { role: 'tabpanel', id: 'hvs-panel-' + t.id, 'aria-labelledby': 'hvs-tab-' + t.id });
       D.tabs[t.id] = b; D.panels[t.id] = p;
       body.appendChild(p);
     });
@@ -458,9 +517,9 @@
       n = (n + ids.length) % ids.length;
       showTab(ids[n]); D.tabs[ids[n]].focus();
     });
-    var foot = el('div', 'sv-foot');
-    foot.appendChild(el('span', 'sv-hint', 'Changes are saved as you make them.'));
-    var done = btn('sv-done', 'Done', 'Close settings (Esc)');
+    var foot = el('div', 'hvs-foot');
+    foot.appendChild(el('span', 'hvs-hint', 'Changes are saved as you make them.'));
+    var done = btn('hvs-done', 'Done', 'Close settings (Esc)');
     foot.appendChild(done);
     dlg.appendChild(head); dlg.appendChild(list); dlg.appendChild(body); dlg.appendChild(foot);
     overlay.appendChild(dlg);
@@ -487,7 +546,10 @@
     var d = D; D = null;
     if (d.timer) clearInterval(d.timer);
     if (d.overlay.parentNode) d.overlay.parentNode.removeChild(d.overlay);
-    if (d.prevFocus && isFn(d.prevFocus.focus)) safe(function () { d.prevFocus.focus(); });
+    // focus back where it was; when that element is gone (the view rebuilt), to the toolbar's Settings button
+    var back = d.prevFocus && doc.body && isFn(doc.body.contains) && doc.body.contains(d.prevFocus) ? d.prevFocus : null;
+    if (!back && isFn(doc.querySelector)) back = safe(function () { return doc.querySelector('#frame button[aria-haspopup="dialog"]'); }, null);
+    if (back && isFn(back.focus)) safe(function () { back.focus(); });
     return true;
   }
 

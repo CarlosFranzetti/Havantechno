@@ -1,0 +1,262 @@
+{
+ "what": "TB-303 VCF envelope (MEG) decay against the DECAY knob, accent off and on (ngspice transient)",
+ "deck": "tools/spice/303/env.cir",
+ "models": "tools/spice/303/models.lib",
+ "columns": {
+  "decay_knob": "VR6 (ENV DECAY, 1M A = audio taper) rotation 0..1",
+  "vr6_ohms": "resistance used (taper model in env.cir)",
+  "t10_c62_s": "time from the peak of C62 to 10 % of (peak - floor), the drawing's definition of T",
+  "t10_env_s": "the same on the Darlington output (Q40 emitter)",
+  "c62_floor_v": "accent on: the level the decay settles to (the IC12 switch ties the decay line to the D26-D28 clamp)"
+ },
+ "drawing_says": "DECAY VR MAX T=2.5 sec., MIN T=200ms. (beside Q39, MAIN BOARD)",
+ "rows": [
+  {
+   "accent": 0,
+   "decay_knob": 0,
+   "vr6_ohms": 0,
+   "c62_peak_v": 10.76,
+   "c62_floor_v": 0,
+   "t10_c62_s": 0.15651,
+   "env_peak_v": 9.5549,
+   "t10_env_s": 0.10937
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.1,
+   "vr6_ohms": 6898,
+   "c62_peak_v": 10.764,
+   "c62_floor_v": 0,
+   "t10_c62_s": 0.17238,
+   "env_peak_v": 9.5583,
+   "t10_env_s": 0.12047
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.2,
+   "vr6_ohms": 17603,
+   "c62_peak_v": 10.768,
+   "c62_floor_v": 0,
+   "t10_c62_s": 0.197,
+   "env_peak_v": 9.5626,
+   "t10_env_s": 0.13769
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.3,
+   "vr6_ohms": 34215,
+   "c62_peak_v": 10.773,
+   "c62_floor_v": 0,
+   "t10_c62_s": 0.23519,
+   "env_peak_v": 9.5676,
+   "t10_env_s": 0.16442
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.4,
+   "vr6_ohms": 59994,
+   "c62_peak_v": 10.778,
+   "c62_floor_v": 0,
+   "t10_c62_s": 0.29444,
+   "env_peak_v": 9.5733,
+   "t10_env_s": 0.20587
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.5,
+   "vr6_ohms": 100000,
+   "c62_peak_v": 10.784,
+   "c62_floor_v": 0,
+   "t10_c62_s": 0.38634,
+   "env_peak_v": 9.5785,
+   "t10_env_s": 0.27018
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.6,
+   "vr6_ohms": 162083,
+   "c62_peak_v": 10.788,
+   "c62_floor_v": 0,
+   "t10_c62_s": 0.52883,
+   "env_peak_v": 9.5831,
+   "t10_env_s": 0.36989
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.7,
+   "vr6_ohms": 258425,
+   "c62_peak_v": 10.792,
+   "c62_floor_v": 0,
+   "t10_c62_s": 0.74966,
+   "env_peak_v": 9.5868,
+   "t10_env_s": 0.52447
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.8,
+   "vr6_ohms": 407934,
+   "c62_peak_v": 10.795,
+   "c62_floor_v": 0,
+   "t10_c62_s": 1.0917,
+   "env_peak_v": 9.5896,
+   "t10_env_s": 0.76392
+  },
+  {
+   "accent": 0,
+   "decay_knob": 0.9,
+   "vr6_ohms": 639949,
+   "c62_peak_v": 10.797,
+   "c62_floor_v": 0,
+   "t10_c62_s": 1.6208,
+   "env_peak_v": 9.5917,
+   "t10_env_s": 1.1345
+  },
+  {
+   "accent": 0,
+   "decay_knob": 1,
+   "vr6_ohms": 1000000,
+   "c62_peak_v": 10.798,
+   "c62_floor_v": 0,
+   "t10_c62_s": 2.4379,
+   "env_peak_v": 9.5931,
+   "t10_env_s": 1.7072
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0,
+   "vr6_ohms": 0,
+   "c62_peak_v": 10.76,
+   "c62_floor_v": 8.599e-7,
+   "t10_c62_s": 0.15651,
+   "env_peak_v": 9.5549,
+   "t10_env_s": 0.10937
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.1,
+   "vr6_ohms": 6898,
+   "c62_peak_v": 10.764,
+   "c62_floor_v": 0.000017996,
+   "t10_c62_s": 0.17238,
+   "env_peak_v": 9.5583,
+   "t10_env_s": 0.12047
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.2,
+   "vr6_ohms": 17603,
+   "c62_peak_v": 10.766,
+   "c62_floor_v": 0.000044562,
+   "t10_c62_s": 0.19459,
+   "env_peak_v": 9.558,
+   "t10_env_s": 0.13529
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.3,
+   "vr6_ohms": 34215,
+   "c62_peak_v": 10.766,
+   "c62_floor_v": 0.000085726,
+   "t10_c62_s": 0.21956,
+   "env_peak_v": 9.5582,
+   "t10_env_s": 0.14878
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.4,
+   "vr6_ohms": 59994,
+   "c62_peak_v": 10.766,
+   "c62_floor_v": 0.00014946,
+   "t10_c62_s": 0.24694,
+   "env_peak_v": 9.5584,
+   "t10_env_s": 0.15853
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.5,
+   "vr6_ohms": 100000,
+   "c62_peak_v": 10.766,
+   "c62_floor_v": 0.00024801,
+   "t10_c62_s": 0.27643,
+   "env_peak_v": 9.5586,
+   "t10_env_s": 0.16346
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.6,
+   "vr6_ohms": 162083,
+   "c62_peak_v": 10.767,
+   "c62_floor_v": 0.00040009,
+   "t10_c62_s": 0.30729,
+   "env_peak_v": 9.5591,
+   "t10_env_s": 0.16571
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.7,
+   "vr6_ohms": 258425,
+   "c62_peak_v": 10.766,
+   "c62_floor_v": 0.00063426,
+   "t10_c62_s": 0.33828,
+   "env_peak_v": 9.5605,
+   "t10_env_s": 0.16687
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.8,
+   "vr6_ohms": 407934,
+   "c62_peak_v": 10.766,
+   "c62_floor_v": 0.0010144,
+   "t10_c62_s": 0.36776,
+   "env_peak_v": 9.5605,
+   "t10_env_s": 0.16754
+  },
+  {
+   "accent": 1,
+   "decay_knob": 0.9,
+   "vr6_ohms": 639949,
+   "c62_peak_v": 10.767,
+   "c62_floor_v": 0.0022846,
+   "t10_c62_s": 0.39378,
+   "env_peak_v": 9.5617,
+   "t10_env_s": 0.16794
+  },
+  {
+   "accent": 1,
+   "decay_knob": 1,
+   "vr6_ohms": 1000000,
+   "c62_peak_v": 10.766,
+   "c62_floor_v": 0.010895,
+   "t10_c62_s": 0.41102,
+   "env_peak_v": 9.5605,
+   "t10_env_s": 0.16819
+  }
+ ],
+ "hand_checks": [
+  {
+   "name": "env: T(100%->10%) at DECAY max, C62 (s)",
+   "hand": 2.4592,
+   "simulated": 2.4379,
+   "error_pct": 0.8652,
+   "tolerance_pct": 5,
+   "ok": true,
+   "note": "hand: ln(10) R C, R = R138 68k + VR6 1M, C = C62 1 uF; the drawing says 2.5 s"
+  },
+  {
+   "name": "env: T(100%->10%) at DECAY min, C62 (s)",
+   "hand": 0.15658,
+   "simulated": 0.15651,
+   "error_pct": 0.042663,
+   "tolerance_pct": 5,
+   "ok": true,
+   "note": "hand: ln(10) R138 C62; the drawing says 200 ms"
+  }
+ ],
+ "limits": "The trigger that charges C62 is a behavioural pulse (env.cir); the charge level and its width are estimates. The audio taper is a model, not a measured pot.",
+ "generated": {
+  "by": "tools/spice/303/run.js",
+  "ngspice": "42",
+  "date": "2026-12-09",
+  "quick": false
+ }
+}

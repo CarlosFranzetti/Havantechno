@@ -1,4 +1,4 @@
-/* Havantechno app - ui/system-editor.js
+/* Recut app - ui/system-editor.js
  * Global `SystemEditor`: the voted "Strip Bench" layout (REPORT.md section 3, amended).
  *
  *   var view = SystemEditor.mount(el, host);   // el = the area below the control bar (app.js owns the bar and view switch)
@@ -57,9 +57,16 @@
   }
 
   var CSS = [
-    '.se{--se-left:520px;position:relative;display:block;box-sizing:border-box;width:100%;height:100%;overflow:auto;background:var(--bg,#0e0f12);color:var(--fg,#e6e8ec);font:12px/1.3 system-ui,sans-serif;padding:0 0 8px}',
+    // C1 finding 2: the track list (.se-tracks) and the device row scroll on their own; the device row is docked at the
+    // bottom (40 % of the height, --se-dev-h, set by dragging the bar between them), so a knob and its track row stay
+    // on screen together at 1280x800 and 1440x900
+    '.se{--se-left:520px;--se-dev-h:40%;position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;overflow:hidden;background:var(--bg,#0e0f12);color:var(--fg,#e6e8ec);font:12px/1.3 system-ui,sans-serif}',
     '.se *{box-sizing:border-box}',
+    '.se-tracks{flex:1 1 0;min-height:60px;overflow:auto}',
     '.se-inner{min-width:880px;display:flex;flex-direction:column;gap:2px}',
+    '.se-split{flex:0 0 6px;cursor:row-resize;background:var(--line,#262a32);touch-action:none}',
+    '.se-split:hover,.se-split:focus-visible,.se-split.drag{background:var(--fam-ink,var(--dim,#8a8f99))}',
+    '.se>.se-devrow{flex:0 0 var(--se-dev-h);margin-top:0;overflow:auto;min-height:120px;max-height:85%}',
     '.se-band{display:grid;grid-template-columns:var(--se-left) minmax(0,1fr);align-items:stretch}',
     '.se-bandl{display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--dim,#8a8f99);font-size:10px;letter-spacing:.08em;min-height:20px}',
     '.se-area{position:relative;display:grid;min-height:20px}',
@@ -86,6 +93,10 @@
     '.se-gtoggle{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;border:0;background:transparent;color:var(--dim,#8a8f99);font:inherit;font-size:10px;letter-spacing:.1em;cursor:pointer;text-align:left}',
     '.se-gstem{display:flex;align-items:center;padding:0 8px;color:var(--dim,#8a8f99);font-size:10px;opacity:.6;border-left:1px dashed var(--line,#262a32)}',
     '.se-row{display:grid;grid-template-columns:var(--se-left) minmax(0,1fr);height:26px;background:var(--panel,#16181d);cursor:pointer}',
+    '.se-row.audio{height:52px}',
+    '.se-row.audio .se-l{align-items:center}',
+    '.se-sc.audio{display:block;position:relative;border-left:1px solid var(--line,#262a32)}',
+    '.se-clipcv{position:absolute;left:0;top:0;width:100%;height:100%;display:block}',
     '.se-row.sel{background:var(--panel-raised,#1d2027);outline:1px solid var(--fam-ink,var(--fg,#e6e8ec));outline-offset:-1px}',
     '.se-row.idle .se-l .se-steps{opacity:.35}',
     '.se-row[hidden]{display:none}',
@@ -108,6 +119,7 @@
     '.se-dev[data-fam]{border-top:3px solid var(--fam-ink,var(--line,#262a32))}',
     '.se-dtitle{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim,#8a8f99);cursor:default;user-select:none}',
     '.se-dbody{padding:4px 6px 6px}',
+    '.se-dbar{display:flex;justify-content:flex-end;padding:4px 6px 0}',
     '.se-pin{display:flex;align-items:stretch;gap:6px;flex:0 0 auto;padding-left:8px;border-left:1px solid var(--line,#262a32)}',
     '.se-pgroup{display:flex;flex-direction:column;gap:4px;min-width:0}',
     '.se-pchips{display:flex;flex-wrap:wrap;gap:4px}',
@@ -122,6 +134,11 @@
     '.se-roll>div{position:relative;background:var(--panel,#16181d)}',
     '.se-roll>div>i{position:absolute;left:0;right:0;height:4px;background:var(--fam-ink,var(--on,#e6e8ec))}',
     '.se-empty{color:var(--dim,#8a8f99);padding:6px}',
+    '.se-start{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:24px auto;padding:20px 24px;max-width:560px;border:1px dashed var(--line,#262a32);border-radius:6px;background:var(--panel,#16181d)}',
+    '.se-start-t{font-size:14px;color:var(--fg,#e6e8ec)}',
+    '.se-start-s{color:var(--dim,#8a8f99)}',
+    '.se-start-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}',
+    '.se-start-btn{height:30px;padding:0 12px;font-size:12px}',
     '.se-thead{display:grid;grid-template-columns:var(--se-left) minmax(0,1fr);align-items:center;background:var(--panel,#16181d);border-top:1px solid var(--line,#262a32);min-height:28px}',
     '.se-thl{display:flex;align-items:center;gap:8px;padding:0 8px;min-width:0}',
     '.se-thl .lbl{color:var(--dim,#8a8f99);font-size:10px;letter-spacing:.1em}',
@@ -164,6 +181,8 @@
     if (p === true) return 'A';
     return p || null;
   }
+  // the model names on the hardware-style panels, for the engine types that have one
+  var MODEL_NAME = { tb303: 'HVT-303', modeld: 'HVT-D', juno: 'HVT-106' };
   function isSamplerTrack(t) { return !!t && (t.type === 'sampler' || t.inst === 'sampler'); }
   function stripExt(n) { return String(n || '').replace(/\.[A-Za-z0-9]{1,5}$/, ''); }
   function famOf(name) { return FAMILY[name] || 'keys'; }
@@ -200,9 +219,55 @@
     };
 
     var rootEl = make('div', 'se');
+    var tracksEl = make('div', 'se-tracks');
     var inner = make('div', 'se-inner');
-    rootEl.appendChild(inner);
+    tracksEl.appendChild(inner);
+    rootEl.appendChild(tracksEl);
+    var splitEl = splitter();
+    rootEl.appendChild(splitEl);
+    S.devRowEl = make('div', 'se-devrow'); attr(S.devRowEl, 'aria-label', 'Device row');
+    rootEl.appendChild(S.devRowEl);
     el.appendChild(rootEl);
+
+    // ---------------------------------------------------------------- the bar between the track list and the device row
+    // drag it (or focus it and press the up and down arrows) to share the height; double-click puts it back at 40 %.
+    // The share is kept per browser (hv.se.devh).
+    function setDevShare(f, keep) {
+      f = Math.max(0.15, Math.min(0.8, +f || 0.4));
+      S.devShare = f;
+      safe(function () { rootEl.style.setProperty('--se-dev-h', pct(f)); });
+      attr(splitEl, 'aria-valuenow', Math.round(f * 100));
+      if (keep) safe(function () { root.localStorage.setItem('hv.se.devh', String(Math.round(f * 1000) / 1000)); });
+    }
+    function splitter() {
+      var b = make('div', 'se-split');
+      attr(b, 'role', 'separator'); attr(b, 'aria-orientation', 'horizontal'); attr(b, 'tabindex', '0');
+      attr(b, 'aria-label', 'Height of the device row'); attr(b, 'aria-valuemin', 15); attr(b, 'aria-valuemax', 80);
+      attr(b, 'title', 'Drag to share the height between the tracks and the devices (double-click: back to 40 %)');
+      var drag = null;
+      function at(e) {
+        var r = safe(function () { return rootEl.getBoundingClientRect(); }, null);
+        if (!r || !(r.height > 0)) return;
+        setDevShare((r.bottom - e.clientY) / r.height, false);
+      }
+      on(b, 'pointerdown', function (e) {
+        drag = true; toggleClass(b, 'drag', true);
+        safe(function () { b.setPointerCapture(e.pointerId); });
+        if (e.preventDefault) e.preventDefault();
+      });
+      on(b, 'pointermove', function (e) { if (drag) at(e); });
+      var end = function () { if (!drag) return; drag = null; toggleClass(b, 'drag', false); setDevShare(S.devShare, true); };
+      on(b, 'pointerup', end); on(b, 'pointercancel', end); on(b, 'lostpointercapture', end);
+      on(b, 'dblclick', function () { setDevShare(0.4, true); });
+      on(b, 'keydown', function (e) {
+        var k = e && e.key, d = k === 'ArrowUp' ? 0.05 : k === 'ArrowDown' ? -0.05 : 0;
+        if (!d) return;
+        if (e.preventDefault) e.preventDefault();
+        setDevShare((S.devShare || 0.4) + d, true);
+      });
+      return b;
+    }
+    setDevShare(+safe(function () { return root.localStorage.getItem('hv.se.devh'); }, null) || 0.4, false);
 
     // ---------------------------------------------------------------- host access
     function document_() { return host.document(); }
@@ -241,20 +306,49 @@
       var d = document_(), p = pos_(), si = curIndex(p, d.sections), vw = viewOf(d, name, si, p), secName = d.sections[si].name;
       var ed = host.editor(), start = null;
       if (!ed) return;
+      var fresh = false;
       if (!vw.v) {
-        // the section does not play this track yet (a fresh sampler): the first edit makes it play its first variant here
-        var tr = findTrack(d, name), ks = tr && tr.variants ? Object.keys(tr.variants).sort() : [];
-        if (!ks.length) return;
-        start = has(tr.variants, 'A') ? 'A' : ks[0];
-        vw = { v: tr.variants[start], bar: 0, cells: tr.variants[start].cells.slice(0, STEPS) };
+        // the section does not play this track (C1 finding 1: the click used to do nothing for a track with no variant):
+        // the click gives the section an empty pattern and sets the step, as one undo step, and says so. An empty
+        // pattern no section plays (a fresh sampler's A) is reused; otherwise a new one takes a free letter.
+        var tr = findTrack(d, name);
+        if (!tr) return;
+        start = emptyUnplayed(d, tr) || freeLetter(d, tr);
+        if (!start) { setStatus('No free pattern letter left for ' + name + '.'); return; }
+        fresh = !has(tr.variants, start);
+        vw = { v: null, bar: 0, cells: [] };
       }
       var patch = patchFn(vw.cells[i]);
       var run = function (e) {
-        if (start) e.setPlay(secName, name, start);
+        if (start) {
+          if (fresh) e.setStep(name, start, 0, null);          // creates the one-bar empty pattern
+          e.setPlay(secName, name, start);
+        }
         return e.setStepInSection(secName, name, vw.bar * STEPS + i, patch);
       };
       if (isFn(ed.group)) ed.group(run); else run(ed);
       host.commit();
+      if (start) setStatus('New pattern ' + start + ' for ' + name + ' in ' + secName + '.');
+    }
+    // a variant of tr with no set cell that no section plays, or null
+    function emptyUnplayed(d, tr) {
+      var used = {}, ks = Object.keys(tr.variants || {}).sort(), i, j;
+      d.sections.forEach(function (sec) { var pl = sec.play && sec.play[tr.name]; if (pl === true) pl = 'A'; if (typeof pl === 'string') used[pl] = true; });
+      for (i = 0; i < ks.length; i++) {
+        if (used[ks[i]]) continue;
+        var cells = tr.variants[ks[i]].cells || [], empty = true;
+        for (j = 0; j < cells.length; j++) if (cells[j]) { empty = false; break; }
+        if (empty) return ks[i];
+      }
+      return null;
+    }
+    // a letter that is neither a variant of tr nor named by a section for it (a section naming a missing variant would
+    // start playing the new pattern without being asked)
+    function freeLetter(d, tr) {
+      var L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', named = {}, i;
+      d.sections.forEach(function (sec) { var pl = sec.play && sec.play[tr.name]; if (typeof pl === 'string') named[pl] = true; });
+      for (i = 0; i < L.length; i++) if (!has(tr.variants || {}, L.charAt(i)) && !named[L.charAt(i)]) return L.charAt(i);
+      return null;
     }
     function toggleStep(name, i) {
       editStep(name, i, function (cell) { return cell ? null : { vel: DEFAULT_VEL }; });
@@ -456,6 +550,72 @@
       S.brace.style.width = pct((d.sections[i].bars | 0) / S.total);
     }
 
+    // ---- audio tracks on the timeline: each clip's waveform at its bars (Selector round, the coordinator)
+    function audioClips(name) {
+      var dd = isFn(host.document) ? safe(function () { return host.document(); }, null) : null, ts = (dd && dd.tracks) || [];
+      for (var i = 0; i < ts.length; i++) if (ts[i] && ts[i].name === name) return (ts[i].type === 'audio' || ts[i].inst === 'audio') ? (ts[i].clips || []) : null;
+      return null;
+    }
+    var PEAK_BLOCK = 256, peakStore = [];              // [{buf, mins, maxs, nb, sr}] for the buffers drawn; a few stems
+    function peaksFor(buf) {
+      var i;
+      for (i = 0; i < peakStore.length; i++) if (peakStore[i].buf === buf) return peakStore[i];
+      var n = buf.length | 0, ch = Math.max(1, buf.numberOfChannels | 0), nb = Math.ceil(n / PEAK_BLOCK) || 1;
+      var mins = new Float32Array(nb), maxs = new Float32Array(nb), c, b, data, lo, hi, end, x;
+      for (c = 0; c < ch; c++) {
+        data = safe(function () { return buf.getChannelData(c); }, null);
+        if (!data) continue;
+        for (b = 0; b < nb; b++) {
+          lo = mins[b]; hi = maxs[b]; end = Math.min(n, (b + 1) * PEAK_BLOCK);
+          for (i = b * PEAK_BLOCK; i < end; i++) { x = data[i]; if (x < lo) lo = x; if (x > hi) hi = x; }
+          mins[b] = lo; maxs[b] = hi;
+        }
+      }
+      var P = { buf: buf, mins: mins, maxs: maxs, nb: nb, sr: buf.sampleRate || 44100 };
+      peakStore.push(P); if (peakStore.length > 24) peakStore.shift();
+      return P;
+    }
+    function drawClips(r) {
+      var cv = r.clipCv, area = r.clipArea;
+      if (!cv || !area || !isFn(cv.getContext)) return;
+      var w = area.clientWidth | 0, h = area.clientHeight | 0;
+      if (w < 2 || h < 2) return;
+      var clips = audioClips(r.name) || [], dpr = root.devicePixelRatio || 1, total = S.total || 1;
+      var bpm = (isFn(host.bpm) ? safe(function () { return host.bpm(); }, 0) : 0) || (S.doc && S.doc.bpm) || 120;
+      var bufs = clips.map(function (c) { return isFn(host.buffer) ? safe(function () { return host.buffer(c.audio); }, null) : null; });
+      var key = [w, h, dpr, total, bpm, JSON.stringify(clips), bufs.map(function (b) { return b ? b.length : 0; }).join(',')].join('|');
+      if (key === r.clipKey) return;
+      r.clipKey = key;
+      var ctx = safe(function () { return cv.getContext('2d'); }, null);
+      if (!ctx) return;
+      var W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+      if (cv.width !== W) cv.width = W;
+      if (cv.height !== H) cv.height = H;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+      var cs = isFn(root.getComputedStyle) ? safe(function () { return root.getComputedStyle(r.el); }, null) : null;
+      var ink = (cs && String(cs.getPropertyValue('--fam-ink') || '').trim()) || (cs && cs.color) || '#e6e8ec';
+      var spb = 240 / Math.max(1, bpm), mid = H / 2, amp = (H / 2 - dpr) * 0.94;
+      clips.forEach(function (c, ci) {
+        var buf = bufs[ci], dur = buf ? (buf.duration || buf.length / (buf.sampleRate || 44100)) : 0;
+        var len = c.length > 0 ? c.length : Math.max(0, dur - (c.offset || 0));
+        var x0 = Math.max(0, Math.floor((c.bar / total) * W)), x1 = Math.min(W, Math.ceil(((c.bar + len / spb) / total) * W));
+        if (!buf) x1 = Math.min(W, Math.max(x1, x0 + Math.round(8 * dpr)));
+        if (x1 <= x0) return;
+        ctx.globalAlpha = 0.14; ctx.fillStyle = ink; ctx.fillRect(x0, 1, x1 - x0, H - 2);          // the clip's extent
+        ctx.globalAlpha = 1;
+        if (!buf) return;                                                                           // file not loaded: the empty box
+        var P = peaksFor(buf), g = typeof c.gain === 'number' ? c.gain : 1, x, t0, t1, i0, i1, lo, hi, k;
+        for (x = x0; x < x1; x++) {
+          t0 = (c.offset || 0) + ((x / W) * total - c.bar) * spb; t1 = (c.offset || 0) + (((x + 1) / W) * total - c.bar) * spb;
+          if (t1 <= 0 || t0 >= dur) continue;
+          i0 = Math.max(0, Math.floor(t0 * P.sr / PEAK_BLOCK)); i1 = Math.min(P.nb, Math.max(i0 + 1, Math.ceil(t1 * P.sr / PEAK_BLOCK)));
+          lo = 0; hi = 0;
+          for (k = i0; k < i1; k++) { if (P.mins[k] < lo) lo = P.mins[k]; if (P.maxs[k] > hi) hi = P.maxs[k]; }
+          lo = Math.max(-1, lo * g); hi = Math.min(1, hi * g);
+          ctx.fillRect(x, mid - hi * amp, 1, Math.max(1, (hi - lo) * amp));
+        }
+      });
+    }
     function buildRow(d, name) {
       var fam = (S.devices.filter(function (x) { return x.id === 'track:' + name; })[0] || {}).family || famOf(name);
       var row = make('div', 'se-row'); attr(row, 'data-fam', fam); attr(row, 'data-track', name); attr(row, 'tabindex', 0);
@@ -476,9 +636,16 @@
       var stepsHost = make('div', 'se-steps'); stepsHost.appendChild(sw.el); l.appendChild(stepsHost);
       row.appendChild(l);
 
-      var sc = make('div', 'se-sc'); sc.style.gridTemplateColumns = areaCols(d.sections);
-      var cells = [];
-      d.sections.forEach(function (sec, i) {
+      var sc = make('div', 'se-sc');
+      var cells = [], clipCv = null;
+      // an audio track: its clips drawn as waveforms across the whole timeline (a clip sits on absolute bars, not in a section)
+      if (audioClips(name)) {
+        toggleClass(row, 'audio', true); toggleClass(sc, 'audio', true);
+        clipCv = make('canvas', 'se-clipcv'); attr(clipCv, 'role', 'img'); attr(clipCv, 'aria-label', 'Audio clips of ' + name);
+        sc.appendChild(clipCv);
+        on(sc, 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); select(name); });
+      } else sc.style.gridTemplateColumns = areaCols(d.sections);
+      if (!clipCv) d.sections.forEach(function (sec, i) {
         var vn = variantName(sec, name), c = make('div', 'se-cell' + (vn ? '' : ' none'), vn || '·');
         var rp = secRamps(sec, name);
         if (rp.length) { toggleClass(c, 'ramp', true); attr(c, 'title', 'ramps: ' + rp.join(', ')); }
@@ -502,7 +669,7 @@
           if (i >= 0 && i < S.rowOrder.length) { select(S.rowOrder[i]); if (e.preventDefault) e.preventDefault(); }
         }
       });
-      S.rows[name] = { el: row, name: name, steps: sw, meter: m, cells: cells, mBtn: mBtn, sBtn: sBtn, sig: '', lastLevel: -1, chip: chip.face };
+      S.rows[name] = { el: row, name: name, steps: sw, meter: m, cells: cells, mBtn: mBtn, sBtn: sBtn, sig: '', lastLevel: -1, chip: chip.face, clipCv: clipCv, clipArea: clipCv ? sc : null, clipKey: '' };
       S.rowOrder.push(name);
       return row;
     }
@@ -515,7 +682,7 @@
         var head = make('div', 'se-ghead'), tg = make('button', 'se-gtoggle');
         attr(tg, 'aria-expanded', !S.collapsed[g.id]); attr(tg, 'aria-label', g.label + ' group');
         tg.textContent = (S.collapsed[g.id] ? '▸ ' : '▾ ') + g.label + '  (' + g.tracks.length + ')';
-        head.appendChild(tg); head.appendChild(make('div', 'se-gstem', 'stem lane: empty'));
+        head.appendChild(tg); head.appendChild(make('div', 'se-gstem', ''));      // the group's lane area (it used to say 'stem lane: empty', which misread an import's stem tracks)
         body.appendChild(head);
         var rowEls = [];
         g.tracks.forEach(function (tn) {
@@ -553,8 +720,9 @@
       }
       return false;
     }
-    function deviceBox(d, fam) {
+    function deviceBox(d, fam, head) {
       var box = make('div', 'se-dev'); attr(box, 'data-fam', fam || d.family || 'utility');
+      if (head) box.appendChild(head);
       var b = make('div', 'se-dbody');
       box.appendChild(b);
       on(box, 'dblclick', function (e) { if (inHead(e, box)) openWindow(d.id); });
@@ -614,7 +782,18 @@
       var pat = buildPattern(d, S.sel, faces);
       chain.appendChild(pat.box);
       orderedDevices(S.sel).forEach(function (dev) {
-        var db = deviceBox(dev, dev.family);
+        var bar = null;
+        // C1 finding 8: an instrument with a hardware-style panel gets a visible way to it (it was a double-click on
+        // the face head, with only a tooltip to say so)
+        var pk = dev.kind === 'instrument' && root.Panels && isFn(root.Panels.for) ? safe(function () { return root.Panels.for(dev, host); }, null) : null;
+        if (pk && root.Windows && isFn(root.Windows.open)) {
+          var ob = make('button', 'se-btn se-openpanel', 'Open panel');
+          bar = make('div', 'se-dbar');
+          attr(ob, 'type', 'button'); attr(ob, 'title', 'Open the ' + (MODEL_NAME[dev.inst || dev.type] || 'hardware-style') + ' panel in a window (or double-click the device head)');
+          on(ob, 'click', function () { safe(function () { root.Windows.open(dev.id, host, { view: 'panel' }); }); });
+          bar.appendChild(ob);
+        }
+        var db = deviceBox(dev, dev.family, bar);
         renderFace(dev, 'face', db.body, faces);
         chain.appendChild(db.box);
       });
@@ -759,7 +938,7 @@
     // a picker for several files or a folder: Project.pickFiles({directory, multiple, accept}) when A1 adds it, else an <input>
     function pickFiles(o) {
       var P = root.Project;
-      if (P && isFn(P.pickFiles)) return Promise.resolve(P.pickFiles({ shell: root.HavantechnoShell || null, directory: !!o.directory, multiple: true, accept: o.accept }));
+      if (P && isFn(P.pickFiles)) return Promise.resolve(P.pickFiles({ shell: root.RecutShell || null, directory: !!o.directory, multiple: true, accept: o.accept }));
       return new Promise(function (resolve, reject) {
         if (!doc || !doc.createElement) { reject(new Error('no way to open files here')); return; }
         var input = doc.createElement('input'), done = false;
@@ -787,8 +966,20 @@
     };
     var VOICE_NAMES = { bd: 'Bass drum', sd: 'Snare', cp: 'Clap', ch: 'Closed hat', oh: 'Open hat', cy: 'Cymbal', cb: 'Cowbell', lt: 'Low tom', mt: 'Mid tom', ht: 'High tom',
                         lc: 'Low conga', mc: 'Mid conga', hc: 'High conga', rs: 'Rim shot', cl: 'Claves', ma: 'Maracas', cr: 'Crash', rd: 'Ride' };
-    function voiceLabel(t) { var m = /^([a-z]{2})(808|909)$/.exec(t); return t + ' · ' + (m && VOICE_NAMES[m[1]] ? VOICE_NAMES[m[1]] + ' ' + m[2] : t); }
-    function drumTypes() { var D = root.Drums; return D && isFn(D.types) ? D.types() : []; }
+    function voiceLabel(t) { var m = /^([a-z]{2})(808|909)(s?)$/.exec(t); return t + ' · ' + (m && VOICE_NAMES[m[1]] ? VOICE_NAMES[m[1]] + ' ' + m[2] + (m[3] ? ' (sampled)' : '') : t); }
+    // the synthesized voices (Drums) and, when engine/sampled909.js is loaded, the sampled TR-909 voices (Sampled909, Pressing Crew K1)
+    function sampledTypes() { var S9 = root.Sampled909; return S9 && isFn(S9.types) ? S9.types() : []; }
+    function drumTypes() { var D = root.Drums; return (D && isFn(D.types) ? D.types() : []).concat(sampledTypes()); }
+    // the sampled kit plays recordings from app/assets/tr909-robroy/; the asset manifest says whether that folder is there
+    function sampledReason() {
+      var S9 = root.Sampled909;
+      if (!S9) return 'not on this page';
+      if (isFn(S9.available) && S9.available()) return '';
+      return S.robroy === false ? 'sample files not installed' : '';
+    }
+    if (root.Assets && isFn(root.Assets.manifest)) {
+      safe(function () { root.Assets.manifest().then(function (m) { S.robroy = m ? m['tr909-robroy'] === true : null; }, function () {}); });
+    }
     function addDrumTracks(types, label) {
       var ed = host.editor();
       if (!ed || !isFn(ed.addTrack)) { setStatus('This host cannot add tracks.'); return []; }
@@ -811,20 +1002,22 @@
     }
     // ---- classic synths (Classics, engine/classics.js): one mono track with an empty pattern; the panel edits its steps
     var CLASSIC_LABELS = { tb303: 'Bass line synth (HVT-303)', modeld: 'Mono synth (HVT-D)', juno: 'Poly synth (HVT-106)' };
+    var CLASSIC_KIND = { tb303: 'bass line synth', modeld: 'mono synth', juno: 'poly synth' };
     function classicTypes() { var C = root.Classics; return C && isFn(C.types) ? C.types() : []; }
     function addClassicTrack(type) {
       var ed = host.editor();
       if (!ed || !isFn(ed.addTrack)) { setStatus('This host cannot add tracks.'); return null; }
       if (classicTypes().indexOf(type) < 0) { setStatus('That synth is not available.'); return null; }
-      var name = type, n = 2, ok = false;
+      // C1 finding 8: the track is named by the model (HVT-303, HVT-303_2), not by the engine type (tb303)
+      var base = MODEL_NAME[type] || type, name = base, n = 2, ok = false;
       var run = function (e) {
-        while (e.track(name) || name === 'send' || name === 'master') name = type + '_' + (n++);
+        while (e.track(name) || name === 'send' || name === 'master') name = base + '_' + (n++);
         ok = !!e.addTrack({ name: name, type: type, inst: type, family: type === 'juno' ? 'keys' : 'bass', gain: 0.8, variants: { A: EMPTY_PATTERN } });
       };
       if (isFn(ed.group)) ed.group(run); else run(ed);
       if (!ok) return null;
       host.commit();
-      setStatus('Added ' + (CLASSIC_LABELS[type] || type) + ' as track ' + name + '. Open its window to edit the steps.');
+      setStatus('Added track ' + name + (CLASSIC_KIND[type] ? ' (' + CLASSIC_KIND[type] + ')' : '') + '. Open panel, above its device, edits the steps.');
       if (!disposed) select(name);
       return name;
     }
@@ -838,7 +1031,7 @@
     function pickSampler() {
       var P = root.Project;
       if (!P || !isFn(P.pickAudio)) { setStatus('No file picker available.'); return Promise.resolve(); }
-      return Promise.resolve().then(function () { return P.pickAudio({ shell: root.HavantechnoShell || null }); }).then(function (src) {
+      return Promise.resolve().then(function () { return P.pickAudio({ shell: root.RecutShell || null }); }).then(function (src) {
         if (src) return addFiles([src]);
       }, function (err) { setStatus('Could not pick a file: ' + ((err && err.message) || err)); });
     }
@@ -906,11 +1099,41 @@
         { label: 'Sampler track from folder\u2026', run: function () { pickProgramSource({ directory: true }); } },
         { label: 'TR-808 kit', disabled: !drumTypes().length, run: function () { addKit('808'); } },
         { label: 'TR-909 kit', disabled: !drumTypes().length, run: function () { addKit('909'); } },
+        { label: 'TR-909 kit (sampled)' + (sampledReason() ? ' \u2014 ' + sampledReason() : ''), disabled: !sampledTypes().length || !!sampledReason(),
+          run: function () { addDrumTracks(KITS['909'].map(function (v) { return v + '909s'; }), 'TR-909 kit (sampled)'); } },
         { label: 'Drum voice\u2026', disabled: !drumTypes().length, keepOpen: true }
       ].concat(classicMenuItems()).concat([
         { label: 'Import SFZ\u2026', run: function () { pickProgramSource({ accept: '.sfz,audio/*,' + ['wav', 'mp3', 'ogg', 'flac', 'aif', 'aiff'].map(function (e) { return '.' + e; }).join(',') }); } },
         { label: sel && isRemovable(sel) ? 'Remove track \u201c' + sel + '\u201d' : 'Remove track (select a sampler, drum or synth row)', disabled: !(sel && isRemovable(sel)), run: function () { removeSampler(sel); } }
       ]);
+    }
+    // The blank project (Studio Crew D1): with no tracks the track list says plainly what can be done first
+    function emptyState() {
+      var box = make('div', 'se-start'); attr(box, 'role', 'group'); attr(box, 'aria-label', 'Start');
+      box.appendChild(make('div', 'se-start-t', 'An empty project'));
+      box.appendChild(make('div', 'se-start-s', 'Import a track to work from, add a machine and start fresh, or open the demo song.'));
+      var row = make('div', 'se-start-b');
+      function b(label, tip, act, run, off) {
+        var x = make('button', 'se-btn se-start-btn', label); attr(x, 'type', 'button'); attr(x, 'title', tip); attr(x, 'data-start', act);
+        if (off) { attr(x, 'disabled', ''); x.disabled = true; }
+        on(x, 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (!x.disabled) run(x); });
+        row.appendChild(x); return x;
+      }
+      var app = root.App;
+      b('Import audio\u2026', 'Pick an audio file: it becomes the reference, and its stems or the mix go on the timeline', 'import', function () {
+        if (app && isFn(app.importTrack)) app.importTrack();
+        else if (root.ImportView && isFn(root.ImportView.importTrack)) root.ImportView.importTrack(host, { toast: setStatus });
+      }, !((app && isFn(app.importTrack)) || (root.ImportView && isFn(root.ImportView.importTrack))));
+      b('Add a machine', 'Add a drum machine, a synth or a sampler track (the same menu as + track)', 'machine', function (x) {
+        if (S.menu) { closeMenu(); return; }
+        var rc = isFn(x.getBoundingClientRect) ? x.getBoundingClientRect() : { left: 0, bottom: 0 };
+        openMenu(trackMenuItems(), rc.left || 0, (rc.bottom || 0) + 2, x);
+      });
+      b('Open the demo song', 'The demo: a recreation of an electro track that the app is tested on', 'demo', function () {
+        if (app && isFn(app.openDemo)) app.openDemo();
+      }, !(app && isFn(app.openDemo)));
+      box.appendChild(row);
+      return box;
     }
     function buildTrackHeader() {
       var band = make('div', 'se-thead'), l = make('div', 'se-thl'), r = make('div', 'se-thr', 'Drop audio files, a folder or an .sfz on the track list to add sampler tracks');
@@ -976,8 +1199,7 @@
       S.refLane = (root.ImportView && isFn(root.ImportView.lane)) ? safe(function () { return root.ImportView.lane(host); }, null) : null;
       if (S.refLane && S.refLane.el) inner.appendChild(S.refLane.el);
       var bodyEl = buildBody(d); wireDrop(bodyEl); inner.appendChild(bodyEl);
-      S.devRowEl = make('div', 'se-devrow'); attr(S.devRowEl, 'aria-label', 'Device row');
-      inner.appendChild(S.devRowEl);
+      if (!d.tracks.length) bodyEl.appendChild(emptyState());
       if (!S.sel || !findTrack(d, S.sel)) S.sel = S.rowOrder[0] || (d.tracks[0] && d.tracks[0].name) || null;
       markSel();
       syncLoop();
@@ -1011,6 +1233,7 @@
       var f = Math.max(0, Math.min(1, absBar / S.total)), fs = pct(f);
 
       if (S.refLane) S.refLane.update(fs);        // D2: reference lane playhead and waveform (redraws only on change)
+      for (var an in S.rows) if (has(S.rows, an) && S.rows[an].clipCv) drawClips(S.rows[an]);   // audio rows: redrawn only when something changed
       if (fs !== S.lastPh) {
         S.lastPh = fs;
         if (S.ovPh) S.ovPh.style.left = fs;

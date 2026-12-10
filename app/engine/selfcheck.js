@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Havantechno app engine - selfcheck.js
+/* Recut app engine - selfcheck.js
  * Smoke test with a fake AudioContext. Run: node app/engine/selfcheck.js
  * Checks: every module loads without a window, instruments and processors build on a fake context and on no
  * context, the song builds, all 200 bars schedule with every track playing, ducking fires, params clamp,
@@ -427,13 +427,17 @@ var section5 = (function () {
 
   // 5f. Project: serialize / parse round trips; autosave / restore; loadDocument
   var doc = host.document(), json = P.serialize(doc), env = JSON.parse(json);
-  ok(env.app === 'havantechno' && env.format === 1 && typeof env.savedAt === 'string' && env.song && env.song.v === 1 && P.savedAt(json) === env.savedAt, 'serialize wraps the SongDoc as {app, format, savedAt, song}');
+  ok(env.app === 'recut' && env.format === 1 && typeof env.savedAt === 'string' && env.song && env.song.v === 1 && P.savedAt(json) === env.savedAt, 'serialize wraps the SongDoc as {app, format, savedAt, song}');
   var back = P.parse(json);
   ok(SDoc.save(back) === SDoc.save(doc), 'parse(serialize(doc)) gives back the same document');
   ok(SDoc.save(P.parse(SDoc.save(doc))) === SDoc.save(doc), 'parse accepts a bare SongDoc');
-  var threw = 0; ['{"app":"other"}', '{"app":"havantechno","format":9,"song":{}}', 'not json', '{"v":2,"tracks":[]}'].forEach(function (j) { try { P.parse(j); } catch (e) { threw++; } });
+  var threw = 0; ['{"app":"other"}', '{"app":"recut","format":9,"song":{}}', 'not json', '{"v":2,"tracks":[]}'].forEach(function (j) { try { P.parse(j); } catch (e) { threw++; } });
   ok(threw === 4, 'parse rejects other files, unknown formats and bad JSON');
-  ok(P.fileName('Guidance edit / v2') === 'Guidance edit - v2.havantechno.json' && P.fileName('') === 'song.havantechno.json', 'file names are safe');
+  ok(P.fileName('Guidance edit / v2') === 'Guidance edit - v2.recut.json' && P.fileName('') === 'song.recut.json', 'file names are safe');
+  // files written while the app was called Havantechno still open; they are saved again under the new name
+  var oldEnv = JSON.parse(json); oldEnv.app = 'havantechno';
+  ok(SDoc.save(P.parse(JSON.stringify(oldEnv))) === SDoc.save(doc), 'parse reads a project written under the old name (app: havantechno)');
+  ok(P.fileName('My song.havantechno.json') === 'My song.recut.json' && P.fileName('x.recut.json') === 'x.recut.json', 'an old file name is saved with the new extension');
   ok(P.restore() === null && P.autosave(doc) === false, 'no localStorage: autosave and restore do nothing');
   var store = {}; sb.localStorage = { getItem: function (k) { return store.hasOwnProperty(k) ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
   ok(P.autosave(doc) === true && SDoc.save(P.restore()) === SDoc.save(doc), 'autosave / restore through localStorage');
@@ -452,7 +456,7 @@ var section5 = (function () {
   var shellCalls = [];
   var shell = {
     saveFile: function (o) { shellCalls.push(['save', o.name, o.text.length]); return Promise.resolve({ path: '/songs/' + o.name }); },
-    openFile: function () { shellCalls.push(['open']); return Promise.resolve({ path: '/songs/x.havantechno.json', text: json }); }
+    openFile: function () { shellCalls.push(['open']); return Promise.resolve({ path: '/songs/x.recut.json', text: json }); }
   };
   var cancel = { saveFile: function () { return Promise.resolve(null); }, openFile: function () { return Promise.resolve({ canceled: true }); } };
   var ctx = new FakeContext(48000);
@@ -473,8 +477,8 @@ var section5 = (function () {
     host.render({ from: 'nope' }).then(function () { return 'rendered'; }, function (e) { return e.message; }),
     live.start()
   ]).then(function (r) {
-    ok(r[0] && r[0].path === '/songs/My song.havantechno.json' && r[0].name === 'My song.havantechno.json' && shellCalls[0][0] === 'save', 'save goes through HavantechnoShell.saveFile');
-    ok(r[1] && SDoc.save(r[1]) === SDoc.save(back) && shellCalls[1][0] === 'open', 'open goes through HavantechnoShell.openFile and parses the file');
+    ok(r[0] && r[0].path === '/songs/My song.recut.json' && r[0].name === 'My song.recut.json' && shellCalls[0][0] === 'save', 'save goes through RecutShell.saveFile');
+    ok(r[1] && SDoc.save(r[1]) === SDoc.save(back) && shellCalls[1][0] === 'open', 'open goes through RecutShell.openFile and parses the file');
     ok(r[2] === null && r[3] === null, 'a cancelled dialog resolves null');
     ok(r[4] === 'rejected', 'save without a shell or a document rejects');
     ok(r[5] === 'OfflineAudioContext unavailable' && /unknown section/.test(r[6]), 'render rejects cleanly without OfflineAudioContext and for an unknown section');
@@ -593,7 +597,8 @@ function section6() {
       ok(!hasSampler || vox === 2, 'the sampler plays the loaded buffer (' + (hasSampler ? vox + ' voices in one bar of mainA' : 'no sampler instrument yet') + ')');
       return Promise.all([
         lh.loadAudio({ name: 'Snare.wav', arrayBuffer: function () { return Promise.resolve(new ArrayBuffer(96)); } }),
-        lh.loadAudio({ name: 'Snare.wav', arrayBuffer: function () { return Promise.resolve(new ArrayBuffer(96)); } }),
+        // as a browser File is today: arrayBuffer() and also a bytes() method, which is not the shell's bytes field
+        lh.loadAudio({ name: 'Snare.wav', arrayBuffer: function () { return Promise.resolve(new ArrayBuffer(96)); }, bytes: function () { return Promise.resolve(new Uint8Array(96)); } }),
         lh.loadAudio('https://samples.test/a/Hat%20One.wav'),
         lh.loadAudio(raw),
         lh.loadAudio(new Uint8Array([255, 0, 0, 0])).then(function () { return 'ok'; }, function (e) { return e.message; }),
@@ -602,7 +607,7 @@ function section6() {
       ]);
     }).then(function (r) {
       var A = lh.document().audio;
-      ok(r[0] === 'snare' && r[1] === 'snare_2' && r[2] === 'hat_one' && A.hat_one.src === 'https://samples.test/a/Hat%20One.wav' && A.hat_one.name === 'Hat One.wav', 'Blob-like and URL sources; ids from file names, unique (' + r.slice(0, 4).join(', ') + ')');
+      ok(r[0] === 'snare' && r[1] === 'snare_2' && r[2] === 'hat_one' && A.hat_one.src === 'https://samples.test/a/Hat%20One.wav' && A.hat_one.name === 'Hat One.wav', 'Blob-like (one with a bytes() method, as browser Files have) and URL sources; ids from file names, unique (' + r.slice(0, 4).join(', ') + ')');
       ok(r[3] === 'audio' && decoded.indexOf(raw) < 0 && raw.byteLength === 480, 'an ArrayBuffer is copied before decoding (the caller keeps it)');
       ok(/could not decode/.test(r[4]) && /could not load/.test(r[5]) && /unsupported/.test(r[6]) && Object.keys(A).length === 6, 'bad data, a 404 and an unsupported source reject without touching the document');
       ok(lh.unloadAudio('snare_2') && !A.snare_2 && lh.buffer('snare_2') === null && lh.unloadAudio('snare_2') === false, 'unloadAudio drops an unused file from the table and the document');
@@ -616,7 +621,7 @@ function section6() {
       // 6d. Project.open with a shell and a host: readable files reload, the rest are missing; nothing throws
       var json = P.serialize(lh.document()), reads = [];
       var shell = {
-        openFile: function () { return Promise.resolve({ name: 'p.havantechno.json', path: '/songs/p.havantechno.json', text: json }); },
+        openFile: function () { return Promise.resolve({ name: 'p.recut.json', path: '/songs/p.recut.json', text: json }); },
         readFile: function (p, o) { reads.push(p + '|' + (o && o.base)); return Promise.resolve(p === '/samples/Vox Chop.wav' ? new ArrayBuffer(4800) : null); }
       };
       var h3 = H.create({ context: new FakeContext(48000) }), ev3 = [];
@@ -625,7 +630,7 @@ function section6() {
         var st = {}; h3.audio().forEach(function (a) { st[a.id] = a.loaded ? 'loaded' : 'missing'; });
         ok(doc === h3.document() && doc.tracks.length === 15 && Object.keys(doc.audio).length === 6, 'Project.open({shell, host}) loads the song into the Host');
         ok(st.vox_chop === 'loaded' && st.hat_one === 'loaded' && st.kick_loop === 'missing' && st.snare === 'missing' && st.clap_stack === 'missing', 'readable paths and URLs reload, the rest are missing (' + JSON.stringify(st) + ')');
-        ok(reads.indexOf('/samples/Vox Chop.wav|/songs') >= 0 && reads.indexOf('kick loop.wav|/songs') >= 0 && reads.every(function (x) { return x.indexOf('https:') < 0; }), 'paths go through HavantechnoShell.readFile with the project folder as base; URLs do not');
+        ok(reads.indexOf('/samples/Vox Chop.wav|/songs') >= 0 && reads.indexOf('kick loop.wav|/songs') >= 0 && reads.every(function (x) { return x.indexOf('https:') < 0; }), 'paths go through RecutShell.readFile with the project folder as base; URLs do not');
         ok(ev3.indexOf('kick_loop:missing') >= 0 && ev3.indexOf('vox_chop:loaded') >= 0 && h3.buffer('clap_stack') === null && h3.devices().length === 55, "'audio' events report each file; the missing ones leave their tracks silent");
         return P.open({ shell: shell }).then(function (bare) {
           ok(bare && bare.tracks.length === 15 && bare !== h3.document(), 'Project.open without a host still resolves the parsed document');
@@ -921,7 +926,7 @@ function section8() {
       // 8e. reload with the project: one sample readable, one missing
       var json = P.serialize(lh.document()), reads = [];
       var shell = {
-        openFile: function () { return Promise.resolve({ name: 'p.havantechno.json', path: '/songs/p.havantechno.json', text: json }); },
+        openFile: function () { return Promise.resolve({ name: 'p.recut.json', path: '/songs/p.recut.json', text: json }); },
         readFile: function (p) { reads.push(p); return Promise.resolve(p === '/kits/bd.wav' ? makeWav({ rate: 22050, frames: 50, unity: 36 }) : null); }
       };
       var h3 = H.create({ context: new FakeContext(48000) });
@@ -950,7 +955,7 @@ function section8() {
 }
 
 // ------------------------------------------------------------------ 9. batch-1 follow-ups (A1): host.detectPitch,
-// Project.pickFiles, SFZ #include through HavantechnoShell.readText and through a dropped file list
+// Project.pickFiles, SFZ #include through RecutShell.readText and through a dropped file list
 function file(rel, text, bytes) { return { name: rel.split('/').pop(), webkitRelativePath: rel, text: function () { return Promise.resolve(text); }, arrayBuffer: function () { return Promise.resolve(bytes); } }; }
 function section9() {
   console.log('9. detectPitch, pickFiles, SFZ includes (shell readText and dropped files)');
@@ -986,7 +991,7 @@ function section9() {
       ok(r[3] && r[3].length === 2 && r[3][0] === fakeFiles[0] && r[3][1] === fakeFiles[1] && input.multiple === true && input.webkitdirectory === true && input.attrs.webkitdirectory === '', 'pickFiles on the web: <input type=file multiple webkitdirectory> resolves the File list (fake DOM)');
     });
   }).then(function () {
-    // SFZ #include through HavantechnoShell.readText (Electron)
+    // SFZ #include through RecutShell.readText (Electron)
     var texts = [], reads = [];
     var shell = {
       readText: function (p, o) { texts.push(p); return Promise.resolve(p === '/kits/inc/common.sfz' ? '<region> sample=sd.wav key=38\n#include "inc/deeper.sfz"' : p === '/kits/inc/deeper.sfz' ? '<region> sample=hh.wav key=42' : null); },
@@ -1151,8 +1156,9 @@ function section10() {
       ok(an.elements.every(function (e) { return e.track && names.indexOf(e.track) >= 0 && e.decisions && e.source && e.source.audio; }), 'every element has its track, its decisions and its audio (' + names.join(', ') + ')');
       ok(d.bpm === 125 && d.sections.length === 1 && d.sections[0].name === 'import' && names.every(function (n) { return d.sections[0].play[n] === 'A'; }), 'an empty document takes the tempo and one section playing every built track');
       var kt = d.tracks.filter(function (t) { return t.analysis.element === 'drums-kick'; })[0], bt = d.tracks.filter(function (t) { return t.analysis.element === 'bass'; })[0];
+      // the loop is 8 bars and a 0.5 s tail: since 10 December the read covers the whole file (9 bars), then folds
       var kc = kt.variants.A.cells.filter(Boolean).length;
-      ok(kt.kind === 'drum' && kt.analysis.pattern.method === 'steps' && kt.variants.A.bars === 1 && kc === 4 && kt.analysis.pattern.folded && kt.analysis.pattern.folded.from === 8, 'kick band: steps folded to one bar of four hits (' + kc + ')');
+      ok(kt.kind === 'drum' && kt.analysis.pattern.method === 'steps' && kt.variants.A.bars === 1 && kc === 4 && kt.analysis.pattern.folded && kt.analysis.pattern.folded.from === 9, 'kick band: steps folded to one bar of four hits (' + kc + ' hits, ' + kt.variants.A.bars + ' bar, method ' + kt.analysis.pattern.method + ', folded from ' + (kt.analysis.pattern.folded && kt.analysis.pattern.folded.from) + ')');
       ok(typeof kt.analysis.pattern.confidence === 'string' && typeof kt.analysis.pattern.p === 'number' && kt.analysis.recreation.confidence != null && kt.analysis.decisions, 'the track carries the analysis\'s confidences as data');
       ok(bt.kind === 'melody' && bt.analysis.pattern.method === 'notes' && bt.variants.A.cells.filter(Boolean).length >= 6, 'bass: notes (' + (bt.inst) + ', ' + bt.variants.A.cells.filter(Boolean).length + ' notes in ' + bt.variants.A.bars + ' bars)');
       ok(['decode', 'tempo', 'analyse', 'build'].every(function (s) { return stages.indexOf(s) >= 0; }), 'analyze reports decode, tempo, analyse and build');
@@ -1199,9 +1205,17 @@ function section10() {
       return P.importTrack({ file: { name: 'loop.wav', path: '/music/loop.wav', bytes: bytes(11) }, host: h, shell: shell, maxSeconds: 4, onProgress: function (e) { stages.push(e.stage); } });
     }).then(function (r) {
       var d = h.document();
-      ok(r && r.doc === d && r.saved && r.saved.path === '/songs/loop.havantechno.json' && saved.length === 1, 'importTrack saves the project at once through Project.save (' + (r.saved && r.saved.name) + ')');
+      ok(r && r.doc === d && r.saved && r.saved.path === '/songs/loop.recut.json' && saved.length === 1, 'importTrack saves the project at once through Project.save (' + (r.saved && r.saved.name) + ')');
       var f = P.parse(saved[0].text);
-      ok(f.reference && f.reference.audio === h.reference().id && Math.abs(f.reference.offset - 0.05) < 0.002 && f.analysis && f.analysis.elements.length === 4 && f.tracks.length === 4, 'the saved file holds the reference (offset ' + (f.reference && f.reference.offset) + '), the analysis and the tracks');
+      ok(f.reference && f.reference.audio === h.reference().id && Math.abs(f.reference.offset - 0.05) < 0.002 && f.analysis && f.analysis.elements.length === 4, 'the saved file holds the reference (offset ' + (f.reference && f.reference.offset) + ') and the analysis');
+      // the default placement: each stem as audio on the timeline from the first downbeat, and no instrument tracks
+      var stemTr = f.tracks.filter(function (t) { return t.inst === 'audio'; });
+      ok(f.tracks.length === 2 && stemTr.length === 2 && stemTr[0].name === 'stem_drums' && stemTr[1].name === 'stem_bass' && stemTr[0].family === 'drums' && stemTr[1].family === 'bass',
+        'by default the import places each stem as an audio track (stem_drums, stem_bass) and builds no instrument track: ' + f.tracks.map(function (t) { return t.name + ':' + t.inst; }).join(' '));
+      ok(stemTr.every(function (t, i) { var c = t.clips && t.clips[0]; return t.clips.length === 1 && c.audio === f.analysis.stems[i].audio && c.bar === 0 && Math.abs(c.offset - f.reference.offset) < 1e-9 && f.analysis.stems[i].track === t.name; }),
+        'each stem clip starts on bar 1 at the file\'s first downbeat (the reference\'s offset) and analysis.stems names its track');
+      ok(f.analysis.elements.every(function (e) { return e.track === null && e.recreation; }) && Object.keys(f.sections[0].play).length === 0 && f.sections[0].bars >= 1,
+        'the elements keep their suggested recreation with no track, and the import section spans the file (' + f.sections[0].bars + ' bars)');
       ok(r.analysis.separator && r.analysis.separator.model === 'htdemucs' && r.analysis.stems.map(function (s) { return s.name; }).join() === 'drums,bass' && d.audio[r.analysis.stems[0].audio].src === '/tmp/st/drums.wav', 'separation through the shell: stems by path (reloadable), the separator recorded');
       ok(['decode', 'separate', 'tempo', 'analyse', 'build', 'save'].every(function (s) { return stages.indexOf(s) >= 0; }), 'progress covers decode, separate, tempo, analyse, build, save');
       ok(d.audio[h.reference().id].src === '/music/loop.wav' && d.name === 'loop', 'the reference keeps its path; the project takes the file\'s name');
@@ -1209,6 +1223,17 @@ function section10() {
       var h2 = H.create({ context: ctx3 });
       return h2.start().then(function () { return P.importTrack({ file: bytes(11), host: h2, maxSeconds: 4, shell: { saveFile: function (o) { return Promise.resolve({ path: '/x/' + o.name }); } } }); }).then(function (r2) {
         ok(r2.analysis.elements.length === 3 && r2.analysis.stems[0].name === 'mix' && r2.analysis.unverified.some(function (u) { return /no stems/.test(u); }), 'no stems and no separator: the mix is read in three bands, and the report says so');
+        var d2 = h2.document();
+        ok(d2.tracks.length === 1 && d2.tracks[0].name === 'mix' && d2.tracks[0].inst === 'audio' && d2.tracks[0].clips[0].audio === h2.reference().id && r2.analysis.stems[0].track === 'mix',
+          'a file with no stems goes on the timeline as one audio track named mix, playing the imported file');
+        return P.importTrack({ file: bytes(11), host: h2, maxSeconds: 4, place: 'both', shell: { saveFile: function (o) { return Promise.resolve({ path: '/x/' + o.name }); } } }).then(function (r3) {
+          var d3 = h2.document(), au = d3.tracks.filter(function (t) { return t.inst === 'audio'; });
+          ok(au.length === 1 && d3.tracks.length === 4 && r3.analysis.elements.every(function (e) { return e.track && d3.tracks.some(function (t) { return t.name === e.track; }); }) && Object.keys(d3.sections[0].play).length === 3,
+            'place: both keeps the audio track and builds the three instrument tracks: ' + d3.tracks.map(function (t) { return t.name + ':' + t.inst; }).join(' '));
+          return P.importTrack({ file: bytes(11), host: h2, maxSeconds: 4, place: 'recreations', shell: { saveFile: function (o) { return Promise.resolve({ path: '/x/' + o.name }); } } });
+        }).then(function (r4) {
+          var d4 = h2.document();
+          ok(d4.tracks.length === 3 && d4.tracks.every(function (t) { return t.inst !== 'audio'; }) && r4.analysis.stems[0].track == null, 'place: recreations builds the instrument tracks only, as before');
         // cancel (D2's request, coordinator's ruling): AbortError, nothing saved, the host keeps its document
         var keep = sb.SongDoc.save(h2.document()), saves = 0, cancels = 0, sig = { aborted: false, l: [], addEventListener: function (t, f) { this.l.push(f); }, removeEventListener: function () {} };
         var sh2 = { saveFile: function () { saves++; return Promise.resolve({ path: '/x' }); }, cancelSeparate: function () { cancels++; },
@@ -1225,12 +1250,420 @@ function section10() {
           ok(nm === 'AbortError' && saves === 0 && sb.SongDoc.save(h2.document()) === keep, 'a cancel just before the save: AbortError, no file, the previous document back');
           h.dispose(); h2.dispose();
         });
+        });
       });
     });
   });
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(function () {
+// ------------------------------------------------------------------ 11. Pressing Crew (V1): audio tracks, WAV writers,
+// export routing, deterministic renders, audio options. Measured in headless Chromium by tools/export-check.js --measure.
+function section11() {
+  console.log('11. audio tracks, WAV writers, export routing, audio options');
+  var sb = sandbox(); load(sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'audiotrack.js'), 'utf8'), sb, { filename: 'audiotrack.js' });
+  loadHost(sb);
+  var S = sb.Sequencer, SDoc = sb.SongDoc, H = sb.Host;
+  // 11a. the scheduler: a chord on one step (coordinator's line) and onStep for every track that has it
+  var seq = S.create(new FakeContext(44100), { bpm: 120 }), got = [], steps = [];
+  var inst = { type: 'probe', spec: {}, params: {}, out: seq.ctx.createGain(), set: function () { return false; }, get: function () {}, panic: function () {}, dispose: function () {},
+               trigger: function (t, e) { got.push(e); }, onStep: function (s, t) { steps.push([s, t]); } };
+  seq.addTrack('p', { inst: inst, kind: 'note', note: 'C3', variants: { A: { bars: 1, cells: [{ vel: 1, notes: [60, 64, 67, 71, 74, 77, 81] }].concat(new Array(15).fill(null)) } } });
+  seq.setArrangement([{ name: 's', bars: 2, play: { p: 'A' } }]);
+  seq.scheduleAll(0, 2, 0);
+  ok(got.length === 2 && got[0].notes && got[0].notes.join() === '60,64,67,71,74,77', 'a chord on one step reaches the instrument as e.notes (at most 6)');
+  ok(steps.length === 32 && steps[0][0] === 0 && steps[31][0] === 31 && Math.abs(steps[16][1] - 2) < 1e-9, 'onStep is called at every scheduled step with the unswung time (' + steps.length + ')');
+  // 11b. WAV writers
+  var buf = new FakeContext(48000).createBuffer(2, 3, 48000); buf.getChannelData(0).set([0.5, -0.25, 1.2]); buf.getChannelData(1).set([0, 0.75, -2]);
+  var w16 = new DataView(S.wav(buf, { bitDepth: 16, dither: false })), w24 = new DataView(S.wav(buf, { bitDepth: 24 })), w32 = new DataView(S.wav(buf, { bitDepth: 32 }));
+  ok(w16.byteLength === 44 + 12 && w16.getInt16(44, true) === 16384 && w16.getInt16(48, true) === -8192 && w16.getInt16(52, true) === 32767 && w16.getInt16(54, true) === -32768, '16-bit PCM: x * 32768 rounded, clamped');
+  ok(w24.getUint16(20, true) === 1 && w24.getUint16(34, true) === 24 && w24.byteLength === 44 + 18 && (w24.getUint8(44) | (w24.getUint8(45) << 8) | (w24.getUint8(46) << 16)) === 4194304, '24-bit PCM: header and the first sample');
+  ok(w32.getUint16(20, true) === 3 && w32.getUint32(16, true) === 18 && w32.getUint32(42, true) === 4 && w32.getUint32(46, true) === 3 && w32.getFloat32(58 + 16, true) === Math.fround(1.2), '32-bit float: format 3, fmt 18, fact = 3 frames, values over 1 kept');
+  var d1 = new Uint8Array(S.wav(buf, { bitDepth: 16 })), d2 = new Uint8Array(S.wav(buf, { bitDepth: 16 })), same = d1.length === d2.length;
+  for (var i = 0; same && i < d1.length; i++) same = d1[i] === d2[i];
+  ok(same && S.wav.info.dither === true && new DataView(S.wav(buf, { bitDepth: 24, dither: true })).getUint8(44) === 0 && S.wav.info.dither === false, 'dither: seeded at 16 bits, never at 24');
+  ok(new DataView(S.wav(buf)).byteLength === 44 + 12 && new DataView(S.wav(buf)).getInt16(44, true) === 16383, 'Sequencer.wav(buffer) without options: the old writer, unchanged');
+  // 11c. document and editor: clips
+  var doc = sb.Song.document();
+  doc.tracks.push({ name: 'vox', type: 'audio', clips: [{ audio: 'v', bar: 2 }, { bar: 1 }] });
+  var d = SDoc.load(SDoc.save(doc)), ed = SDoc.createEditor(d), u = ed._undo.length;
+  ok(ed.track('vox').clips.length === 1 && ed.track('vox').clips[0].offset === 0 && ed.track('vox').clips[0].gain === 1 && ed.track('vox').inst === 'audio', 'save/load keeps an audio track and normalises its clips');
+  ok(ed.addClip('vox', { audio: 'w', bar: 4 }) === 1 && ed.moveClip('vox', 1, 6) && ed.trimClip('vox', 1, { offset: 1, length: 2 }) && ed.removeClip('vox', 0) && ed._undo.length === u + 4, 'addClip, moveClip, trimClip, removeClip: one undo step each');
+  ok(!ed.moveClip('vox', 5, 1) && !ed.trimClip('vox', 0, { offset: -1 }) && ed._undo.length === u + 4, 'refused clip edits take no undo step');
+  // 11d. a Host with an audio track on the fake context: clips start in the schedule; export routing on FakeOffline
+  function OptCtx(o) { FakeContext.call(this, typeof o === 'number' ? o : (o && o.sampleRate) || 44100); this.opts = o; }
+  OptCtx.prototype = Object.create(FakeContext.prototype);
+  OptCtx.prototype.close = function () { this.state = 'closed'; return Promise.resolve(); };
+  var host = H.create({ AudioContext: OptCtx });
+  return host.start().then(function () {
+    return host.addAudioTrack(new Uint8Array(441).buffer, { name: 'vox', bar: 2 });
+  }).then(function (name) {
+    var tr = host.engine().tracks[name], c = host.context();
+    ok(tr && tr.inst.type === 'audio' && host.document().tracks.filter(function (t) { return t.name === name; })[0].clips[0].bar === 2, 'host.addAudioTrack: an audio track, a clip on bar 2');
+    var before = c._srcs.length;
+    host.engine().scheduleAll(0, 4, 0);
+    var mine = c._srcs.slice(before).filter(function (s) { return s.buffer === host.buffer('audio'); });
+    ok(mine.length === 1, 'the clip starts once in a four-bar schedule');
+    sb.OfflineAudioContext = FakeOffline;
+    var made = [];
+    var OrigFO = FakeOffline;
+    sb.OfflineAudioContext = function (ch, len, sr) { var o = new OrigFO(ch, len, sr); made.push(o); o.startRendering = function () { var self = this; return OrigFO.prototype.startRendering.call(self).then(function () { return self.createBuffer(2, self.length, self.sampleRate); }); }; return o; };
+    var seqs = [], rawBuild = sb.Song.build;
+    sb.Song.build = function (s2, d2) { var r = rawBuild(s2, d2); if (s2.ctx) seqs.push(s2); return r; };
+    return host.exportAudio({ scope: { from: 0, to: 4 }, what: ['kick'], bitDepth: 24 }).then(function (files) {
+      sb.Song.build = rawBuild;
+      var kickStem = seqs[0], ret = seqs[1];
+      ok(files.length === 1 && files[0].part === 'kick' && files[0].bitDepth === 24 && files[0].frames === Math.round((4 * 240 / 126 + 2) * 44100), 'stem export: one file (silent returns dropped), 24-bit by default, 4 bars + 2 s');
+      ok(kickStem.tracks.stab.inst.out.connections.length === 0 && kickStem.tracks.kick.inst.out.connections.length === 1, 'a stem: the other tracks\' instruments are disconnected, the stem\'s is not');
+      ok(Object.keys(kickStem.tracks.kick.sendGains).every(function (g) { return kickStem.tracks.kick.sendGains[g].connections.length === 0; }) && kickStem.master.output.connections.length === 0 && kickStem.master.input.connections.indexOf(kickStem.out) >= 0, 'a dry stem: its sends cut; the master bypassed (input straight to the output)');
+      ok(ret && ret.tracks.kick.channel.output.connections.every(function (n) { return Object.keys(ret.tracks.kick.sendGains).some(function (g) { return ret.tracks.kick.sendGains[g] === n; }); }), 'a return stem: the channel feeds only its send gains, not the master input');
+      return host.exportAudio({ what: 'mix', scope: { from: 0, to: 2 } });
+    }).then(function (files) {
+      ok(files[0].master === true && files[0].bitDepth === 24 && /mix\.wav$/.test(files[0].name), 'the mix keeps the master by default');
+      // deterministic renders: a disconnect issued while an offline render runs waits for the next suspend
+      sb.AudioNode = Node;
+      var probe = null, seenAt = null, origDisc = Node.prototype.disconnect;
+      return S.render(function (s) {
+        if (!s.ctx) { s.setArrangement([{ name: 'a', bars: 8 }]); return; }
+        s.setArrangement([{ name: 'a', bars: 8 }]);
+        probe = s.ctx.createGain(); probe.context = s.ctx; probe.connect(s.out);
+        setTimeout(function () { probe.disconnect(); seenAt = probe.connections.length; }, 0);
+      }, { tail: 0 }).then(function () {
+        ok(seenAt === 1 && probe.connections.length === 0, 'a disconnect during an offline render is deferred to the next suspend, then applied');
+        ok(Node.prototype.disconnect === origDisc, 'the AudioNode prototype is restored after the render');
+        delete sb.AudioNode;
+        // audio options on the fake context
+        return host.setAudioOptions({ latencyHint: 'balanced' });
+      });
+    }).then(function (r) {
+      ok(r === true && host.audioOptions().latencyHint === 'balanced' && host.context().opts && host.context().opts.latencyHint === 'balanced', 'setAudioOptions: a new context with the latency hint');
+      return host.outputDevices();
+    }).then(function (list) {
+      ok(list.length === 1 && list[0].id === '' && list[0].label === 'System default', 'outputDevices without mediaDevices: the default only');
+      host.dispose();
+    });
+  });
+}
+
+// ------------------------------------------------------------------ 12. Pressing Crew (G1): a render from mid-song.
+// Step times on a sample frame are snapped below the frame (Chromium puts AudioParam events at ceil(t * rate)), and a
+// voice's random draws are seeded per (track, absolute step). Measured in headless Chromium: G1's log.
+function section12() {
+  console.log('12. mid-song render state: frame snapping and per-hit random draws');
+  var sb = sandbox(); load(sb);
+  var S = sb.Sequencer, SM = vm.runInContext('Math', sb), rand0 = SM.random;
+  function run(fromBar, sr) {
+    var seq = S.create(new FakeContext(sr || 44100), { bpm: 126, swing: 0.4 }), got = [];
+    var inst = { type: 'probe', spec: {}, params: {}, out: seq.ctx.createGain(), set: function () { return false; }, get: function () {}, panic: function () {}, dispose: function () {},
+                 trigger: function (t, e) { got.push({ t: t, step: e.step, r: [SM.random(), SM.random()] }); } };
+    seq.addTrack('p', { inst: inst, kind: 'drum', variants: { A: { bars: 1, cells: [{ vel: 1 }, null, null, { vel: 1 }, null, null, null, null, null, null, { vel: 1 }, null, null, null, { vel: 1 }, null] } } });
+    seq.setArrangement([{ name: 's', bars: 24, play: { p: 'A' } }]);
+    var sd = seq.stepSec(), t = 0.05, n = 0;
+    for (var st = fromBar * 16; st < 24 * 16; st++) { seq.scheduleStep(st, t); t += sd; n++; }   // the render's accumulation
+    return got;
+  }
+  var whole = run(0), part = run(16), sr = 44100, frames = true, rand = true, k = 0;
+  var w16 = whole.filter(function (g) { return g.step >= 256; });
+  for (var i = 0; i < part.length; i++) {
+    if (Math.ceil(w16[i].t * sr) - 16 * 84000 !== Math.ceil(part[i].t * sr)) frames = false;
+    if (w16[i].r[0] !== part[i].r[0] || w16[i].r[1] !== part[i].r[1]) rand = false;
+    k++;
+  }
+  ok(k === 32 && frames, 'a render from bar 16 puts every step on the same frame as a render from bar 0 (ceil(t * rate), as Chromium places AudioParam events)');
+  ok(rand, 'a voice draws the same random numbers on a step whichever bar the render started at');
+  var seq2 = S.create(new FakeContext(44100), {}), bad = 0;
+  for (var r = 1; r < 200000; r += 7) { var x = seq2.snapTime(r / 44100 + 1e-13); if (x * 44100 > r || Math.abs(x * 44100 - r) > 1e-6) bad++; }
+  ok(bad === 0 && seq2.snapTime(0.0123456) === 0.0123456, 'snapTime: on-frame times land at or just below the frame; an off-grid time is unchanged');
+  ok(SM.random === rand0 && whole.length === 24 * 4, 'Math.random is restored after each trigger');
+  return Promise.resolve();
+}
+
+// ------------------------------------------------------------------ 13. Operator Crew (D1): instrument seeds and song time.
+// Selector Crew log-T2, requests 1 and 2: each instrument gets opts._seed from its track name and seq.seed, and every
+// trigger event carries songTime (its place in the song in seconds), so the Juno's seeded variance and drift work in the app.
+function section13() {
+  console.log('13. instrument seeds and song time on events');
+  var sb = sandbox(); load(sb);
+  var S = sb.Sequencer;
+  var params = { cutoff: 0.5 };
+  var s1 = S.create(null, { seed: 1 });
+  s1.addTrack('padA', { inst: 'juno', params: params });
+  s1.addTrack('padB', { inst: 'juno' });
+  s1.addTrack('acid', { inst: 'tb303' });
+  var s1b = S.create(null, { seed: 1 }); s1b.addTrack('padA', { inst: 'juno' });
+  var s2 = S.create(null, { seed: 2 }); s2.addTrack('padA', { inst: 'juno' });
+  var a = s1.tracks.padA.inst._seed, b = s1.tracks.padB.inst._seed;
+  ok(typeof a === 'number' && a !== 106 && a !== b && s1.tracks.acid.inst._seed !== 303, 'each classic instrument gets its own seed from the track name (padA ' + a + ', padB ' + b + '; the fixed seeds 106 and 303 are no longer used)');
+  ok(s1b.tracks.padA.inst._seed === a && s2.tracks.padA.inst._seed !== a, 'the same track name and song seed give the same instrument seed; another song seed gives another');
+  ok(!Object.prototype.hasOwnProperty.call(params, '_seed') && s1.tracks.padA.inst.params.cutoff === 0.5, 'the track definition\'s params are not changed (the seed rides on a copy)');
+  var kick = S.create(null, { seed: 1 }); kick.addTrack('kick', { inst: 'kick', params: { decay: 0.4 } });
+  ok(kick.tracks.kick.inst.params._seed === undefined && kick.tracks.kick.inst.params.decay === 0.4, 'an instrument without a seed parameter ignores _seed (no stray parameter)');
+  function run(fromBar) {
+    var seq = S.create(new FakeContext(44100), { bpm: 126, swing: 0.4 }), got = [];
+    var inst = { type: 'probe', spec: {}, params: {}, out: seq.ctx.createGain(), set: function () { return false; }, get: function () {}, panic: function () {}, dispose: function () {},
+                 trigger: function (t, e) { got.push({ t: t, step: e.step, song: e.songTime }); } };
+    seq.addTrack('p', { inst: inst, kind: 'drum', variants: { A: { bars: 1, cells: [{ vel: 1 }, { vel: 1, nudge: 0.25 }, null, { vel: 1, rep: 2 }, null, null, null, null, null, null, { vel: 1 }, null, null, null, { vel: 1 }, null] } } });
+    seq.setArrangement([{ name: 's', bars: 24, play: { p: 'A' } }]);
+    var sd = seq.stepSec(), t = 0.05;
+    for (var st = fromBar * 16; st < 24 * 16; st++) { seq.scheduleStep(st, t); t += sd; }
+    return { got: got, sd: sd };
+  }
+  var w = run(0), p16 = run(16), off = null, constant = true, typed = true;
+  w.got.forEach(function (g) { if (typeof g.song !== 'number') typed = false; else { var o = g.song - g.t; if (off == null) off = o; else if (Math.abs(o - off) > 1e-9) constant = false; } });
+  ok(typed && constant && w.got.length === 24 * 6, 'every event carries songTime, and songTime minus the event time is the same for every event (swing, nudge and repeats included)');
+  var w16 = w.got.filter(function (g) { return g.step >= 256; }), same = w16.length === p16.got.length && w16.length === 8 * 6;
+  for (var i = 0; same && i < w16.length; i++) if (Math.abs(w16[i].song - p16.got[i].song) > 1e-9) same = false;
+  ok(same && Math.abs(p16.got[0].song - 256 * p16.sd) < 1e-9, 'a render from bar 16 gives every event the songTime of a render from bar 0 (first event at 256 steps x ' + w.sd.toFixed(4) + ' s)');
+  return Promise.resolve();
+}
+
+// ------------------------------------------------------------------ 14. Operator Crew (D1): variant timing (B2's request)
+// and older projects. A variant may carry steps (a loop shorter than its cells) and div (12 steps a bar, the triplet
+// setting); without them everything schedules as before. OLD_PROJECT is a project in the form files had before these
+// fields (app name havantechno, 20 November): it must open, save without the new keys, and schedule exactly as the
+// engine of 8 December did (count and FNV-1a hash of its trigger list, recorded with that engine's songdoc.js and
+// sequencer.js).
+var OLD_PROJECT = '{"app":"havantechno","format":1,"savedAt":"2026-11-20T18:00:00.000Z","song":{"v":1,"name":"old project","bpm":124,"swing":0.2,"key":"A minor","progression":["Am","F"],"sends":{},"tracks":[{"name":"kick","inst":"kick","gain":0.9,"variants":{"A":"x...x...x...x...","B":["x...x...x..xx...","x...x...x...x.x."]}},{"name":"hat","inst":"hat_closed","gain":0.5,"variants":{"A":{"bars":1,"cells":[null,null,{"vel":0.6,"nudge":0.1},null,null,null,{"vel":0.6,"prob":0.5},null,null,null,{"vel":0.9,"rep":3},null,null,null,{"vel":0.6},null]}}},{"name":"bass","inst":"bass","kind":"note","note":45,"variants":{"A":{"bars":1,"cells":[{"vel":1,"acc":true,"note":45,"len":2},null,null,{"vel":0.85,"note":48,"locks":{"cutoff":0.3}},null,null,{"vel":0.85,"note":52,"slide":true},null,{"vel":0.85,"note":45},null,null,null,{"vel":0.85,"note":43,"len":3},null,null,null]}}},{"name":"lead","inst":"lead","kind":"melody","variants":{"A":["A4 . C5 - E5 . . . G4! . . . A4 - - .","E5 . D5 . C5 . . . A4 . . . . . . ."]}},{"name":"stab","inst":"stab","kind":"chord","chords":true,"variants":{"A":"..x...x...x...x."}}],"sections":[{"name":"intro","bars":4,"play":{"kick":"A","hat":"A"}},{"name":"main","bars":8,"play":{"kick":"B","hat":"A","bass":"A","lead":"A","stab":"A"}}]}}';
+function section14() {
+  console.log('14. variant timing (steps, div) and older projects');
+  var sb = sandbox(); load(sb);
+  var SD = sb.SongDoc, S = sb.Sequencer, P;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'project.js'), 'utf8'), sb, { filename: 'project.js' }); P = sb.Project;
+  function sched(doc) {
+    var seq = S.create(null, {}); sb.Song.build(seq, doc);
+    var log = [];
+    seq.order.forEach(function (name) { var tr = seq.tracks[name], orig = tr.inst.trigger; tr.inst.trigger = function (t, e) { log.push([name, +t.toFixed(9), e.vel, !!e.accent, e.midi == null ? null : e.midi, +(e.dur).toFixed(9), (e.notes || []).join('/'), e.locks ? JSON.stringify(e.locks) : '']); return orig.call(this, t, e); }; });
+    seq.scheduleAll(0, null, 0);
+    return log;
+  }
+  function fnv(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+  // older projects
+  var old = P.parse(OLD_PROJECT), saved = SD.save(old), log = sched(old);
+  ok(old.tracks.length === 5 && old.sections.length === 2 && !/"steps"|"div"/.test(saved), 'an older project (20 November form, app havantechno) opens and saves without the new timing keys');
+  ok(log.length === 229 && fnv(JSON.stringify(log)) === 2542883750, 'the older project schedules exactly as the 8 December engine did (229 triggers, hash ' + fnv(JSON.stringify(log)) + ')');
+  var v3 = sched(SD.load(SD.save(sb.Song.documentV3())));
+  ok(v3.length === 4328 && fnv(JSON.stringify(v3)) === 1095137780, 'the V3 song schedules exactly as the 8 December engine did (4328 triggers)');
+  // parse, compact, format
+  var cells = []; for (var i = 0; i < 16; i++) cells.push(i % 4 === 0 ? { vel: 1, acc: true } : null);
+  var v = SD.parseVariant({ bars: 1, cells: cells, steps: 12, div: 12 });
+  var d1 = SD.parseVariant({ bars: 1, cells: cells, steps: 16, div: 16 }), bad = SD.parseVariant({ bars: 1, cells: cells, steps: 0, div: 8 }), bad2 = SD.parseVariant({ bars: 1, cells: cells, steps: 3.5, div: '12' });
+  ok(v.steps === 12 && v.div === 12 && d1.steps === undefined && d1.div === undefined && bad.steps === undefined && bad.div === undefined && bad2.steps === undefined && bad2.div === undefined,
+     'parseVariant keeps valid steps and div, drops the defaults (steps = cells, div 16) and invalid values');
+  var f = SD.formatVariant(v, 'drum'), plain = SD.formatVariant(SD.parseVariant({ bars: 1, cells: cells }), 'drum');
+  ok(typeof f === 'object' && f.steps === 12 && f.div === 12 && typeof plain === 'string' && plain === 'X...X...X...X...', 'a timed variant is written as an object with its fields; an untimed one stays a string');
+  ok(SD.TIMING === true, 'SongDoc.TIMING is true (the panel\'s feature test)');
+  // the editor op
+  var doc = SD.load({ v: 1, name: 't', bpm: 120, swing: 0, tracks: [{ name: 'k', inst: 'kick', variants: { A: 'x...x...x...x...' } }], sections: [{ name: 's', bars: 2, play: { k: 'A' } }] });
+  var ed = SD.createEditor(doc), u0 = ed._undo.length;
+  var r1 = ed.setVariantTiming('k', 'A', { steps: 12 }), u1 = ed._undo.length;
+  var r2 = ed.setVariantTiming('k', 'A', { steps: 17 }), r3 = ed.setVariantTiming('k', 'Z', { steps: 4 }), r4 = ed.setVariantTiming('k', 'A', { div: 8 }), u2 = ed._undo.length;
+  ok(r1 && r1.steps === 12 && r1.div === null && u1 === u0 + 1 && r2 === null && r3 === null && r4 === null && u2 === u1, 'setVariantTiming: one undo step; out-of-range steps, an unknown variant or a bad div are refused with no undo entry');
+  var r5 = ed.setVariantTiming('k', 'A', { div: 12 }), r6 = ed.setVariantTiming('k', 'A', { steps: null });
+  ok(r5.steps === 12 && r5.div === 12 && r6.steps === null && r6.div === 12 && ed.undo() && ed.doc.tracks[0].variants.A.steps === 12, 'a field left out stays, null clears it, undo brings it back');
+  var reload = SD.load(SD.save(ed.doc));
+  ok(reload.tracks[0].variants.A.steps === 12 && reload.tracks[0].variants.A.div === 12, 'steps and div survive save and load');
+  // the schedule: a 12-step loop on the sixteenth grid, and twelve triplet steps a bar
+  function run(vdef, bars) {
+    var seq = S.create(null, { bpm: 120, swing: 0.5 }), got = [];
+    var inst = { type: 'probe', spec: {}, params: {}, out: null, set: function () { return false; }, get: function () {}, panic: function () {}, dispose: function () {}, trigger: function (t, e) { got.push({ t: t, dur: e.dur, song: e.songTime }); } };
+    seq.addTrack('p', { inst: inst, kind: 'drum', variants: { A: vdef } });
+    seq.setArrangement([{ name: 's', bars: bars, play: { p: 'A' } }]);
+    var sd = seq.stepSec(), t = 0;
+    for (var st = 0; st < bars * 16; st++) { seq.scheduleStep(st, t); t += sd; }
+    return { got: got, sd: sd };
+  }
+  var c12 = []; for (i = 0; i < 16; i++) c12.push(i === 0 || i === 11 ? { vel: 1 } : null);
+  var a = run({ bars: 1, cells: c12, steps: 12 }, 2), want = [0, 11, 12, 23, 24], swing = 0.5 * a.sd * 0.33;
+  var okA = a.got.length === want.length;
+  for (i = 0; okA && i < want.length; i++) okA = Math.abs(a.got[i].t - (want[i] * a.sd + (want[i] % 2 ? swing : 0))) < 1e-9;
+  ok(okA, 'steps 12: the pattern loops every 12 sixteenths across the bar line (hits at sixteenths 0, 11, 12, 23, 24 of two bars; swing as before)');
+  var call = []; for (i = 0; i < 16; i++) call.push(i < 12 ? { vel: 1 } : null);
+  var b = run({ bars: 1, cells: call, steps: 12, div: 12 }, 2), okB = b.got.length === 24, sdv = b.sd * 16 / 12;
+  for (i = 0; okB && i < 24; i++) okB = Math.abs(b.got[i].t - i * sdv) < 1e-9 && Math.abs(b.got[i].dur - Math.max(0.02, 0.6 * sdv)) < 1e-9 && Math.abs(b.got[i].song - b.got[i].t) < 1e-9;
+  ok(okB, 'div 12: twelve steps a bar, three on each beat, no swing, gate and songTime on the triplet grid (24 hits in two bars)');
+  var c = run({ bars: 1, cells: cells }, 2), okC = c.got.length === 8;
+  for (i = 0; okC && i < 8; i++) okC = Math.abs(c.got[i].t - i * 4 * c.sd) < 1e-9;
+  ok(okC, 'a variant without the fields plays on the sixteenth grid as before');
+  return Promise.resolve();
+}
+
+// ------------------------------------------------------------------ 15. Operator Crew (D1): an import in a browser keeps
+// its files where a reload finds them. Found in the first run through the real dialog (9 December): 'Analyse the mix'
+// saved the reference as a bare file name, which a browser cannot open again. tools/serve.js now keeps a copy
+// (POST /api/store) when GET /api/separate says store: true, and the document points at it.
+function section15() {
+  console.log('15. browser import: picked files kept on the local server');
+  var loop = synthLoop(125, 0.05, 8, SR10);
+  function setup(store) {
+    var sb = sandbox(); load(sb); loadHost(sb); loadImport(sb);
+    var posts = [], gets = [];
+    sb.location = { protocol: 'http:' };
+    function bytes(k) { var u = new Uint8Array(8); u[0] = k; return u.buffer; }
+    sb.fetch = function (url, o) {
+      url = String(url);
+      var reply = function (j, okk) { return Promise.resolve({ ok: okk !== false, status: okk === false ? 500 : 200, json: function () { return Promise.resolve(j); } }); };
+      if (url === '/api/separate') return reply({ available: false, why: 'no python here', busy: false, store: store || undefined });
+      if (url.indexOf('/api/store?name=') === 0) { posts.push({ url: url, body: o && o.body }); return reply({ id: 'x', url: '/tools/out/separation/uploads/' + posts.length + '/' + decodeURIComponent(url.split('=')[1]) }); }
+      gets.push(url);
+      return Promise.resolve({ ok: true, status: 200, arrayBuffer: function () { return Promise.resolve(bytes(/drums/.test(url) ? 22 : 11)); } });
+    };
+    var ctx = new FakeContext(SR10), od = ctx.decodeAudioData, bank = { 11: loop.L, 22: loop.L };
+    ctx.decodeAudioData = function (ab, a, b) { var self = this, k = new Uint8Array(ab)[0]; if (!bank[k]) return od.call(this, ab, a, b); return Promise.resolve().then(function () { var buf = fakeBuf(self, bank[k]); if (a) a(buf); return buf; }); };
+    var file = function (name, k) { return { name: name, type: 'audio/wav', arrayBuffer: function () { return Promise.resolve(bytes(k)); } }; };
+    var shell = { saveFile: function (o) { return Promise.resolve({ path: '/songs/' + o.name }); } };   // saving only: no readFile, as in a browser
+    return { sb: sb, P: sb.Project, h: sb.Host.create({ context: ctx }), posts: posts, gets: gets, file: file, shell: shell };
+  }
+  var A = setup(true), B = setup(false), C = setup(true);
+  return A.h.start().then(function () {
+    var mix = A.file('my song.wav', 11);
+    return A.P.importTrack({ file: mix, host: A.h, shell: A.shell, separate: false, maxSeconds: 4 }).then(function (r) {
+      var d = A.h.document(), ref = d.audio[A.h.reference().id];
+      ok(A.posts.length === 1 && A.posts[0].body === mix && /name=my%20song\.wav$/.test(A.posts[0].url) && ref.src === '/tools/out/separation/uploads/1/my song.wav' && r.saved,
+        'Analyse the mix in a browser: the picked file is sent to /api/store and the reference points at the copy (' + ref.src + ')');
+    });
+  }).then(function () { return B.h.start(); }).then(function () {
+    return B.P.importTrack({ file: B.file('mix.wav', 11), host: B.h, shell: B.shell, separate: false, maxSeconds: 4 }).then(function () {
+      var ref = B.h.document().audio[B.h.reference().id];
+      ok(B.posts.length === 0 && ref.src === 'mix.wav', 'a server that does not offer store: nothing is sent and the reference keeps the file name, as before');
+    });
+  }).then(function () { return C.h.start(); }).then(function () {
+    var st = [C.file('song-drums.wav', 22), C.file('song-bass.wav', 11)];
+    return C.P.importTrack({ file: C.file('song.wav', 11), stems: st, host: C.h, shell: C.shell, maxSeconds: 4 }).then(function () {
+      var d = C.h.document(), srcs = Object.keys(d.audio).map(function (k) { return d.audio[k].src; }).sort();
+      ok(C.posts.length === 3 && srcs.length === 3 && srcs.every(function (x) { return /^\/tools\/out\/separation\/uploads\/\d\//.test(x); }) && C.gets.length === 2,
+         'stems picked in a browser are kept on the server too and load from there (' + srcs.join(', ') + ')');
+    });
+  });
+}
+
+// ------------------------------------------------------------------ 16. Operator Crew (D1): sound after Pause then Play.
+// C1 saw seconds of silence after Pause then Play. Cause (log-D1, reproduced in headless Chromium): a panic fades each
+// instrument's output and sets it back with a setValueAtTime 50 ms later; when the voices were cut in between, the gain
+// node went idle and Chromium never applied that event, so the output stayed near zero. Play and a jump now end with a
+// setTarget to the level, written after the panic (the instruments' panic stays as the archived engine has it).
+function section16() {
+  console.log('16. output gains after Pause then Play, and after a jump');
+  var sb = sandbox(); load(sb);
+  var ctx = new FakeContext(44100), seq = sb.Sequencer.create(ctx, {});
+  sb.Song.build(seq);
+  function lastCall(g) { return g.calls[g.calls.length - 1] || []; }
+  function restored(after) {
+    var bad = [];
+    seq.order.forEach(function (n) {
+      var inst = seq.tracks[n].inst, g = inst.out && inst.out.gain, c;
+      if (!g || typeof inst.params.level !== 'number') return;
+      c = lastCall(g);
+      if (!(c[0] === 'setTargetAtTime' && c[1] === inst.params.level && c[2] >= after)) bad.push(n + ' ' + JSON.stringify(c));
+    });
+    return bad;
+  }
+  seq.play(); ctx.currentTime = 1.0;
+  seq.pause(); var tPause = ctx.currentTime; ctx.currentTime = 1.6;
+  seq.play();
+  var bad = restored(tPause + 0.05);
+  ok(bad.length === 0 && seq.order.length > 5, 'after Pause then Play every instrument\'s output ends on a setTarget to its level, written after the panic (' + (bad.slice(0, 3).join('; ') || seq.order.length + ' tracks') + ')');
+  ctx.currentTime = 2.4; seq.jump(seq.sections[1].name);
+  bad = restored(2.4 + 0.02);
+  ok(bad.length === 0, 'a jump while playing ends each output on a setTarget to its level after its panic (' + (bad.slice(0, 3).join('; ') || 'all') + ')');
+  seq.dispose();
+  return Promise.resolve();
+}
+
+// ------------------------------------------------------------------ 17. Studio Crew (D1), B3's request of 8 December:
+// a melody event carries e.next, the note of the step that plays next after this note and its tie, or null for a rest;
+// the 303 keeps a slid note's gate up only when the next step plays a pitch (classics.js reads it behind hasOwnProperty)
+function section17() {
+  console.log('17. e.next on melody events');
+  var sb = sandbox(); load(sb);
+  var S = sb.Sequencer, i;
+  function run(tracks, sections, bars, loop) {
+    var seq = S.create(null, { bpm: 120, swing: 0 }), got = {};
+    Object.keys(tracks).forEach(function (n) {
+      got[n] = [];
+      var inst = { type: 'probe', spec: {}, params: {}, out: null, set: function () { return false; }, get: function () {}, panic: function () {}, dispose: function () {}, trigger: function (t, e) { got[n].push(e); } };
+      seq.addTrack(n, { inst: inst, kind: tracks[n].kind, variants: tracks[n].variants });
+    });
+    seq.setArrangement(sections);
+    if (loop) seq.loopSection = loop;
+    var sd = seq.stepSec(), t = 0;
+    for (var st = 0; st < bars * 16; st++) { seq.scheduleStep(st, t); t += sd; }
+    return got;
+  }
+  function row(list) { var c = []; for (i = 0; i < 16; i++) c.push(list[i] || null); return c; }
+  var C2 = 48, D2 = 50, E2 = 52, G2 = 55;      // B3's numbering (E2 = 52)
+  // B3's three rows
+  var a = run({ m: { kind: 'melody', variants: { A: { bars: 1, cells: row({ 0: { note: C2, slide: true }, 2: { note: D2 }, 15: { note: G2, slide: true } }) } } } }, [{ name: 's', bars: 2, play: { m: 'A' } }], 2).m;
+  ok(a[0].midi === C2 && a[0].hasOwnProperty('next') && a[0].next === null, '[C2 slide, rest, D2]: the event for C2 carries next: null (' + a[0].next + ')');
+  ok(a[2].midi === G2 && a[2].next === C2, 'the last cell with slide: next is the first cell\'s note as the variant loops (' + a[2].next + ')');
+  var b = run({ m: { kind: 'melody', variants: { A: { bars: 1, cells: row({ 0: { note: C2, slide: true, len: 2 }, 2: { note: E2 } }) } } } }, [{ name: 's', bars: 1, play: { m: 'A' } }], 1).m;
+  ok(b[0].next === E2, '[C2 slide len 2, -, E2]: next is 52 (' + b[0].next + ')');
+  // across sections: the next section's variant, or null when it does not play the track; the song's end in a render
+  var tr = { m: { kind: 'melody', variants: { A: { bars: 1, cells: row({ 0: { note: C2 }, 15: { note: G2, slide: true } }) }, B: { bars: 1, cells: row({ 0: { note: E2 } }) } } } };
+  var c = run(tr, [{ name: 's1', bars: 1, play: { m: 'A' } }, { name: 's2', bars: 1, play: { m: 'B' } }, { name: 's3', bars: 1, play: {} }, { name: 's4', bars: 1, play: { m: 'A' } }], 4).m;
+  ok(c[1].midi === G2 && c[1].next === E2, 'at a section\'s last step next is the next section\'s first note (' + c[1].next + ')');
+  ok(c[2].midi === E2 && c[2].next === null, 'when the next section does not play the track, next is null');
+  ok(c[4].midi === G2 && c[4].next === null, 'at the end of the song in a render next is null');
+  // a looped section comes back to its own start
+  var l = run(tr, [{ name: 's1', bars: 1, play: { m: 'A' } }, { name: 's2', bars: 1, play: { m: 'B' } }], 1, 's1').m;
+  ok(l[1].next === C2, 'with the section looped, its last note\'s next is its own first note (' + l[1].next + ')');
+  // a rest by cond or prob is a rest; drum tracks carry no next
+  var d = run({ m: { kind: 'melody', variants: { A: { bars: 1, cells: row({ 0: { note: C2, slide: true }, 1: { note: D2, prob: 0 } }) } } }, k: { kind: 'drum', variants: { A: { bars: 1, cells: row({ 0: { vel: 1 } }) } } } }, [{ name: 's', bars: 1, play: { m: 'A', k: 'A' } }], 1);
+  ok(d.m[0].next === null, 'a next step that will not play (prob 0) counts as a rest');
+  ok(d.k.length === 1 && !d.k[0].hasOwnProperty('next'), 'drum events carry no next');
+  // a timed variant (div 12): next is read on its own steps
+  var cells12 = []; for (i = 0; i < 16; i++) cells12.push(null);
+  cells12[0] = { note: C2, slide: true }; cells12[1] = { note: D2 }; cells12[11] = { note: E2, slide: true };
+  var t = run({ m: { kind: 'melody', variants: { A: { bars: 1, cells: cells12, steps: 12, div: 12 } } } }, [{ name: 's', bars: 2, play: { m: 'A' } }], 2).m;
+  ok(t[0].next === D2 && t[2].midi === E2 && t[2].next === C2, 'div 12: next follows the triplet steps and the 12-step loop (' + t[0].next + ', ' + t[2].next + ')');
+  return Promise.resolve();
+}
+
+// ------------------------------------------------------------------ 18. Studio Crew (D1): the blank project. The app
+// starts on SongDoc.blank() (no tracks, one empty section, 120 BPM); Host.create() with no doc still builds the demo
+function section18() {
+  console.log('18. the blank project');
+  var sb = sandbox(); load(sb); loadHost(sb);
+  var SD = sb.SongDoc, H = sb.Host, P = sb.Project, b = SD.blank();
+  ok(b.tracks.length === 0 && b.sections.length === 1 && b.sections[0].bars === 8 && Object.keys(b.sections[0].play).length === 0 && b.bpm === 120 && b.swing === 0 && b.sends.delay && b.sends.reverb,
+    'SongDoc.blank(): no tracks, one empty 8-bar section, 120 BPM, no swing, a delay and a reverb return');
+  ok(SD.blank() !== b && SD.blank().sections !== b.sections, 'each call gives a fresh document');
+  var h = H.create({ doc: b }), d = h.document();
+  ok(d.tracks.length === 0 && d.sections.length === 1 && d.bpm === 120 && h.devices().every(function (x) { return x.kind === 'send' || x.kind === 'master'; }), 'a Host on the blank project has no track devices, only the returns and the master chain');
+  ok(H.create().document().tracks.length === 13, 'Host.create() with no doc still builds the demo song (13 tracks)');
+  var txt = P.serialize(d), back = P.parse(txt), bd = back.doc || back;
+  ok(/"tracks":\[\]/.test(txt) && bd.tracks.length === 0 && bd.sections.length === 1 && bd.bpm === 120, 'the blank project saves and parses back (' + txt.length + ' bytes)');
+  var h2 = H.create(); h2.loadDocument(bd);
+  ok(h2.document().tracks.length === 0 && h2.devices().filter(function (x) { return x.kind === 'instrument'; }).length === 0, 'and loads into a Host that held the demo');
+  var ed = h.editor(), sec = d.sections[0].name;
+  ed.group(function (e) { e.addTrack({ name: 'kick', inst: 'kick', kind: 'drum', family: 'drums', variants: { A: '................' } }); e.setPlay(sec, 'kick', 'A'); });
+  ed.setStepInSection(sec, 'kick', 0, { vel: 0.9 }); h.commit();
+  ok(h.document().tracks.length === 1 && h.document().tracks[0].variants.A.cells[0] && h.devices().some(function (x) { return x.id === 'track:kick'; }), 'a machine added to the blank project plays in its section and has its device');
+  // the live engine on the fake context: the empty song schedules its 8 bars without a trigger or an error
+  var ctx = new FakeContext(44100), seq = sb.Sequencer.create(ctx, {}), threw = null, n = 0;
+  try { sb.Song.build(seq, SD.blank()); n = seq.scheduleAll(0, null, 0); } catch (e) { threw = e; }
+  ok(!threw && seq.order.length === 0 && seq.totalBars === 8 && n === 128, 'the sequencer builds and schedules the empty project (' + (threw ? threw.message : n + ' steps') + ')');
+  threw = null;
+  try { seq.play(); ctx.currentTime = 0.5; seq.pause(); seq.play(); seq.stop(); } catch (e) { threw = e; }
+  ok(!threw, 'play, pause, play and stop on the empty project do not throw' + (threw ? ': ' + threw.message : ''));
+  seq.dispose();
+  return Promise.resolve();
+}
+
+// ------------------------------------------------------------------ 19. Studio Crew (D1): the separator's progress shows
+// only the lines our own script and HT-Demucs' bar print; on 8 December a hub's rate-limit notice reached the dialog
+function section19() {
+  console.log('19. separation progress lines');
+  var S = require(path.join(__dirname, '..', 'shell', 'separation.js')), st = {}, got = [];
+  ['Your IP address has downloaded a large amount without being logged in', 'UserWarning: something in torch', 'drums: 45.4 s',
+   ' 45%|\u2588\u2588\u2588', 'separate.py: falling back to MDX-Net', 'stems written to /x', 'downloading htdemucs.th'].forEach(function (l) {
+    var e = S.parseLine(l, st); got.push(e ? (e.quiet ? 'quiet' : e.note) : null);
+  });
+  ok(got[0] === 'quiet' && got[1] === 'quiet', 'a third-party line is kept quiet, not shown as progress (' + got.slice(0, 2).join(', ') + ')');
+  ok(got[2] === 'drums done in 45.4 s' && got[3] === 'HT-Demucs 45%' && got[4] === 'falling back to MDX-Net' && got[5] === 'stems written' && /^downloading htdemucs/.test(got[6]), 'our own lines and the progress bar still are (' + got.slice(2).join(' | ') + ')');
+  return Promise.resolve();
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(section18).then(section19).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

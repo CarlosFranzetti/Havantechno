@@ -1,4 +1,4 @@
-/* Havantechno app - ui/faces.js
+/* Recut app - ui/faces.js
  * Global `Faces`: the face registry and renderer. A face is DATA (facedefs.js): sections of parameter names in signal
  * order, one hero graph drawn from the parameters, a glyph, a few size hints. Min, max, unit and default are always read
  * from device.spec, never restated by a face, so a changed range in the engine reaches every face with no edit.
@@ -53,7 +53,7 @@
   };
   var FAMILY = {
     kick: 'drums', clap: 'drums', hat_closed: 'drums', hat_open: 'drums', shaker: 'drums', perc: 'drums', sub: 'bass', bass: 'bass',
-    stab: 'keys', fm: 'keys', lead: 'keys', pad: 'keys', riser: 'fx', impact: 'fx', compressor: 'dynamics', limiter: 'dynamics', sidechain: 'dynamics',
+    stab: 'keys', fm: 'keys', lead: 'keys', pad: 'keys', riser: 'fx', impact: 'fx', compressor: 'dynamics', limiter: 'dynamics', sidechain: 'dynamics', comp: 'dynamics', truepeak: 'dynamics', plate: 'time', room: 'time',
     delay: 'time', reverb: 'time', chorus: 'time', filter: 'tone', eq3: 'tone', saturator: 'tone', widener: 'utility', decorrelate: 'utility', channel: 'utility', sampler: 'drums',
     bd808: 'drums', sd808: 'drums', cp808: 'drums', ch808: 'drums', oh808: 'drums', cy808: 'drums', cb808: 'drums', lt808: 'drums', mt808: 'drums', ht808: 'drums', lc808: 'drums', mc808: 'drums', hc808: 'drums', rs808: 'drums', cl808: 'drums', ma808: 'drums',
     bd909: 'drums', sd909: 'drums', lt909: 'drums', mt909: 'drums', ht909: 'drums', rs909: 'drums', cp909: 'drums', ch909: 'drums', oh909: 'drums', cr909: 'drums', rd909: 'drums'
@@ -436,6 +436,13 @@
       var head = h('div', 'face-head hv-head');
       add(head, glyph(R.device)); add(head, h('span', 'face-title hv-title', R.device.name || R.device.type));
       if (R.device.name && R.device.name !== R.device.type) add(head, h('span', 'face-sub hv-type', R.device.type));
+      if (root.Info && root.Info.has(R.device.type)) {      // ui/info.js (Studio Crew I1): the manual of this machine or processor
+        var acts = h('span', 'face-actions'), ib = h('button', 'btn face-info', 'Info'), inm = R.device.name || R.device.type;
+        ib.type = 'button'; setAttr(ib, 'aria-label', 'Info: ' + inm); ib.title = 'Info: ' + inm;
+        ['click', 'pointerdown', 'dblclick'].forEach(function (t) { ib.addEventListener(t, function (ev) { if (ev.stopPropagation) ev.stopPropagation(); }); });
+        ib.addEventListener('click', function () { root.Info.open(R.device.type); });
+        add(acts, ib); add(head, acts);
+      }
       add(el, head);
     }
     var body = h('div', 'face-body');

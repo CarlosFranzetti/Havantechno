@@ -1,4 +1,4 @@
-/* Havantechno studio - sequencer.js
+/* Recut studio - sequencer.js
  * Global `Sequencer`: a 16-step pattern sequencer with an arrangement, a mixer and offline rendering.
  *
  *   var seq = Sequencer.create(ctx, {bpm: 126, swing: 0.08});
@@ -67,9 +67,9 @@
     return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
   // WAV writer with options (Pressing Crew, V1): {bitDepth: 16 | 24 | 32, dither, seed}.
-  //   16 and 24: integer PCM (format 1), x * 2^(n-1) rounded and clamped to [-2^(n-1), 2^(n-1) - 1]. dither (default
-  //   true at 16 bits, false at 24): TPDF, the difference of two uniform draws, +-1 LSB peak, no noise shaping, from a
-  //   generator seeded by `seed` (default 1), so the same buffer always gives the same file.
+  //   16 and 24: integer PCM (format 1), x * 2^(n-1) rounded and clamped to [-2^(n-1), 2^(n-1) - 1]. Dither only at
+  //   16 bits (on unless dither: false; never at 24 or 32, R2's ruling): TPDF, the difference of two uniform draws,
+  //   +-1 LSB peak, no noise shaping, from a generator seeded by `seed` (default 1): the same buffer gives the same file.
   //   32: IEEE float (format 3, an 18-byte fmt chunk and a fact chunk); samples are written as they are, over 1 included.
   // Returns an ArrayBuffer; wav.info(last call) has {peak, clipped}. Without options: the 16-bit writer below, unchanged.
   function wavx(buffer, o) {
@@ -85,7 +85,7 @@
     str('data'); u32(dataLen);
     var data = [];
     for (c = 0; c < ch; c++) data.push(buffer.getChannelData(c));
-    var dither = o.dither == null ? bits === 16 : !!o.dither, r = dither ? rng(o.seed == null ? 1 : o.seed) : null;
+    var dither = bits === 16 && o.dither !== false, r = dither ? rng(o.seed == null ? 1 : o.seed) : null;   // only when reducing to 16 bits
     var scale = bits === 24 ? 8388608 : 32768, lo = -scale, hi = scale - 1, peak = 0, clipped = 0;
     for (i = 0; i < n; i++) for (c = 0; c < ch; c++) {
       var x = data[c][i], ax = x < 0 ? -x : x;
@@ -185,7 +185,7 @@
                  muted: false, solo: false, noteIdx: 0, kind: 'drum' };
       tr.inst = (def.inst && def.inst.trigger) ? def.inst
         : ((def.type === 'audio' || def.inst === 'audio') && root.AudioTrack) ? root.AudioTrack.create(seq.ctx, { clips: def.clips, getBuffer: def.getBuffer })
-        : Synths.create(seq.ctx, def.inst || name, def.params);
+        : Synths.create(seq.ctx, def.inst || name, seeded(def.params, instSeed(name)));
       if (def.params && tr.inst.set) for (var pk in def.params) if (def.params.hasOwnProperty(pk)) tr.inst.set(pk, def.params[pk]);
       var k;
       if (def.kind) tr.kind = def.kind;
@@ -391,6 +391,11 @@
     };
     // deterministic per (track, absolute step, variant, seed): export equals playback
     function hash32(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+    // each instrument's own seed (Selector Crew log-T2, request 1): from the track's name and seq.seed, so two tracks of
+    // one type differ and a project keeps its sound. Passed as opts._seed on a copy of the params (def.params is not
+    // changed); instruments that do not read _seed ignore it (only spec keys are set from opts).
+    function instSeed(name) { return hash32('inst:' + name + ':' + seq.seed); }
+    function seeded(p, s) { var o = {}, k; if (p) for (k in p) if (p.hasOwnProperty(k)) o[k] = p[k]; o._seed = s; return o; }
     function chance(name, absStep, variation) { return hash32(name + ':' + absStep + ':' + variation + ':' + seq.seed) / 4294967296; }
     // 'a:b' plays on bar a (1-based) of every b bars of the section; '!a:b' plays on the others
     function condOk(cond, bis) {
@@ -401,7 +406,43 @@
     }
     // parameter locks: set the voice parameters for this trigger only, then restore (voices read inst.params at trigger
     // time). `level` and processor parameters act on shared nodes and are not lockable here.
-    function trigger(tr, t, ev) {
+    // A time that falls on a sample frame up to rounding noise is moved to the largest double whose t * sampleRate is
+    // not above that frame (G1, the mid-song render mismatch). Chromium places an AudioParam event at
+    // ceil(t * sampleRate) (measured: setValueAtTime at r/sr lands on frame r + 1 whenever (r/sr) * sr > r in doubles),
+    // and at 126 BPM and 44.1 kHz every step is exactly 5250 frames, so an onset's frame depended on the float noise of
+    // the accumulated step time, which differs between a render from bar 0 and one from bar 16: envelopes started one
+    // frame apart (-24 dB rms residual on the bass). Snapped, a step's frame depends on its song position only.
+    // Off-grid times (nudges, swing that is not a whole frame) are left alone.
+    function snapT(t) {
+      var sr = live && ctx && ctx.sampleRate;
+      if (!sr || typeof t !== 'number' || !(t > 0)) return t;
+      var f = t * sr, r = Math.round(f);
+      if (Math.abs(f - r) > 1e-6) return t;
+      var x = r / sr;
+      for (var i = 0; i < 4 && x * sr > r; i++) x -= x * 2.220446049250313e-16;
+      return x;
+    }
+    seq.snapTime = snapT;
+    // Random draws inside a voice (noise start offsets, the noise click, drum spread) come from a generator seeded by
+    // (track, absolute step, n-th trigger of that track on that step, seq.seed) for the length of the trigger (G1), so
+    // a hit draws the same numbers whether the render started at bar 0 or mid-song (before: one Math.random stream
+    // for the whole render, so a render from bar 16 had every noise voice at another offset). The shared noise buffer
+    // (core.js K.noise, made on a context's first use) is made first, outside the per-hit generator.
+    function hitRng(tr, absStep) {
+      if (tr._rStep === absStep) tr._rN++; else { tr._rStep = absStep; tr._rN = 0; }
+      return rng(hash32(tr.name + ':' + absStep + ':' + tr._rN + ':' + seq.seed));
+    }
+    function trigger(tr, t, ev, absStep) {
+      t = snapT(t);
+      if (absStep == null && ev && typeof ev.step === 'number') absStep = ev.step;
+      var M = Math, rand0 = M.random, rnd = null;
+      if (typeof absStep === 'number') {
+        if (live && K && typeof K.noise === 'function') K.noise(ctx);
+        rnd = hitRng(tr, absStep); M.random = rnd;
+      }
+      try { return trigger1(tr, t, ev); } finally { if (rnd && M.random === rnd) M.random = rand0; }
+    }
+    function trigger1(tr, t, ev) {
       var saved = null, k;
       if (ev && ev.locks && tr.inst.params && tr.inst.spec) {
         saved = {};
@@ -418,6 +459,46 @@
       if (tr.duck) for (var i = 0; i < tr.duck.length; i++) { var d = seq.tracks[tr.duck[i]]; if (d && d.sc && d.sc.trigger) d.sc.trigger(t); }
     }
     // schedule one absolute step at audio time t. Returns false past the end of the arrangement.
+    // The cell of track tr that starts in sixteenth A of the song, after cond and prob, or null when none plays there:
+    // the same lookup as schedule() below. For a variant with div (fewer steps than sixteenths) and no step starting
+    // in A, the next step to start is taken.
+    function cellAt(tr, A) {
+      var bar = Math.floor(A / STEPS), st = A % STEPS, sec = seq.sectionAt(bar);
+      if (!sec || bar >= seq.totalBars) return null;
+      var variation = sec.play[tr.name];
+      if (!variation) return null;
+      if (variation === true) variation = 'A';
+      var v = tr.variants[variation] || tr.variants.A, bis = bar - sec.start, cell;
+      if (!v) return null;
+      if (v.steps == null && v.div == null) cell = v.cells[(bis % v.bars) * STEPS + st];
+      else { var dv = v.div || STEPS; cell = v.cells[Math.ceil((bis * STEPS + st) * dv / STEPS) % (v.steps || v.cells.length)]; }
+      if (!cell) return null;
+      if (cell.cond && !condOk(cell.cond, bis)) return null;
+      if (cell.prob != null && cell.prob < 1 && chance(tr.name, A, variation) >= cell.prob) return null;
+      return cell;
+    }
+    // B3's request (Operator Crew channel, 8 December 20:26): the MIDI note of the step a melody track plays next after
+    // this note and its tie (len steps on), or null when that step is a rest. It wraps with the variant, crosses into
+    // the next section (null when that section does not play the track), follows a looped section back to its start,
+    // and at the song's end wraps to bar 0 only while playing live with loopAll (a render ends there: null).
+    function nextNote(tr, sec, absStep, st, bis, v, cell) {
+      var len = cell.len == null ? 1 : Math.max(1, cell.len), A;
+      if (v.steps == null && v.div == null) A = absStep + len;
+      else {
+        var dv = v.div || STEPS, kk = Math.ceil((bis * STEPS + st) * dv / STEPS) + len;
+        A = sec.start * STEPS + Math.floor(kk * STEPS / dv);
+      }
+      if (seq.loopSection != null) {
+        var ls = seq.section(seq.loopSection);
+        if (ls && A >= (ls.start + ls.bars) * STEPS) A = ls.start * STEPS + (A - (ls.start + ls.bars) * STEPS) % (ls.bars * STEPS);
+      }
+      if (A >= seq.totalBars * STEPS) {
+        if (!(live && seq.loopAll && seq.loopSection == null && seq.totalBars > 0)) return null;
+        A = A % (seq.totalBars * STEPS);
+      }
+      var c = cellAt(tr, A);
+      return c && c.note != null ? c.note : null;
+    }
     function schedule(absStep, t, quiet) {
       var bar = Math.floor(absStep / STEPS), st = absStep % STEPS, sec = seq.sectionAt(bar);
       if (!sec || bar >= seq.totalBars) return false;
@@ -432,7 +513,7 @@
         var fx = sec.fx[i];
         if ((fx.bar | 0) === bar - sec.start && ((fx.step | 0) === st)) {
           tr = seq.tracks[fx.track];
-          if (tr) trigger(tr, ts, { vel: fx.vel == null ? 1 : fx.vel, dur: (fx.bars || 1) * seq.barSec(), notes: tr.kind === 'chord' ? K.chordNotes(chordFor(sec, bar), tr.octave, tr.voicing) : undefined });
+          if (tr) trigger(tr, ts, { vel: fx.vel == null ? 1 : fx.vel, dur: (fx.bars || 1) * seq.barSec(), notes: tr.kind === 'chord' ? K.chordNotes(chordFor(sec, bar), tr.octave, tr.voicing) : undefined, songTime: absStep * sd + (ts - t) }, absStep);
         }
       }
       for (n = 0; n < seq.order.length; n++) {
@@ -444,19 +525,33 @@
         var bis = bar - sec.start;
         var v = tr.variants[variation] || tr.variants.A;
         if (!v) continue;
-        var cell = v.cells[(bis % v.bars) * STEPS + st];
+        // sdv: this variant's step length; base: the time of its step. A variant with steps (a loop shorter than its
+        // cells) or div (12 steps a bar, the triplet setting) is read by its own step count from the section start (B2);
+        // with div 12 at most one step starts in a sixteenth, at an offset, and swing does not apply to it.
+        var sdv = sd, base = ts, cell;
+        if (v.steps == null && v.div == null) cell = v.cells[(bis % v.bars) * STEPS + st];
+        else {
+          var dv = v.div || STEPS, ps = bis * STEPS + st, kk = Math.ceil(ps * dv / STEPS);
+          if (kk >= Math.ceil((ps + 1) * dv / STEPS)) continue;     // no step of this variant starts in this sixteenth
+          cell = v.cells[kk % (v.steps || v.cells.length)];
+          sdv = sd * STEPS / dv;
+          if (dv !== STEPS) base = t + (kk * STEPS / dv - ps) * sd;
+        }
         if (!cell) continue;
         if (cell.cond && !condOk(cell.cond, bis)) continue;
         if (cell.prob != null && cell.prob < 1 && chance(tr.name, absStep, variation) >= cell.prob) continue;
-        var tc = ts + (cell.nudge ? cell.nudge * sd : 0);
+        var tc = base + (cell.nudge ? cell.nudge * sdv : 0);
         if (tc < tFloor) tc = tFloor;
-        var e = { vel: cell.vel == null ? 0.85 : cell.vel, accent: !!cell.acc, step: absStep };
+        // songTime: where the event sits in the song, in seconds at the current tempo (swing and nudge included), so an
+        // instrument that drifts with song time (the Juno, log-T2 request 2) draws the same curve from any start point
+        var e = { vel: cell.vel == null ? 0.85 : cell.vel, accent: !!cell.acc, step: absStep, songTime: absStep * sd + (tc - t) };
         if (tr.kind === 'melody') {
           if (cell.note == null) continue;
           e.midi = cell.note;
-          e.dur = Math.max(0.03, (cell.len == null ? 1 : cell.len) * sd * 0.95 - 0.01);
+          e.dur = Math.max(0.03, (cell.len == null ? 1 : cell.len) * sdv * 0.95 - 0.01);
+          e.next = nextNote(tr, sec, absStep, st, bis, v, cell);
         } else {
-          e.dur = Math.max(0.02, (cell.len == null ? tr.gate : cell.len) * sd);
+          e.dur = Math.max(0.02, (cell.len == null ? tr.gate : cell.len) * sdv);
           if (tr.kind === 'chord') e.notes = K.chordNotes(chordFor(sec, bar), tr.octave, tr.voicing);
           else if (tr.kind === 'note') {
             if (cell.note != null) e.midi = cell.note;
@@ -471,8 +566,9 @@
         if (rep === 1) trigger(tr, tc, e);
         else for (var r = 0; r < rep; r++) {
           var e2 = {}; for (var ek in e) if (e.hasOwnProperty(ek)) e2[ek] = e[ek];
-          e2.dur = Math.min(e.dur, sd / rep * 0.9);
-          trigger(tr, tc + r * sd / rep, e2);
+          e2.dur = Math.min(e.dur, sdv / rep * 0.9);
+          e2.songTime = e.songTime + r * sdv / rep;
+          trigger(tr, tc + r * sdv / rep, e2);
         }
       }
       if (!quiet) seq._events.push({ time: t, type: 'step', step: st, bar: bar, section: sec.index });
@@ -523,6 +619,7 @@
       if (seq.playing) return true;
       seq.playing = true;
       seq._next = ctx.currentTime + 0.06;
+      restoreOut(ctx.currentTime + 0.02);
       seq._events.length = 0;
       if (!seq._timer) seq._timer = setInterval(tick, seq._interval);
       emit('play', { step: seq._step });
@@ -530,6 +627,16 @@
       return true;
     };
     function panicAll() { for (var n in seq.tracks) if (seq.tracks.hasOwnProperty(n) && seq.tracks[n].inst.panic) seq.tracks[n].inst.panic(); }
+    // put every instrument's output gain back to its level from time t. A panic fades the output to silence and sets it
+    // back 50 ms later; Chromium does not apply that last event when the gain node has gone idle in between (its voices
+    // were cut at +30 ms), so the gain stayed near zero until the next level write: seconds of silence after Pause then
+    // Play (C1, 9 December; reproduced in log-D1). A setTarget written after the panic is applied when the node wakes.
+    function restoreOut(t) {
+      for (var n in seq.tracks) if (seq.tracks.hasOwnProperty(n)) {
+        var inst = seq.tracks[n].inst, g = inst && inst.out && inst.out.gain, lv = inst && inst.params ? inst.params.level : null;
+        if (g && typeof lv === 'number') { K.cancel(g, t); K.target(g, lv, t, 0.003); }
+      }
+    }
     seq.pause = function () { if (!seq.playing) return; seq.playing = false; seq._events.length = 0; panicAll(); emit('stop', { step: seq._step }); };
     seq.stop = function () {
       var sec = seq.sectionAt(Math.floor(seq._step / STEPS));
@@ -543,7 +650,7 @@
     seq.jump = function (ref) {
       var sec = typeof ref === 'number' && ref >= seq.sections.length ? seq.sectionAt(ref) : seq.section(ref);
       if (!sec) return false;
-      if (seq.playing) { panicAll(); seq._events.length = 0; seq._next = ctx.currentTime + 0.05; }
+      if (seq.playing) { panicAll(); restoreOut(ctx.currentTime + 0.025); seq._events.length = 0; seq._next = ctx.currentTime + 0.05; }
       seq._step = sec.start * STEPS;
       seq.chase(seq._step, seq.playing ? seq._next : null);
       return true;
@@ -572,13 +679,39 @@
   // the render position through OfflineAudioContext.suspend, so finished voices leave the graph (rendering the whole
   // range up front kept every voice connected: about quadratic in the length). chunked: false, or a context without
   // suspend, schedules everything up front as before.
+  // Deterministic renders (Pressing Crew, V1): voices disconnect their nodes in onended handlers on the main thread,
+  // which run while the offline renderer keeps going, so a node still ringing was cut at a moment that changed from one
+  // render to the next (measured: up to 1e-5 per instrument, 4e-4 on the mix). While a render runs, disconnect() on its
+  // own nodes is queued and applied at the next suspend (a bar boundary), the same point in every render.
+  // opts.deterministic === false keeps the old behaviour. Nodes of other contexts are not affected.
+  var deferring = [], rawDisconnect = null;
+  function deferDisconnects(octx) {
+    var AN = root.AudioNode && root.AudioNode.prototype;
+    if (!AN || typeof AN.disconnect !== 'function') return null;
+    var job = { ctx: octx, queue: [] };
+    if (!deferring.length) {
+      rawDisconnect = AN.disconnect;
+      AN.disconnect = function () {
+        for (var i = 0; i < deferring.length; i++) if (deferring[i].ctx === this.context && deferring[i].live) { deferring[i].queue.push([this, arguments]); return undefined; }
+        return rawDisconnect.apply(this, arguments);
+      };
+    }
+    deferring.push(job);
+    job.flush = function () { var q = job.queue; job.queue = []; for (var i = 0; i < q.length; i++) { try { rawDisconnect.apply(q[i][0], q[i][1]); } catch (e) {} } };
+    job.end = function () {
+      var i = deferring.indexOf(job); if (i >= 0) deferring.splice(i, 1);
+      job.queue = [];
+      if (!deferring.length && rawDisconnect) { AN.disconnect = rawDisconnect; rawDisconnect = null; }
+    };
+    return job;
+  }
   function render(buildFn, opts) {
     opts = opts || {};
     return new Promise(function (resolve, reject) {
       try {
         var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
         if (!OAC) { reject(new Error('OfflineAudioContext unavailable')); return; }
-        var dry = create(null, {});
+        var dry = create(null, { seed: opts.seed });       // opts.seed: seq.seed while the tracks are built (instrument seeds)
         buildFn(dry);
         var from = opts.from | 0, to = opts.to == null ? dry.totalBars : Math.min(opts.to, dry.totalBars);
         if (to <= from) { reject(new Error('empty range')); return; }
@@ -586,10 +719,16 @@
         var octx = new OAC(2, Math.ceil(sr * seconds), sr);
         // worklet modules (worklets.js) must have resolved on this context before instruments are built on it
         var WL = root.Worklets, go = function () { try { build(); } catch (e) { reject(e); } };
+        // then the recorded voices the tracks use (assets.js: sampled 909, 909 ROMs; or Sampled909 alone), so a render
+        // is complete from its first hit; skipped when neither module is loaded or the tracks use none (G1, after K1)
+        var AS = root.Assets, S9 = root.Sampled909, g0 = go;
+        if (AS && typeof AS.ready === 'function') go = function () { Promise.resolve(AS.ready(octx, dry)).then(g0, g0); };
+        else if (S9 && typeof S9.load === 'function' && S9.typesIn(dry).length) go = function () { S9.load(octx, { types: S9.typesIn(dry) }).then(g0, g0); };
         if (WL && typeof WL.load === 'function') WL.load(octx).then(go, go); else go();
       } catch (e) { reject(e); }
       function build() {
-        var seq = create(octx, { bpm: dry.bpm, swing: dry.swing });
+        var dj = opts.deterministic === false ? null : deferDisconnects(octx);
+        var seq = create(octx, { bpm: dry.bpm, swing: dry.swing, seed: opts.seed });
         buildFn(seq);
         var t0 = 0.05, a = from * STEPS, b = to * STEPS, sd = seq.stepSec(), chunk = seq.barSec();
         if (from > 0) seq.chase(a, t0);
@@ -606,6 +745,7 @@
           for (var k = 1; k <= to - from - 2 && k * chunk < seconds - 0.01; k++) {
             (function (k) {
               octx.suspend(k * chunk).then(function () {
+                if (dj) dj.flush();
                 ahead(t0 + (k + 2) * chunk);
                 if (typeof opts.onProgress === 'function') { try { opts.onProgress(Math.min(1, k * chunk / seconds)); } catch (e) {} }
                 octx.resume();
@@ -614,9 +754,11 @@
             })(k);
           }
         }
+        if (dj) dj.live = true;                             // from here on, disconnects on this context wait for a suspend
         var p = octx.startRendering();
-        if (p && p.then) p.then(resolve, reject);
-        else { octx.oncomplete = function (e) { resolve(e.renderedBuffer); }; }
+        var done = function (v) { if (dj) dj.end(); resolve(v); }, fail = function (e) { if (dj) dj.end(); reject(e); };
+        if (p && p.then) p.then(done, fail);
+        else { octx.oncomplete = function (e) { done(e.renderedBuffer); }; }
       }
     });
   }

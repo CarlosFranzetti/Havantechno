@@ -6,6 +6,11 @@
  *   node tools/solo-bundle.js --all [--test]
  *   --start-selector "<css>"   tried first when --test looks for the start control
  *   --keep-going               with --all: continue after a failure (default already does; exit code is still 1)
+ *   --asset-dir <pub>=<src>    copy every file of folder <src> into the bundle under <pub> (sample sets); repeatable
+ *   --write-file <pub>=<text>  write a small generated file into the bundle (an asset manifest); repeatable
+ *   --rom-dir <src>            carry the 909 sample ROM images of folder <src> inside a script (assets/tr909-rom-images.js,
+ *                              loaded right after drums.js and handed to Drums.loadRom): the hosting serves no file with a
+ *                              chip-image extension, so the images cannot travel as files the page fetches
  *
  * No dependencies beyond Node and Playwright (found by require('playwright'), then /opt/node-tools).
  * Output (tools/out/ is git-ignored build output): <bundle>/<page>.html (the fragment), copied files,
@@ -73,6 +78,14 @@ function parsePage(html) {
     const src = attr('<s ' + m[1] + '>', 'src');
     out.scripts.unshift(src ? { src } : { inline: m[2] });
   }
+  // the host wraps the fragment in its own <body>, so attributes on the page's <body> (data-machine on the drum pages)
+  // are set by a first inline script instead
+  const bodyAttrs = (/<body\b([^>]*)>/i.exec(html) || [0, ''])[1];
+  const sets = [];
+  for (const m of bodyAttrs.matchAll(/([a-zA-Z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    sets.push('document.body.setAttribute(' + JSON.stringify(m[1]) + ', ' + JSON.stringify(m[2] != null ? m[2] : m[3]) + ');');
+  }
+  if (sets.length) out.scripts.unshift({ inline: sets.join(' ') });
   return out;
 }
 
@@ -302,6 +315,8 @@ function build(pageArg, opts) {
 
   // scripts
   const scriptTags = [], own = [];
+  const ROM_PUB = 'assets/tr909-rom-images.js';
+  let romTagged = false;
   let workletsAbs = null;
   for (const s of pg.scripts) {
     if (s.inline !== undefined) {
@@ -313,6 +328,7 @@ function build(pageArg, opts) {
       if (/\.\./.test(r.pub)) die('".." left in ' + r.pub);
       scriptTags.push('<script' + (s.type ? ' type="' + s.type + '"' : '') + ' src="' + r.pub + '"></script>');
       if (path.basename(r.abs) === 'worklets.js') workletsAbs = r.abs;
+      if (opts.romDir && path.basename(r.abs) === 'drums.js') { scriptTags.push('<script src="' + ROM_PUB + '"></script>'); romTagged = true; }
     }
   }
   if (workletsAbs) {
@@ -323,8 +339,11 @@ function build(pageArg, opts) {
       copy.set(path.relative(APP, abs).split(path.sep).join('/'), abs);
     }
   }
+  if (opts.romDir && !romTagged) die('--rom-dir needs a page that loads drums.js');
   const note = opts.note ? '\n<p class="bundle-note">' + esc(opts.note) + '</p>' : '';
-  const fragment = '<title>' + esc(title) + '</title>\n' + GATE_META + '\n<style>\n' + css + '\n</style>\n' + pg.body + note + '\n' + scriptTags.join('\n') + '\n';
+  const fragment = '<title>' + esc(title) + '</title>\n' + GATE_META + '\n<style>\n' + css + '\n</style>\n' + pg.body + note + '\n' + scriptTags.join('\n') + '\n' +
+    // a page whose framework builds its markup at load puts it after the note: move the note back to the end
+    (note ? '<script>(function () { var n = document.querySelector(".bundle-note"); if (n && n.parentNode) n.parentNode.appendChild(n); })();</script>\n' : '');
 
   // code scans (warnings and hard failures)
   const errors = [];
@@ -353,6 +372,49 @@ function build(pageArg, opts) {
     fs.copyFileSync(abs, dest);
     filesMap[pub] = dest;
     total += fs.statSync(dest).size;
+  }
+  // extra assets the page loads at run time (sample sets, a manifest): copied as they are, never transformed
+  for (const [pubDir, srcDir] of (opts && opts.assetDirs) || []) {
+    const srcAbs = path.resolve(srcDir);
+    if (!fs.existsSync(srcAbs) || !fs.statSync(srcAbs).isDirectory()) die('--asset-dir source is not a folder: ' + srcDir);
+    if (/(^|\/)\.\.(\/|$)/.test(pubDir)) die('--asset-dir published dir must not contain ..');
+    for (const f of fs.readdirSync(srcAbs).sort()) {
+      const from = path.join(srcAbs, f);
+      if (!fs.statSync(from).isFile()) continue;
+      const pub = pubDir + '/' + f, dest = path.join(outDir, pub);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(from, dest);
+      filesMap[pub] = dest;
+      total += fs.statSync(dest).size;
+    }
+  }
+  if (opts && opts.romDir) {
+    const srcAbs = path.resolve(opts.romDir);
+    if (!fs.existsSync(srcAbs) || !fs.statSync(srcAbs).isDirectory()) die('--rom-dir source is not a folder: ' + opts.romDir);
+    const b64 = [];
+    for (const f of fs.readdirSync(srcAbs).sort()) {
+      const from = path.join(srcAbs, f), st = fs.statSync(from);
+      if (!st.isFile() || !st.size || st.size % 32768) continue;      // one 32 KB chip, or several joined
+      b64.push(fs.readFileSync(from).toString('base64'));
+    }
+    if (!b64.length) die('--rom-dir holds no 32 KB chip image: ' + opts.romDir);
+    const text = '/* TR-909 sample ROM images carried by this copy of the page (solo-bundle --rom-dir). Drums.loadRom checks each by checksum. */\n' +
+      '(function (root) {\n  var D = root.Drums; if (!D || typeof D.loadRom !== \'function\') return;\n  var IMAGES = ' + JSON.stringify(b64) + ';\n' +
+      '  IMAGES.forEach(function (s) {\n    try { var bin = root.atob(s), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); D.loadRom(u, { source: \'bundle\' }); } catch (e) {}\n  });\n' +
+      '})(typeof window !== \'undefined\' ? window : this);\n';
+    const dest = path.join(outDir, ROM_PUB);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, text);
+    filesMap[ROM_PUB] = dest;
+    total += Buffer.byteLength(text);
+  }
+  for (const [pub, text] of (opts && opts.writeFiles) || []) {
+    if (/(^|\/)\.\.(\/|$)/.test(pub)) die('--write-file path must not contain ..');
+    const dest = path.join(outDir, pub);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, text);
+    filesMap[pub] = dest;
+    total += Buffer.byteLength(text);
   }
   fs.writeFileSync(path.join(outDir, 'files.json'), JSON.stringify(filesMap, null, 2) + '\n');
   const skeleton = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
@@ -436,7 +498,9 @@ function pageProbe() {
       engine = kinds.includes('worklet') ? 'worklet' : (kinds.length ? kinds[0] : null);
     }
   } catch (e) { /* ignore */ }
-  return { handle: hh.name, engine: typeof engine === 'string' ? engine : null, hasHost: !!host };
+  let plain = false;
+  try { plain = typeof hh.h.plain === 'function' ? !!hh.h.plain() : !!hh.h.plain; } catch (e) { /* ignore */ }
+  return { handle: hh.name, engine: typeof engine === 'string' ? engine : null, hasHost: !!host, plain: plain };
 }
 function readLevel() {
   const w = window;
@@ -481,8 +545,9 @@ async function testBundle(b, opts) {
         const pr = await page.evaluate(pageProbe);
         r.info.handle = pr.handle; r.info.engine = pr.engine;
         if (!pr.handle) r.problems.push('no framework global with host() found on window (HVT303 today)');
-        else if (pr.engine === 'worklet') { /* good */ }
-        else if (pr.engine === 'fallback' || pr.engine === 'approx') r.problems.push('engine is the approximate fallback (' + pr.engine + ')');
+        else if (pr.engine === 'worklet' || pr.engine === 'webaudio') { /* good: 'webaudio' is a page whose instruments are plain nodes by design (the drum machines) */ }
+        else if ((pr.engine === 'fallback' || pr.engine === 'approx') && pr.plain) { r.info.engine = pr.engine + ', the plain Web Audio engine by the page\'s own choice'; }
+        else if (pr.engine === 'fallback' || pr.engine === 'approx') r.problems.push('engine is the approximate fallback (' + pr.engine + ') and the page did not choose it');
         else r.problems.push('engine kind unreadable or not worklet: ' + pr.engine);
         // sound: several meter reads over two seconds (the first read attaches the analyser and returns 0)
         const levels = [];
@@ -518,6 +583,17 @@ function parseArgs(argv) {
     else if (a === '--out') o.out = argv[++i];
     else if (a === '--note') o.note = argv[++i];
     else if (a === '--start-selector') o.startSelector = argv[++i];
+    else if (a === '--asset-dir') {                       // --asset-dir <published dir>=<source dir>: every file in it travels with the page
+      const v = argv[++i] || '', k = v.indexOf('=');
+      if (k < 1) die('--asset-dir takes <published dir>=<source dir>');
+      (o.assetDirs = o.assetDirs || []).push([v.slice(0, k).replace(/^\/+|\/+$/g, ''), v.slice(k + 1)]);
+    }
+    else if (a === '--rom-dir') o.romDir = argv[++i];
+    else if (a === '--write-file') {                      // --write-file <published path>=<text>: a small generated file (a manifest)
+      const v = argv[++i] || '', k = v.indexOf('=');
+      if (k < 1) die('--write-file takes <published path>=<text>');
+      (o.writeFiles = o.writeFiles || []).push([v.slice(0, k).replace(/^\/+/, ''), v.slice(k + 1)]);
+    }
     else if (a === '--keep-going') { /* default */ }
     else if (a === '-h' || a === '--help') o.help = true;
     else if (a[0] === '-') die('unknown option ' + a);

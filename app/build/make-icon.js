@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* app/build/make-icon.js: draws the Havantechno app icon (original artwork, no third-party material) as a 1024 px PNG
- * with headless Chromium (Playwright). The mark is the initial H in the app's brand pink (#ff5fa2) on its dark ground
- * (#0b0b10): two stems and a crossbar made of four step-sequencer cells, one of them lit.
+/* app/build/make-icon.js: draws the Recut app icon (original artwork, no third-party material) as a 1024 px PNG
+ * with headless Chromium (Playwright). The mark is the splice: four waveform bars cut on a slant and slipped apart,
+ * in the brand pink (#ff5fa2) on the dark ground (#0b0b10). Same path data as app/assets/brand/recut-mark.svg.
  * electron-builder derives the .icns, .ico and Linux sizes from build/icon.png.
  *
  * Usage: node app/build/make-icon.js [out.png]      (default: app/build/icon.png)
@@ -18,10 +18,8 @@ var HTML = '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;backg
   // ground: rounded square with the 10% margin the desktop platforms expect
   'rr(64,64,896,896,200);x.fillStyle="#0b0b10";x.fill();' +
   'rr(64,64,896,896,200);x.lineWidth=10;x.strokeStyle="#2a2a36";x.stroke();' +
-  // H: stems and four crossbar cells
-  'var P="#ff5fa2",D="#4a2a3c";' +
-  'rr(268,262,134,500,28);x.fillStyle=P;x.fill();rr(622,262,134,500,28);x.fillStyle=P;x.fill();' +
-  'for(var i=0;i<4;i++){rr(406+i*55,432,47,160,10);x.fillStyle=(i==2)?P:D;x.fill();}' +
+  // mark: four waveform bars sliced on a slant, the lower halves slipped down and the upper halves up (the splice)
+  'x.fillStyle="#ff5fa2";x.save();x.translate(212,212);x.scale(6,6);x.fill(new Path2D("M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z"));x.restore();' +
   '</script>';
 
 (async function () {

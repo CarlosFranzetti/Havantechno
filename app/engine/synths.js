@@ -1,4 +1,4 @@
-/* Havantechno studio - synths.js
+/* Recut studio - synths.js
  * Global `Synths`: one Web Audio instrument per element of a Guidance-style electro track.
  *
  *   var inst = Synths.create(ctx, 'kick', {level: 0.9});
@@ -121,6 +121,8 @@
       try {
         if (!ctx || !inst.out) return;
         var now = ctx.currentTime, lv = inst.params.level == null ? 1 : inst.params.level;
+        // the last event is skipped by Chromium when the node is idle by then (voices cut at +30 ms); the sequencer writes
+        // a setTarget to the level after every panic it makes (restoreOut in sequencer.js). Kept as the archived engine has it.
         K.cancel(inst.out.gain, now); setV(inst.out.gain, lv, now); lin(inst.out.gain, 0.0001, now + 0.02); setV(inst.out.gain, lv, now + 0.05);
         var live = inst._live.slice();
         for (var i = 0; i < live.length; i++) live[i].cut(now + 0.03);
@@ -1062,6 +1064,7 @@
     var def = BUILD[type];
     if (!def && root.Drums && typeof root.Drums.has === 'function' && root.Drums.has(type)) return root.Drums.create(ctx, type, opts);   // TR-808/909 voices (drums.js)
     if (!def && root.Classics && typeof root.Classics.has === 'function' && root.Classics.has(type)) return root.Classics.create(ctx, type, opts);   // tb303, modeld (classics.js)
+    if (!def && root.Sampled909 && typeof root.Sampled909.has === 'function' && root.Sampled909.has(type)) return root.Sampled909.create(ctx, type, opts);   // bd909s ... rd909s (sampled909.js)
     if (!def) {
       try { if (typeof console !== 'undefined' && console.warn) console.warn('[Synths] unknown instrument "' + type + '"'); } catch (e) {}
       def = { spec: { level: { min: 0, max: 1.5, value: 1 } }, build: function () {} };

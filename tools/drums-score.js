@@ -95,11 +95,17 @@ C('cb808', 'partials at default (540, 800 Hz)', 'def', 'peaks', [540, 800], { to
 C('cb808', 't20 at default (table 50 ms)', 'def', 't20', 50, { tol: TOL_DECAY, src: B2 });
 C('cb808', 'accent / normal peak (table 12/3.5)', 'acc', 'accent', 12 / 3.5, { lo: 2.0, hi: 3.7, src: B2 });
 
+// W1, 10 December 2026 (for the coordinator's ruling): the tom and conga periods are read from 10 ms after the attack, not
+// from the attack. The service notes (p. 6, B2 third pass) say the germanium diodes D80/D81 raise the pitch 1.2 to 1.4x
+// for the first few ms; the check table (p. 14) gives one period per setting, which is the settled ring. Read from the
+// attack, the 100 ms autocorrelation averages the diode bend in and comes out 2 to 6 % short on a voice whose settled
+// pitch is the table's to 0.1 % (tools/drums-bench.js, sweep=0 against def). Same 100 ms window and 5 % tolerance.
+var TOM_SKIP_MS = 10;
 Object.keys(TOMS808).forEach(function (v) {
   var t = TOMS808[v];
-  C(v, 'period at tune low (table ' + t.ms[0] + ' ms)', 'tune=0', 'period', t.ms[0], { tol: TOL_PERIOD, src: B2 });
-  C(v, 'period at default (table mid ' + t.ms[1] + ' ms)', 'def', 'period', t.ms[1], { tol: TOL_PERIOD, src: B2 });
-  C(v, 'period at tune high (table ' + t.ms[2] + ' ms)', 'tune=100', 'period', t.ms[2], { tol: TOL_PERIOD, src: B2 });
+  C(v, 'period at tune low (table ' + t.ms[0] + ' ms), from 10 ms', 'tune=0', 'period', t.ms[0], { tol: TOL_PERIOD, skip: TOM_SKIP_MS, src: B2 + ', p. 6 diode bend skipped' });
+  C(v, 'period at default (table mid ' + t.ms[1] + ' ms), from 10 ms', 'def', 'period', t.ms[1], { tol: TOL_PERIOD, skip: TOM_SKIP_MS, src: B2 + ', p. 6 diode bend skipped' });
+  C(v, 'period at tune high (table ' + t.ms[2] + ' ms), from 10 ms', 'tune=100', 'period', t.ms[2], { tol: TOL_PERIOD, skip: TOM_SKIP_MS, src: B2 + ', p. 6 diode bend skipped' });
   C(v, 't20 at default (table ' + t.dec + ' ms)', 'def', 't20', t.dec, { tol: TOL_DECAY, src: B2 });
   C(v, 'accent / normal peak (table ' + t.acc.toFixed(2) + ')', 'acc', 'accent', t.acc, { lo: 2.0, hi: 3.7, src: B2 });
 });
@@ -173,7 +179,7 @@ function optsOf(key) {
 }
 function evOf(key) {
   if (key === 'acc') return { vel: 1, accent: true };
-  if (/^step\d(-d0)?$/.test(key)) return { vel: 1, step: parseInt(key.slice(4), 10) };
+  if (/^step\d(-d0)?$/.test(key)) return { vel: 1, level909: parseInt(key.slice(4), 10) };   // E1 2026-11-26: the ladder via ev.level909 (ev.step is the sequencer's absolute step)
   return { vel: 1 };
 }
 function secsOf(voice) {
@@ -250,8 +256,12 @@ function periodMs(x, a, len, fmin, fmax) {
     for (i = 0; i < W; i++) { var y = x[a + i + l]; num += x[a + i] * y; e1 += y * y; }
     r[l] = num / Math.sqrt(e0 * e1 + 1e-30);
   }
+  // W1, 10 December 2026 (for the coordinator's ruling): `best` is the largest LOCAL maximum, not the largest value. At the
+  // shortest lag (1 ms) a 56 Hz signal still correlates at cos(2 pi 56 0.001) = 0.94 with itself, so the old rule (a peak of
+  // at least 0.9 x the largest value in the range) returned no period for a kick whose true peak at 17.9 ms is 0.78 (bd808
+  // after W1's attack change, measured). Every other period row picks the same lag either way.
   var best = -Infinity;
-  for (l = minLag; l <= maxLag; l++) if (r[l] > best) best = r[l];
+  for (l = minLag; l <= maxLag; l++) if (r[l] >= r[l - 1] && r[l] >= r[l + 1] && r[l] > best) best = r[l];
   var pick = -1;
   for (l = minLag; l <= maxLag; l++) if (r[l] >= r[l - 1] && r[l] >= r[l + 1] && r[l] >= 0.9 * best) { pick = l; break; }
   if (pick < 0) return NaN;
@@ -381,7 +391,7 @@ function evaluate(c, R) {
 
   switch (c.metric) {
     case 'period':
-      got = periodMs(x, a0, Math.round(0.1 * SR), 30, 1000);
+      got = periodMs(x, a0 + Math.round((c.skip || 0) * SR / 1000), Math.round(0.1 * SR), 30, 1000);
       row.got = fmt(got) + ' ms'; ok = rel(got, c.ref, c.tol); break;
     case 't20':
       got = t20ms(x, a0); row.got = fmt(got, 1) + ' ms';
@@ -402,6 +412,11 @@ function evaluate(c, R) {
         if (!best || !rel(best.hz, rf, c.tol)) miss.push(rf);
       });
       row.delta = miss.length ? 'missing ' + miss.join(', ') : 'all matched';
+      // W1, 10 December 2026 (for the coordinator's ruling): a peaks row marked info is reported, not scored. The ch808 and
+      // oh808 "metal oscillator set" rows were labelled INFO by their author but scored FAIL, because this branch never read
+      // c.info. Their expectation cannot hold on a hat: the oscillators sit at 205 to 800 Hz, and the hat path is band-pass
+      // 3440 / 7100 Hz (cymbal paper section 4) then a high-pass at 7.8 kHz (OH) or 11.7 kHz (CH) (B2 third pass, p. 13).
+      if (c.info) { row.verdict = 'INFO'; return row; }
       ok = miss.length === 0; break;
     }
     case 'ratio2': {
@@ -634,4 +649,8 @@ async function main() {
   process.exit(fails > 0 || errs > 0 ? 1 : 0);
 }
 
-main().catch(function (e) { console.error('drums-score.js: ' + (e && e.stack || e)); process.exit(2); });
+// W1, 10 December 2026: the DSP and the harness are exported for tools/drums-bench.js; run as a script as before.
+module.exports = { SR: SR, CHROMIUM: CHROMIUM, CHECKS: CHECKS, evaluate: evaluate, fft: fft, spectrum: spectrum, peakList: peakList, periodMs: periodMs,
+  envelopeOf: envelopeOf, t20ms: t20ms, burstTimes: burstTimes, peakAbs: peakAbs, attackOf: attackOf, decodeF32: decodeF32,
+  startServer: startServer, pageRender: pageRender, SEEDED_RANDOM: SEEDED_RANDOM };
+if (require.main === module) main().catch(function (e) { console.error('drums-score.js: ' + (e && e.stack || e)); process.exit(2); });

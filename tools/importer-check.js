@@ -99,7 +99,9 @@ function nodeChecks() {
                         { id: 'bass', name: 'bass', stem: 'bass', role: 'bass', decisions: { monoPoly: { value: 'mono', confidence: 'medium', p: 0.75 } }, recreation: { type: 'tb303', params: { wave: 'saw' }, confidence: 'low' }, source: { audio: 'b' } },
                         { id: 'other', name: 'other', stem: 'other', role: 'other', decisions: {}, recreation: null, source: { audio: 'o' } }] };
   var b = I.build(an, { buffers: { 'drums-kick': { data: drums.L, sampleRate: SR }, bass: { data: line.L, sampleRate: SR }, other: { data: line.L, sampleRate: SR } } });
-  check('build: one track per element and one section playing them', b.tracks.length === 3 && b.sections.length === 1 && b.sections[0].bars === 8 && Object.keys(b.sections[0].play).length === 3, b.tracks.map(function (t) { return t.name + ':' + t.inst; }).join(', '));
+  // the file is 8 bars and a 0.5 s tail (0.26 bar): the section covers the whole file, 9 bars (Studio Crew D1; it was 8)
+  check('build: the section covers the whole file, to the bar after its last sample', I.build(an, { buffers: {} }).sections[0].bars === Math.ceil((an.source.duration - 0.05) / (240 / 125)), 'duration ' + an.source.duration + ' s');
+  check('build: one track per element and one section playing them', b.tracks.length === 3 && b.sections.length === 1 && b.sections[0].bars === 9 && Object.keys(b.sections[0].play).length === 3, b.tracks.map(function (t) { return t.name + ':' + t.inst; }).join(', '));
   check('build: drum voice with steps, bass with notes, no recreation -> sampler playing the stem', b.tracks[0].kind === 'drum' && b.tracks[1].kind === 'melody' && b.tracks[2].type === 'sampler' && b.tracks[2].analysis.pattern.method === 'stem playback' && b.tracks[2].variants.A.cells[0]);
   check('build: confidences and the analysis decisions ride on the track', b.tracks[0].analysis.recreation.confidence === 'high' && b.tracks[0].analysis.decisions.drumMachine.confidence === 'high' && typeof b.tracks[1].analysis.pattern.p === 'number');
   console.log(failed.length ? 'FAILED: ' + failed.length + ' of ' + (passed + failed.length) + ' checks' : 'OK: ' + passed + ' checks passed');
@@ -239,7 +241,8 @@ function pageTruth() {
     return chain.then(function () {
       var host = Host.create(), saved = [], stages = [], t0 = performance.now();
       var shell = { saveFile: function (o) { saved.push(o.text.length); return Promise.resolve({ path: '/tmp/' + o.name }); } };
-      return Project.importTrack({ host: host, shell: shell, file: { name: 'song.wav', bytes: Sequencer.wav(bufs.mix) },
+      // place: 'both': this check scores the instrument tracks the analysis builds; the default places the stems only
+      return Project.importTrack({ host: host, shell: shell, place: 'both', file: { name: 'song.wav', bytes: Sequencer.wav(bufs.mix) },
         stems: ['drums', 'bass', 'other'].map(function (k) { return { name: k, source: { name: k + '.wav', bytes: Sequencer.wav(bufs[k]) } }; }),
         onProgress: function (e) { stages.push(e.stage + (e.note ? ': ' + e.note : '')); } }).then(function (r) {
         var dd = host.document(), an = r.analysis, out = { name: 'song import (16 bars, 124 BPM, stems drums/bass/other)', seconds: Math.round((performance.now() - t0) / 100) / 10, saved: saved.length, savedName: r.saved && r.saved.name,

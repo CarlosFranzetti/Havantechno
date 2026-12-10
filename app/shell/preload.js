@@ -1,4 +1,4 @@
-/* Exposes window.HavantechnoShell to the page (present only in Electron). Sandboxed preload: electron APIs only. */
+/* Exposes window.RecutShell to the page (present only in Electron). Sandboxed preload: electron APIs only. */
 'use strict';
 var electron = require('electron');
 var contextBridge = electron.contextBridge, ipcRenderer = electron.ipcRenderer, webUtils = electron.webUtils;
@@ -43,7 +43,7 @@ function joinPath(dir, name) {
 }
 var appVersionCache = null;
 
-contextBridge.exposeInMainWorld('HavantechnoShell', {
+contextBridge.exposeInMainWorld('RecutShell', {
   isElectron: true,
   platform: process.platform,
   openFile: function (opts) { return ipcRenderer.invoke('shell:openFile', opts || {}); },
@@ -92,6 +92,22 @@ contextBridge.exposeInMainWorld('HavantechnoShell', {
   // copyFile(src, dst) -> Promise<true>: src an existing audio or .sfz file, dst under the same rule as writeFile.
   copyFile: function (src, dst) {
     return ipcRenderer.invoke('shell:copyFile', src, dst).catch(function (err) { throw fileError(err); });
+  },
+  // makeDirectory(path) -> Promise<true>: one folder inside a folder chosen with pickDirectory this run or the app-data
+  // folder (the same rule as writeFile; an existing folder answers true). For a bundle's audio/ folder.
+  makeDirectory: function (p) {
+    return ipcRenderer.invoke('shell:makeDirectory', p).catch(function (err) { throw fileError(err); });
+  },
+  // readRoms() -> Promise<[{name, bytes: ArrayBuffer}]>: the TR-909 sample ROMs in <userData>/roms/tr909/ (for Drums.loadRom)
+  readRoms: function () {
+    return ipcRenderer.invoke('shell:readRoms').then(function (list) {
+      return (list || []).map(function (f) { var u = f.bytes; return { name: f.name, bytes: u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) }; });
+    });
+  },
+  // importRoms(paths?) -> Promise<{copied: [names], refused: [{name, reason}]}>: copies the owner's ROM files into the
+  // app's data folder (known names, 32768 bytes each); without paths a file dialog asks.
+  importRoms: function (paths) {
+    return ipcRenderer.invoke('shell:importRoms', Array.isArray(paths) ? paths.map(String) : null).catch(function (err) { throw fileError(err); });
   },
   joinPath: joinPath,
   appVersion: function () {

@@ -1,0 +1,20 @@
+* TB-303 VCF ladder core alone, for the hand check: the four rungs (Q13-Q17, Q23 diode-connected; caps C18 .018,
+* C19 .033, C24 .033, C26 .033 uF) between an ideal differential current drive (standing in for Q12) and the top pair
+* Q22 with its bases on a fixed rail. A2, Operator Crew, 2026-12-08. Values: see README.md.
+.param ICTL=64u
+.include models.lib
+VTOP top 0 12
+I0L l0 0 DC {ICTL/2} AC 1
+I0R r0 0 DC {ICTL/2} AC -1
+Q13 l1 l1 l0 QGEN
+Q14 l2 l2 l1 QGEN
+Q16 l3 l3 l2 QGEN
+Q15 r1 r1 r0 QGEN
+Q17 r2 r2 r1 QGEN
+Q23 r3 r3 r2 QGEN
+C18 l0 r0 0.018u
+C19 l1 r1 0.033u
+C24 l2 r2 0.033u
+C26 l3 r3 0.033u
+Q22L top top l3 QGEN
+Q22R top top r3 QGEN

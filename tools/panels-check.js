@@ -78,7 +78,7 @@ var sb = { console: console, Math: Math, JSON: JSON, Date: Date, Float32Array: F
 sb.window = sb; sb.document = fakeDoc; sb.globalThis = sb; sb.URLSearchParams = URLSearchParams;
 vm.createContext(sb);
 function load(rel) { vm.runInContext(fs.readFileSync(path.join(APP, rel), 'utf8'), sb, { filename: rel }); }
-['engine/core.js', 'engine/programs.js', 'engine/synths.js', 'engine/drums.js', 'engine/classics.js', 'engine/processors.js', 'engine/songdoc.js', 'engine/sequencer.js', 'engine/song.js', 'engine/host.js',
+['engine/core.js', 'engine/programs.js', 'engine/synths.js', 'engine/drums.js', 'engine/sampled909.js', 'engine/classics.js', 'engine/processors.js', 'engine/songdoc.js', 'engine/sequencer.js', 'engine/song.js', 'engine/host.js',
  'ui/widgets.js', 'ui/faces.js', 'ui/facedefs.js', 'ui/panels.js', 'ui/windows.js'].forEach(load);
 
 var passed = 0;
@@ -320,6 +320,15 @@ ok(d303 && dD && P.for(d303, host) === 'hvt303' && P.for(dD, host) === 'hvtd', '
 var r3 = P.render(d303, host);
 ok(/HVT-303/.test(r3.el.textContent) && !/Roland|TB-303/.test(r3.el.textContent), 'HVT-303 drawn, no maker marks');
 everyRow(r3, d303.spec, 'HVT-303');
+ok(!d303.spec.filterModel || (sb.Panels.b3 === true && q(r3, function (n) { return n.attrs['data-param'] === 'filterModel' && n.attrs.role === 'radiogroup'; }).length === 1),
+  'HVT-303: B1\'s filterModel row, when the engine has it, is a DRAFT / CIRCUIT switch and Panels.b3 says so (' + (d303.spec.filterModel ? 'row present' : 'row absent') + ')');
+if (d303.spec.filterModel) {
+  var fCirc = q(r3, function (n) { return n.attrs['aria-label'] === 'Filter tier CIRCUIT'; })[0];
+  fCirc.fire('click', {}); r3.update();
+  ok(host.getParam('tb303.filterModel') === 'circuit' && fCirc.attrs['aria-checked'] === 'true', 'the CIRCUIT key writes filterModel circuit');
+  q(r3, function (n) { return n.attrs['aria-label'] === 'Filter tier DRAFT'; })[0].fire('click', {});
+  ok(host.getParam('tb303.filterModel') === 'draft', 'DRAFT writes it back');
+}
 function q(r, pred) { return r.el.find(pred); }
 function ctl(r, p) { return q(r, function (n) { return n.attrs['data-param'] === p; })[0]; }
 calls.hold = []; calls.set = [];
@@ -393,10 +402,192 @@ ok(c303().every(function (c) { return c === null; }) && undoN() === uc + 1, 'CLE
 ed.undo(); host.commit();
 ok(c303().some(function (c) { return c !== null; }), 'undo restores the pattern');
 ok(!r3.el.find(function (n) { return /\d+\s*ms\b/.test(n._text || ''); }).length, 'no drawn text claims a gate or slide time');
+// ---- Operator Crew B2: writing the machine's way (A1-303-documents.md section 2), pattern keys, length, triplet, chain
+function m3(re) { return q(r3, function (n) { return re.test(n.attrs['aria-label'] || ''); }); }
+var modeKeys = m3(/^(Write|Pitch|Time) mode/);
+ok(modeKeys.length === 3 && modeKeys[0].attrs['aria-checked'] === 'true' && modeKeys[1].attrs['aria-checked'] === 'false', 'three write-mode keys, STEP on at the start (B2)');
+k3(/^Clear the whole pattern/).fire('click', {}); r3.update();
+var uP = undoN();
+k3(/^Pitch mode/).fire('click', {}); r3.update();
+ok(modeKeys[1].attrs['aria-checked'] === 'true' && /^PITCH 1/.test(r3.el.find(function (n) { return n.className === 'pn-info'; })[0].textContent), 'PITCH mode: the info line reads PITCH 1');
+['C', 'E', 'G', 'C'].forEach(function (nm) { k3(new RegExp('^Note ' + nm + '$')).fire('click', {}); r3.update(); });
+var pk = m3(/^Pitch \d+:/);
+ok(pk.length === 16 && /^Pitch 1: C\d, waiting/.test(pk[0].attrs['aria-label']) && /^Pitch 3: G\d/.test(pk[2].attrs['aria-label']) && /^Pitch 5: not written/.test(pk[4].attrs['aria-label']), 'four pitches written in a row, kept while no step is a note (' + pk[0].attrs['aria-label'] + ')');
+ok(c303().every(function (c) { return c === null; }) && undoN() === uP, 'pitches without note steps change nothing in the document yet');
+ok(/selected/.test(pk[4].attrs['aria-label']), 'each key press moves to the next pitch (A1 item 11)');
+k3(/^Select the previous step/).fire('click', {}); r3.update();
+k3(/^Selected step an octave down/).fire('click', {}); k3(/^Note D$/).fire('click', {}); r3.update();
+var oct0 = +/^Pitch 1: C(\d)/.exec(pk[0].attrs['aria-label'])[1];
+ok(new RegExp('^Pitch 4: D' + (oct0 - 1)).test(pk[3].attrs['aria-label']), 'BACK, then DOWN held for one key writes D an octave down (A1 items 12, 13): ' + pk[3].attrs['aria-label']);
+k3(/^Time mode/).fire('click', {}); r3.update();
+var NT = /^Time: make the selected step a note/, TI = /^Tie the selected step/, RS = /^Make the selected step a rest/;
+[NT, TI, RS, NT, NT, RS, NT].forEach(function (re) { k3(re).fire('click', {}); r3.update(); });
+var cc = c303();
+var b0 = cc[0] && cc[0].note;
+ok(cc[0] && b0 % 12 === 0 && cc[0].len === 2 && cc[1] === null && cc[2] === null && cc[3].note === b0 + 4 && cc[4].note === b0 + 7 && cc[5] === null && cc[6].note === b0 - 10,
+  'TIME: note, tie, rest, note, note, rest, note puts pitches 1 to 4 on the note steps in order, the tie as len 2 (A1 items 18, 22)');
+ok(undoN() === uP + 5, 'each time key that changes a step is one undo entry (5 of 7: a rest on an empty step changes nothing)');
+for (var tz = 7; tz < 16; tz++) { k3(RS).fire('click', {}); r3.update(); }
+ok(modeKeys[0].attrs['aria-checked'] === 'true', 'after the last step the panel returns to STEP by itself (A1 item 20)');
+// re-flow: step 2 from rest to note moves the later pitches along (A1 item 22; A3: the lists are views of the step data)
+k3(/^Time mode/).fire('click', {}); r3.update();
+k3(NT).fire('click', {}); k3(NT).fire('click', {}); r3.update();
+cc = c303();
+ok(cc[0].note === b0 && cc[0].len == null && cc[1].note === b0 + 4 && cc[3].note === b0 + 7 && cc[4].note === b0 - 10 && cc[6] && cc[6].note === b0, 'NOTE on the tied step 2 re-flows the pitches: E2 moves to step 2, the fifth note step gets a new pitch');
+k3(/^Write mode/).fire('click', {}); r3.update();
+// accent and slide in pitch mode; rewriting a pitch clears them (A1 item 16)
+k3(/^Pitch mode/).fire('click', {}); r3.update();
+k3(/^Select the next step/).fire('click', {}); r3.update();
+k3(/^Accent on/).fire('click', {}); k3(/^Slide from/).fire('click', {});
+cc = c303();
+ok(cc[1].acc === true && cc[1].slide === true && cc[1].note === b0 + 4, 'ACCENT and SLIDE on pitch 2 reach the step that plays it ' + JSON.stringify(cc.slice(0, 3)));
+k3(/^Note F$/).fire('click', {});
+cc = c303();
+ok(cc[1].note % 12 === 5 && !cc[1].acc && !cc[1].slide, 'writing pitch 2 again clears its accent and slide (A1 item 16)');
+k3(/^Write mode/).fire('click', {}); r3.update();
+// time-mode quirks: a tie on step 1 is a note (A1 item 19); a slide into a rest loses its flag; a slide into the same pitch is a tie (A3)
+k3(/^Clear the whole pattern/).fire('click', {}); r3.update();
+k3(/^Pitch mode/).fire('click', {}); r3.update();
+['A', 'A', 'C'].forEach(function (nm) { k3(new RegExp('^Note ' + nm + '$')).fire('click', {}); r3.update(); });
+k3(/^Select the previous step/).fire('click', {}); k3(/^Select the previous step/).fire('click', {}); k3(/^Select the previous step/).fire('click', {}); r3.update();
+k3(/^Slide from/).fire('click', {}); r3.update();
+k3(/^Time mode/).fire('click', {}); r3.update();
+[TI, NT, NT, RS].forEach(function (re) { k3(re).fire('click', {}); r3.update(); });
+cc = c303();
+ok(cc[0] && cc[0].note % 12 === 9 && cc[0].len === 2 && cc[0].slide === true && cc[1] === null && cc[2] && cc[2].note % 12 === 0 && cc[3] === null,
+  'a tie on step 1 is written as a note, and a slide from A into the next A becomes a tie (len 2) that keeps the slide (' + JSON.stringify(cc.slice(0, 4)) + ')');
+k3(/^Write mode/).fire('click', {}); r3.update();
+sk3[2].fire('click', {}); r3.update(); k3(/^Slide from/).fire('click', {});
+k3(/^Time mode/).fire('click', {}); r3.update(); k3(/^Select the next step/).fire('click', {}); k3(/^Select the next step/).fire('click', {}); k3(/^Select the next step/).fire('click', {}); r3.update();
+k3(RS).fire('click', {});
+cc = c303();
+ok(cc[2].slide == null, 'a time edit drops the slide of a note that runs into a rest (A3)');
+k3(/^Write mode/).fire('click', {}); r3.update();
+// pattern keys 1..8 = variants A..H of the section being viewed
+var pk1 = m3(/^Pattern 1 \(/)[0], pk2 = m3(/^Pattern 2 \(/)[0];
+ok(m3(/^Pattern \d \(/).length === 8 && pk1.attrs['aria-checked'] === 'true', 'eight pattern keys, the playing one checked');
+var uq = undoN(), curV = sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'tb303');
+pk2.fire('click', {}); r3.update();
+ok(sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'tb303') === 'B' && sb.Panels.util.findTrack(host.document(), 'tb303').variants.B && undoN() === uq + 1 && c303().every(function (c) { return c === null; }),
+  'pattern key 2 plays variant B (made empty) in this section, one undo entry (was ' + curV + ')');
+pk1.fire('click', {}); r3.update();
+ok(sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'tb303') === 'A', 'pattern key 1 goes back to A');
+// while running, the change waits for the next measure (A1 item 37)
+var runPos = { step: 5, bar: 0, section: host.transport.pos().section, barInSection: 0 };
+var hRun = Object.create(host); hRun.transport = { playing: true, pos: function () { return runPos; }, toggle: function () {} };
+var rR = P.render(d303, hRun); rR.update();
+q(rR, function (n) { return /^Pattern 2 \(/.test(n.attrs['aria-label'] || ''); })[0].fire('click', {}); rR.update();
+ok(sb.Panels.util.variantName(host.document().sections[runPos.section], 'tb303') === 'A' && /next\)/.test(q(rR, function (n) { return /^Pattern 2 \(/.test(n.attrs['aria-label'] || ''); })[0].attrs['aria-label']), 'running: pattern 2 is marked next and does not play yet');
+runPos.step = 0; rR.update();
+ok(sb.Panels.util.variantName(host.document().sections[runPos.section], 'tb303') === 'B', 'it plays from the first step of the next measure');
+rR.dispose(); ed.undo(); host.commit();
+// chain: Shift on a second key of the same block (A1 items 41, 42), played by the page through opts.chain
+var chained = null, rC = P.render(d303, host, { chain: function (l) { chained = l; } }); rC.update();
+function pc(n) { return q(rC, function (x) { return new RegExp('^Pattern ' + n + ' \\(').test(x.attrs['aria-label'] || ''); })[0]; }
+pc(3).fire('click', { shiftKey: true });
+ok(chained && chained.join('') === 'ABC', 'Shift on key 3 while 1 plays chains 1, 2, 3 (' + chained + ')');
+chained = null; pc(6).fire('click', { shiftKey: true });
+ok(chained === null, 'a key of the other block does not chain');
+rC.dispose();
+// ---- Operator Crew U1 (C1 finding 7 and its points e and f): the OCTAVE readout names where the next note key writes, in the step
+// names' own convention (scientific pitch, C4 = middle C = MIDI 60); the pattern keys that hold nothing are drawn empty
+var uO = undoN();
+function oct3() { var t = q(r3, function (n) { return n.tagName === 'TEXT' && /^OCTAVE \d+$/.test(n.textContent); })[0]; return t ? +/(\d+)$/.exec(t.textContent)[1] : null; }
+function info3() { return q(r3, function (n) { return n.className === 'pn-info'; })[0].textContent; }
+function name3() { var m = /^(?:STEP|TIME) \d+(?:\/\d+)?\s+·\s+([A-G]#?)(\d)/.exec(info3()); return m ? { name: m[1], oct: +m[2] } : null; }
+function pit3(n) { return m3(/^Pitch \d+:/)[n - 1].attrs['aria-label']; }
+k3(/^Write mode/).fire('click', {}); r3.update();
+sel3(0); k3(/^Note A$/).fire('click', {}); r3.update();
+sel3(1); k3(/^Note A$/).fire('click', {}); k3(/^Selected step an octave down/).fire('click', {}); r3.update();
+sel3(2); k3(/^Note A$/).fire('click', {}); k3(/^Selected step an octave up/).fire('click', {}); r3.update();
+var seenOct = {};
+for (var so = 0; so < 3; so++) { sel3(so); var nm3 = name3(); seenOct[nm3.oct] = 1; ok(nm3 && oct3() === nm3.oct, 'STEP mode: the readout OCTAVE ' + oct3() + ' agrees with the selected step\'s name ' + (nm3 && nm3.name + nm3.oct)); }
+ok(Object.keys(seenOct).length === 3, 'the three steps sit in three different octaves, so the agreement above is not a coincidence');
+var restI = c303().indexOf(null);
+ok(restI >= 0, 'a rest step is left to try the readout on');
+sel3(restI); var rdRest = oct3(); k3(/^Note C$/).fire('click', {}); r3.update();
+ok(name3().name === 'C' && name3().oct === rdRest, 'STEP mode on a rest: the readout (' + rdRest + ') is the octave the next note key writes (' + name3().name + name3().oct + ')');
+k3(/^Pitch mode/).fire('click', {}); r3.update();
+var R0 = oct3();
+ok(R0 != null && q(r3, function (n) { return n.tagName === 'TEXT' && n.textContent.indexOf('keys C' + R0 + ' to B' + R0 + ' · ') === 0; }).length === 1, 'the hint line names the key range: keys C' + R0 + ' to B' + R0);
+k3(/^Selected step an octave down/).fire('click', {}); r3.update();
+ok(oct3() === R0 - 1, 'PITCH mode: DOWN pending, the readout drops to ' + (R0 - 1));
+k3(/^Note C$/).fire('click', {}); r3.update();
+ok(+/^Pitch 1: C(\d)/.exec(pit3(1))[1] === R0 - 1 && oct3() === R0, 'the key then wrote C' + (R0 - 1) + ' (' + pit3(1) + ') and the readout is back at ' + R0);
+k3(/^Select the previous step/).fire('click', {}); r3.update();
+ok(oct3() === R0, 'with the cursor on a pitch in another octave (pitch 1 is C' + (R0 - 1) + ') the readout still names the keys: ' + oct3());
+k3(/^Note C$/).fire('click', {}); r3.update();
+ok(+/^Pitch 1: C(\d)/.exec(pit3(1))[1] === R0, 'and the next key writes C' + R0 + ' (' + pit3(1) + ')');
+k3(/^Time mode/).fire('click', {}); r3.update();
+ok(oct3() === R0, 'TIME mode: the readout keeps the key octave (' + oct3() + ')');
+k3(/^Write mode/).fire('click', {}); r3.update();
+while (undoN() > uO) ed.undo();
+host.commit(); r3.update();
+// empty pattern keys
+function face(k) { return q({ el: k }, function (n) { return n.tagName === 'RECT'; })[0]; }
+function pkeys() { return m3(/^Pattern \d \(/); }
+var emptyK = pkeys().filter(function (k) { return /, empty\)/.test(k.attrs['aria-label']) && k.attrs['aria-checked'] !== 'true'; });
+var fullK = pkeys().filter(function (k) { return !/empty/.test(k.attrs['aria-label']) && k.attrs['aria-checked'] !== 'true'; });
+ok(emptyK.length >= 1, 'some pattern keys hold nothing (' + emptyK.length + ')');
+ok(emptyK.every(function (k) { return face(k).attrs.fill === '#2a2a2c' && face(k).attrs['stroke-dasharray'] === '4 3'; }), 'a pattern key that holds nothing is drawn empty: a dark face and a dashed edge');
+ok(fullK.every(function (k) { return face(k).attrs.fill === '#3a3a3d' && !face(k).attrs['stroke-dasharray']; }), 'a key that holds a pattern keeps the ordinary face and a solid edge (' + fullK.length + ' of them)');
+var e0 = emptyK[0], eN = +/^Pattern (\d)/.exec(e0.attrs['aria-label'])[1];
+e0.fire('click', {}); r3.update();
+pkeys()[0].fire('click', {}); r3.update();
+var e0b = pkeys()[eN - 1];
+ok(!/empty/.test(e0b.attrs['aria-label']) && face(e0b).attrs.fill === '#3a3a3d' && !face(e0b).attrs['stroke-dasharray'], 'once pattern ' + eN + ' has been started its key is drawn like the others');
+while (undoN() > uO) ed.undo();
+host.commit(); r3.update();
+ok(Panels_page_flags(), 'the panel definitions say what the solo page bar may leave out: the 303 has tempo and patterns, the 808 and 909 tempo, the HVT-D and HVT-106 neither');
+function Panels_page_flags() {
+  var pg = function (k) { return (sb.Panels.get(k) || {}).page || {}; };
+  return pg('hvt303').tempo === true && pg('hvt303').patterns === true && pg('hvt808').tempo === true && !pg('hvt808').patterns && pg('hvt909').tempo === true && !pg('hvtd').tempo && !pg('hvtd').patterns && !pg('hvt106').tempo && !pg('hvt106').patterns;
+}
+// length and triplet: the engine's variant timing, feature-tested (SongDoc.TIMING and ed.setVariantTiming)
+var lenK = m3(/^Pattern length one step shorter/)[0], triK = m3(/^Triplet/)[0], realTiming = !!(sb.SongDoc.TIMING && typeof host.editor().setVariantTiming === 'function');
+if (!realTiming) {
+  ok(lenK.attrs['aria-disabled'] === 'true' && /unavailable: this engine has no pattern length/.test(lenK.attrs['aria-description']) && triK.attrs['aria-disabled'] === 'true', 'without the engine change LENGTH and TRIPLET are drawn unavailable, with the reason');
+  // the same panel path against a stand-in for D1's operation (fields on the variant, one undo entry)
+  sb.SongDoc.TIMING = true;
+  var edT = host.editor();
+  edT.setVariantTiming = function (track, v, patch) {
+    var t = edT.track(track), vv = t && t.variants[v]; if (!vv) return false;
+    edT._undo.push(JSON.stringify(edT.doc)); edT._redo.length = 0;
+    ['steps', 'div'].forEach(function (k) { if (patch[k] === null) delete vv[k]; else if (patch[k] != null) vv[k] = patch[k]; });
+    return true;
+  };
+}
+r3.update();
+function vA() { var t = sb.Panels.util.findTrack(host.document(), 'tb303'); return t.variants[sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'tb303')]; }
+var ul = undoN();
+lenK.fire('click', {}); r3.update(); lenK.fire('click', {}); r3.update();
+ok(vA().steps === 14 && undoN() === ul + 2 && /beyond the pattern length/.test(sk3[15].attrs['aria-label']) && !/beyond/.test(sk3[13].attrs['aria-label']), 'LENGTH − twice: 14 steps, two undo entries, steps 15 and 16 read beyond the length');
+triK.fire('click', {}); r3.update();
+ok(vA().div === 12 && vA().steps === 12 && triK.attrs['aria-checked'] === 'true', 'TRIPLET: three steps a beat and 12 steps (A1 item 33)');
+var upK = m3(/^Pattern length one step longer/)[0];
+for (var tu = 0; tu < 6; tu++) { upK.fire('click', {}); r3.update(); }
+ok(vA().steps === 15, 'triplet patterns stop at 15 steps (A1 item 34)');
+var ut2 = undoN(); triK.fire('click', {}); r3.update();
+ok(vA().div === 12 && undoN() === ut2, 'TRIPLET again does not return to sixteenths (A1 item 35: only CLEAR does)');
+var uc2 = undoN(); k3(/^Clear the whole pattern/).fire('click', {}); r3.update();
+ok(vA().div == null && vA().steps == null && undoN() === uc2 + 1 && c303().every(function (c) { return c === null; }), 'CLEAR empties the pattern and sets 16 sixteenth steps, one undo entry (A1 item 8)');
+ed.undo(); host.commit(); r3.update();
+ok(vA().div === 12 && vA().steps === 15, 'undo brings the triplet length back');
+lenK.fire('click', {}); r3.update();
+var hP = Object.create(host), posP = { step: 2, bar: 1, section: host.transport.pos().section, barInSection: 1 };
+hP.transport = { playing: true, pos: function () { return posP; } };
+var rP = P.render(d303, hP); rP.update();
+// 14 triplet steps: bar 2, sixteenth 2 = sixteenth 18 since the section start = triplet step floor(18 * 12 / 16) = 13
+var ledOn = rP.el.find(function (n) { return n.tagName === 'CIRCLE' && n.attrs.stroke === '#fff'; });
+var curKeys = q(rP, function (n) { return /^Step \d+/.test(n.attrs['aria-label'] || ''); });
+ok(ledOn.length === 1 && Math.abs(+ledOn[0].attrs.cx - (+curKeys[13].attrs.transform.match(/translate\(([\d.]+)/)[1] + 25)) < 1, 'the playhead lights step 14 at bar 2, sixteenth 3 of a 14-step triplet pattern (18 x 12 / 16 = 13.5)');
+rP.dispose();
+if (!realTiming) { delete sb.SongDoc.TIMING; delete host.editor().setVariantTiming; }
+ed.undo(); host.commit(); ed.undo(); host.commit();
 // the portrait arrangement has the same controls
 var r3p = P.render(d303, host, { layout: 'portrait' });
 everyRow(r3p, d303.spec, 'HVT-303 portrait');
-ok(r3p.el.children[0].attrs.viewBox === '0 0 560 1188' && ['TIE', 'REST', 'CLEAR', 'NEXT', 'BACK'].every(function (t) { return r3p.el.find(function (n) { return n._text === t; }).length === 1; }), 'portrait: 560 x 1188 with TIE, REST, CLEAR, NEXT, BACK');
+ok(r3p.el.children[0].attrs.viewBox === '0 0 560 1338' && ['TIE', 'REST', 'CLEAR', 'NEXT', 'BACK'].every(function (t) { return r3p.el.find(function (n) { return n._text === t; }).length === 1; }), 'portrait: 560 x 1338 with TIE, REST, CLEAR, NEXT, BACK');
 r3p.dispose();
 var L3 = LIVE.n; r3.dispose();
 ok(r3.listenerCount() === 0 && listenersUnder(r3.el) === 0 && LIVE.n < L3, 'HVT-303 dispose removes its listeners');
@@ -432,6 +623,55 @@ var rD2 = P.render(Object.assign({}, dD, { spec: spec2, id: 'track:renamed' }), 
 var have2 = controlsOf(rD2);
 ok(!have2.cutoff && !have2.freq, 'a spec without cutoff draws no cutoff knob, and the new row has no control (so everyRow would fail)');
 rD2.dispose();
+// ---- HVT-D printed scales, mixer, output and wheels against the reissue manual (P2, operator crew wave 3)
+var rDx = P.render(dD, host); rDx.update();
+function txt(g) { return g.find(function (n) { return n.tagName === 'TEXT'; }).map(function (n) { return n.textContent; }); }
+var cutT = txt(ctl(rDx, 'cutoff')).filter(function (t) { return /^-?\d$/.test(t); });
+ok(['-4', '-2', '0', '2', '4'].every(function (t) { return cutT.indexOf(t) >= 0; }) && cutT.indexOf('5') < 0 && cutT.indexOf('-5') < 0, 'HVT-D cutoff dial prints -4 to +4 as the manual does (' + cutT.join(' ') + ')');
+var cutC = ctl(rDx, 'cutoff'); cutC.fire('keydown', { key: 'End' });
+ok(cutC.attrs['aria-valuetext'] === '+' + Number(dD.spec.cutoff.max).toFixed(1) && cutC.attrs['aria-valuemax'] === String(dD.spec.cutoff.max), 'cutoff at the end of its travel reads the row\'s own value, +5.0 (' + cutC.attrs['aria-valuetext'] + ')');
+function ticksOf(c) { var g = c.find(function (n) { return n.className === 'pn-ticks'; })[0]; return g ? g.children.length : -1; }
+ok(ticksOf(ctl(rDx, 'cutoff')) === 11 && ticksOf(ctl(rDx, 'tune')) === 11 && ticksOf(ctl(rDx, 'osc2Detune')) === 17, 'ticks as the manual has them: cutoff 11, tune 11, frequency 17 (end ticks carry no number)');
+ok(txt(ctl(rDx, 'tune')).filter(function (x) { return /\d/.test(x); }).join(',') === '-2,-1,0,1,2', 'TUNE prints -2 -1 0 1 2');
+ok(txt(ctl(rDx, 'osc2Detune')).filter(function (x) { return /\d/.test(x); }).join(',') === '-7,-5,-3,-1,1,3,5,7', 'FREQUENCY prints -7 to 7 in steps of two, none on the end ticks');
+['fAttack', 'fDecay', 'attack', 'decay'].forEach(function (pn) {
+  var tt = txt(ctl(rDx, pn)).filter(function (t) { return /^\d+$/.test(t); });
+  ok(['10', '200', '600', '1', '5'].every(function (t) { return tt.indexOf(t) >= 0; }) && tt.filter(function (t) { return t === '10'; }).length === 2, pn + ' dial prints 10 200 600 (m-sec) then 1 5 10 (sec)');
+});
+ok(txt(ctl(rDx, 'fSustain')).filter(function (t) { return /^\d+$/.test(t); }).join(',') === '0,2,4,6,8,10', 'sustain keeps 0 to 10');
+ok(q(rDx, function (n) { return n.attrs['class'] === 'pn-glyph'; }).length === 18, 'each waveform selector draws six waveform pictures (18)');
+var wv = ctl(rDx, 'osc3Wave');
+ok(/sawtooth|triangle|rectangle|square/i.test(wv.attrs['aria-valuetext']), 'waveform reads as the manual names it (' + wv.attrs['aria-valuetext'] + ')');
+ok(['oscillator 1', 'oscillator 2', 'oscillator 3', 'noise', 'external input'].every(function (nm) { return dD.spec[({ 'oscillator 1': 'mixOsc1On', 'oscillator 2': 'mixOsc2On', 'oscillator 3': 'mixOsc3On', noise: 'mixNoiseOn', 'external input': 'mixFeedbackOn' })[nm]] && q(rDx, function (n) { return n.attrs['aria-label'] === nm + ' on/off' && n.attrs.role === 'switch'; }).length === 1; }), 'with the engine rows: five mixer on/off rockers, one per source');
+ok(dD.spec.mainOn && dD.spec.a440 && ctl(rDx, 'mainOn') && ctl(rDx, 'a440'), 'with the engine rows: the MAIN OUTPUT and A-440 rockers are drawn');
+ok(dD.spec.pitchWheel && ctl(rDx, 'pitchWheel').attrs.role === 'slider' && !q(rDx, function (n) { return n.attrs['data-inactive'] === 'true'; }).length, 'with the pitchWheel row the pitch wheel is a live slider, not the dim inactive drawing');
+var lamp0 = q(rDx, function (n) { return n.attrs['data-lamp'] === 'overload'; })[0];
+ok(lamp0 && lamp0.attrs['data-live'] === (dD.ref && typeof dD.ref.overload === 'number' ? 'true' : 'false'), 'the overload lamp is live when the instrument reports overload (the worklet does; the fallback leaves it dim and says so)');
+var specN = JSON.parse(JSON.stringify(dD.spec)); ['mixOsc1On', 'mixOsc2On', 'mixOsc3On', 'mixNoiseOn', 'mixFeedbackOn', 'mainOn', 'a440', 'pitchWheel'].forEach(function (k) { delete specN[k]; });
+var rDn0 = P.render(Object.assign({}, dD, { spec: specN, id: 'track:norows' }), host);
+ok(!q(rDn0, function (n) { return /on\/off$/.test(n.attrs['aria-label'] || ''); }).length && !ctl(rDn0, 'mainOn') && !ctl(rDn0, 'pitchWheel') && q(rDn0, function (n) { return n.attrs['data-inactive'] === 'true' && /not connected/.test(n.textContent); }).length === 1, 'without the rows (an older engine) the rockers and switches are not drawn and the pitch wheel is dim and says so');
+rDn0.dispose();
+rDx.dispose();
+// the rows the engine will get (asked of B3): the panel draws their controls as soon as the spec has them
+var spec3 = JSON.parse(JSON.stringify(dD.spec)), onRow = function (v) { return { min: 0, max: 1, value: v, unit: '', basis: 'source' }; };
+['mixOsc1On', 'mixOsc2On', 'mixOsc3On', 'mixNoiseOn', 'mixFeedbackOn', 'mainOn'].forEach(function (k) { spec3[k] = onRow(1); });
+spec3.a440 = onRow(0); spec3.pitchWheel = { min: -1, max: 1, value: 0, unit: '', basis: 'source' };
+var dD3 = Object.assign({}, dD, { spec: spec3, id: 'track:modeld3', ref: { overload: 0 } });
+var rD3 = P.render(dD3, host); rD3.update();
+everyRow(rD3, spec3, 'HVT-D with the rows asked of B3');
+ok(['oscillator 1', 'oscillator 2', 'oscillator 3', 'noise', 'external input'].every(function (nm) { return q(rD3, function (n) { return n.attrs['aria-label'] === nm + ' on/off' && n.attrs.role === 'switch'; }).length === 1; }), 'five mixer on/off rockers, one per source');
+ok(ctl(rD3, 'mainOn').attrs['aria-label'] === 'main output on/off' && ctl(rD3, 'a440').attrs['aria-label'] === 'A-440 reference tone', 'MAIN OUTPUT and A-440 rockers');
+var pw3 = ctl(rD3, 'pitchWheel');
+ok(pw3 && pw3.attrs.role === 'slider' && pw3.attrs['aria-valuemin'] === '-1' && pw3.attrs['aria-valuemax'] === '1' && !q(rD3, function (n) { return n.attrs['data-inactive'] === 'true'; }).length, 'the pitch wheel is a live slider over -1..1 once the row exists');
+var l3 = q(rD3, function (n) { return n.attrs['data-lamp'] === 'overload'; })[0];
+ok(l3.attrs['data-live'] === 'true' && l3.attrs.fill === '#3a1510', 'overload lamp live and dark while the instrument reports 0');
+dD3.ref.overload = 1; rD3.update();
+ok(l3.attrs.fill === '#ff3b22', 'overload lamp lights when the instrument reports overload');
+calls.hold = [];
+q(rD3, function (n) { return n.attrs['aria-label'] === 'oscillator 2 on/off'; })[0].fire('click', {});
+ok(calls.hold[0] === 'modeld.mixOsc2On', 'a mixer rocker writes its own row (modeld.mixOsc2On), one hold');
+rD3.dispose();
+
 var dAud = [];
 var hostA = Object.create(host); hostA.audition = function (t, o) { dAud.push([t, o.midi]); return true; };
 var rDa = P.render(dD, hostA);
@@ -543,5 +783,179 @@ if (dJ) {
   rP.dispose();
 }
 
-timers.forEach(clearTimeout);
-console.log('OK: ' + passed + ' checks passed');
+// ==================================================================== machine functions (Showroom Crew W3)
+// A machine page's song: every kit track holds variants A..; sections 'A' and 'B' play slot 1's A and B. The panel's bank:
+// slot k = variants LET[2k] / LET[2k+1]; modes = the transport's loop; accent row = cell.acc on every hit of a step.
+(function () {
+  function bankDoc(kit, extra) {
+    var pa = {}, pb = {};
+    kit.forEach(function (t) { pa[t] = 'A'; pb[t] = 'B'; });
+    return { v: 1, name: 'bank', bpm: 120, swing: 0, key: 'C', progression: [], sends: {},
+      tracks: kit.map(function (t) { return { name: t, type: t, inst: t, kind: 'drum', family: 'drums', gain: 0.8, variants: { A: (extra[t] || ['................'])[0], B: (extra[t] || ['', '................'])[1] || '................' } }; }),
+      sections: [{ name: 'A', bars: 1, play: pa }, { name: 'B', bars: 1, play: pb }] };
+  }
+  var K8 = ['bd808', 'sd808', 'lt808', 'mt808', 'ht808', 'lc808', 'mc808', 'hc808', 'rs808', 'cl808', 'cp808', 'ma808', 'cb808', 'cy808', 'oh808', 'ch808'];
+  var hb = sb.Host.create({ doc: bankDoc(K8, { bd808: ['x...x...x...x...', 'x...x...x...x.x.'], sd808: ['....x.......x...', '....x.......x...'] }) });
+  function U() { return hb.editor()._undo.length; }
+  function cellsB(t, L) { var tr = sb.Panels.util.findTrack(hb.document(), t); return tr.variants[L] ? tr.variants[L].cells.slice(0, 16) : null; }
+  var rb8 = P.render(hb.device('track:bd808'), hb, { layout: 'landscape' }), Mb = rb8.kit.machine;
+  rb8.update();
+  ok(Mb && Mb.bank() === true && Mb.slot() === 0 && Mb.mode() === 'AB', 'W3 808: the panel sees the bank (sections A and B), pattern 1, mode A then B');
+  var kb8 = function () { return rb8.el.find(function (n) { return /^Step \d+/.test(n.attrs['aria-label'] || ''); }); };
+  ok(kb8().length === 16 && rb8.el.find(function (n) { return n.attrs['class'] === 'pn-btn pn-slot'; }).length === 8, 'W3 808: sixteen keys and eight pattern slots');
+  var modeBtn = function (re) { return rb8.el.find(function (n) { return /pn-mode/.test(n.attrs['class'] || '') && re.test(n.attrs['aria-label'] || ''); })[0]; };
+  modeBtn(/^Variation A$/).fire('click', {});
+  ok(Mb.mode() === 'A' && hb.transport.loopSection === 'A', 'W3 808: A loops section A');
+  var u = U();
+  kb8()[1].fire('click', {});
+  ok(cellsB('bd808', 'A')[1] && !cellsB('bd808', 'B')[1] && U() === u + 1, 'W3 808: in A a key writes variant A only, one undo entry');
+  modeBtn(/^Variation B$/).fire('click', {});
+  ok(Mb.mode() === 'B' && hb.transport.loopSection === 'B', 'W3 808: B loops section B');
+  rb8.update(); kb8()[3].fire('click', {});
+  ok(cellsB('bd808', 'B')[3] && !cellsB('bd808', 'A')[3], 'W3 808: in B a key writes variant B');
+  modeBtn(/^Play A then B$/).fire('click', {});
+  ok(Mb.mode() === 'AB' && hb.transport.loopSection === null, 'W3 808: A then B lets the song loop (both sections)');
+  // copy A to B
+  modeBtn(/^Variation A$/).fire('click', {});
+  u = U();
+  rb8.el.find(function (n) { return /^Copy variation A onto B/.test(n.attrs['aria-label'] || ''); })[0].fire('click', {});
+  ok(JSON.stringify(cellsB('bd808', 'A')) === JSON.stringify(cellsB('bd808', 'B')) && JSON.stringify(cellsB('sd808', 'A')) === JSON.stringify(cellsB('sd808', 'B')) && U() === u + 1, 'W3 808: COPY A>B makes every voice\'s B equal its A, one undo entry');
+  // accent row
+  Mb.select('AC'); rb8.update();
+  ok(/accent/i.test(rb8.el.find(function (n) { return n.attrs['class'] === 'pn-info'; })[0].textContent), 'W3 808: AC selected, the info line says accent');
+  u = U();
+  kb8()[4].fire('click', {});                     // bd and sd both hit on step 5
+  ok(cellsB('bd808', 'A')[4].acc === true && cellsB('sd808', 'A')[4].acc === true && cellsB('bd808', 'A')[4].vel === 1 && U() === u + 1, 'W3 808: an accent-row key accents every hit on its step, one undo entry');
+  rb8.update();
+  ok(kb8()[4].attrs['aria-pressed'] === 'true' && kb8()[5].attrs['aria-pressed'] === 'false', 'W3 808: the accent row shows on the keys');
+  u = U(); kb8()[5].fire('click', {});
+  ok(U() === u, 'W3 808: an accent on a step with no hit is not stored (the accent lives on the hits)');
+  Mb.select('ch808'); rb8.update(); kb8()[4].fire('click', {});
+  ok(cellsB('ch808', 'A')[4] && cellsB('ch808', 'A')[4].acc === true, 'W3 808: a new hit on a lit accent step is accented');
+  kb8()[6].fire('click', { shiftKey: true });
+  ok(cellsB('ch808', 'A')[6] && cellsB('ch808', 'A')[6].acc === true, 'W3 808: Shift-click makes an accented hit');
+  // clear voice, clear pattern
+  u = U();
+  rb8.el.find(function (n) { return /^Clear the selected voice/.test(n.attrs['aria-label'] || ''); })[0].fire('click', {});
+  ok(cellsB('ch808', 'A').every(function (c) { return !c; }) && cellsB('bd808', 'A').some(Boolean) && U() === u + 1, 'W3 808: CLR VOICE clears the selected voice only, one undo entry');
+  u = U();
+  rb8.el.find(function (n) { return /^Clear the pattern/.test(n.attrs['aria-label'] || ''); })[0].fire('click', {});
+  ok(cellsB('bd808', 'A').every(function (c) { return !c; }) && cellsB('bd808', 'B').some(Boolean) && U() === u + 1, 'W3 808: CLR PTN clears the edited variation (A) of every voice, B stays, one undo entry');
+  hb.editor().undo(); hb.commit();
+  ok(cellsB('bd808', 'A').some(Boolean), 'W3 808: undo brings the pattern back');
+  // slots
+  u = U();
+  rb8.el.find(function (n) { return n.attrs['aria-label'] === 'Pattern 3'; })[0].fire('click', {});
+  var d8 = hb.document();
+  ok(K8.every(function (t) { return d8.sections[0].play[t] === 'E' && d8.sections[1].play[t] === 'F' && sb.Panels.util.findTrack(d8, t).variants.E && sb.Panels.util.findTrack(d8, t).variants.F; }) && U() === u + 1,
+    'W3 808: slot 3 makes section A play variant E and B play F on every kit track (made empty), one undo entry');
+  ok(Mb.slot() === 2, 'W3 808: the panel reads slot 3 back from the document');
+  // mute
+  var mbd = rb8.el.find(function (n) { return /^Mute Bass Drum/.test(n.attrs['aria-label'] || ''); })[0];
+  mbd.fire('click', {}); rb8.update();
+  ok(hb.getParam('bd808.mute') === true && /muted/.test(mbd.attrs['aria-label']), 'W3 808: a column MUTE mutes the track');
+  mbd.fire('click', {});
+  ok(hb.getParam('bd808.mute') === false, 'W3 808: and unmutes it');
+  ok(rb8.el.find(function (n) { return /^Mute /.test(n.attrs['aria-label'] || ''); }).length === 11, 'W3 808: eleven column mutes (not the accent column)');
+  rb8.dispose();
+  // portrait (phones)
+  var rp8 = P.render(hb.device('track:sd808'), hb, { layout: 'portrait' });
+  var vb8 = rp8.el.children[0].attrs.viewBox.split(' ');
+  ok(vb8[2] === '560' && +vb8[3] > 900 && +vb8[3] < 1300, 'W3 808 portrait: 560 wide (' + vb8.join(' ') + ')');
+  ok(rp8.el.find(function (n) { return /^Step \d+/.test(n.attrs['aria-label'] || ''); }).length === 16 && rp8.el.find(function (n) { return /pn-inst/.test(n.attrs['class'] || ''); }).length === 17, 'W3 808 portrait: sixteen keys and seventeen voice buttons (AC + 16)');
+  var have8 = {}; rp8.el.walk(function (n) { if (n.attrs['data-param'] && /^SD /.test(n.attrs['aria-label'] || '')) have8[n.attrs['data-param']] = 1; });
+  ok(Object.keys(hb.device('track:sd808').spec).filter(function (k) { return typeof hb.device('track:sd808').spec[k].min === 'number'; }).every(function (k) { return have8[k]; }), 'W3 808 portrait: every sd808 param has a knob');
+  ok(!/Roland|TR-808|Rhythm Composer/i.test(rp8.el.textContent) && /HVT-808/.test(rp8.el.textContent), 'W3 808 portrait: HVT-808, no maker marks');
+  rp8.el.find(function (n) { return n.attrs['aria-label'] === 'Select Cow Bell'; })[0].fire('click', {}); rp8.update();
+  ok(/^CB/.test(rp8.el.find(function (n) { return n.attrs['class'] === 'pn-info'; })[0].textContent), 'W3 808 portrait: a voice button selects the voice');
+  var Lp = LIVE.n; rp8.dispose();
+  ok(rp8.listenerCount() === 0 && LIVE.n < Lp, 'W3 808 portrait: dispose removes its listeners');
+
+  // 909: shuffle and the accent row on the INST row; portrait
+  var K9 = ['bd909', 'sd909', 'lt909', 'mt909', 'ht909', 'rs909', 'cp909', 'ch909', 'oh909', 'cr909', 'rd909'];
+  var h9 = sb.Host.create({ doc: bankDoc(K9, { bd909: ['x...x...x...x...', 'x...x...x...x...'] }) });
+  var r9b = P.render(h9.device('track:bd909'), h9, { layout: 'landscape' });
+  var shf = r9b.el.find(function (n) { return n.attrs.role === 'slider' && n.attrs['aria-label'] === 'Shuffle'; })[0];
+  var hu = h9.editor()._undo.length;
+  shf.focus(); shf.fire('keydown', { key: 'ArrowUp' }); shf.fire('keyup', {}); shf.fire('keydown', { key: 'ArrowUp' }); shf.fire('keyup', {});
+  ok(Math.abs(h9.swing() - 0.4) < 1e-9 && h9.document().swing === 0.4 && h9.editor()._undo.length === hu + 2 && shf.attrs['aria-valuetext'] === '3', 'W3 909: SHUFFLE steps by a fifth (position 3 = swing 0.4), into the document, one undo entry a press');
+  ok(r9b.el.find(function (n) { return /^Mute /.test(n.attrs['aria-label'] || ''); }).length === 11 && r9b.el.find(function (n) { return n.attrs['aria-label'] === 'Select accent'; }).length === 1, 'W3 909: eleven mutes and AC on the INST row');
+  r9b.dispose();
+  var r9p = P.render(h9.device('track:bd909'), h9, { layout: 'portrait' });
+  ok(r9p.el.children[0].attrs.viewBox.split(' ')[2] === '560' && r9p.el.find(function (n) { return n.attrs['aria-label'] === 'Shuffle'; }).length === 1 && r9p.el.find(function (n) { return /pn-inst/.test(n.attrs['class'] || ''); }).length === 12, 'W3 909 portrait: 560 wide, shuffle, twelve voice buttons');
+  r9p.dispose();
+
+  // a song without the A/B sections (the main app): slots and A / B act on the section played, A then B is off
+  var hs = sb.Host.create();
+  hs.editor().group(function (e) { ['bd808', 'sd808'].forEach(function (t) { e.addTrack({ name: t, type: t, inst: t, family: 'drums', gain: 0.8, variants: { A: 'x...x...x...x...' } }); }); });
+  var secN = hs.document().sections[0].name;
+  hs.editor().setPlay(secN, 'bd808', 'A'); hs.commit();
+  var rs = P.render(hs.device('track:bd808'), hs), Ms = rs.kit.machine;
+  ok(Ms.bank() === false && Ms.canMode('AB') === false, 'W3 song: no bank, A then B is off');
+  var us = hs.editor()._undo.length;
+  rs.el.find(function (n) { return n.attrs['aria-label'] === 'Pattern 2'; })[0].fire('click', {});
+  ok(hs.document().sections[0].play.bd808 === 'C' && hs.document().sections[0].play.sd808 === 'C' && hs.editor()._undo.length === us + 1, 'W3 song: slot 2 makes the current section play variant C on the kit tracks, one undo entry');
+  Ms.setMode('B');
+  ok(hs.document().sections[0].play.bd808 === 'D', 'W3 song: B makes it play the slot\'s B (D)');
+  rs.dispose();
+})();
+
+// ---- HVT-909 voice source (Pressing Crew G2): SYNTH / SAMPLE / ROM, sampled tracks in their synthesized column
+(function () {
+  var S9 = sb.Sampled909, D = sb.Drums;
+  ok(S9 && typeof S9.sampledOf === 'function' && D && typeof D.loadRom === 'function', 'G2 source: Sampled909 and Drums.loadRom loaded');
+  var K9 = ['bd909', 'sd909', 'lt909', 'mt909', 'ht909', 'rs909', 'cp909', 'ch909', 'oh909', 'cr909', 'rd909'], pa = {}, pb = {};
+  K9.forEach(function (t) { pa[t] = 'A'; pb[t] = 'B'; });
+  var doc = { v: 1, name: 'src', bpm: 120, swing: 0, key: 'C', progression: [], sends: {},
+    tracks: K9.map(function (t) { return { name: t, type: t, inst: t, kind: 'drum', family: 'drums', gain: 0.8, params: t === 'bd909' ? { decay: 0.2 } : undefined, variants: { A: 'x...x...x...x...', B: '................' } }; }),
+    sections: [{ name: 'A', bars: 1, play: pa }, { name: 'B', bars: 1, play: pb }] };
+  var h = sb.Host.create({ doc: doc });
+  var r = P.render(h.device('track:bd909'), h, { layout: 'landscape' }), S = r.kit.source;
+  ok(S && typeof S.set === 'function' && r.el.find(function (n) { return /(^| )pn-src( |$)/.test(n.attrs['class'] || ''); }).length === 3, 'G2 source: three source buttons and panel.kit.source');
+  ok(S.value() === 'SYNTH' && S.groups().drums === 'SYNTH' && S.groups().hats === 'SYNTH', 'G2 source: a synthesized kit reads SYNTH for both groups');
+  ok(S.reason('ROM') === 'no ROM images loaded' && S.reason('SAMPLE') === 'the sample files are not loaded', 'G2 source: reasons when nothing is loaded (' + S.reason('SAMPLE') + '; ' + S.reason('ROM') + ')');
+  var romB = r.el.find(function (n) { return n.attrs['data-source'] === 'ROM'; })[0], samB = r.el.find(function (n) { return n.attrs['data-source'] === 'SAMPLE'; })[0];
+  r.update();
+  ok(romB.attrs['aria-disabled'] === 'true' && romB.attrs['data-reason'] === 'no ROM images loaded' && samB.attrs['aria-disabled'] === 'true', 'G2 source: ROM and SAMPLE drawn unavailable with their reasons');
+  var u0 = h.editor()._undo.length;
+  ok(S.set('SAMPLE') === false && h.editor()._undo.length === u0 && /not available/.test(S.msg), 'G2 source: SAMPLE refused while the files are not loaded, no undo entry');
+  var avail = S9.available; S9.available = function () { return true; };      // as after a load
+  r.update();
+  ok(samB.attrs['aria-disabled'] === 'false', 'G2 source: SAMPLE enabled once the recordings are available');
+  samB.fire('click', {});
+  var d = h.document();
+  ok(d.tracks.every(function (t) { return t.type === t.name + 's' && t.inst === t.type; }) && h.editor()._undo.length === u0 + 1, 'G2 source: SAMPLE switches every 909 track to its sampled twin, one undo entry');
+  ok(d.tracks[0].params.decay === 0.2 && d.tracks[0].variants.A.cells.filter(Boolean).length === 4, 'G2 source: params and patterns carry over');
+  ok(S.value() === 'SAMPLE' && P.for(h.device('track:bd909'), h) === 'hvt909' && r.kit.machine.kit().length === 11 && r.kit.machine.present('bd909'), 'G2 source: the panel still matches and draws the sampled kit in its columns');
+  r.update();
+  r.el.find(function (n) { return n.attrs['data-source'] === 'SYNTH'; })[0].fire('click', {});
+  ok(h.document().tracks.every(function (t) { return t.type === t.name; }) && h.editor()._undo.length === u0 + 2, 'G2 source: SYNTH switches back, one undo entry');
+  ok(h.editor().undo() && (h.commit(), true) && h.document().tracks[0].type === 'bd909s', 'G2 source: undo restores the sampled kit');
+  h.editor().redo(); h.commit();
+  // ROM: a refused image, then (test only) the checksum table naming a synthetic image so the verified path runs
+  var bad = new Uint8Array(32768); for (var i = 0; i < bad.length; i++) bad[i] = (i * 7919) & 0xff;
+  var done = false, res = null;
+  S.loadFiles([{ name: 'bad.bin', arrayBuffer: function () { return Promise.resolve(bad.buffer.slice(0)); } }, { name: 'short.bin', arrayBuffer: function () { return Promise.resolve(new ArrayBuffer(10)); } }]).then(function (x) { res = x; done = true; });
+  setImmediate(function () {
+    ok(done && /bad\.bin: refused: its checksum matches none/.test(res[0].text) && /short\.bin: refused: 10 bytes/.test(res[1].text), 'G2 source: unverified and short images refused with readable messages (' + (res && res.map(function (x) { return x.text; }).join(' | ')) + ')');
+    ok(S.reason('ROM') === 'no ROM images loaded' && h.document().tracks.every(function (t) { return t.type === t.name; }), 'G2 source: nothing changes after a refusal');
+    var hash = D.romHash(bad), keep = { crc32: D.ROMCHIPS.hat.crc32, sha1: D.ROMCHIPS.hat.sha1 };
+    D.ROMCHIPS.hat.crc32 = hash.crc32; D.ROMCHIPS.hat.sha1 = hash.sha1;
+    var u1 = h.editor()._undo.length;
+    S.loadFiles([{ name: 'hat.ic69', arrayBuffer: function () { return Promise.resolve(bad.buffer.slice(0)); } }]).then(function (x) {
+      ok(/hat\.ic69: hat chip verified by checksum/.test(x[0].text) && S.chips().hat === 'verified' && S.reason('ROM') === '', 'G2 source: a verified image loads (' + x[0].text + ')');
+      ok(S.groups().hats === 'MIXED' && h.editor()._undo.length === u1 + 0, 'G2 source: with the rom rows at their default the hats play ROM at once, the cymbals stay SYNTH (no undo entry)');
+      S.set('SYNTH');
+      var ch = sb.Panels.util.findTrack(h.document(), 'ch909');
+      ok(ch.params.rom === 0 && S.groups().hats === 'SYNTH' && h.editor()._undo.length === u1 + 1, 'G2 source: SYNTH turns the loaded chip\'s rom rows off, one undo entry');
+      S.set('ROM');
+      ok(sb.Panels.util.findTrack(h.document(), 'ch909').params.rom === 1 && S.value() === 'ROM' && h.editor()._undo.length === u1 + 2, 'G2 source: ROM turns them on again, one undo entry');
+      D.unloadRom(); D.ROMCHIPS.hat.crc32 = keep.crc32; D.ROMCHIPS.hat.sha1 = keep.sha1; S9.available = avail;
+      var rp = P.render(h.device('track:bd909'), h, { layout: 'portrait' });
+      ok(rp.kit.source && rp.el.find(function (n) { return /(^| )pn-src( |$)/.test(n.attrs['class'] || ''); }).length === 3, 'G2 source: the portrait layout has the source buttons too');
+      rp.dispose(); r.dispose();
+      timers.forEach(clearTimeout);
+      console.log('OK: ' + passed + ' checks passed');
+    });
+  });
+})();

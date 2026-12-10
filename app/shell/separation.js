@@ -8,7 +8,12 @@
  *
  * Errors are Error objects whose message starts with "[code] " (the code survives Electron's IPC, which keeps only the
  * message; preload.js turns it back into err.code): python-missing, packages-missing, weights-missing, weights-bad,
- * ffmpeg-missing, bad-path, busy, cancelled, failed. */
+ * ffmpeg-missing, bad-path, busy, cancelled, failed.
+ *
+ * Result (A1, Selector Crew T1, 2026-11-27): {stems: [{name, path}] (drums, bass, other, vocals: float32 WAVs, never
+ * rescaled), residual: {path, rmsDbfs, relativeDb, peak} or null (the mix minus the stems, not a stem), model, folder,
+ * attribution, seconds, format, weights: [{file, sha256, bytes, url}], licence: {code, weights}, sumCheck, log, cached?}.
+ * The model "stub" of separate.py (a band split for checks) is refused here: only auto, mdx and htdemucs. */
 'use strict';
 var path = require('path');
 var fs = require('fs');
@@ -65,7 +70,7 @@ function checkArgs(script, model) { return ['-u', script, '--check', '--model', 
 // ------------------------------------------------------------------ Python
 function pythonCandidates(env, platform) {
   var list = [];
-  if (env && env.HAVANTECHNO_PYTHON) list.push(env.HAVANTECHNO_PYTHON);
+  if (env && env.RECUT_PYTHON) list.push(env.RECUT_PYTHON);
   if (platform === 'win32') list.push('py', 'python', 'python3');
   else list.push('python3', 'python');
   return list;
@@ -125,7 +130,7 @@ function mapFailure(r, model, py) {
     return fail('packages-missing', 'Python package missing: ' + top + '. Install with: ' + installCommand(py, [top]));
   }
   if (/hash [0-9a-f]+ does not match|is not the Zenodo original/.test(text)) {
-    return fail('weights-bad', 'A downloaded MDX-Net model file failed its checksum (' + last + '). Delete the .onnx files in ~/.cache/havantechno/models (or $HAVANTECHNO_MODELS) and run again.');
+    return fail('weights-bad', 'A downloaded MDX-Net model file failed its checksum (' + last + '). Delete the .onnx files in ~/.cache/recut/models (or $RECUT_MODELS) and run again.');
   }
   if (NET.test(text) || (r.code === 3 && /demucs failed/.test(text))) {
     var host = /fbaipublicfiles/.test(text) || model === 'htdemucs' ? 'dl.fbaipublicfiles.com (HT-Demucs weights)' : /downloading kuielab|githubusercontent|github\.com/i.test(text) || model === 'mdx' ? 'github.com (MDX-Net model files from TRvlvr/model_repo)' : 'dl.fbaipublicfiles.com or github.com';
@@ -159,8 +164,10 @@ function parseLine(line, state) {
     return { stage: 'separate', note: m[1] + ' done in ' + m[2] + ' s', done: state.stemsDone, total: state.stemsTotal || 3, line: line };
   }
   if (/^stems written to/.test(line)) return { stage: 'separate', note: 'stems written', line: line };
-  if (/^separate\.py:/.test(line)) return { stage: 'separate', note: line.slice(12), line: line };
-  return { stage: 'separate', note: line.slice(0, 160), line: line };
+  if (/^separate\.py:/.test(line)) return { stage: 'separate', note: line.slice(12).trim(), line: line };
+  // any other line (a library's warning, a hub's rate-limit notice) is kept for the error report but is not shown as
+  // progress: the dialog showed a third-party line as a progress note on 8 December (Studio Crew D1)
+  return { quiet: true, line: line };
 }
 function splitChunks(buf, chunk) {   // line splitting over \n and \r, keeping the unfinished tail
   var s = buf + chunk, parts = s.split(/[\r\n]+/);
@@ -191,7 +198,16 @@ function createRunner(deps) {
     });
     for (var i = 0; i < stems.length; i++) await fsp.stat(stems[i].path);   // throws when a listed stem is gone
     if (!stems.length) throw new Error('no stems listed');
-    return { stems: stems, model: info.model || 'unknown', folder: outDir, attribution: info.attribution || '', seconds: info.seconds || {} };
+    // A1 (2026-11-27): the residual (mix minus the sum of the stems) rides on its own key, never in stems, so the four-stem
+    // contract holds. null for a sidecar written before A1 (a cached run) or when its file is gone.
+    var residual = null, rs = info.residual;
+    if (rs && typeof rs.path === 'string') {
+      try { await fsp.stat(rs.path); residual = { path: rs.path, rmsDbfs: rs.rmsDbfs == null ? null : rs.rmsDbfs, relativeDb: rs.relativeDb == null ? null : rs.relativeDb, peak: rs.peak == null ? null : rs.peak }; }
+      catch (e) { residual = null; }
+    }
+    return { stems: stems, residual: residual, model: info.model || 'unknown', folder: outDir, attribution: info.attribution || '', seconds: info.seconds || {},
+             format: info.format || null, weights: Array.isArray(info.weights) ? info.weights : [], licence: info.licence || null,
+             sumCheck: info.sumCheck || null };
   }
 
   async function runIt(rawPath, opts, onProgress) {
@@ -227,7 +243,7 @@ function createRunner(deps) {
           var ev = parseLine(l, state);
           if (!ev) return;
           tail.push(ev.line); if (tail.length > 60) tail.shift();
-          emit(onProgress, ev);
+          if (!ev.quiet) emit(onProgress, ev);
         });
       }
       child.stdout.on('data', function (d) { var t = String(d); collected.out = (collected.out + t).slice(-8000); feed('out', t); });

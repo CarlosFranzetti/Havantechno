@@ -1,0 +1,45 @@
+# What is NOT uploaded to Vercel. The hosted site is the root page and site/ (the demo's pages, pictures and video),
+# the app (app/), the five instrument pages (app/solo/), docs/manual/ (the Info button reads it), favicon.ico,
+# the THIRD_PARTY.md and LICENSE that Settings and the credits page read, and hosted/separate.json.
+# Patterns follow .gitignore syntax; a leading / anchors to the repository root.
+
+# research, plans, screenshots, working notes: for the people who build it, not for visitors.
+# docs/manual/ is NOT listed: the app's Info window fetches it. A new folder under docs/ needs a line here.
+/docs/research
+/docs/plans
+/docs/specs
+/docs/archive
+/docs/screenshots
+/docs/BUILD.md
+/docs/DEPLOY.md
+/memory.md
+/ROADMAP.md
+/HISTORY.md
+/RESEARCH.md
+/prd.md
+/CLAUDE.md
+/README.md
+
+# build and check tools, the local server, scratch output
+/tools
+/local
+/.claude
+/.github
+
+# the archived first studio (frozen, superseded, linked from nowhere)
+/olde Havantechno dub studio
+
+# the desktop shell and its build output (a separate matter: docs/BUILD.md)
+/app/node_modules
+/app/dist
+/app/shell
+/app/build
+/app/electron-builder.config.js
+/app/package-lock.json
+/app/README.md
+/app/CONTRACT.md
+
+node_modules
+*.log
+.DS_Store
+__pycache__

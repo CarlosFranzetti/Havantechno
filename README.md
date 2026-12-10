@@ -1,150 +1,235 @@
-# Havantechno
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/assets/brand/recut-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="app/assets/brand/recut-logo-light.svg">
+    <img src="app/assets/brand/recut-logo-light.svg" alt="Recut" width="320">
+  </picture>
+</p>
 
-Havantechno is becoming a remixing DAW for Mac and PC: take a source song, separate it into stems, turn the stems
-into MIDI and parameters, and recreate the song with synths and processors that live in the app, or with hosted
-plugins. Today the repo holds the first step: a Web Audio studio that recreates one Guidance-style electro track
-(126 BPM) one element at a time, with one synth per element, a 16-step sequencer, a 200-bar arrangement, a
-processor rack and WAV export. It runs in a browser with no audio files.
+# Recut
 
-The next version lives in `app/` and runs both in a browser and as an Electron desktop app. Its first build (the
-Build Crew's wave 1, 2026-10-23) has the three faces the research voted for: the **System Editor** (a section ruler,
-compact track rows, and the selected track's device chain), the **Step View** (the same shape, with every step of
-every track editable: velocity, accent, length, nudge, probability, condition, repeats and parameter locks), and
-**floating windows per device**, each with its own face. It edits the Guidance recreation as a song document, saves
-and reopens it, and exports WAV. See `app/README.md` for how to run it and what is verified.
+Recut is a remix program that takes a record apart and builds it again with its own instruments. You give it a song:
+it separates the song into stems, reads the tempo and the first downbeat, and puts the stems on a timeline beside its
+own drum machines, synths and sampler, where you edit, mix and export. It runs in a web browser and as an Electron
+desktop app, in plain JavaScript with no build step, and it is written for the owner and a few friends, not for sale.
 
-The studio as first built is archived unchanged in `olde Havantechno dub studio/`. The design came out of the
-research in `docs/research/` (see **Roundtable** below).
+The code is in `app/`. Recut was called Havantechno until 27 November 2026. Havantechno stays as the maker's mark on the
+instrument panels and pages and as the repository's name. Projects and presets saved under the old name still open; new
+files are written as `<name>.recut.json`.
 
 ![The System Editor playing the intro: section ruler, track rows, the kick's device chain](docs/screenshots/app-system-editor.png)
 
-![The Step View: every step of every track, with the step editor lanes for the kick](docs/screenshots/app-step-view.png)
+## State of the sound
 
-![A device window floating over the System Editor](docs/screenshots/app-device-window.png)
+Every statement about sound in this repository is a measurement made by a program, or it is marked as unverified.
+Nobody has listened to the instruments in a considered way, and no instrument has been compared with a real unit, by ear
+or with a recording. The checks below compare numbers (schedules, levels, pitches, tables from service manuals), not
+sounds.
 
-![A TR-808 kit added from the track menu, with the bass drum's window open; dotted rings mark controls whose values are still priors](docs/screenshots/app-808-kit.png)
+## What works today
 
-### Instruments with hardware-style panels (November 2026)
+Version 0.2.0 (`app/package.json`). Each line names the file that implements it.
 
-The app now has its own recreations of five classic instruments, each opening in a floating window drawn after the
-hardware (Havantechno's mark and model names only): the **HVT-808** and **HVT-909** drum machines (27 synthesized
-voices fitted to the service manuals' tables), the **HVT-303** bass line synth, the **HVT-D** three-oscillator mono
-synth and the **HVT-106** six-voice poly synth with chorus. The three synths run as AudioWorklet instruments. Add
-them from "+ track" in the System Editor. Nobody has yet compared any of them with a real machine by ear; what was
-measured and what is still a guess is in `docs/research/2026-11-11-patch-crew/` and `2026-11-09-box-crew/`.
+- **Arrangement and editing.** Four views of one song: System Editor, Step View, Mixer and Sections (`app/ui/system-editor.js`, `step-view.js`, `mixer-view.js`, `clip-view.js`). Floating device windows, undo per gesture, a New button (a kick and a bass), save and open as `<name>.recut.json`, and project folders that hold the audio beside the document (`app/engine/songdoc.js`, `host.js`, `project.js`).
+- **Import.** A song is read for its tempo and first downbeat, split into stems (drums, bass, other, vocals) plus a residual lane, and placed as audio tracks. A reference lane with A/B and a level match sits above them (`app/engine/importer.js`, `app/ui/import-view.js`). An analysis report guesses what made each part. See "Import a track and separate stems" below.
+- **Export.** WAV of the mix, one file per track or chosen tracks; the whole song, one section or a bar range; 16, 24 or 32-bit float; any sample rate (`app/ui/export-dialog.js`).
+- **Audio tracks and a sampler.** Audio clips on the grid, not time-stretched (`app/engine/audiotrack.js`). A sampler with single buffers and multi-sample programs, round robin, loops, choke groups, SFZ import and export, and automatic mapping from file names (`app/engine/synths.js`, `programs.js`).
+- **Instruments.** Five hardware-style instruments, each with a panel (`app/ui/panels.js`) and a page of its own (`app/solo/`). See "The instruments".
+- **Presets and patterns.** Factory and user patches, kits and patterns for every instrument, saved, loaded and copied as text (`app/engine/presets.js`).
+- **Settings.** Three tabs: Audio (output device, sample rate, latency, a test tone, export defaults), View, About (`app/ui/settings.js`). There are no theme or font options yet.
+- **Desktop shell.** Native dialogs, project folders and stem separation through Electron (`app/shell/`). Run on Linux only.
 
-![The HVT-808 machine panel: voice columns, step keys for the selected voice, tempo](docs/screenshots/panel-808.png)
+Not working or not done: clips are not time-stretched, so a clip whose tempo differs from the song's drifts against the
+grid; the pages of the 303, D and 106 were reported to go silent after a few seconds where the 909 page does not, and
+that is being investigated (`docs/research/2026-12-10-studio-crew/BRIEF.md`); the app's toolbar folds below 760 px but
+the app has not been checked on a real phone; nothing has been run on macOS or Windows; nothing is deployed. What comes next
+is in [`ROADMAP.md`](ROADMAP.md); what has been done, by date, is in [`HISTORY.md`](HISTORY.md).
 
-![The HVT-909 machine panel](docs/screenshots/panel-909.png)
+## Run it
 
-![The HVT-303: knob row, sixteen steps with note, accent and slide, a one-octave note row](docs/screenshots/panel-303.png)
+You need **Git** and **Node.js** (the steps were run on Node 22). Nothing else is installed for the browser version.
 
-![The HVT-D: controllers, oscillator bank, mixer, modifiers, output, keyboard](docs/screenshots/panel-d.png)
+**On the web, locally.**
 
-![The HVT-106 slider panel](docs/screenshots/panel-106.png)
+```bash
+git clone -b main https://github.com/CarlosFranzetti/havantechno.git
+cd havantechno
+node tools/serve.js
+```
 
-The archived studio, for comparison:
+`-b main` matters: GitHub's default branch is still an old `claude/` branch. Open <http://localhost:8000/app/> in
+Chrome or Edge (only Chromium has been tested). Click **Start audio** (browsers make sound only after a click), then
+**Play**. Click a section name in the ruler to jump. If port 8000 is taken, run `node tools/serve.js 8080`. Stop with
+Ctrl+C.
 
-![The studio playing a section](docs/screenshots/studio-playing.png)
+In the System Editor press **+ track** to add a TR-808 or TR-909 kit (the 909 also as "sampled"), "Bass line synth
+(HVT-303)", "Mono synth (HVT-D)", "Poly synth (HVT-106)" or a sampler track. Double-click a track's device to open its
+panel in a window. Space plays and pauses; Tab switches within a pair of views; Ctrl or Cmd with 1 to 4 picks a view;
+Ctrl or Cmd with Z undoes; Ctrl or Cmd with comma opens Settings.
 
-## Quick start
+**As a desktop app.**
 
-You need two things on your computer: **Git** and **Node.js** (the steps below were run on Node 22; any current LTS release should do). Nothing else is installed for the browser version.
+```bash
+cd app
+npm install     # downloads Electron, once
+npm start
+```
 
-1. **Get the code, on the `main` branch.** The repository's default branch on GitHub is still an old one, so name `main`:
+**The instrument pages** run from the same server and each plays on its own, on a computer or a phone. Tap the page once
+to start the sound:
+<http://localhost:8000/app/solo/303.html>, `d.html`, `106.html`, `808.html` and `909.html` in the same folder.
 
-   ```bash
-   git clone -b main https://github.com/CarlosFranzetti/Havantechno.git
-   cd Havantechno
-   ```
+| | |
+|---|---|
+| ![HVT-303 page](docs/screenshots/solo-303-desktop.png) | ![HVT-D page](docs/screenshots/solo-d-desktop.png) |
+| ![HVT-106 page](docs/screenshots/solo-106-desktop.png) | ![HVT-909 page on a phone](docs/screenshots/solo-909-phone.png) |
 
-2. **Start the app's server** and leave that terminal open:
+## Import a track and separate stems
 
-   ```bash
-   node tools/serve.js
-   ```
+**Import…** takes an audio file (WAV, mp3, m4a, flac and the like):
 
-   It prints `App: http://localhost:8000/app/index.html`. If port 8000 is taken, run `node tools/serve.js 8080` and use that number below.
+1. Press **Import…** and pick a song.
+2. Choose **Separate into stems** (a few minutes) or **Analyse the mix** to place the file as one track. If you already have stems, drop them in instead.
+3. The app reads the tempo and the first downbeat, makes one section as long as the song, and adds a track per stem (`stem_drums`, `stem_bass`, `stem_other`, `stem_vocals`) plus `residual`, whatever the separator left out, so that the tracks together add up to the file. The song itself stays on a **reference lane**; **Ref** switches between the original and the tracks, and **Match** sets the two to the same loudness.
+4. The master effects start switched off in an imported project, so the stems sound as they are.
 
-3. **Open <http://localhost:8000/app/> in Chrome** (or Edge). Click **Start audio** (browsers only make sound after a click), then **Play**. The Guidance recreation plays; click a section name in the ruler to jump.
+The analysis also writes a **Report**: whether a part looks like a synth or a sample, mono or poly, an 808 or a 909, and
+which of the app's instruments it suggests. These are first guesses with confidence levels, tested only on the app's own
+renders. No instrument track is built from them unless you tick the box in the import dialog.
 
-4. **Try the instruments.** In the System Editor press **+ track** and pick "TR-808 kit", "Bass line synth (HVT-303)", "Mono synth (HVT-D)" or "Poly synth (HVT-106)". Double-click the new track's device to open its panel in a floating window.
+**Separation needs a one-time set-up on your computer** (it runs there, not on a server). From the repository folder:
 
-5. **Stop** with Ctrl+C in the terminal.
+```bash
+tools/setup-separation.sh
+```
 
-**Desktop app (optional).** From the repository folder: `cd app`, then `npm install` (downloads Electron, once), then `npm start`.
+This makes a Python environment in `~/.recut/venv` and installs the separator (HT-Demucs) and what it needs: 1 to 3 GB of
+downloads. It needs Python 3.9 or newer. Then start the app with `node tools/serve.js`: the terminal prints "Stem
+separation: ready" and the import dialog offers **Separate into stems**. Without the set-up the dialog says what is
+missing and still lets you place the mix or drop stems you made elsewhere. The script has been run on Linux only; nobody
+has run it on a Mac. The desktop app uses the same separator through its own bridge. A hosted copy of the app has no
+separator.
 
-**Import a track (optional, early).** The **Import…** button takes an audio file and, if you have them, its stems. Splitting a file into stems from inside the desktop app needs Python 3 with the separation packages; the app's message names what is missing and the command to install it.
+Limits: audio before the first downbeat is not placed; clips are not time-stretched; a song whose tempo changes gets one
+tempo; the stems are as good as the separator, which was scored only on the app's own synthetic material. One full
+import through the real dialog, seen on screen to the end, is still to be done.
 
-**Checks, for developers.** `node app/engine/selfcheck.js` (engine, 448 checks), `node tools/browser-check.js` (opens the app in headless Chromium, 26 checks), and the other `tools/*-check.js` files. Each prints `OK` and exits 0.
+| | |
+|---|---|
+| ![The reference lane and A/B](docs/screenshots/app-ab.png) | ![The analysis report](docs/screenshots/app-import-report.png) |
 
-Nobody has listened to the app end to end yet: every statement about its sound in this repository is a measurement (see `docs/research/`).
+## The instruments
 
-**The archived first studio** is a separate page: with the same server running, open <http://localhost:8000/olde%20Havantechno%20dub%20studio/>, press **Play**, then click a section to jump to it. Its self-check: `node "olde Havantechno dub studio/selfcheck.js"`.
+| Instrument | Modelled on | One honest line |
+|---|---|---|
+| HVT-303 | the TB-303 | An AudioWorklet synth whose voice is ported from Open303, with a second filter tier ("circuit", a port of JC303's diode ladder) behind a panel switch; the default tier is the older one. Panel and sequencer follow the owner's manual's operations, with 8 of its 64 pattern slots. Compared with a circuit simulation, never with a real unit. |
+| HVT-D | the Minimoog Model D | An AudioWorklet mono synth with three oscillators, a ladder filter and a LOW or LAST note-priority switch. Its knob laws follow CA-72, a modern recreation, not an original unit; the service manual could not be read. |
+| HVT-106 | the Juno-106 | An AudioWorklet poly synth with six voices and a bucket-brigade chorus. Several envelope, LFO and chorus figures come from Juno-60 measurements, not from the 106; whether they are right for the 106 is unresolved. |
+| HVT-808 | the TR-808 | Sixteen synthesized voices, scored against the service notes' tables as part of 27 drum voices (`app/engine/drums.js`). |
+| HVT-909 | the TR-909 | Eleven synthesized voices, and the same voices played from recordings of a real 909 (the Rob Roy set) or, for the hats and cymbals, from images of its sample chips. Scored against the service notes' tables. |
 
-Each strip is one synth from the sequencer, with its level, pan, sends, duck depth and synth parameters. Tweak any of
-them while the track plays. The processor rack at the bottom holds the send effects and the master chain.
+Together the drum voices pass 86 and fail 19 rows of `node tools/drums-score.js`; that is the baseline and the command
+exits 1 while any row fails.
 
-![The processor rack](docs/screenshots/studio-rack.png)
+The 909 panel has a switch at the top: **SYNTH** (always available), **SAMPLE** (the Rob Roy set in
+`app/assets/tr909-robroy/`, where each knob picks the nearest recorded setting) and **ROM** (the hats, crash and ride
+from the three chip images, which are not in this repository; **LOAD ROM…** opens a file picker and each file is checked
+by checksum and read inside the page, never uploaded). Each switch is one step of undo. Against the Rob Roy recordings the
+ROM hats measure about 0.4 octave darker. A kit and pattern menu does nothing on a sampled 909 kit yet.
 
-## Arrangement
+Panels carry HAVANTECHNO and the model name, never a maker's logo. Patterns and presets are original.
 
-The track runs through nine sections for 200 bars in total: intro (16), intro2 (8), build (16), mainA (32), mainA2 (32),
-break (24), breakEnd (8), mainB (48) and outro (16). Click a section to jump to it, or tick **loop section** to stay in it.
+![A sampled 909 kit in the app, its panel open](docs/screenshots/app-909-sampled.png)
 
-## Components
+## Checks
 
-| File | What it does |
-|------|--------------|
-| `olde Havantechno dub studio/index.html` | The studio page: transport, sections, the track strips, the processor rack and the export buttons. |
-| `olde Havantechno dub studio/core.js` | Global `Kit`. Shared helpers: AudioParam scheduling (`setV`, `lin`, `expo`, `target`), note and chord parsing, the noise buffer, impulse responses, and `defineParams`, which builds sliders from spec objects. |
-| `olde Havantechno dub studio/synths.js` | Global `Synths`. Thirteen instruments: kick, sub, bass, stab, clap, closed and open hats, shaker, perc, lead, pad, riser and impact. Each instrument has `trigger`, `set`/`get`, `panic` and `dispose`. |
-| `olde Havantechno dub studio/processors.js` | Global `Processors`. Ten processors: filter, saturator, delay, reverb, eq3, compressor, limiter, sidechain ducker, widener and chorus. Also `chain`, `channel` (a track's strip) and `master` (the master chain). |
-| `olde Havantechno dub studio/sequencer.js` | Global `Sequencer`. The transport, the 16-step scheduler with swing, pattern and melody notation, the arrangement, mixer state, the parameter paths, and offline rendering to WAV. |
-| `olde Havantechno dub studio/song.js` | Global `Song`. The track's patterns, chords, lead melody and the nine-section, 200-bar arrangement. Edit the track here. |
-| `olde Havantechno dub studio/studio.js` | Page logic only: builds the strips and the rack from the spec, wires the controls, and runs the WAV export. |
-| `olde Havantechno dub studio/selfcheck.js` | A Node smoke test with a fake AudioContext. Checks that every module loads, the song schedules all 200 bars, ducking fires, parameters clamp, and the WAV encoder works. |
+`tools/run-checks.sh` runs every check and prints one line each (exit code, name, last line); `--fast` leaves out the
+three that start headless Chromium. Set `RECUT_PYTHON=/root/.recut/venv/bin/python` (a Python with numpy and scipy) for
+the separation check. Run checks directly and read the exit code: a pipe into `tail` hides it. `tools/fit-check.js` is
+unfinished and needs about 4 GB: do not run it.
 
-The sound design decisions, the analysis of the reference track and the tuning notes are in
-[`docs/superpowers/specs/2026-10-21-guidance-studio-design.md`](docs/superpowers/specs/2026-10-21-guidance-studio-design.md).
+Counts measured by the coordinator on 10 December 2026, all exit 0:
 
-## Roundtable: the research behind the next version
+| Check | Count | Check | Count |
+|---|---|---|---|
+| `app/engine/selfcheck.js` | 504 | `tools/browser-check.js` | 47 |
+| `analysis-check` | 26 | `classics-check` | 174 |
+| `drums-check` | 372 | `export-check` | 66 |
+| `faces-check` | 2499 | `import-view-check` | 126 |
+| `importer-check` | 20 | `panels-check` | 273 |
+| `presets-check` | 1908 | `processors-check` | 92 |
+| `rom909-check` | 12 | `sampled909-check` | 116 |
+| `separate-check` | 25 | `shell-files-check` | 227 |
+| `shell-separate-check` | 97 | `solo-check` | 245 |
+| `step-view-check` | 102 | `synths-check` | 169 |
+| `system-editor-check` | 123 | `views-check` | 182 |
+| `widgets-check` | 157 | | |
 
-Roundtable is how design questions are researched here: a team of agents on several models researches in parallel,
-writes every finding to a transcript, reads each other's work, argues in writing and votes. Everything is in
-`docs/research/`, with a README that explains the process and lists the groups:
+`rom909-check` runs only where the owner's chip images are in the git-ignored `local/` folder. `tools/drums-score.js`
+is not a check: 86 pass and 19 fail is its baseline. The archived studio has its own: `node "olde Havantechno dub
+studio/selfcheck.js"` (161 checks). `tools/README.md` describes the render and scoring tools, and `app/README.md` the code.
 
-| Group | Question | Result |
-|-------|----------|--------|
-| Gear Crew | What gear could recreate a source track, and what runs where? | `docs/research/2026-10-23-plugin-gear/REPORT.md`. The reference was re-measured and parts of the original spec overturned; a gear list by licence; a 15-step build order; an Electron-first desktop recommendation. |
-| Faceplate | How should the DAW be laid out, and how does each device get its own look? Ableton Live and Logic Pro as references. | `docs/research/2026-10-23-faceplate-layout/REPORT.md`. Strip Bench won the vote and became the System Editor; a round-5 follow-up covers floating windows, the Step View and the desktop shell. Mockups: https://claude.ai/artifact/Wy3gZLnLoShp6uzxrNVfP7 (private until shared). |
-| Build Crew | Build it: ten agents coding to one contract (`app/CONTRACT.md`), talking through the coordinator, each verifying its own module. | `docs/research/2026-10-23-build-crew/`: brief, one log per agent, the coordinator's log, `DISCUSSION.md` (the compiled conversation) and, after wave 2, `REPORT.md`. Wave 1 shipped `app/` with every check green; wave 2 (an Opus integration review, owner fixes, the sampler, a render that is 8× faster, a master ceiling) is complete; `REPORT.md` is written. |
-
-Each group's folder holds its brief, every agent's transcript per round, and the report; Faceplate also has
-`DISCUSSION.md` and `VOTE.md`. The transcripts state their own verification limits: page fetches often failed from
-the research sandbox, so many product facts rest on search excerpts and are marked that way. The numbers about the
-reference track come from numpy measurements with the method stated per row.
-
-## Repo layout
+## Repository layout
 
 ```
-app/                           the DAW: engine, UI, Electron shell; app/README.md and app/CONTRACT.md
-tools/                         serve.js (COOP/COEP), browser-check.js, render.js and score.py, per-module checks
-olde Havantechno dub studio/   the studio, archived as it was on 2026-10-23
-docs/screenshots/              screenshots used in this README
-docs/superpowers/specs/        the studio design spec and the analysis of the reference track
+README.md                      this file
+ROADMAP.md                     what is to be done, in order, with status
+HISTORY.md                     what has been done, by date
+RESEARCH.md                    what is known and held, by subject, and what is missing
+memory.md                      the state to read first ("Now")
+CLAUDE.md                      guidance for coding agents working in this repository
+prd.md                         what the product should do and the decisions taken
+THIRD_PARTY.md, LICENSE        everything that comes from elsewhere; AGPL-3.0-or-later
+app/                           the program: engine/, ui/, analysis/, solo/ (instrument pages), shell/ (Electron), assets/
+app/assets/brand/              the logo files (its README says which is for what)
+app/assets/tr909-robroy/       the Rob Roy TR-909 sample set, under its own terms (never modified)
+tools/                         serve.js, the checks, the page bundler, render, scoring and separation tools
+docs/BUILD.md, docs/DEPLOY.md  building the desktop app; deploying the web app to Vercel
+docs/specs/                    design specs (the archived studio's)
+docs/plans/                    the build plan, the roadmap and the strategy
 docs/research/                 Roundtable research: briefs, transcripts, discussion, votes, reports
-prd.md                         product requirements, with the remix-DAW direction in section 4b
-docs/plans/                    the desktop build plan, milestones 1 to 6
-LICENSE, THIRD_PARTY.md        AGPL-3.0-or-later, and the list of ported code
-future.md                      open items and ideas
-context history.md             timestamped context dumps, written every 7 to 8 updates
-memory.md, context.md          earlier timestamped dumps
-CLAUDE.md                      guidance for coding agents working in this repo
+docs/archive/                  earlier context dumps and notes, word for word
+docs/screenshots/              screenshots used in this README
+docs/manual/                   the instruction manual and tutorial (to come)
+olde Havantechno dub studio/   the first studio, archived and frozen
+index.html, vercel.json, hosted/   the hosting files (see docs/DEPLOY.md)
+local/                         not in the repository (git-ignored): the owner's own files, such as the 909 chip images
 ```
 
-## Working practices
+The archived first studio is a separate page: with the server running, open
+<http://localhost:8000/olde%20Havantechno%20dub%20studio/>. It recreates one electro track with Web Audio and no audio
+files; its design notes are in [`docs/specs/2026-10-21-guidance-studio-design.md`](docs/specs/2026-10-21-guidance-studio-design.md).
 
-- Context dumps go to `context history.md` with a UTC stamp every 7 to 8 updates; the window is then compacted.
-- Commits go to `main` (since 2026-10-24; the earlier branch `claude/song-synths-sequencer-processors-e79zyb` holds the same history up to `6224ca0`). They carry a generic Claude co-author line and the session trailer, never a model name.
-- No history rewrites or force-pushes without the owner's say-so.
+## Branches
+
+`main` holds work the coordinator has verified. `preview` holds work in progress, including agents' unfinished files in
+commits labelled WIP. GitHub's default branch is still an old `claude/` branch, so clone with `-b main`. Nothing is
+deployed: [`docs/DEPLOY.md`](docs/DEPLOY.md) describes the plan for Vercel, and no Vercel project exists yet.
+
+## Desktop builds
+
+[`docs/BUILD.md`](docs/BUILD.md) explains how to install and build the desktop app. A workflow
+(`.github/workflows/build.yml`) builds installers for macOS (Apple chip and Intel), Windows and Linux. The installers are
+not signed. Only a Linux build has been made and started, on 27 November, before the rename to Recut. The macOS and
+Windows builds and the workflow have never been run.
+
+## How the work is done
+
+Work is done by the owner with Claude. Questions are researched and built in rounds by crews of agents that write a
+transcript and are checked by a coordinator before anything is committed. The crews, their reports and the transcripts
+are in `docs/research/`, and `docs/research/README.md` lists them.
+
+## Licence
+
+Recut is licensed under the GNU Affero General Public License, version 3 or later (`LICENSE`). Some material is not under
+that licence or came from elsewhere; `THIRD_PARTY.md` lists each piece. In short:
+
+- **The Rob Roy TR-909 sample set** (`app/assets/tr909-robroy/`): its own terms (free to copy, not to be changed, not for profit). Leave it out of any commercial release.
+- **Ported code**: the HVT-303's voice from Open303 (MIT) and its second filter tier from JC303 (AGPL-3.0-or-later), the HVT-D's filter from ImprovedMoog (ISC), the HVT-106's chorus constants from BBDDelay (BSD-3-Clause). Notices are in the source files.
+- **Values read from other projects and papers**: andremichelle/tr-909 (AGPL), CA-72 and Junox (GPL-3.0), Juno60 (MIT), the TR-808 papers by Werner and others (CC BY).
+- **Separation models** that `tools/separate.py` downloads when it runs (Demucs code MIT, MDX-Net weights CC BY 4.0); models with non-commercial terms are optional downloads.
+- **Roland's documents and chip images** are not in this repository.
+
+## Credits
+
+Made by the owner with Claude.

@@ -1,6 +1,6 @@
 # Product requirements: Havantechno studio
 
-Status: written from the code as it stands on `claude/song-synths-sequencer-processors-e79zyb`, 2026-10-23. Where a requirement describes what the code already does, it says so. Anything not built yet lives in `future.md`.
+Status: written from the code as it stands on `claude/song-synths-sequencer-processors-e79zyb`, 2026-10-23. Where a requirement describes what the code already does, it says so. Anything not built yet is in `ROADMAP.md` (the earlier list is `docs/archive/future.md`).
 
 ## 1. Purpose
 
@@ -79,7 +79,7 @@ Raised by the research and waiting on the owner:
 
 - **Desktop shell.** Decided: Electron (6b). Kept here for the record of the options: Electron or Tauri around the existing JavaScript and Web Audio engine (keeps all current code; plugin hosting needs a native bridge), or a native app (JUCE in C++, or Swift on Mac) with the engine rewritten. This decides almost everything else about plugin hosting.
 
-- **Licence.** The repo has no LICENSE file. Several candidate engines are GPL or AGPL (webOBXD, junox, Dexed, Mz101, Dragonfly Reverb, openDAW). Without a decision, only MIT/BSD/Apache code and reimplementation from published algorithms are safe.
+- **Licence.** (Settled on 23 October 2026, section 6b: AGPL-3.0-or-later, `LICENSE`, `THIRD_PARTY.md`. The question as first written follows.) The repo has no LICENSE file. Several candidate engines are GPL or AGPL (webOBXD, junox, Dexed, Mz101, Dragonfly Reverb, openDAW). Without a decision, only MIT/BSD/Apache code and reimplementation from published algorithms are safe.
 - **Offline or in-browser analysis.** Stem separation and transcription tools mostly run in Python. May the pipeline run offline and export a bundle (stems, MIDI, tempo/key/sections JSON) that the page imports?
 - **Audio files.** The studio has none by design. A stems workflow needs them, at least for the source.
 - **Hosting headers.** Browser-side separation and SharedArrayBuffer need COOP/COEP headers, which `python3 -m http.server` does not send.
@@ -126,3 +126,17 @@ The owner, 26 November: "I want the next version to have save and load and impor
 - **D25. Plug-ins.** Load VST and AU plug-ins as instruments and as effects. The architecture comes from the Pressing Crew's research (R1) before anything is built.
 
 **Acceptance for 0.2.** Each item has a check that can fail: an export compared with the engine's own render to the sample; stems summed against the mix; a clip landing on the grid; a bundle reopened from a different folder; every view driven in a browser with screenshots looked at; a packaged Linux build started and playing here, and the macOS and Windows builds stated as untested until someone runs them.
+
+## 6d. Decisions taken 2026-11-26 and 2026-11-27 ET
+
+The owner answered the questions put on 26 November:
+
+| # | Decision | Answer |
+|---|----------|--------|
+| 1 | The app's name | **Recut.** Applied on 27 November: the app's title, its files (`<name>.recut.json`, read alongside the older `.havantechno.json`), the desktop bridge (`RecutShell`), the application id and the installer names. **Havantechno** stays as the maker's mark on the instrument panels and pages, with the HVT model names. The repository keeps its name until the owner renames it. |
+| 2 | The owner's computer | A Mac with an Apple chip. |
+| 3 | Builds | An automatic build with installers attached to a draft release. |
+| 4 | Separation models with a non-commercial or missing licence | Optional downloads, labelled as such. |
+| 5 | The 909's sample ROM and sample sets | Included, with a way to load them later; the project is not for commercial release. The ROM images go into the repository once the owner has made it private. |
+| 6 | HVT-D note priority | A switch, lowest note by default. |
+| 7 | HVT-106 chorus | Realistic, switchable. |

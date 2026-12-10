@@ -265,6 +265,78 @@ if (lcd) {
   ok(view.state.sec === 8, 'lane gesture end applies the pending section (outro)');
 }
 view.selectSection('mainA2');
+// ---- 6c. a click on a cell of a track with no pattern in the section starts one (UX review finding 1)
+(function () {
+  var E2 = host.editor();
+  view.selectSection('intro'); view.state.bar = 0;
+  ok(!E2.section('intro').play.hat_closed, 'precondition: hat_closed has no pattern in intro');
+  ok(cell('hat_closed', 4).hasClass('inert'), 'precondition: the hat_closed cells of intro are empty-state cells');
+  var before = JSON.stringify(E2.doc), u0 = E2._undo.length, tr0 = Object.keys(E2.track('hat_closed').variants).length;
+  tap(cell('hat_closed', 4));
+  var pl = E2.section('intro').play.hat_closed;
+  ok(!!pl && E2.track('hat_closed').variants[pl], 'click on an empty-state cell creates a variant and plays it in the section (' + pl + ')');
+  ok(Object.keys(E2.track('hat_closed').variants).length === tr0 + 1, 'exactly one new variant');
+  ok(E2.track('hat_closed').variants[pl].cells[4] && E2.track('hat_closed').variants[pl].cells[4].vel > 0, 'the clicked step is set');
+  ok(E2.track('hat_closed').variants[pl].cells.filter(function (c) { return c; }).length === 1, 'only the clicked step is set');
+  ok(cell('hat_closed', 4).hasClass('hit') && !cell('hat_closed', 4).hasClass('inert'), 'the cell now shows a hit and is no longer in the empty state');
+  ok(E2._undo.length === u0 + 1, 'one undo entry for create + set (' + (E2._undo.length - u0) + ')');
+  var txt = rootEl.all('.sv-msg').map(function (m) { return m.textContent; }).join('|');
+  ok(txt.indexOf('New pattern for hat_closed in intro') >= 0, 'the message line says what happened');
+  ok(rootEl.all('.sv-msg').some(function (m) { return m.all('button').some(function (b) { return b.textContent === 'Undo'; }); }), 'the message has an Undo button');
+  // one Ctrl+Z (the editor's undo) restores the document exactly
+  ok(E2.undo(), 'undo reports a step'); host.commit();
+  ok(JSON.stringify(E2.doc) === before, 'one undo returns the document exactly to the state before the click');
+  ok(E2.redo(), 'redo'); host.commit();
+  ok(E2.section('intro').play.hat_closed === pl && E2.track('hat_closed').variants[pl].cells[4], 'redo brings it back');
+  E2.undo(); host.commit();
+  // a drag across several empty cells writes them all into the one new variant, still one undo step
+  var u1 = E2._undo.length;
+  var origEFP = document.elementFromPoint;
+  document.elementFromPoint = function (x) { return cell('hat_closed', x); };
+  cell('hat_closed', 2).dispatch('pointerdown', { button: 0, clientX: 2, clientY: 50 });
+  document.dispatch('pointermove', { clientX: 3, clientY: 50 });
+  document.dispatch('pointermove', { clientX: 5, clientY: 50 });
+  document.dispatch('pointermove', { clientX: 5, clientY: 50 });
+  document.dispatch('pointerup', { clientX: 5, clientY: 50 });
+  document.elementFromPoint = origEFP;
+  var pl2 = E2.section('intro').play.hat_closed, cs = E2.track('hat_closed').variants[pl2].cells;
+  ok(!!cs[2] && !!cs[3] && !!cs[5] && cs.filter(function (c) { return c; }).length === 3, 'a drag over three empty cells sets all three in the one new variant');
+  ok(E2._undo.length === u1 + 1, 'the whole drag is one undo step');
+  ok(E2.undo(), 'undo the drag'); host.commit();
+  ok(JSON.stringify(E2.doc) === before, 'one undo after the drag restores the document exactly');
+  // Shift on an empty cell: accented step; keyboard: Enter on an empty cell
+  tap(cell('hat_closed', 6), { shiftKey: true });
+  var pl3 = E2.section('intro').play.hat_closed;
+  ok(E2.track('hat_closed').variants[pl3].cells[6].acc === true && E2.track('hat_closed').variants[pl3].cells[6].vel === 1, 'Shift+click on an empty cell writes an accent');
+  E2.undo(); host.commit();
+  cell('hat_closed', 1).dispatch('keydown', { key: 'Enter' });
+  ok(!!E2.section('intro').play.hat_closed && !!E2.track('hat_closed').variants[E2.section('intro').play.hat_closed].cells[1], 'Enter on an empty cell starts a pattern too');
+  E2.undo(); host.commit();
+  ok(JSON.stringify(E2.doc) === before, 'document back to the original');
+  // existing-variant click is unchanged: kick in intro plays a variant; a click toggles in place, no new variant
+  var kp = E2.section('intro').play.kick, nk = Object.keys(E2.track('kick').variants).length, ku = E2._undo.length;
+  view.select('kick');
+  var had = !!E2.track('kick').variants[kp].cells[1];
+  tap(cell('kick', 1));
+  ok(Object.keys(E2.track('kick').variants).length <= nk + 1, 'existing variant click adds at most the fork of a shared variant')
+  ok(!!E2.track('kick').variants[E2.section('intro').play.kick].cells[1] !== had, 'existing-variant click still toggles the step');
+  ok(!/New pattern/.test(rootEl.all('.sv-msg').map(function (m) { return m.textContent; }).join('|')), 'no new-pattern message for an existing variant');
+  E2.undo(); host.commit();
+  // "Copy this pattern to the sections where this track is empty": one undo step, shares the letter
+  tap(cell('hat_closed', 4));
+  var pl4 = E2.section('intro').play.hat_closed, u2 = E2._undo.length;
+  var empties = E2.doc.sections.filter(function (sc) { return !sc.play.hat_closed; }).length;
+  ok(empties > 0, 'precondition: other sections where hat_closed is empty (' + empties + ')');
+  var cp = rootEl.all('button').filter(function (b) { return b.textContent.indexOf('Copy this pattern to the') === 0; })[0];
+  ok(!!cp, 'the variant panel offers Copy this pattern to the sections where the track is empty');
+  cp.dispatch('click', {});
+  ok(E2.doc.sections.every(function (sc) { return sc.play.hat_closed; }) && E2.doc.sections.every(function (sc) { return sc.play.hat_closed === pl4 || sc.name !== 'intro'; }), 'every section now plays a pattern for hat_closed');
+  ok(E2.doc.sections.filter(function (sc) { return sc.play.hat_closed === pl4; }).length >= empties + 1, 'the empty sections share the new letter');
+  ok(E2._undo.length === u2 + 1, 'copy to empty sections is one undo step');
+  E2.undo(); host.commit(); E2.undo(); host.commit();
+  ok(JSON.stringify(E2.doc) === before, 'two undos restore the original document');
+  view.selectSection('mainA2');
+})();
 // ---- 7. dispose
 var nDoc = document.count();
 view.dispose();

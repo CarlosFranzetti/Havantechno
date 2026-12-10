@@ -1,0 +1,18 @@
+* TR-808 bridged-T resonator core (the multiple-feedback network of the service notes' Fig. 11 as B2 described it):
+* an inverting op-amp with R2 from the output to the inverting input, C1 from the output to the T node, C2 from the T
+* node to the inverting input, and the stem R1 from the T node to ground. The trigger is injected into the T node as
+* a current (AC 1 A for the response; a 1 ms pulse for the ring). A2, Studio Crew, 2026-12-10.
+* Values come from run.js per voice; they are B2's readings of the service notes (Box Crew, 11 November 2026), not A2's.
+* Not in this core: the decay network, the loading (R161, R170), the accent switch Q41-Q43, the tom/conga germanium
+* diodes, the output stages. A2 has not seen those parts of the drawing.
+.param R1=53.8k R2=1meg C1=0.015u C2=0.015u IP=40u GBW=100meg
+.include models.lib
+IAC 0 nt AC 1
+* the trigger as a current (40 uA = 4 V through 100k), so the injection does not load the stem: the real trigger
+* path's resistance (not read) would, and is one of the things that move the voice off this core.
+IPUL 0 nt PULSE(0 {IP} 1m 1u 1u 1m 10)
+XU 0 inm out OPA GBW={GBW}
+R2 out inm {R2}
+C1 out nt {C1}
+C2 nt inm {C2}
+R1 nt 0 {R1}

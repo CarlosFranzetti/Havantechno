@@ -1,0 +1,81 @@
+* TB-303 VCF: four-pole diode ladder with its input attenuator, coupling capacitors, output pair and resonance loop.
+* A2, Operator Crew, 2026-12-08. Values read from the TB-303 service notes' MAIN BOARD drawing (see README.md);
+* designators are Roland's. The expo converter (Q9, Q10, Q11) is replaced by an ideal current sink ICTL so that the
+* ladder can be driven at a stated current; run.js sweeps ICTL, RES and the input.
+* Parameters (run.js rewrites this block):
+.param ICTL=20u RES=0.0 VINDC=0 VINAC=1 VSIN=0 FSIN=100 VSTEP=0
+.include models.lib
+* ---- supplies. 12 V main rail (drawing: '12V' at IC16; the VCO saw tops at 12 V); 5.333 V reference (the drawing's
+* circled node: '5.333V connects to pin 7 of IC16').
+VCC vcc 0 12
+VREF vref 0 5.333
+R95 vcc vtop 100
+C28 vtop 0 47u
+* ---- input: the waveform switch drives R62 220K; C17 1u couples into Q12's left base (R70 2.2K to the bias node).
+* two sources in series: one sine (and the AC stimulus), one step at 1 ms (ngspice takes one waveform per source)
+VIN vin vin2 DC {VINDC} AC {VINAC} SIN(0 {VSIN} {FSIN})
+VSTP vin2 0 PULSE(0 {VSTEP} 1m 1u 1u 1 2)
+R62 vin n62 220k
+C17 n62 b12l 1u
+R70 b12l nbias 2.2k
+R68 vref nbias 2.2k
+C16 nbias 0 10u
+R98 b12r nbias 2.2k
+* ---- bottom pair Q12 (2SC1583) and its tail R69 2.2K into the (ideal) expo current ICTL
+Q12L l0 b12l e12 QGEN
+Q12R r0 b12r e12 QGEN
+R69 e12 ntail 2.2k
+ICTLS ntail 0 {ICTL}
+* ---- ladder: diode-connected transistors (base strapped to collector, as read), caps across each rung
+* left stack Q13, Q14, Q16; right stack Q15, Q17, Q23 (anode = collector/base, cathode = emitter)
+Q13 l1 l1 l0 QGEN
+Q14 l2 l2 l1 QGEN
+Q16 l3 l3 l2 QGEN
+Q15 r1 r1 r0 QGEN
+Q17 r2 r2 r1 QGEN
+Q23 r3 r3 r2 QGEN
+C18 l0 r0 0.018u
+C19 l1 r1 0.033u
+C24 l2 r2 0.033u
+C26 l3 r3 0.033u
+* ---- top pair Q22 (2SC2291): bases on R115 10K from the rail, decoupled by C30 10u
+Q22L vtop b22 l3 QGEN
+Q22R vtop b22 r3 QGEN
+R115 vtop b22 10k
+C30 b22 0 10u
+* ---- output: C27, C25 0.1u into Q21 (2SC1583) bases, biased via R113, R114 100K from node nb21
+C27 l3 b21l 0.1u
+C25 r3 b21r 0.1u
+R113 b21l nb21 100k
+R114 b21r nb21 100k
+R116 vref nb21 10k
+C29 nb21 0 1u
+R112 nb21 b20 10k
+R109 b20 0 10k
+Q20 e21 b20 e20 QGEN
+R108 e20 0 2.2k
+Q21L c21l b21l e21 QGEN
+Q21R c21r b21r e21 QGEN
+R111 vtop c21l 22k
+R110 vtop c21r 22k
+* Q19 emitter follower, R96 10K emitter load, C14 1u out. The drawing puts Q19's base on one collector of Q21; which side
+* (with C25/C27 crossing to the ladder) could not be traced with certainty, so the side is the one that makes the
+* resonance loop negative at low frequency (the other gives no resonance peak and a loop that would latch).  See README.
+Q19 vtop c21l e19 QGEN
+R96 e19 0 10k
+C14 e19 vout 1u
+* ---- resonance: VR4a 50K(B) from the output to ground, wiper -> C15 1u -> R67 2.2K -> Q18 buffer -> C23 1u -> R97 10K
+* -> Q12's right base. Q18 biased by R99 100K from R66 100K / C22 1u at 5.333 V; R94 10K emitter load.
+RVR4T vout wip {50k*(1-RES)+1}
+RVR4B wip 0 {50k*RES+1}
+C15 wip n15 1u
+R67 n15 b18 2.2k
+R99 b18 n66 100k
+R66 vref n66 100k
+C22 n66 0 1u
+Q18 vcc b18 e18 QGEN
+R94 e18 0 10k
+C23 e18 n23 1u
+R97 n23 b12r 10k
+
+

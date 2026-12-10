@@ -1,0 +1,114 @@
+{
+ "what": "TB-303 VCA (IC15 BA662A as a behavioural OTA) gain and third harmonic against level and control current",
+ "deck": "tools/spice/303/vca.cir",
+ "rows": [
+  {
+   "iabc_a": 0.00025,
+   "levels": [
+    {
+     "vin_peak": 0.5,
+     "gain_db": 7,
+     "h3_db_re_fund": -64.31
+    },
+    {
+     "vin_peak": 1,
+     "gain_db": 6.94,
+     "h3_db_re_fund": -50.86
+    },
+    {
+     "vin_peak": 2,
+     "gain_db": 6.71,
+     "h3_db_re_fund": -38.72
+    },
+    {
+     "vin_peak": 4,
+     "gain_db": 5.88,
+     "h3_db_re_fund": -27.46
+    },
+    {
+     "vin_peak": 8,
+     "gain_db": 3.5,
+     "h3_db_re_fund": -18.15
+    }
+   ]
+  },
+  {
+   "iabc_a": 0.0005,
+   "levels": [
+    {
+     "vin_peak": 0.5,
+     "gain_db": 13.02,
+     "h3_db_re_fund": -64.31
+    },
+    {
+     "vin_peak": 1,
+     "gain_db": 12.96,
+     "h3_db_re_fund": -50.86
+    },
+    {
+     "vin_peak": 2,
+     "gain_db": 12.73,
+     "h3_db_re_fund": -38.72
+    },
+    {
+     "vin_peak": 4,
+     "gain_db": 11.91,
+     "h3_db_re_fund": -27.46
+    },
+    {
+     "vin_peak": 8,
+     "gain_db": 9.52,
+     "h3_db_re_fund": -18.15
+    }
+   ]
+  },
+  {
+   "iabc_a": 0.001,
+   "levels": [
+    {
+     "vin_peak": 0.5,
+     "gain_db": 19.04,
+     "h3_db_re_fund": -64.31
+    },
+    {
+     "vin_peak": 1,
+     "gain_db": 18.98,
+     "h3_db_re_fund": -50.86
+    },
+    {
+     "vin_peak": 2,
+     "gain_db": 18.75,
+     "h3_db_re_fund": -38.72
+    },
+    {
+     "vin_peak": 4,
+     "gain_db": 17.93,
+     "h3_db_re_fund": -27.46
+    },
+    {
+     "vin_peak": 8,
+     "gain_db": 15.54,
+     "h3_db_re_fund": -18.15
+    }
+   ]
+  }
+ ],
+ "hand_checks": [
+  {
+   "name": "vca: small-signal gain at Iabc 0.5 mA (V/V)",
+   "hand": 4.4886,
+   "simulated": 4.4771,
+   "error_pct": 0.25552,
+   "tolerance_pct": 5,
+   "ok": true,
+   "note": "hand: R124/|R121+R124+Z(C21)| at 1 kHz x Iabc/(2 VT) x 47k (R127 as the load, low certainty); 1 V peak input"
+  }
+ ],
+ "limits": "No BA662A datasheet was found: the OTA is the textbook tanh law. Its load and the VCA envelope topology are low certainty (README). Not a reference for B1's tolerances.",
+ "generated": {
+  "by": "tools/spice/303/run.js",
+  "ngspice": "42",
+  "date": "2026-12-09",
+  "quick": false
+ }
+}

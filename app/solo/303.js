@@ -11,11 +11,11 @@
     ['Run',     'D2 D2 F2 D2! A2~ D2 C3! D2 D2 F2 D2 A#1~ C2 D2! F2 E2~']
   ];
   var api = Solo.boot({
-    title: 'HVT-303', label: 'bass line', device: 'tb303', key: 'A', bpm: 126, kick: 'bd909', drive: true, global: 'HVT303',
+    title: 'HVT-303', label: 'bass line', device: 'tb303', key: 'A', bpm: 126, kick: 'bd909', drive: true, global: 'HVT303', engine: 'webaudio',
     tracks: [{ name: 'tb303', type: 'tb303', inst: 'tb303', kind: 'melody', family: 'bass', gain: 0.9, params: {} }],
     patterns: PATTERNS.map(function (p) { return { name: p[0], variant: p[1] }; }),
     presets: { patch: 'tb303', pattern: 'tb303' },
-    help: 'Tap a step, then a note key. ACCENT, SLIDE, REST, DOWN and UP act on the selected step. Drag a knob up or down; double-tap returns it to the pattern\'s value.'
+    help: 'STEP mode: tap a step, then a note key; ACCENT, SLIDE, NOTE, TIE, REST, DOWN and UP act on the selected step. PITCH mode writes the notes in order as the machine does (DOWN or UP first for the next key an octave lower or higher; BACK and WRITE/NEXT move); TIME mode then takes NOTE, TIE or REST for each step. Pattern keys 1 to 8 switch at the next bar while playing; Shift on a second key of the same four chains them. Drag a knob up or down; double-tap returns it to the pattern\'s value. Space starts and stops. Notes are named in scientific pitch (C4 is middle C), and the KEYS readout counts octaves the same way: it names where the next note key writes.'
   });
   api.lines = PATTERNS;
 })();

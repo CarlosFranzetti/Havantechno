@@ -1,16 +1,16 @@
-/* Havantechno Electron main process.
- * - Serves app/ through the standard, secure custom scheme havantechno://app/ (stable origin, so
+/* Recut Electron main process.
+ * - Serves app/ through the standard, secure custom scheme recut://app/ (stable origin, so
  *   localStorage persists and device child windows are same-origin with the main window).
- *   Set HAVANTECHNO_URL=http://localhost:8000/app/index.html to load the dev server instead.
+ *   Set RECUT_URL=http://localhost:8000/app/index.html to load the dev server instead.
  * - One main BrowserWindow. Device windows are real child windows (parent set), opened with
- *   window.open from the main window so that window.opener.HavantechnoBridge works (see app/ui/app.js).
+ *   window.open from the main window so that window.opener.RecutBridge works (see app/ui/app.js).
  * - separate(path, {model}) / cancelSeparate: runs tools/separate.py with the system Python (shell/separation.js), progress on
  *   'shell:separateProgress'; stems go to <userData>/separation/<name>-<hash>/.
  * - pickDirectory({title}) grants a folder for writeFile / copyFile (shell/files.js): the page may write only inside folders
  *   chosen in a dialog during this run and inside <userData>. appVersion() answers app.getVersion().
- * - Permissions: only the app's own origin (the havantechno://app scheme, or HAVANTECHNO_URL in development) is granted
+ * - Permissions: only the app's own origin (the recut://app scheme, or RECUT_URL in development) is granted
  *   'media' (audio only, never video: device labels for the output-device list), 'speaker-selection' (setSinkId) and
- *   'midi' (no sysex). Everything else, and every other origin, is denied (installPermissions below).
+ *   'midi' and 'midiSysex' (Electron 45 reports even a plain requestMIDIAccess() as midiSysex: observed). Everything else, and every other origin, is denied (installPermissions below).
  * - IPC: openFile, saveFile, appDataPath, readAppData, writeAppData, openDeviceWindow,
  *   closeDeviceWindow, setDeviceWindowsVisible. Bounds of the main window and of each device window
  *   are remembered in <userData>/window-state.json. */
@@ -24,9 +24,9 @@ var Files = require('./files');
 var app = electron.app, BrowserWindow = electron.BrowserWindow, ipcMain = electron.ipcMain;
 var session = electron.session, dialog = electron.dialog, protocol = electron.protocol, screen = electron.screen, Menu = electron.Menu;
 
-var SCHEME = 'havantechno';
+var SCHEME = 'recut';
 var APP_DIR = path.resolve(__dirname, '..');
-var DEV_URL = process.env.HAVANTECHNO_URL || '';
+var DEV_URL = process.env.RECUT_URL || '';
 var MAIN_URL = DEV_URL || (SCHEME + '://app/index.html');
 
 var MIME = {
@@ -102,8 +102,15 @@ function registerAppProtocol() {
       var u = new URL(request.url);
       var rel = decodeURIComponent(u.pathname);
       if (rel === '/' || rel === '') rel = '/index.html';
-      var file = path.normalize(path.join(APP_DIR, rel));
-      if (file !== APP_DIR && file.indexOf(APP_DIR + path.sep) !== 0) return new Response('Forbidden', { status: 403 });
+      var root = APP_DIR, file;
+      // the machines' manuals (docs/manual/, read by the Info window) live beside app/ in the repository and in
+      // the installer's resources folder (electron-builder extraResources), not inside app/
+      if (rel.indexOf('/docs/manual/') === 0) {
+        root = app.isPackaged ? path.join(process.resourcesPath, 'docs', 'manual') : path.join(APP_DIR, '..', 'docs', 'manual');
+        rel = rel.slice('/docs/manual'.length);
+      }
+      file = path.normalize(path.join(root, rel));
+      if (file !== root && file.indexOf(root + path.sep) !== 0) return new Response('Forbidden', { status: 403 });
       if (file.indexOf(path.sep + 'node_modules' + path.sep) >= 0) return new Response('Forbidden', { status: 403 });
       var data = fs.readFileSync(file);
       return new Response(data, {
@@ -123,9 +130,10 @@ function registerAppProtocol() {
 
 // ------------------------------------------------------------------ permissions
 // Granted to the app's own origin and nothing else: 'media' (audio only: enumerateDevices shows device labels once an
-// audio permission exists), 'speaker-selection' (setSinkId, the output device) and 'midi' (not 'midiSysex'). A request
+// audio permission exists), 'speaker-selection' (setSinkId, the output device), 'midi' and 'midiSysex' (observed under
+// Electron 45: a plain requestMIDIAccess() arrives as 'midiSysex', and without it MIDI is refused). A request
 // for video, or for any other permission or origin, is denied. The check handler answers synchronous queries.
-var ALLOWED_PERMISSIONS = ['media', 'speaker-selection', 'midi'];
+var ALLOWED_PERMISSIONS = ['media', 'speaker-selection', 'midi', 'midiSysex'];
 function ownOrigin(url) { return sameOrigin(url); }
 function installPermissions(ses) {
   ses.setPermissionRequestHandler(function (wc, permission, callback, details) {
@@ -163,7 +171,7 @@ function createMainWindow() {
   mainWin = new BrowserWindow({
     x: b ? b.x : undefined, y: b ? b.y : undefined,
     width: b ? b.width : 1440, height: b ? b.height : 900, minWidth: 900, minHeight: 600,
-    backgroundColor: '#111114', title: 'Havantechno', autoHideMenuBar: true,
+    backgroundColor: '#111114', title: 'Recut', autoHideMenuBar: true,
     webPreferences: webPrefs()
   });
   if (state.main && state.main.maximized) mainWin.maximize();
@@ -176,7 +184,7 @@ function createMainWindow() {
     if (!id || !sameOrigin(details.url)) return { action: 'deny' };
     var nb = clampBounds(state.devices[id]);
     var opts = {
-      parent: mainWin, title: 'Havantechno', backgroundColor: '#111114', autoHideMenuBar: true,
+      parent: mainWin, title: 'Recut', backgroundColor: '#111114', autoHideMenuBar: true,
       minimizable: false, show: true, webPreferences: webPrefs()
     };
     if (nb) { opts.x = nb.x; opts.y = nb.y; opts.width = nb.width; opts.height = nb.height; }
@@ -398,6 +406,29 @@ function registerIpc() {
   ipcMain.handle('shell:copyFile', function (e, src, dst) {
     if (!fromMain(e)) return refuse('Files can only be copied from the main window.');
     return getGuard().copyFile(src, dst);
+  });
+  // makeDirectory(path) -> true: one folder inside a granted folder or <userData> (shell/files.js). Main window only.
+  ipcMain.handle('shell:makeDirectory', function (e, p) {
+    if (!fromMain(e)) return refuse('Folders can only be made from the main window.');
+    return getGuard().makeDirectory(p);
+  });
+  // The owner's TR-909 sample ROMs in <userData>/roms/tr909/ (G1). readRoms() -> [{name, bytes}] (the three MAME names,
+  // 32768 bytes each; drums.js checks the hashes). importRoms(paths?) copies picked files there: with no paths a file
+  // dialog asks; refused files are listed with the reason. Main window only.
+  function romDir() { return path.join(app.getPath('userData'), 'roms', 'tr909'); }
+  ipcMain.handle('shell:readRoms', async function (e) {
+    if (!fromMain(e)) return [];
+    var list = await Files.readRoms(romDir());
+    return list.map(function (f) { return { name: f.name, bytes: new Uint8Array(f.bytes.buffer, f.bytes.byteOffset, f.bytes.byteLength) }; });
+  });
+  ipcMain.handle('shell:importRoms', async function (e, paths) {
+    if (!fromMain(e)) return refuse('ROM files can only be added from the main window.');
+    if (paths == null) {
+      var r = await dialog.showOpenDialog(parentFor(e), { properties: ['openFile', 'multiSelections'], title: 'TR-909 sample ROMs (hn61256p__c42.ic62, __c43.ic69, __c44.ic54)' });
+      if (r.canceled || !r.filePaths.length) return { copied: [], refused: [] };
+      paths = r.filePaths;
+    }
+    return Files.importRoms(paths, romDir());
   });
   ipcMain.on('shell:appVersion', function (e) { e.returnValue = app.getVersion(); });
   ipcMain.handle('shell:appDataPath', function () { return app.getPath('userData'); });

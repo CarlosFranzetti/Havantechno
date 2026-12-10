@@ -2,7 +2,7 @@
 /* Check for app/ui/import-view.js (ImportView, Dubplate Crew D2) in Node with a small fake DOM.
  *   node tools/import-view-check.js
  * Part 1 drives ImportView against a stub host that follows the BRIEF's frozen interface (reference, ab, matchLevel,
- * analysis, applyRecreation; Project.pickAudio / importTrack; HavantechnoShell.separate) and against an empty host
+ * analysis, applyRecreation; Project.pickAudio / importTrack; RecutShell.separate) and against an empty host
  * (every control must disable itself with a reason and never throw). Part 2 mounts the real System Editor on the real
  * Host (app/engine) and checks the reference lane and the "Import track..." entry; where D1's calls are not on the real
  * Host yet, the check adds stub methods to it and says so. Prints "OK: N checks passed" and exits 0, else exits 1.
@@ -347,6 +347,8 @@ function toast(t) { toasts.push(String(t)); }
       ok(!!dialog(), 'the import dialog opens after a file is picked');
       ok(dialog().getAttribute('role') === 'dialog' && dialog().getAttribute('aria-modal') === 'true', 'dialog has role and aria-modal');
       ok(/Drop stem files/.test(dialog().textContent) && !!button(/^Skip/) && !!button(/^Pick stem files/), 'browser: a stems step with drop, pick and skip');
+      var ss = byClass(dialog(), 'iv-sepstate')[0], body0 = byClass(dialog(), 'iv-dlg-body')[0];
+      ok(!!ss && body0 && body0.children[0] === ss && /^Stem separation: not set up\./.test(ss.textContent) && /setup-separation\.sh/.test(ss.textContent) && !hasClass(ss, 'ready'), 'browser without a separator: the first line says separation is not set up and how (C1 finding 4)');
       button(/^Skip/).click();
       return ticks();
     }).then(function () {
@@ -361,12 +363,12 @@ function toast(t) { toasts.push(String(t)); }
       ok(li[0].getAttribute('data-state') === 'done' && li[2].getAttribute('data-state') === 'done' && li[3].getAttribute('data-state') === 'run' && /2 of 5/.test(li[3].textContent) && /bass/.test(li[3].textContent), 'progress marks earlier stages done and shows done/total and the note');
       var bar = byClass(dialog(), 'iv-bar')[0];
       ok(+bar.getAttribute('aria-valuenow') > 50 && +bar.getAttribute('aria-valuenow') < 70, 'overall bar advances (' + bar.getAttribute('aria-valuenow') + '%)');
-      sb.Project._defer.res({ doc: {}, saved: { name: 'render.havantechno.json' }, analysis: h.an });
+      sb.Project._defer.res({ doc: {}, saved: { name: 'render.recut.json' }, analysis: h.an });
       return p;
     }).then(function (res) {
       ok(res && res.saved && !dialog(), 'success closes the dialog and resolves the result');
       ok(done.length === 1, 'onDone is called once (the app opens the report there)');
-      ok(toasts.some(function (t) { return /saved as render\.havantechno\.json/.test(t); }), 'toast names the saved project');
+      ok(toasts.some(function (t) { return /saved as render\.recut\.json/.test(t); }), 'toast names the saved project');
     });
   }).then(function () {
     // browser path: stems picked by file name
@@ -433,6 +435,8 @@ function toast(t) { toasts.push(String(t)); }
     var p = IV.importTrack(h, { toast: toast, shell: shell });
     return ticks().then(function () {
       ok(!!button(/^Separate into stems/) && !!button(/^Analyse the mix/), 'Electron: separate or analyse the mix');
+      var ss = byClass(dialog(), 'iv-sepstate')[0];
+      ok(!!ss && byClass(dialog(), 'iv-dlg-body')[0].children[0] === ss && /^Stem separation: ready/.test(ss.textContent) && hasClass(ss, 'ready'), 'Electron: the first line says separation is ready');
       button(/^Separate into stems/).click();
       return ticks();
     }).then(function () {
@@ -467,7 +471,7 @@ function toast(t) { toasts.push(String(t)); }
       p = IV.importTrack(h, { toast: toast, shell: shell });
       return ticks().then(function () { button(/^Separate into stems/).click(); return ticks(); });
     }).then(function () {
-      sb.Project._defer.res({ saved: { name: 'song.havantechno.json', path: '/music/song.havantechno.json' } });
+      sb.Project._defer.res({ saved: { name: 'song.recut.json', path: '/music/song.recut.json' } });
       return p;
     }).then(function (res) {
       ok(res && !dialog(), 'Electron import completes');
@@ -478,6 +482,29 @@ function toast(t) { toasts.push(String(t)); }
         sb.Project._defer.res({ saved: { name: 'x' } });
         return p2;
       });
+    });
+  }).then(function () {
+    // browser served by tools/serve.js: the dialog asks the page's server, then says ready or why not (C1 finding 4)
+    var keepLS = sb.Project.localSeparator, keepLN = sb.Project.localSeparatorNote, answer = true, note = '';
+    sb.Project.localSeparator = function () { return Promise.resolve(answer); };
+    sb.Project.localSeparatorNote = function () { return note; };
+    file = { name: 'song.wav', bytes: new Uint8Array(4) };
+    var p3 = IV.importTrack(h, { toast: toast, shell: null });
+    return ticks().then(function () {
+      var ss = byClass(dialog(), 'iv-sepstate')[0];
+      ok(!!ss && /^Stem separation: ready \(on this computer/.test(ss.textContent) && !!button(/^Separate into stems/), 'browser with the local server ready: the first line says ready, and Separate is offered');
+      button(/^Cancel$/).click();
+      return p3;
+    }).then(function () {
+      answer = false; note = 'The separator needs these Python packages: torch. Run tools/setup-separation.sh once.';
+      p3 = IV.importTrack(h, { toast: toast, shell: null });
+      return ticks();
+    }).then(function () {
+      var ss = byClass(dialog(), 'iv-sepstate')[0];
+      ok(!!ss && ss.textContent === 'Stem separation: not set up. ' + note && !button(/^Separate into stems/) && !!button(/^Pick stem files/), 'local server without the packages: the first line gives the server\'s reason, and the stems step is offered');
+      button(/^Cancel$/).click();
+      sb.Project.localSeparator = keepLS; sb.Project.localSeparatorNote = keepLN;
+      return p3;
     });
   });
 }).then(function () {

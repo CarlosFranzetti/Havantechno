@@ -1,83 +1,46 @@
 # Memory
 
-This file is the project's working memory. The first part, **Now**, is rewritten as the project moves and is the place to look first; the dumps below it are the older record and stay as they were written. The periodic context dumps are in `context history.md`.
+This file is **Now**: the state to read first when work resumes. It is rewritten as the project moves. What has been done, by date, is in `HISTORY.md`; what is to be done, in order, in `ROADMAP.md`; what is known and held, by subject, in `RESEARCH.md`. The earlier dumps that used to follow here are in `docs/archive/memory-dumps.md`, word for word.
 
-## Now (updated 2026-11-26 19:12 EST (00:12 UTC))
+## Now (updated 2026-12-10 03:40 EST (08:40 UTC))
 
-**What this is.** Havantechno: a remixing DAW that takes a record apart and rebuilds it with its own instruments. Web app plus an Electron desktop shell, plain JavaScript with no build step, AGPL-3.0-or-later, for the owner and a few friends, not for sale. Repository `CarlosFranzetti/Havantechno`, all work on `main` (GitHub's default branch is still an old `claude/` branch: clone with `-b main`).
+**What this is.** **Recut** (called Havantechno until 27 November 2026; Havantechno stays as the maker's mark on the instrument panels and pages, and as the repository's name): a remixing DAW that takes a record apart and rebuilds it with its own instruments. Web app plus an Electron desktop shell, plain JavaScript with no build step, AGPL-3.0-or-later, for the owner and a few friends, not for sale. Repository `CarlosFranzetti/Havantechno`, **public** (read from GitHub on 10 December), default branch still an old `claude/` branch.
 
-**What exists and is checked.**
-- The app (`app/`): arrangement (System Editor), Step View, floating device windows, project save and open, WAV export, a sampler with programs, import of a track with analysis report, reference lane and A/B with level match, stem separation from the desktop shell.
-- Instruments: 27 TR-808 and TR-909 voices (`app/engine/drums.js`), and three AudioWorklet synths (`app/engine/classics.js`): `tb303`, `modeld`, `juno`. Hardware-style panels (`app/ui/panels.js`): HVT-808, HVT-909, HVT-303, HVT-D, HVT-106.
-- Analysis (`app/analysis/`): synth or sample, mono or poly, FM or subtractive, 808 or 909, reverb, a suggested recreation; `tools/analyze.js`, `tools/separate.py` (HT-Demucs default).
-- A single-instrument page for the 303 (`app/solo/303.html`), published for the owner.
-- Checks: `node app/engine/selfcheck.js` (448) and `tools/*-check.js`; `tools/tb303-bench.js` measures the 303; `tools/drums-score.js` scores the drums against the manuals (86 pass, 19 fail).
+**Branches.** `main` holds work the coordinator has verified (tip `21cd2f1` on 10 December). `preview` holds work in progress, including agents' unfinished files in commits labelled WIP, and is well ahead of `main`. Production deploys from `main`, the preview from `preview`; nothing is deployed, because no Vercel project exists for this repository (the owner must create it).
 
-**Published pages (private to the owner).** Playable HVT-303: https://claude.ai/artifact/CK2Y94feFhT1N68CmY33Fh . Render Room (renders to listen to): https://claude.ai/artifact/D9a1XyaKNManzV714jEUzj .
+**The round in progress: the Studio Crew** (`docs/research/2026-12-10-studio-crew/`: brief, channel, coordinator's log with rulings 1 to 8). It is run as teams, one lead per machine or feature. Pacing (ruling 6): the owner asked that usage last until 06:00 Eastern on 10 December, so no new agent starts while more than four run.
 
-**In progress (26 November).** Showroom Crew: a page per instrument with a step sequencer, presets and pattern save and load, also in the app. Pressing Crew: the next version (0.2): audio export of the arrangement and of single tracks, audio tracks, a mixer and a clip view, settings, packaged builds for macOS, Windows and Linux; research for 0.3 (hosting VST and AU plug-ins). Briefs: `docs/research/2026-11-26-showroom-crew/BRIEF.md`, `docs/research/2026-11-26-pressing-crew/BRIEF.md`.
+Handed back and checked by the coordinator on 10 December:
+- Engine (D1): the app opens on a blank project (`SongDoc.blank()`; `/app/?demo=1` for the demo song) with Import audio, Add a machine and Open the demo song; `e.next` for the 303's slides; the System Editor in three regions; import of a whole file.
+- 303 and D engine (B3): the 303's accent sweep from the circuit's parts; the HVT-D's delay-free ladder (`filterModel: 'delayfree'`, now the default in the worklet). Its two benches were not rerun by the coordinator.
+- Pages (G1): each instrument page chooses its engine, watches for silence and rebuilds, and shows a state line. The cause of the silence was **not found** (not reproduced in headless Chromium). By the owner's words the 303, D and 106 pages default to the plain Web Audio engine, as the 909 does (ruling 7); the worklet voice is in each page's menu.
+- Effects (E1): processor types `comp` (keyed, lookahead), `truepeak`, `plate`, `room` in `app/engine/worklets/fx-processor.js`. Not yet reachable as keyed inserts from the interface (`seq.keySource`, `seq.wireKeys`, `reductionOf` and the UI are D1's next piece).
+- 808 (W1): `tools/drums-score.js` 100 pass, 3 fail (the three are 909 rows); three scorer changes accepted (ruling 8).
+- Import (M1): `app/analysis/{grid,drumsteps,pitch,chords,patterns}.js` and `tools/transcribe*.js`. **Not loaded by the app yet.** On the app's own renders the tempo octave and the 303's notes read far better than the importer; on real separated stems the grid is half right and the patterns are not usable (M1's words).
+- Info (I1) and the manuals (K6): `Info.open(key)` shows `docs/manual/machines/*.md`; links go only to makers' own hosts and open standards (ruling 5).
+- Themes (T1): Settings has an Appearance tab (seven themes, fonts, text size).
+- Brand and site (N1): icons for the web and the desktop builds, the front page `index.html`, `site/` (about, docs, credits, video), a 54 s usage video. The logo is in the app's toolbar, start screen and Settings.
+- Panels (P2), the features review (F2, `docs/plans/2026-12-10-features-review.md`), the plugin-hosting design (V1, `docs/plans/2026-12-10-plugin-hosting-design.md`: design only; the owner is asked before any native code).
 
-**The plan after that.** `docs/plans/2026-11-21-strategy.md`: fix the separator's output, a reverse-engineering loop on the 303 (schematic values, a simulated reference, a ported diode ladder), and the detection engine's second version (fitting the app's own instruments to each element).
+Still at work or waiting: S1 (the owner's two recordings, named only "Guidance" and "Modus" here, kept outside the repository under `/tmp/claude-0/ref/`: stems, project files, reports); R1 (the Guidance mix deconstruction, stopped for pacing, resumes on S1's stems). Known fault, not fixed: `Importer.onsets` misses most kicks on real material (S1 measured 0 hits in 242 bars on Modus's kick band).
 
-**Nobody has listened.** Every statement about sound in this repository is a measurement. No instrument has been compared with a real unit. The Model D's knob laws follow a modern recreation, not an original.
+The Operator Crew (8 December) and the Studio Crew have no report yet.
+
+**What exists and is checked.** The whole suite, run by the coordinator on 10 December (finished 03:40 EST) on the `preview` tree, every check exit 0: selfcheck 537, analysis 26, browser 56, classics 198, drums 382, export 66, faces 2663, fx 85, import-view 126, importer 21, info 251, pages-audio 39, panels 275, presets 1908, processors 92, rom909 12, sampled909 116, separate 25, shell-files 227, shell-separate 97, site 113, solo 245, step-view 102, synths 169, system-editor 123, themes-browser 409, themes 46, transcribe 48, views 188, widgets 157; the archived studio's selfcheck 161; `tools/drums-score.js` 100 pass, 3 fail (exit 1, its baseline). `tools/run-checks.sh` runs them (`RECUT_PYTHON=/root/.recut/venv/bin/python` for the separation check). What the app does is listed in `README.md`, each line with its file. Not run by anyone: the app under Electron on this tree; a desktop build; a Mac or Windows machine.
+
+**Published pages.** Republished on 10 December from the tree's files (the 303, D and 106 pages with the plain engine as default): HVT-303 https://claude.ai/artifact/CK2Y94feFhT1N68CmY33Fh , HVT-D https://claude.ai/artifact/GGVMp2gh9LHXaVBTxhWa4T , HVT-106 https://claude.ai/artifact/XcP8dCgjCuCsgDJ7wXXqF4 , HVT-808 https://claude.ai/artifact/QMD7Xk4yr5MfZuTgnkjzXk , HVT-909 https://claude.ai/artifact/VjyMn1eweUDvBAz8vbBHyB (the owner shares this one by link; it holds the sample set). Not republished since November: the thirteen MP3s https://claude.ai/artifact/EfcxaAkxg99JMRa4WCJh18 ; Render Room https://claude.ai/artifact/D9a1XyaKNManzV714jEUzj . Each page is built with `node tools/solo-bundle.js app/solo/<name>.html --test --note "…"` and published from `tools/out/bundles/<name>/` (the `publish-pages` skill has the 909's extra options); an artifact's files must be listed before a publish overwrites them.
+
+**Waiting on the owner** (the full list is at the end of `ROADMAP.md`): rename the repository to `Recut` in GitHub's settings (the rename is refused from this machine); create the Vercel project (import the repository, framework Other, production branch `main`); set GitHub's default branch to `main`; start the first desktop build; the TR-808 and TR-909 service notes again, the Minimoog Model D service manual, the Juno-106 owner's manual (or the manual hosts allowed in the environment); whether native code is acceptable for hosting AU and VST; make the repository private before any ROM image is committed; a run on a Mac; listening.
+
+**Nobody has listened.** Every statement about sound in this repository is a measurement. No instrument has been compared with a real unit. The HVT-D's knob laws follow a modern recreation, not an original.
 
 **Standing rules.**
-- Commit messages name no model; trailers are `Co-Authored-By: Claude <noreply@anthropic.com>` and the session link. No force-push or history rewrite without permission. Commit and push after every verified piece; agents' unfinished files go in commits labelled WIP.
-- The coordinator verifies before committing: runs the checks itself and reads exit codes, looks at screenshots, and re-measures at least pitch and level for an instrument. Rulings given to agents in messages are written into the coordinator's log at the time.
-- Agents: one owner per file; no commits; never git stash, checkout, reset or clean in the shared tree; logs with Eastern Time and UTC.
-- Nothing under someone else's copyright in the repository (reference audio, manuals, schematics, ROM images, model weights). No maker's marks on panels. Original patterns and presets only.
-- Research: every claim tagged as read, search summary or memory; no invented sources.
-- Times shown to the owner are Eastern Time.
+- Commit messages name no model; trailers are `Co-Authored-By: Claude <noreply@anthropic.com>` and the session link. No force-push or history rewrite without permission. Commit and push after every verified piece; agents' unfinished files go in commits labelled WIP on `preview`.
+- The coordinator verifies before committing: runs the checks itself and reads exit codes, looks at screenshots, and re-measures at least pitch and level for an instrument. Rulings given to agents are written into the coordinator's log at the time. Log times are read from the machine clock, never estimated.
+- Agents: one owner per file; no commits; never git stash, checkout, restore, reset or clean in the shared tree; logs with Eastern Time and UTC; they talk on the round's channel with `tools/say.sh`.
+- Nothing under someone else's copyright in the repository, the pages or the app (reference audio, manuals, brochures, schematics, firmware, model weights). The makers' manuals are linked from each machine's Info panel, not copied. The ROM images and the unlicensed sample pack stay in the git-ignored `local/` folder, and nothing from it enters a tracked path, until the owner says the repository is private. `app/assets/tr909-robroy/` is never modified. No maker's marks on panels. Original patterns and presets only. Nothing from Roland firmware.
+- The owner's name, e-mail address and the project's name never go into a search query or a request to an outside service. A refusal (a host, a GitHub or Vercel action) is not worked around by another route.
+- Research: every claim tagged as read, measured, search summary or memory; no invented sources.
+- The other repository on this machine (AassMaster) is not touched.
 
-**Lost and needed again.** The cloud machine has been replaced more than once and its scratch folder wiped: the Guidance recording and the three Roland manuals must be uploaded again when work needs them.
-
-**Waiting on the owner.** The list is the last page of the transcript PDF of 26 November and `docs/plans/2026-11-21-strategy.md` section 6: files to upload, which computer, whether builds may be published, optional model downloads, the 909's ROM, the name, HVT-D note priority, the Juno's chorus noise, GitHub's default branch, and listening.
-
-## Earlier dumps
-
-Each dump below has a date and time stamp in UTC.
-
-## Dump 1 at 2026-10-21 18:10:36 UTC
-
-### Repo and branch
-
-- This repo, branch `claude/song-synths-sequencer-processors-e79zyb`. Remote `CarlosFranzetti/Havantechno`.
-- Commits that make up the studio: `546a2c6` and `8ada6b8`. Later commits: `5c15f37` (a README cleanup, authored by the user), `6de79fc` (CLAUDE.md), `b7a1540` (README, PRD, future notes, this memory file).
-- The repo was created by the user. Creating it from this session returned 403, so it was attached with `add_repo`.
-
-### Work done
-
-- The studio was built: 13 synths, a sequencer, a processor rack, 200 bars, offline WAV export. The self-check passes with 161 checks.
-- CLAUDE.md was written and pushed as `6de79fc`.
-- Screenshots were taken with headless Chromium into `docs/screenshots/`: `studio-playing.png` and `studio-rack.png`.
-- `prd.md`, `future.md`, `memory.md` and a new `README.md` were written.
-
-### Decisions
-
-- **Commit attribution.** Commits name no model. The Co-Authored-By line uses the generic Claude address, because the system instructions forbid model identifiers in commits. The Claude-Session trailer is kept.
-- **Context dumps.** Dumps are written by hand to this file. A scheduled or hook-driven dump is not set up.
-- **Stale history.** Commit `546a2c6` names a model in its co-author line. It is not rewritten, since that needs permission.
-
-### Facts worth keeping
-
-- Studio: 126 BPM, key B, sections intro (16), intro2 (8), build (16), mainA (32), mainA2 (32), break (24), breakEnd (8), mainB (48), outro (16).
-- Studio mix: the 300 Hz to 1 kHz band is several dB hotter than the reference. Measured, not listened to.
-
-### Still open
-
-- Everything in `future.md` under **Open items**.
-
-## Dump 2 at 2026-10-23 16:13:17 UTC
-
-- This repo now holds only the studio. The other project's files were removed from it, and its references were scrubbed from the studio's source headers, spec, README, CLAUDE.md, PRD, future notes and the dumps above.
-- The studio's README, CLAUDE.md, PRD and future notes were rewritten to cover only the studio.
-
-## Dump 3 at 2026-10-23 16:44:28 UTC
-
-- The studio was moved to `olde Havantechno dub studio/` and is frozen there. A local symlink `studio/` (not in git) stays until the Faceplate agents finish.
-- Roundtable research is running in `docs/research/`: Gear Crew (gear and pipeline) has 12 round-1 reports and is in round 2; Faceplate (layout and device looks) has 12 round-1 reports and is in its discussion round, with a vote to follow.
-- `context history.md` now carries the periodic dumps (every 7 to 8 updates); this file is kept for the record.
-- Owner decisions still open: repo licence, offline vs in-browser analysis, audio files, hosting headers, whether to use the account's saved design system for mockups (default: no).
-- A stray cloud session was created by a research agent's mistake; it was told it has no task and may archive itself.
-
-<!-- next dump goes here -->
+**Lost and needed again.** The cloud machine has been replaced more than once and its scratch folders wiped. The owner uploaded two recordings again on 10 December (kept at `/tmp/claude-0/ref/`, outside the repository, named only "Guidance" and "Modus" here); the Roland manuals must be uploaded again when work needs them. Other scratch folders that exist today: `/tmp/claude-0/a4/` (the Model D reissue manual), `/tmp/claude-0/a8/` (the Juno-106 service notes inside a public clone), `/tmp/claude-0/a5/`, `/tmp/claude-0/a6/`.

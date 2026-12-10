@@ -1,8 +1,8 @@
 /* Windows: floating device windows (global Windows).
  *
- * Web: draggable, resizable in-page panels inside #windows. Electron (window.HavantechnoShell present):
+ * Web: draggable, resizable in-page panels inside #windows. Electron (window.RecutShell present):
  * Windows.open asks the shell for a real child window; that window loads index.html?device=<id>, and
- * app.js calls Windows.embed(...) there, bound to the opener's host through HavantechnoBridge.
+ * app.js calls Windows.embed(...) there, bound to the opener's host through RecutBridge.
  *
  * API (CONTRACT):
  *   Windows.open(deviceId, host) -> win      Windows.close(id)       Windows.toggleAll()
@@ -28,10 +28,14 @@
   var LS_LINK = 'hv.link';
   var MIN_W = 240, MIN_H = 160;
   var GLYPH = { drums: '●', bass: '▼', keys: '◆', fx: '✦', dynamics: '▬', time: '◔', tone: '∿', utility: '▣' };
+  // Operator Crew U3 (C1 finding 8): an instrument window whose device has a hardware-style panel is titled by the model
+  // ("HVT-303 · bass line", the track's name after it), not by the engine type and family ("tb303 · bass")
+  var MODEL = { hvt303: ['HVT-303', 'bass line'], hvtd: ['HVT-D', 'mono synth'], hvt106: ['HVT-106', 'poly synth'],
+                hvt808: ['HVT-808', 'drum machine'], hvt909: ['HVT-909', 'drum machine'] };
 
   var host = null;
   var layer = null;
-  var shell = root.HavantechnoShell || null;
+  var shell = root.RecutShell || null;
   var isChildPage = false;
   try { isChildPage = !!(new URLSearchParams(root.location.search).get('device')); } catch (e) { /* no URLSearchParams */ }
   var useShell = !!shell && !isChildPage;
@@ -164,10 +168,17 @@
   function relink(h, id) {
     var P = root.Project;
     if (!P || typeof P.pickAudio !== 'function' || typeof h.loadAudio !== 'function') return Promise.resolve(null);
-    return P.pickAudio({ shell: root.HavantechnoShell || null }).then(function (src) {
+    return P.pickAudio({ shell: root.RecutShell || null }).then(function (src) {
       if (!src) return null;
       return h.loadAudio(src, { id: id });
     }).catch(function (e) { note(e); return null; });
+  }
+
+  // the view a device window opens on when none was chosen for that device before: Settings 'view.deviceOpen' ('panel' or
+  // 'controls'; Pressing Crew V2's setting). null lets build() pick the panel when the device has one, else the editor.
+  function firstView() {
+    try { var St = root.Settings; if (St && typeof St.get === 'function' && St.get('view.deviceOpen') === 'controls') return 'controls'; } catch (e) { /* ignore */ }
+    return null;
   }
 
   // ------------------------------------------------------------------ chrome (shared by panels and child windows)
@@ -176,6 +187,7 @@
     var c = { id: id, host: h, view: null, dev: null, face: null, el: null, embedded: !!embedded, _frame: 0, _seen: -1, _hover: null };
     var saved = lsGet(LS_RECT + id);
     if (saved && (saved.v === 'controls' || saved.v === 'editor' || saved.v === 'panel')) c.view = saved.v;
+    else c.view = firstView();
 
     var root_ = el('div', 'wn-win' + (embedded ? ' wn-embedded' : ''));
     root_.setAttribute('role', 'dialog');
@@ -201,12 +213,14 @@
     var bEditor = btn('', 'Editor', 'Editor view: the designed face');
     var bCtrl = btn('', 'Controls', 'Controls view: every parameter as a plain control');
     seg.appendChild(bPanel); seg.appendChild(bEditor); seg.appendChild(bCtrl);
+    var bInfo = btn('wn-info', 'Info', 'Info: the manual');      // ui/info.js (Studio Crew I1); hidden when Info is not loaded or has no manual for this device
+    bInfo.hidden = true;
     var bLink = btn('wn-link', 'Link', 'Link mode: click to cycle Off, Single, Multi');
     var bPin = btn('wn-pin', '⧉', 'Pin this window to its device');
     bPin.setAttribute('aria-pressed', 'false');
     var bClose = btn('wn-close', '×', 'Close window');
     head.appendChild(glyph); head.appendChild(title); head.appendChild(preset); head.appendChild(sp);
-    head.appendChild(bRelink); head.appendChild(toggle); head.appendChild(seg); head.appendChild(bLink); head.appendChild(bPin); head.appendChild(bClose);
+    head.appendChild(bRelink); head.appendChild(toggle); head.appendChild(seg); head.appendChild(bInfo); head.appendChild(bLink); head.appendChild(bPin); head.appendChild(bClose);
 
     var body = el('div', 'wn-wbody');
     var foot = el('div', 'wn-wf');
@@ -228,6 +242,7 @@
     bPanel.addEventListener('click', function () { setView('panel'); });
     bEditor.addEventListener('click', function () { setView('editor'); });
     bCtrl.addEventListener('click', function () { setView('controls'); });
+    bInfo.addEventListener('click', function () { if (root.Info && c.dev) root.Info.open(c.panelKey || c.dev.type); });
     bLink.addEventListener('click', function () { ctl.cycleLink(); c.refreshHead(true); });
     bPin.addEventListener('click', function () { ctl.pin(c.id, !ctl.isPinned(c.id)); c.refreshHead(true); });
     bClose.addEventListener('click', function () { ctl.close(c.id); });
@@ -260,16 +275,21 @@
       root_.setAttribute('data-fam', fam);
       glyph.textContent = GLYPH[fam] || '■';
       var nm = d.name || d.id;
-      var tail = (d.track && d.track !== d.name) ? d.track : '';
-      var tx = nm + ' · ' + fam;
+      var tail = (d.track && d.track !== d.name) ? 'on ' + d.track : '';
+      var tx = nm + ' · ' + fam, spoken = nm + ' ' + fam;
+      var mdl = d.kind === 'instrument' && c.panelKey && MODEL[c.panelKey] ? MODEL[c.panelKey] : null;
+      if (mdl) { tx = mdl[0] + ' · ' + mdl[1]; tail = 'track ' + (trackOf(d) || nm); spoken = mdl[0] + ' ' + mdl[1] + ', ' + tail; }
       if (force || title._tx !== tx + '|' + tail) {
         title._tx = tx + '|' + tail;
         title.textContent = tx;
-        if (tail) { var sm = el('small', '', 'on ' + tail); title.appendChild(sm); }
-        root_.setAttribute('aria-label', nm + ' ' + fam);
-        if (root.document && c.embedded) doc.title = nm + ' · ' + fam + ' — Havantechno';
+        if (tail) { var sm = el('small', '', tail); title.appendChild(sm); }
+        root_.setAttribute('aria-label', spoken);
+        if (root.document && c.embedded) doc.title = tx + (mdl ? ' (' + tail + ')' : '') + ' — Recut';
       }
       bRelink.hidden = !missingBuffer(h, d);
+      var ik = c.panelKey || d.type, hasInfo = !!(root.Info && root.Info.has(ik));
+      bInfo.hidden = !hasInfo;
+      if (hasInfo) { var il = 'Info: ' + (mdl ? mdl[0] : nm); bInfo.title = il; bInfo.setAttribute('aria-label', il); }
       // bypass or mute
       var mode = (d.kind === 'instrument' || d.kind === 'channel') ? 'mute' : (canBypass(h, d) ? 'bypass' : '');
       toggle.hidden = !mode;
@@ -315,6 +335,8 @@
       var Pn = root.Panels, hasPanel = false;
       if (d && Pn && typeof Pn.for === 'function') { try { hasPanel = !!Pn.for(d, h); } catch (e) { hasPanel = false; } }
       bPanel.hidden = !hasPanel;
+      c.panelKey = null;
+      if (hasPanel) { try { c.panelKey = Pn.for(d, h) || null; } catch (e) { c.panelKey = null; } }
       if (!c.view || (c.view === 'panel' && !hasPanel)) c.view = hasPanel ? 'panel' : 'editor';
       body.className = 'wn-wbody' + (c.view === 'controls' ? ' wn-ctl' : '') + (c.view === 'panel' ? ' wn-pnl' : '');
       c.syncMenu();
@@ -376,7 +398,8 @@
       try {
         var p = h.transport && h.transport.pos ? h.transport.pos() : null;
         var held = typeof h.heldCount === 'function' ? h.heldCount() : 0;
-        s = (p && p.sectionName ? 'section ' + p.sectionName : '') + (held ? '  ·  ' + held + ' held' : '');
+        // "held": a control changed by hand keeps its value over the arrangement until released (toolbar: Release held)
+        s = (p && p.sectionName ? 'section ' + p.sectionName : '') + (held ? '  ·  ' + held + ' held by hand' : '');
       } catch (e) { s = ''; }
       if (fs.textContent !== s) fs.textContent = s;
     };
@@ -396,7 +419,7 @@
       if (c._frame % 3 === 0) c.footer();
     };
 
-    c.setDevice = function (nid) { c.id = nid; var s = lsGet(LS_RECT + nid); c.view = (s && (s.v === 'controls' || s.v === 'editor' || s.v === 'panel')) ? s.v : null; c.build(); };
+    c.setDevice = function (nid) { c.id = nid; var s = lsGet(LS_RECT + nid); c.view = (s && (s.v === 'controls' || s.v === 'editor' || s.v === 'panel')) ? s.v : firstView(); c.build(); };
     c.dispose = function () {
       if (c.menu) { try { c.menu.dispose(); } catch (e) { note(e); } c.menu = null; }
       if (c._ro) { try { c._ro.disconnect(); } catch (e) { /* ignore */ } c._ro = null; }
@@ -589,7 +612,9 @@
       return Windows;
     },
 
-    open: function (deviceId, h) {
+    // o (optional, Operator Crew U3): {view: 'panel'|'editor'|'controls'} the view to show when none was chosen for this
+    // device before; a 'panel' wish yields to Settings 'view.deviceOpen' = 'controls' (the user's own choice)
+    open: function (deviceId, h, o) {
       if (h) { host = h; subscribe(h); }
       if (!host || !deviceId) return null;
       injectStyles();
@@ -597,6 +622,10 @@
       var dev = null;
       try { dev = host.device(deviceId); } catch (e) { dev = null; }
       if (!dev) return null;
+      if (o && (o.view === 'panel' || o.view === 'editor' || o.view === 'controls') && !(o.view === 'panel' && firstView() === 'controls')) {
+        var sv = lsGet(LS_RECT + deviceId) || {};
+        if (sv.v !== o.view && !(sv.v && isFinite(sv.x))) { sv.v = o.view; lsSet(LS_RECT + deviceId, sv); }
+      }
       if (hiddenAll) setHidden(false);
       var list = entries(), i;
       for (i = 0; i < list.length; i++) if (list[i].id === deviceId) { list[i].focus(); return list[i]; }
@@ -749,7 +778,7 @@
         retarget: function (nid) {
           chrome.setDevice(nid); if (rec) rec.id = nid;
           // keep the shell's id for this OS window current (see main.js retargetDeviceWindow)
-          try { if (root.HavantechnoShell && root.HavantechnoShell.retargetDeviceWindow) root.HavantechnoShell.retargetDeviceWindow(nid); } catch (e) { /* ignore */ }
+          try { if (root.RecutShell && root.RecutShell.retargetDeviceWindow) root.RecutShell.retargetDeviceWindow(nid); } catch (e) { /* ignore */ }
         },
         focus: function () { try { root.focus(); } catch (e) { /* ignore */ } },
         close: function () { try { root.close(); } catch (e) { /* ignore */ } },

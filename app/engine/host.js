@@ -1,4 +1,4 @@
-/* Havantechno app engine - host.js
+/* Recut app engine - host.js
  * Global `Host`: the one object the UI talks to. The UI never touches the Sequencer or the AudioContext directly,
  * so a native engine can replace this file later. Contract: app/CONTRACT.md, "Host (A1)".
  *
@@ -130,6 +130,7 @@
         else cells.push(fill === 'empty' ? null : clone(v.cells[i % (old * STEPS)]));
       }
       v.bars = bars; v.cells = cells;
+      if (v.steps != null && v.steps >= cells.length) delete v.steps;    // a loop length (B2's timing) longer than the cells is dropped
       return true;
     };
     return ed;
@@ -320,6 +321,17 @@
     };
 
     // ---------------------------------------------------------- audio
+    // what a context needs before the document is built on it: Assets.ready (assets.js: the manifest, the sampled 909's
+    // recordings, the 909 ROMs) or, without assets.js, Sampled909.load for the sampled types used (K1). null when
+    // neither module is loaded, so nothing changes then. Never rejects.
+    function assetsFor(c, doc) {
+      var A = root.Assets, S9 = root.Sampled909, p = null;
+      try {
+        if (A && typeof A.ready === 'function') p = A.ready(c, doc);
+        else if (S9 && typeof S9.load === 'function') { var ty = S9.typesIn(doc); if (ty.length) p = S9.load(c, { types: ty }); }
+      } catch (e) { p = null; }
+      return p ? Promise.resolve(p).then(null, function () {}) : null;
+    }
     host.start = function () {
       if (startPromise) return startPromise;
       startPromise = new Promise(function (resolve) {
@@ -333,6 +345,8 @@
           var r = (ctx.state !== 'running' && ctx.resume) ? ctx.resume() : null;
           if (r && r.catch) r.catch(function () {});
           var W = root.Worklets, wl = (W && typeof W.load === 'function') ? W.load(ctx) : null;
+          var as = assetsFor(ctx, ed.doc);                // sampled 909 recordings and ROMs the document uses (G1)
+          if (as) wl = Promise.all([Promise.resolve(wl).then(null, function () {}), as]);
           var go = function () {
             try {
               live = true;
@@ -558,9 +572,9 @@
     }
     function baseName(s) { s = String(s || ''); s = s.split(/[?#]/)[0]; var n = s.split(/[\\/]/).pop(); try { n = decodeURIComponent(n); } catch (e) {} return n || 'audio'; }
     function sourceInfo(src, o) {
-      var name = null, path = null, sh = (o && o.shell) || root.HavantechnoShell || null;
+      var name = null, path = null, sh = (o && o.shell) || root.RecutShell || null;
       if (typeof src === 'string') { name = baseName(src); path = src; }
-      else if (src && !isBuf(src) && !isView(src) && src.bytes != null) { name = src.name || baseName(src.path); path = src.path || null; }
+      else if (src && !isBuf(src) && !isView(src) && hasBytes(src)) { name = src.name || baseName(src.path); path = src.path || null; }
       else if (src && !isBuf(src) && !isView(src) && typeof src === 'object') {
         name = src.name || null;
         try { path = (sh && typeof sh.pathForFile === 'function' && sh.pathForFile(src)) || src.path || null; } catch (e) { path = src.path || null; }
@@ -568,10 +582,14 @@
       name = String((o && o.name) || name || 'audio');
       return { name: name, src: String((o && o.src) || path || name) };
     }
+    // {name, path, bytes} as the shell gives a file: its bytes field holds the data. A browser File or Blob is not that:
+    // newer browsers give every Blob a bytes() METHOD, which must not be mistaken for the field (it made every picked
+    // file an "unsupported source").
+    function hasBytes(src) { return !!src && typeof src === 'object' && src.bytes != null && typeof src.bytes !== 'function'; }
     function readBytes(src) {
       if (isBuf(src)) return Promise.resolve(src.slice(0));                     // decodeAudioData detaches its input
       if (isView(src)) return Promise.resolve(src.buffer.slice(src.byteOffset, src.byteOffset + src.byteLength));
-      if (src && typeof src === 'object' && src.bytes != null) return readBytes(src.bytes);
+      if (hasBytes(src)) return readBytes(src.bytes);
       if (src && typeof src.arrayBuffer === 'function') return Promise.resolve(src.arrayBuffer());
       if (src && typeof root.FileReader === 'function' && typeof root.Blob === 'function' && src instanceof root.Blob) {
         return new Promise(function (resolve, reject) {
@@ -722,7 +740,7 @@
       var a = audioMap(), out = [], id;
       for (id in a) if (has(a, id)) {
         var e = a[id];
-        out.push({ id: id, name: e.name, src: e.src, duration: e.duration, sampleRate: e.sampleRate, channels: e.channels, loaded: !!buffers[id], missing: !buffers[id], usedBy: usedBy(id) });
+        out.push({ id: id, name: e.name, src: e.src, hash: e.hash || null, duration: e.duration, sampleRate: e.sampleRate, channels: e.channels, loaded: !!buffers[id], missing: !buffers[id], usedBy: usedBy(id) });
       }
       for (id in buffers) if (has(buffers, id) && !has(a, id)) {
         var b = buffers[id], bf = b.buffer;
@@ -741,10 +759,10 @@
       return true;
     };
     // load every audio entry of the document that has no buffer: URLs through fetch, file paths through
-    // HavantechnoShell.readFile(path, {base}) (Electron). Anything else is missing: the track stays silent. Never rejects.
+    // RecutShell.readFile(path, {base}) (Electron). Anything else is missing: the track stays silent. Never rejects.
     host.reloadAudio = function (o) {
       o = o || lastAudioOpts || {};
-      var a = audioMap(), ids = missingIds(), sh = o.shell || root.HavantechnoShell || null, res = { loaded: [], missing: [] }, g = gen;
+      var a = audioMap(), ids = missingIds(), sh = o.shell || root.RecutShell || null, res = { loaded: [], missing: [] }, g = gen;
       var page = root.location && /^https?:$/.test(root.location.protocol || '');
       var jobs = ids.map(function (id) {
         var e = a[id], src = e.src || '', p, lo = { id: id, name: e.name, src: src };
@@ -787,7 +805,7 @@
         if (!getProgram(o.program)) return Promise.reject(new Error('Host.addSampler: no program ' + o.program));
         return Promise.resolve(addSamplerTrack(o.name || getProgram(o.program).name || o.program, programParams(o.program), o));
       }
-      if (isArr(source) || (source && typeof source === 'object' && !isBuf(source) && !isView(source) && source.bytes == null && typeof source.arrayBuffer !== 'function' && !(typeof root.Blob === 'function' && source instanceof root.Blob))) {
+      if (isArr(source) || (source && typeof source === 'object' && !isBuf(source) && !isView(source) && !hasBytes(source) && typeof source.arrayBuffer !== 'function' && !(typeof root.Blob === 'function' && source instanceof root.Blob))) {
         return host.mapFiles(source, o).then(function (pid) { return addSamplerTrack(o.name || getProgram(pid).name || pid, programParams(pid), o); });
       }
       return host.loadAudio(source, o.id ? { id: o.id, name: o.fileName, src: o.src } : { name: o.fileName, src: o.src }).then(function (id) {
@@ -896,7 +914,7 @@
       if (typeof x === 'string') return Promise.resolve(x);
       if (x && typeof x.text === 'string') return Promise.resolve(x.text);
       if (x && typeof x.text === 'function') return Promise.resolve(x.text());
-      if (x && x.bytes != null) x = x.bytes;
+      if (hasBytes(x)) x = x.bytes;
       if (isBuf(x) || isView(x)) {
         var u = isBuf(x) ? new Uint8Array(x) : new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
         if (typeof root.TextDecoder === 'function') return Promise.resolve(new root.TextDecoder('utf-8').decode(u));
@@ -936,7 +954,7 @@
         return Promise.resolve(sh.readFile(abs, {})).then(function (b) { return b ? { data: b, src: abs } : null; }, function () { return null; });
       }
       if (asText && sh && typeof sh.readText === 'function' && abs) {
-        // HavantechnoShell.readText(path, {base}): .sfz .txt .json, 4 MiB, null when missing or refused (A6)
+        // RecutShell.readText(path, {base}): .sfz .txt .json, 4 MiB, null when missing or refused (A6)
         return Promise.resolve(sh.readText(abs, {})).then(function (t) { return t == null ? null : { data: t, src: abs }; }, function () { return null; });
       }
       return Promise.resolve(null);
@@ -974,7 +992,7 @@
       if (o.files) { var fm = filesMap(o.files); o = clone2(o); o.files = fm; }
       var M;
       try { M = needP('parseSfz'); } catch (e) { return Promise.reject(e); }
-      var sh = o.shell || root.HavantechnoShell || null, g = gen;
+      var sh = o.shell || root.RecutShell || null, g = gen;
       return sfzSource(source, o).then(function (src) {
         var incs = {};
         return prefetchIncludes(src.text, src, o, sh, incs, 0).then(function () {
@@ -1052,7 +1070,7 @@
         var aud = ed.doc.audio || {};
         var text = M.toSfz(p, { src: function (bid) { return (aud[bid] && aud[bid].src) || bid; }, defaultPath: o.defaultPath, params: params }), seen = {}, files = [];
         p.regions.forEach(function (r) { if (r.buffer && !seen[r.buffer]) { seen[r.buffer] = 1; files.push({ id: r.buffer, src: (audioMap()[r.buffer] || {}).src || null }); } });
-        var sh = o.shell || root.HavantechnoShell || null, out = { text: text, files: files, id: id };
+        var sh = o.shell || root.RecutShell || null, out = { text: text, files: files, id: id };
         if (o.save !== false && sh && typeof sh.saveFile === 'function') {
           Promise.resolve(sh.saveFile({ name: String(p.name || id) + '.sfz', text: text, filters: [{ name: 'SFZ', extensions: ['sfz'] }] })).then(function (r) {
             if (r && r.path) out.path = r.path;
@@ -1290,6 +1308,12 @@
     // tracks with Importer.build, stores doc.analysis and commits (one undo step). o: {onProgress, source, separator,
     // unverified, tempo, maxSeconds, signal}. An aborted signal stops it at the next stage (AbortError), before any edit. A document with no tracks takes the analysis's tempo and its one section;
     // otherwise the tracks are added and the section appended. Tracks an earlier analysis built are replaced.
+    // o.stemTracks (true): each stem (or the lone mix) also goes on the timeline as an audio track named stem_<name>,
+    // one clip at bar 0 that starts at the first downbeat of the file (the audio before it is not placed), recorded as
+    // analysis.stems[i].track. o.recreations (false): no instrument track is built from the elements (each element's
+    // track stays null and its suggested recreation stays in the report; host.applyRecreation builds one on request).
+    // o.extraAudio ([{name, source}], with stemTracks): files placed as audio tracks beside the stems and not analysed
+    // (the separator's residual: what the stems leave out of the mix), recorded as analysis.extra [{name, audio, track}].
     host.analyze = function (stems, o) {
       o = o || {};
       var A = root.Analysis, I = root.Importer;
@@ -1302,11 +1326,18 @@
         catch (e) { if (!progWarned) { progWarned = true; warn('analyze: onProgress threw (' + (e && e.message) + '); further throws are not logged'); } }
         if (o.signal && o.signal.aborted && !(stage === 'build' && done > 0)) { var ae = new Error('Host.analyze: cancelled'); ae.name = 'AbortError'; throw ae; }
       }
-      var g = gen, list = stems.map(function (s) { return { name: String(s.name || 'mix').toLowerCase(), raw: s }; }), ids = [];
+      var g = gen, list = stems.map(function (s) { return { name: String(s.name || 'mix').toLowerCase(), raw: s }; }), ids = [], extras = [], extraFailed = [];
       prog('decode', 0, list.length, 'loading stems');
       return list.reduce(function (p, st, i) {
         return p.then(function () { return stemBuffer(st.raw); }).then(function (id) { st.id = id; st.buf = getBuffer(id); prog('decode', i + 1, list.length, st.name); });
       }, Promise.resolve()).then(function () {
+        // files that ride along unanalysed; one that cannot be loaded is left out and named in the report
+        var ex = o.stemTracks && isArr(o.extraAudio) ? o.extraAudio.filter(function (x) { return x && x.source != null; }) : [];
+        return ex.reduce(function (p, x) {
+          return p.then(function () { return host.loadAudio(x.source, { name: x.fileName || undefined, analyze: false }); }).then(function (id) { extras.push({ name: String(x.name || 'extra').toLowerCase(), audio: id }); },
+            function (e) { extraFailed.push(String(x.name || 'extra') + ' (' + ((e && e.message) || e) + ')'); });
+        }, Promise.resolve());
+      }).then(function () {
         if (g !== gen) throw new Error('Host.analyze: the document changed during the analysis');
         prog('tempo', 0, 1, '');
         return later();
@@ -1350,6 +1381,11 @@
           if (g !== gen) throw new Error('Host.analyze: the document changed during the analysis');
           var old = ed.doc.analysis, oldTracks = {};
           if (old && isArr(old.elements)) old.elements.forEach(function (e) { if (e && e.track) oldTracks[e.track] = true; });
+          if (old && isArr(old.stems)) old.stems.forEach(function (e) { if (e && e.track) oldTracks[e.track] = true; });
+          if (old && isArr(old.extra)) old.extra.forEach(function (e) { if (e && e.track) oldTracks[e.track] = true; });
+          if (extras.length) analysis.extra = extras;
+          extraFailed.forEach(function (x) { analysis.unverified.push('not placed on the timeline: ' + x); });
+          var wantRec = o.recreations !== false, wantStems = !!o.stemTracks;
           var existing = ed.doc.tracks.map(function (t) { return t.name; }).filter(function (n) { return !oldTracks[n]; });
           var fresh = !existing.length;
           var built = I.build(analysis, { buffers: bufs, existing: existing, section: fresh ? 'import' : uniqueSection('import') });
@@ -1360,14 +1396,36 @@
               ed.doc.bpm = tp.bpm;
               ed.doc.sections = [];
             }
-            built.tracks.forEach(function (t, i) { var tr = ed.addTrack(t); analysis.elements[i].track = tr ? tr.name : null; });
+            // the stems themselves, as audio on the timeline: bar 0 is the file's first downbeat
+            var taken = {};
+            ed.doc.tracks.forEach(function (t) { taken[t.name] = true; });
+            built.tracks.forEach(function (t) { if (wantRec) taken[t.name] = true; });
+            if (wantStems) list.forEach(function (st, si) {
+              var base = (st.name === 'mix' ? 'mix' : 'stem_' + st.name).replace(/[^A-Za-z0-9_-]+/g, '_') || 'stem', nm = base, n = 2;
+              while (taken[nm] || nm === 'send' || nm === 'master') nm = base + '_' + (n++);
+              taken[nm] = true;
+              var fam = st.name === 'drums' ? 'drums' : (st.name === 'bass' ? 'bass' : 'keys');
+              var tr = ed.addTrack({ name: nm, type: 'audio', inst: 'audio', gain: 1, pan: 0, variants: {}, family: fam, sidechain: { depth: 0 },
+                                     clips: [{ audio: st.id, bar: 0, offset: Math.max(0, Number(tp.offset) || 0), length: 0, gain: 1 }] });
+              analysis.stems[si].track = tr ? tr.name : null;
+            });
+            if (wantStems) extras.forEach(function (x) {
+              var base = String(x.name).replace(/[^A-Za-z0-9_-]+/g, '_') || 'extra', nm = base, n = 2;
+              while (taken[nm] || nm === 'send' || nm === 'master') nm = base + '_' + (n++);
+              taken[nm] = true;
+              var tr = ed.addTrack({ name: nm, type: 'audio', inst: 'audio', gain: 1, pan: 0, variants: {}, family: 'fx', sidechain: { depth: 0 },
+                                     clips: [{ audio: x.audio, bar: 0, offset: Math.max(0, Number(tp.offset) || 0), length: 0, gain: 1 }] });
+              x.track = tr ? tr.name : null;
+            });
+            if (wantRec) built.tracks.forEach(function (t, i) { var tr = ed.addTrack(t); analysis.elements[i].track = tr ? tr.name : null; });
+            else { built.sections[0].play = {}; analysis.elements.forEach(function (e) { e.track = null; }); }
             ed.doc.sections.push(built.sections[0]);
             analysis.section = built.sections[0].name;
             analysis.elements.forEach(function (e) { delete e.bandKey; });
             ed.doc.analysis = analysis;
           });
           host.commit();
-          prog('build', 1, 1, built.tracks.length + ' tracks');
+          prog('build', 1, 1, (wantRec ? built.tracks.length : 0) + ' instrument tracks' + (wantStems ? ', ' + list.length + ' audio' : ''));
           emit('analysis', { status: 'done', elements: analysis.elements.length });
           return analysis;
         });
@@ -1598,7 +1656,7 @@
           for (k in st.solo) if (has(st.solo, k) && s.tracks[k]) s.solo(k, true);
           for (k in st.held) if (has(st.held, k)) s.hold(k);     // export keeps what the user is holding, like playback
           s.seed = st.seed;
-        }, { from: from || 0, to: to, sampleRate: o.sampleRate || (ctx && ctx.sampleRate) || 44100, tail: o.tail, onProgress: o.onProgress });
+        }, { from: from || 0, to: to, sampleRate: o.sampleRate || (ctx && ctx.sampleRate) || 44100, tail: o.tail, onProgress: o.onProgress, seed: st.seed });
       };
       return o.seed == null ? run() : seeded(o.seed, run);
     };
@@ -1690,8 +1748,10 @@
     //     sampleRate (the context's, else 44100), tailSeconds (2), master (mix: true, stems: false), sends (stems: true),
     //     dither (16-bit: true), seed (1), onProgress({index, total, name, part, stage, fraction}), onFile(file) (awaited;
     //     it may set file.bytes = null to drop the bytes once written), signal (AbortSignal, checked between files)}
-    // Resolves [{name, part, bytes, seconds, frames, sampleRate, bitDepth, peak, peakDb, clipped, master}]. One render
-    // per file, one file at a time. Never includes the reference track.
+    // Resolves [{name, part, bytes, seconds, frames, sampleRate, bitDepth, peak, peakDb, lufs, clipped, master}]. One
+    // render per file, one file at a time. Every file of one call starts at the span's first bar and has the same
+    // length (span + tail). lufs: BS.1770-4 integrated loudness when importer.js is loaded, else null; nothing is
+    // normalised. Never includes the reference track.
     host.exportAudio = function (o) {
       o = o || {};
       var sc, doc, st, plan = [], what = o.what == null ? 'mix' : o.what;
@@ -1726,15 +1786,18 @@
           if (o.signal && o.signal.aborted) { var ae = new Error('Host.exportAudio: cancelled'); ae.name = 'AbortError'; throw ae; }
           prog(i, p, 'render', 0);
           return seeded(seed, function () {
-            return Sequencer.render(exportBuild(doc, st, p), { from: sc.from, to: sc.to, sampleRate: sr, tail: tail, onProgress: function (f) { prog(i, p, 'render', f); } });
+            return Sequencer.render(exportBuild(doc, st, p), { from: sc.from, to: sc.to, sampleRate: sr, tail: tail, seed: st.seed, onProgress: function (f) { prog(i, p, 'render', f); } });
           }).then(function (buf) {
             prog(i, p, 'encode', 1);
             var c = cut(buf, lead, frames), bytes = Sequencer.wav(c, { bitDepth: bits, dither: o.dither, seed: i + 1 }), info = Sequencer.wav.info || {};
-            buf = null; c = null;
+            buf = null;
             if (p.dropSilent && !(info.peak > 0)) { prog(i, p, 'skipped', 1); return null; }
-            var f = { name: p.name, part: p.part, bytes: bytes, seconds: frames / sr, frames: frames, sampleRate: sr, bitDepth: bits, peak: info.peak,
+            var lufs = null, I = root.Importer;                // BS.1770-4 integrated loudness (importer.js), when it is loaded; no normalisation
+            if (I && typeof I.loudness === 'function') { try { var lu = I.loudness(c); lufs = isFinite(lu.lufs) ? lu.lufs : null; } catch (e) { lufs = null; } }
+            var f = { name: p.name, part: p.part, bytes: bytes, seconds: frames / sr, frames: frames, sampleRate: sr, bitDepth: bits, peak: info.peak, lufs: lufs,
                       peakDb: info.peak > 0 ? Math.round(2000 * Math.log(info.peak) / Math.LN10) / 100 : -Infinity, clipped: info.clipped || 0, master: p.master };
             out.push(f);
+            c = null;
             return Promise.resolve(typeof o.onFile === 'function' ? o.onFile(f) : null).then(function () { prog(i, p, 'done', 1); });
           });
         });
@@ -1823,6 +1886,8 @@
       if (!c) { prefs = oldPrefs; return Promise.resolve(false); }
       try { var rs = c.resume && c.resume(); if (rs && rs.catch) rs.catch(function () {}); } catch (e) {}
       var W = root.Worklets, wl = (W && typeof W.load === 'function') ? W.load(c) : null;
+      var as = assetsFor(c, ed.doc);                    // the new context decodes the recordings again: no silent first hits
+      if (as) wl = Promise.all([Promise.resolve(wl).then(null, function () {}), as]);
       return Promise.resolve(wl).then(null, function () {}).then(function () {
         ctx = c;
         ref.cur = null;

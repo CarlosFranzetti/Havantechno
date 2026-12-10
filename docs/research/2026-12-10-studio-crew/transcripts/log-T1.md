@@ -1,0 +1,14 @@
+# Log of T1 (Themes lead, Studio Crew), 10 December 2026
+
+Times from the machine clock. Source of each statement: read (document or file), measured (command) or decided.
+
+- 02:43 EST (07:43 UTC). Started. Read: BRIEF.md, CLAUDE.md, app/ui/theme.css, settings.js, views.css, panels.css, app/index.html, the Settings rows of tools/views-check.js, tools/browser-check.js (its serve and launch code).
+- 02:46 EST. Measured before anything changed: screenshots of the four views (System Editor, Step View, Mixer, Sections) at 1280x800 in headless Chromium, taken twice, are byte-identical to each other (cmp), so a byte comparison is a fair proof.
+- 02:50 EST. Found (grep) that nearly every colour in app/ui/*.css and in the CSS that app.js, windows.js, system-editor.js and step-view.js inject already goes through var(--token, fallback). The literals left: #16060d (text on the brand fill) in app.js, three rgba scrims (views.css, import-view.css, app.js, index.html), stripe and plate overlays in theme.css, and the family colours in theme.css's own [data-fam] rules. Decision: new tokens for these, with the default value equal to the old literal, so the default stays pixel-identical.
+- 02:55 EST. Decision: control boundaries get their own token, --line-ctl. In the default theme it equals --line (#2a2a3a), which is 1.2 to 1.4:1 against its surroundings; the default is pinned to the original pixels, so that is the one known WCAG shortfall (pinned in tools/themes-check.js, listed in the hand-back). Every other theme gives 3:1 or more.
+- 02:58 EST. Decision: text size reaches rules that hard-code px (the toolbar, the System Editor, the device windows inject their own style) through a generated style element built by appearance.js from the loaded style sheets, because converting every px size in other owners' files is not mine to do. It only exists while a non-default size or font is chosen.
+- 03:00 EST. Palettes computed with a script (WCAG relative luminance) until every pair passed; the family ink, dim and wash colours per theme are generated from the default's hues with theme-specific lightness. The same arithmetic is in tools/themes-check.js.
+- 03:01 EST. One line added to app/index.html (script after the views.css link), announced to N1 on the channel; I1 and N1 added their own lines in the same head without a clash.
+- 03:03 EST. D1: the app now starts blank; ?demo=1 gives the demo song. tools/themes-browser-check.js uses ?demo=1.
+- 03:20 EST. Coordinator asked for the logo in Settings > About (inline SVG, mark in --brand, wordmark in --fg, name "Recut"): done. views-check tab rows updated for the four tabs.
+- 03:30 EST. Measured: tools/themes-check.js 46 ok; tools/themes-browser-check.js 409 ok (it failed once on byte equality while the whole suite ran beside it, so run it with the machine quiet); tools/browser-check.js 56 ok.

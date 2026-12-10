@@ -1,0 +1,70 @@
+* Minimoog Model D voltage-controlled filter, from the drawing 'CIRCUIT NO. 6 VOLTAGE CONTROLLED FILTER'
+* (emusic-diy.org, _media/schematics:filters:minifilt.gif; no title block, no revision). A6, Operator Crew, 2026-12-09.
+* Designators are Moog's. Values and their certainty: tools/spice/modeld/README.md and transcripts/A6-D-circuit.md.
+*
+* Circuit level: bias string R4/R16/R32/R41/R52/R67 with C24; the four-stage transistor ladder (TIS97 pairs, C16, C11, C7,
+* C3 = 0.068 uF); the input pair Q29/Q30 with C27 and R54 at Q29's base; the feedback return R73 (REGEN CAL, 1K trimmer)
+* and R76 330 to Q30's base; the output amplifier (C5/R31, C1/R38, followers Q8/Q6 with R24/R20, pair Q7/Q5 on R26,
+* loads R3 1K and R7 180, R6 47 with C9); C10 from the R3/R7 tap to pin 7.
+* Not circuit level: (1) the tail current: Q28's collector is replaced by an ideal sink ICTL through R60 (expo.cir has
+* the converter Q26/Q28 itself); (2) the panel EMPHASIS control between pins 7 and 6 is not on the drawing: it is
+* modelled as a series resistance REMPH between the two pins (an assumption; see README); (3) the supplies are ideal.
+.param ICTL=100u REMPH=1e9 REGEN=0.5 VINAC=1 VINDC=0 VSIN=0 FSIN=220 VSTEP=0 TSTEP=1m
+.include models.lib
+VP p10 0 10
+VN n10 0 -10
+* bias string: R4 220 from +10, four 150s, R67 200 to ground, C24 220 uF across R67
+R4  p10 ba 220
+R16 ba bb 150
+R32 bb bc 150
+R41 bc bd 150
+R52 bd bx 150
+R67 bx 0 200
+C24 bx 0 220u
+* ladder: collectors up, the capacitor across each pair's emitters
+Q2  p10 ba t1l QGEN
+Q3  p10 ba t1r QGEN
+C3  t1l t1r 0.068u
+Q10 t1l bb t2l QGEN
+Q11 t1r bb t2r QGEN
+C7  t2l t2r 0.068u
+Q9  t2l bc t3l QGEN
+Q20 t2r bc t3r QGEN
+C11 t3l t3r 0.068u
+Q23 t3l bd t4l QGEN
+Q24 t3r bd t4r QGEN
+C16 t4l t4r 0.068u
+* input pair; audio input (pin 4) through C27 to Q29's base, R54 470 to the bias tap
+Q29 t4l inb m QGEN
+Q30 t4r fbb m QGEN
+* VIN carries the AC and sine sources, VST in series a step at TSTEP (both off unless a run sets them)
+VIN in vin2 DC {VINDC} AC {VINAC} SIN(0 {VSIN} {FSIN} 0)
+VST vin2 0 PWL(0 0 {TSTEP} 0 {TSTEP+1u} {VSTEP})
+C27 in inb 10u
+R54 bx inb 470
+* tail: R60 680 to Q28's collector, here an ideal sink
+R60 m q28c 680
+ITL q28c 0 DC {ICTL}
+* feedback return: pin 6 -> R73 (1K trimmer, wiper to Q30's base) -> R76 330 -> bias tap
+R73A p6 fbb {1000*REGEN+0.01}
+R73B fbb r76n {1000*(1-REGEN)+0.01}
+R76 r76n bx 330
+* output amplifier
+C5  t1l b8 0.22u
+R31 b8 0 47k
+Q8  out b8 e8 QGEN
+R24 e8 n10 220k
+C1  t1r b6 0.22u
+R38 b6 0 47k
+Q6  p10 b6 e6 QGEN
+R20 e6 n10 220k
+Q7  out e8 et QGEN
+Q5  p10 e6 et QGEN
+R26 et n10 1k
+R3  out tap 1k
+R7  tap r6n 180
+C9  r6n 0 100u
+R6  p10 r6n 47
+C10 tap p7 10u
+* panel EMPHASIS (not on the drawing): series resistance REMPH between pin 7 and pin 6 (assumed wiring)
+REM p7 p6 {REMPH}

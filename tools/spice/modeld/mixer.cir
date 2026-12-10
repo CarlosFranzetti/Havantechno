@@ -1,0 +1,21 @@
+* Minimoog Model D mixer into the filter's input, small-signal. A6, Operator Crew, 2026-12-09.
+* SECOND-HAND VALUES: the mixer is not on any drawing A6 could read. Its values here are from a third party's
+* transcription of the service manual's Figure 9-17 and Moog dwg 1446 (idlefoundry/ca-72, docs/circuit/board4.md,
+* GPL-3.0-or-later, commit bd7f5ad, read in a clone A5 made): each oscillator's VOLUME pot 25K linear from the
+* source to ground, its wiper through a 33K series resistor onto the bus (pin 4). Not verified against a drawing.
+* The bus side is from the drawing A6 read (circuit No. 6): C27 10 uF into Q29's base, R54 470 to the bias tap,
+* which C24 220 uF holds at AC ground; the input pair's base current is neglected (its input resistance at 100 uA
+* is about 250 x 2 VT/50 uA, some 260K, against 470 ohms).
+* Channel 1 carries the source VO (with source resistance ROSC) at level LEV (0..1 of the pot's travel); channels 2
+* and 3 are at level 0 (their 33K loads the bus to ground).
+.param LEV=1 ROSC=1830
+.include models.lib
+VO vo 0 DC 0 AC 1
+RS vo top {ROSC}
+RPT top w1 {25e3*(1-LEV)+0.01}
+RPB w1 0 {25e3*LEV+0.01}
+R33A w1 bus 33k
+R33B bus 0 33k
+R33C bus 0 33k
+C27 bus inb 10u
+R54 inb 0 470

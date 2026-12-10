@@ -1,0 +1,41 @@
+* TB-303 pitch D/A and slide. IC9 (4174) drives a 6-bit R-2R ladder of 200K resistors (R74-R90, matched pairs: each
+* rung's R is two 200K in parallel, each bit's 2R one 200K, R78 200K terminates) from the 5.333 V supply, so one LSB
+* is 5.333/64 = 83.3 mV = one semitone at 1 V/oct. IC11b (AN6562) follows the ladder's top node. IC12 (4066):
+* pins 8-9 put C35 0.22u on the ladder node while sliding; pins 10-11 hold C35 at IC11b's output otherwise, so a slide
+* starts from the present pitch. A2, Operator Crew, 2026-12-08. README.md.
+* N1, N2: note numbers 0..63 before and after t = 10 ms; SLIDE 1 = slide on for the second note. run.js sets the
+* bit levels B0x..B5x (0 or 5.333) from N1 and N2; B5 is the MSB, next to the output.
+.param SLIDE=1 B0A=0 B1A=0 B2A=0 B3A=0 B4A=0 B5A=0 B0B=0 B1B=0 B2B=0 B3B=0 B4B=0 B5B=0
+VB0 q0 0 PWL(0 {B0A} 10m {B0A} 10.001m {B0B})
+VB1 q1 0 PWL(0 {B1A} 10m {B1A} 10.001m {B1B})
+VB2 q2 0 PWL(0 {B2A} 10m {B2A} 10.001m {B2B})
+VB3 q3 0 PWL(0 {B3A} 10m {B3A} 10.001m {B3B})
+VB4 q4 0 PWL(0 {B4A} 10m {B4A} 10.001m {B4B})
+VB5 q5 0 PWL(0 {B5A} 10m {B5A} 10.001m {B5B})
+* ladder: node a0 (LSB end) .. a5 (MSB end = da)
+R78 a0 0 200k
+RB0 q0 a0 200k
+RR01A a0 a1 200k
+RR01B a0 a1 200k
+RB1 q1 a1 200k
+RR12A a1 a2 200k
+RR12B a1 a2 200k
+RB2 q2 a2 200k
+RR23A a2 a3 200k
+RR23B a2 a3 200k
+RB3 q3 a3 200k
+RR34A a3 a4 200k
+RR34B a3 a4 200k
+RB4 q4 a4 200k
+RR45A a4 da 200k
+RR45B a4 da 200k
+RB5 q5 da 200k
+* IC11b as an ideal follower (its 2.2K R107 feedback makes it one)
+ECV cv 0 da 0 1
+* IC12: slide switch 8-9 on with SLIDE after 10 ms; hold switch 10-11 the complement
+VSL sl 0 PWL(0 0 10m 0 10.001m {12*SLIDE})
+BNSL nsl 0 V = 12 - v(sl)
+S89 da c35 sl 0 SW4066
+S1011 c35 cv nsl 0 SW4066
+.model SW4066 SW (VT=6 VH=0.5 RON=300 ROFF=1e10)
+C35 c35 0 0.22u

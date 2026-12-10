@@ -1,4 +1,4 @@
-/* Havantechno app - ui/step-view.js
+/* Recut app - ui/step-view.js
  * Global `StepView`: the Step View, the second view of the main frame (Tab switches from the System Editor).
  *
  *   var view = StepView.mount(el, host);   // host = Host.create(); el = the area below the control bar and ruler
@@ -114,7 +114,8 @@
     '.sv-cell.acc{border:2px solid var(--fg,#e6e8ec);}',
     '.sv-cell.acc::after{content:"!";position:absolute;left:2px;top:0;font-weight:700;color:var(--bg,#14161a);pointer-events:none;}',
     '.sv-cell.span .sv-fill{height:35%!important;opacity:.35;}',
-    '.sv-cell.inert{cursor:default;opacity:.55;}',
+    '.sv-cell.inert{cursor:pointer;opacity:.55;}',
+    '.sv-cell.inert.hit{opacity:1;}',
     '.sv-cell.ghost{opacity:.4;}',
     '.sv-cell.ph{box-shadow:inset 0 0 0 2px var(--on,#9ad);}',
     '.sv-cell .sv-mark{position:absolute;right:2px;top:0;font-size:10px;font-weight:700;color:var(--fg,#e6e8ec);text-shadow:0 0 2px var(--bg,#14161a);pointer-events:none;}',
@@ -305,6 +306,99 @@
       group(function (e) { var l = e.forkVariant(name, g.letter); if (l) e.setPlay(sec.name, name, l); });
       st.msg = null;
       refresh();
+    }
+    // ---- a click on a cell of a track that has no pattern in this section (finding 1 of the UX review): make an empty
+    // variant, play it in this section and set the clicked steps, all inside one group so one undo returns the document
+    function strictFreeLetter(tr) {
+      var L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', d = doc(), named = {}, i;
+      for (i = 0; i < d.sections.length; i++) { var pl = d.sections[i].play && d.sections[i].play[tr.name]; if (typeof pl === 'string') named[pl] = true; }
+      for (i = 0; i < L.length; i++) if (!has(tr.variants, L.charAt(i)) && !named[L.charAt(i)]) return L.charAt(i);
+      return null;
+    }
+    function firstNoteOf(tr) {
+      var k, i, cs;
+      for (k in tr.variants) if (has(tr.variants, k)) { cs = tr.variants[k].cells || []; for (i = 0; i < cs.length; i++) if (cs[i] && cs[i].note != null) return cs[i].note; }
+      return toMidi('C#5', 73);
+    }
+    function emptySections(name, exceptIdx) {
+      var d = doc(), tr = trackDoc(name), out = [], i;
+      for (i = 0; i < d.sections.length; i++) {
+        if (i === exceptIdx) continue;
+        var l = playLetter(d.sections[i], name);
+        if (!l || !tr.variants || !tr.variants[l]) out.push(d.sections[i].name);
+      }
+      return out;
+    }
+    function startPattern(name, steps, mod) {
+      var sec = curSec(), tr = trackDoc(name);
+      if (!sec || !tr || !steps.length || variantFor(name)) { refresh(); return false; }
+      var letter = strictFreeLetter(tr);
+      if (!letter) { st.msg = { text: name + ' has no free pattern letter left in ' + sec.name + '.', kind: 'info', name: name }; refresh(); return false; }
+      var mel = tr.kind === 'melody', note = mel ? firstNoteOf(tr) : null;
+      function patchFor() {
+        var p = { vel: mod && mod.alt ? 0.5 : (mod && mod.shift ? 1 : 0.85) };
+        if (mel) { p.len = 1; p.note = note; } else if (mod && mod.shift) p.acc = true;
+        return p;
+      }
+      group(function (e) {
+        e.setStep(name, letter, 0, null);
+        e.setPlay(sec.name, name, letter);
+        steps.forEach(function (s) { e.setStepInSection(sec.name, name, s, patchFor(), 'section'); });
+      });
+      var others = emptySections(name, st.sec);
+      st.msg = { text: 'New pattern for ' + name + ' in ' + sec.name + ' (' + letter + ', ' + steps.length + (steps.length === 1 ? ' step' : ' steps') + ' set). ' +
+                 (others.length ? name + ' is still empty in ' + others.length + ' other ' + (others.length === 1 ? 'section' : 'sections') + '.' : ''),
+                 kind: 'new', name: name, empties: others.length };
+      refresh();
+      return true;
+    }
+    // share the pattern this section plays with every section where the track has none (setPlay only: no copy of the
+    // cells is made, so a later edit with the scope on 'this section only' forks as usual); one undo step
+    function fillEmpty(name) {
+      var g = variantFor(name), sec = curSec(); if (!g || !sec) return;
+      var list = emptySections(name, st.sec); if (!list.length) return;
+      group(function (e) { list.forEach(function (sn) { e.setPlay(sn, name, g.letter); }); });
+      st.msg = { text: 'Pattern ' + g.letter + ' of ' + name + ' now plays in ' + list.length + ' more ' + (list.length === 1 ? 'section' : 'sections') + ': ' + list.join(', ') + '.', kind: 'info', name: name };
+      refresh();
+    }
+    function stepOfEl(el, name) {
+      while (el) {
+        var ds = el.getAttribute ? el.getAttribute('data-step') : null;
+        if (ds != null && ds !== '' && el.parentNode && el.parentNode.parentNode && el.parentNode.parentNode.getAttribute &&
+            el.parentNode.parentNode.getAttribute('data-track') === name) return parseInt(ds, 10);
+        el = el.parentNode;
+      }
+      return -1;
+    }
+    function bindEmptyCell(cellEl, name, step) {
+      cellEl.addEventListener('keydown', function (ev) {
+        if (ev.key === ' ' || ev.key === 'Enter') { if (ev.preventDefault) ev.preventDefault(); select(name, true); startPattern(name, [step], { shift: !!ev.shiftKey, alt: !!ev.altKey }); }
+      });
+      cellEl.addEventListener('pointerdown', function (ev) {
+        if (ev.button) return;
+        select(name, true);
+        var steps = [step], els = [cellEl], mod = { shift: !!ev.shiftKey, alt: !!ev.altKey };
+        function mark(el) { setCls(el, 'rest', false); setCls(el, 'hit', true); }
+        mark(cellEl);
+        st.dragging = true;
+        function mv(e2) {
+          var el = D.elementFromPoint ? D.elementFromPoint(e2.clientX, e2.clientY) : null;
+          var s2 = stepOfEl(el, name);
+          if (s2 >= 0 && steps.indexOf(s2) < 0) { steps.push(s2); els.push(el); mark(cellEls[name] && cellEls[name][s2] ? cellEls[name][s2] : el); }
+        }
+        function up() { try { upInner(); } finally { endGesture(); } }
+        function upInner() {
+          D.removeEventListener('pointermove', mv);
+          D.removeEventListener('pointerup', up);
+          D.removeEventListener('pointercancel', up);
+          st.dragging = false;
+          startPattern(name, steps.slice().sort(function (a, b) { return a - b; }), mod);
+        }
+        st.gesture = true;
+        D.addEventListener('pointermove', mv);
+        D.addEventListener('pointerup', up);
+        D.addEventListener('pointercancel', up);
+      });
     }
     function doUndo() { var e = ed(); if (e.undo()) { host.commit(); st.msg = null; refresh(); } }
     function doRedo() { var e = ed(); if (e.redo()) { host.commit(); st.msg = null; refresh(); } }
@@ -778,6 +872,7 @@
         if (mk) c.appendChild(el_('span', 'sv-mark', mk));
         if (!fx && g) bindCell(c, name, i);
         else if (fx) bindFxCell(c, name, i, h);
+        else { bindEmptyCell(c, name, i); c.title = 'no pattern for ' + name + ' in ' + sec.name + ': click to start a new one with this step'; }
         cells.appendChild(c); list.push(c);
       }
       cellEls[name] = list;
@@ -820,7 +915,7 @@
         });
         lanes.appendChild(fxl);
       } else if (!g) {
-        lanes.appendChild(el_('div', 'sv-msg sv-dim', name + ' has no variant in ' + sec.name + '. Choose one in the variant chip, or press + new.'));
+        lanes.appendChild(el_('div', 'sv-msg sv-dim', name + ' has no pattern in ' + sec.name + '. Click a cell to start one, or choose one in the variant chip.'));
       } else {
         if (tr.kind === 'chord') lanes.appendChild(buildProgression(name, sec));
         laneDefs(name).forEach(function (def) {
@@ -855,7 +950,8 @@
         msg.appendChild(el_('span', null, st.msg.text));
         var m = st.msg;
         msg.appendChild(btn('Undo', function () { doUndo(); }));
-        msg.appendChild(btn('Apply to all ' + m.count + ' instead', function () {
+        if (m.kind === 'new' && m.empties) msg.appendChild(btn('Copy to the ' + m.empties + ' empty', function () { fillEmpty(m.name); }, null, 'play this pattern in every section where ' + m.name + ' has none'));
+        if (!m.kind) msg.appendChild(btn('Apply to all ' + m.count + ' instead', function () {
           var e2 = ed(); if (e2.undo()) { host.commit(); st.msg = null; write(m.name, m.step, m.patch, 'all'); }
         }));
       } else msg.appendChild(el_('span', 'sv-dim', 'cell: click on/off | drag = level (melody: pitch) | Shift+click accent | Alt+click soft | double-click clear || lane: drag value | double-click clear | Shift fine'));
@@ -875,6 +971,8 @@
         });
         chips.appendChild(btn('+ new', function () { newEmpty(name); }, null, 'new empty variant for this section'));
         if (cur) chips.appendChild(btn('+ copy', function () { copyOf(name); }, null, 'copy of ' + cur + ' for this section'));
+        var nEmpty = cur ? emptySections(name, st.sec).length : 0;
+        if (nEmpty) chips.appendChild(btn('Copy this pattern to the ' + nEmpty + ' sections where ' + name + ' is empty', function () { fillEmpty(name); }, null, 'play ' + cur + ' in every section where ' + name + ' has no pattern (one undo step)'));
         vp.appendChild(chips);
         var users = cur ? e.variantUsage(name, cur) : [];
         var nextL = freeLetter(tr);

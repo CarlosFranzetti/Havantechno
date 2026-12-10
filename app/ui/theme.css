@@ -1,39 +1,240 @@
-/* Havantechno theme (A2). Neutral chassis + eight family blocks, exactly as F-S4 wrote them
+/* Recut theme (A2). Neutral chassis + eight family blocks, exactly as F-S4 wrote them
  * (docs/research/2026-10-23-faceplate-layout/transcripts/round1-FS4-visual-system.md, F.3 and F.10),
  * then base classes (.face .chip .row .btn) and the widget styles (.hv-*).
  * Rules: identity = family ink as thin line only; state = fill or shape, never family hue;
  * focus = 2px --fg outline; brand pink only on the wordmark and Play. */
 
 :root {
+  /* ---- tokens: the default theme (the dark chassis Recut shipped with). Other themes are blocks of the same names
+   * below, selected by data-theme on <html> (ui/appearance.js sets it from Settings before first paint). ---- */
   --bg: #0b0b10;
   --panel: #15151e;
   --panel-raised: #1b1b26;
-  --line: #2a2a3a;
+  --line: #2a2a3a;          /* dividers and quiet frames */
+  --line-ctl: #2a2a3a;      /* the boundary of a control (buttons, selects, steps): 3:1 against its surroundings in every theme but this one */
   --fg: #d8d8e6;
   --dim: #8a8aa0;
   --on: #75f97f;
   --arm: #ff4c4d;
   --solo: #eeeeee;
   --brand: #ff5fa2;
+  --on-brand: #16060d;      /* text on a --brand fill */
+  --hatch: rgba(255, 255, 255, .05);         /* bypass stripes */
+  --hatch-strong: rgba(255, 255, 255, .06);  /* mute stripes */
+  --hatch-rail: rgba(0, 0, 0, .45);          /* muted row rail */
+  --plate-a: rgba(255, 255, 255, .04);       /* lit top of a focused plate */
+  --plate-b: rgba(255, 255, 255, .06);
+  --scrim: rgba(5, 5, 8, .78);               /* behind Settings, Export, Import dialogs */
+  --scrim-soft: rgba(10, 10, 12, .72);       /* behind the small question dialogs */
+  --scrim-start: rgba(10, 10, 12, .92);      /* behind the Start audio card */
+  --fam-drums-ink: #fc9b6f; --fam-drums-dim: #9a5d40; --fam-drums-wash: #31180c;
+  --fam-fx-ink: #d8b349; --fam-fx-dim: #836c28; --fam-fx-wash: #281e02;
+  --fam-time-ink: #21d1ca; --fam-time-dim: #0c7f7a; --fam-time-wash: #002624;
+  --fam-keys-ink: #55c4fe; --fam-keys-dim: #30779c; --fam-keys-wash: #042232;
+  --fam-tone-ink: #9cb4fe; --fam-tone-dim: #5a6ca4; --fam-tone-wash: #171e35;
+  --fam-bass-ink: #c4a4fe; --fam-bass-dim: #77629c; --fam-bass-wash: #231a32;
+  --fam-dynamics-ink: #ea97d8; --fam-dynamics-dim: #8f5a84; --fam-dynamics-wash: #2c1628;
+  --fam-utility-ink: #b0b8c5; --fam-utility-dim: #6a6f77; --fam-utility-wash: #1d1f23;
   /* unscoped controls fall back to the utility family */
-  --fam-ink: #b0b8c5;
-  --fam-dim: #6a6f77;
-  --fam-wash: #1d1f23;
+  --fam-ink: var(--fam-utility-ink);
+  --fam-dim: var(--fam-utility-dim);
+  --fam-wash: var(--fam-utility-wash);
   --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --ts: 1;             /* interface text scale (small .9, default 1, large 1.12): ui/appearance.js */
   --u: 4px;            /* 4px grid: gaps 4 / 8 / 12 / 16 */
   --r-mod: 4px;        /* module radius */
   --r-ctl: 2px;        /* control radius */
 }
 
-[data-fam="drums"]    { --fam-ink: #fc9b6f; --fam-dim: #9a5d40; --fam-wash: #31180c; }
-[data-fam="fx"]       { --fam-ink: #d8b349; --fam-dim: #836c28; --fam-wash: #281e02; }
-[data-fam="time"]     { --fam-ink: #21d1ca; --fam-dim: #0c7f7a; --fam-wash: #002624; }
-[data-fam="keys"]     { --fam-ink: #55c4fe; --fam-dim: #30779c; --fam-wash: #042232; }
-[data-fam="tone"]     { --fam-ink: #9cb4fe; --fam-dim: #5a6ca4; --fam-wash: #171e35; }
-[data-fam="bass"]     { --fam-ink: #c4a4fe; --fam-dim: #77629c; --fam-wash: #231a32; }
-[data-fam="dynamics"] { --fam-ink: #ea97d8; --fam-dim: #8f5a84; --fam-wash: #2c1628; }
-[data-fam="utility"]  { --fam-ink: #b0b8c5; --fam-dim: #6a6f77; --fam-wash: #1d1f23; }
+[data-fam="drums"]     { --fam-ink: var(--fam-drums-ink); --fam-dim: var(--fam-drums-dim); --fam-wash: var(--fam-drums-wash); }
+[data-fam="fx"]        { --fam-ink: var(--fam-fx-ink); --fam-dim: var(--fam-fx-dim); --fam-wash: var(--fam-fx-wash); }
+[data-fam="time"]      { --fam-ink: var(--fam-time-ink); --fam-dim: var(--fam-time-dim); --fam-wash: var(--fam-time-wash); }
+[data-fam="keys"]      { --fam-ink: var(--fam-keys-ink); --fam-dim: var(--fam-keys-dim); --fam-wash: var(--fam-keys-wash); }
+[data-fam="tone"]      { --fam-ink: var(--fam-tone-ink); --fam-dim: var(--fam-tone-dim); --fam-wash: var(--fam-tone-wash); }
+[data-fam="bass"]      { --fam-ink: var(--fam-bass-ink); --fam-dim: var(--fam-bass-dim); --fam-wash: var(--fam-bass-wash); }
+[data-fam="dynamics"]  { --fam-ink: var(--fam-dynamics-ink); --fam-dim: var(--fam-dynamics-dim); --fam-wash: var(--fam-dynamics-wash); }
+[data-fam="utility"]   { --fam-ink: var(--fam-utility-ink); --fam-dim: var(--fam-utility-dim); --fam-wash: var(--fam-utility-wash); }
+
+/* ---------- themes: every block defines every token above that a theme may change (tools/themes-check.js proves it,
+ * and measures WCAG contrast: 4.5:1 text, 3:1 control boundaries and marks). "default" is the :root block. ---------- */
+html[data-theme="default"] { }
+/* Paper (light) */
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e7e8ee;
+  --panel: #f4f5f8;
+  --panel-raised: #ffffff;
+  --line: #cdd0da;
+  --line-ctl: #767a8c;
+  --fg: #17181f;
+  --dim: #555a6b;
+  --on: #12692a;
+  --arm: #b3141f;
+  --solo: #7a5600;
+  --brand: #b0125c;
+  --on-brand: #ffffff;
+  --hatch: rgba(0, 0, 0, .06);
+  --hatch-strong: rgba(0, 0, 0, .07);
+  --hatch-rail: rgba(255, 255, 255, .55);
+  --plate-a: rgba(255, 255, 255, .6);
+  --plate-b: rgba(255, 255, 255, .9);
+  --scrim: rgba(24, 26, 36, .5);
+  --scrim-soft: rgba(24, 26, 36, .4);
+  --scrim-start: rgba(231, 232, 238, .95);
+  --fam-drums-ink: #9b3908; --fam-drums-dim: #9b5b3b; --fam-drums-wash: #f7e7de;
+  --fam-fx-ink: #655115; --fam-fx-dim: #73653b; --fam-fx-wash: #f7f1de;
+  --fam-time-ink: #126461; --fam-time-dim: #377270; --fam-time-wash: #def7f6;
+  --fam-keys-ink: #086391; --fam-keys-dim: #387594; --fam-keys-wash: #deeff7;
+  --fam-tone-ink: #092aa5; --fam-tone-dim: #3e54a3; --fam-tone-wash: #dee4f7;
+  --fam-bass-ink: #4a09a5; --fam-bass-dim: #683ea3; --fam-bass-wash: #e9def7;
+  --fam-dynamics-ink: #931a75; --fam-dynamics-dim: #974984; --fam-dynamics-wash: #f7def1;
+  --fam-utility-ink: #4c5561; --fam-utility-dim: #696f77; --fam-utility-wash: #e9eaec;
+}
+
+/* High contrast (dark) */
+html[data-theme="contrast"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #0a0a0a;
+  --panel-raised: #161616;
+  --line: #6b6b6b;
+  --line-ctl: #bdbdbd;
+  --fg: #ffffff;
+  --dim: #d0d0d0;
+  --on: #4dff6a;
+  --arm: #ff6b6b;
+  --solo: #ffffff;
+  --brand: #ff7ab8;
+  --on-brand: #000000;
+  --hatch: rgba(255, 255, 255, .05);
+  --hatch-strong: rgba(255, 255, 255, .06);
+  --hatch-rail: rgba(0, 0, 0, .45);
+  --plate-a: rgba(255, 255, 255, .04);
+  --plate-b: rgba(255, 255, 255, .06);
+  --scrim: rgba(0, 0, 0, .78);
+  --scrim-soft: rgba(0, 0, 0, .72);
+  --scrim-start: rgba(0, 0, 0, .92);
+  --fam-drums-ink: #fcb592; --fam-drums-dim: #cc8f70; --fam-drums-wash: #2d160b;
+  --fam-fx-ink: #ebd9a2; --fam-fx-dim: #beae7f; --fam-fx-wash: #2d240b;
+  --fam-time-ink: #a0eeec; --fam-time-dim: #7cc0be; --fam-time-wash: #0b2d2c;
+  --fam-keys-ink: #92d9fc; --fam-keys-dim: #70adcc; --fam-keys-wash: #0b222d;
+  --fam-tone-ink: #a5b8fd; --fam-tone-dim: #7f91d1; --fam-tone-wash: #0b132d;
+  --fam-bass-ink: #cdaafd; --fam-bass-dim: #a483d3; --fam-bass-wash: #190b2d;
+  --fam-dynamics-ink: #efa4dc; --fam-dynamics-dim: #c280b1; --fam-dynamics-wash: #2d0b24;
+  --fam-utility-ink: #c0c6ce; --fam-utility-dim: #989da4; --fam-utility-wash: #1a1c1e;
+}
+
+/* Tape (dark) */
+html[data-theme="tape"] {
+  color-scheme: dark;
+  --bg: #14100c;
+  --panel: #1d1813;
+  --panel-raised: #28211a;
+  --line: #3c3228;
+  --line-ctl: #8c7a66;
+  --fg: #eadcc8;
+  --dim: #a8957c;
+  --on: #e9b44c;
+  --arm: #ff6a4d;
+  --solo: #f4e6c8;
+  --brand: #ff8a4c;
+  --on-brand: #1a0c04;
+  --hatch: rgba(255, 255, 255, .05);
+  --hatch-strong: rgba(255, 255, 255, .06);
+  --hatch-rail: rgba(0, 0, 0, .45);
+  --plate-a: rgba(255, 255, 255, .04);
+  --plate-b: rgba(255, 255, 255, .06);
+  --scrim: rgba(0, 0, 0, .78);
+  --scrim-soft: rgba(0, 0, 0, .72);
+  --scrim-start: rgba(0, 0, 0, .92);
+  --fam-drums-ink: #e79a74; --fam-drums-dim: #9e684c; --fam-drums-wash: #271811;
+  --fam-fx-ink: #e2c878; --fam-fx-dim: #9b884f; --fam-fx-wash: #272211;
+  --fam-time-ink: #74e7e3; --fam-time-dim: #4c9e9c; --fam-time-wash: #112727;
+  --fam-keys-ink: #74c0e7; --fam-keys-dim: #4c839e; --fam-keys-wash: #112027;
+  --fam-tone-ink: #869bea; --fam-tone-dim: #5366ac; --fam-tone-wash: #111627;
+  --fam-bass-ink: #b28aea; --fam-bass-dim: #7b56ae; --fam-bass-wash: #1a1127;
+  --fam-dynamics-ink: #e779cc; --fam-dynamics-dim: #a24e8d; --fam-dynamics-wash: #271122;
+  --fam-utility-ink: #a4acb7; --fam-utility-dim: #6e747c; --fam-utility-wash: #1a1c1e;
+}
+
+/* Graphite (dark) */
+html[data-theme="graphite"] {
+  color-scheme: dark;
+  --bg: #16181c;
+  --panel: #1f2227;
+  --panel-raised: #2a2e35;
+  --line: #3a3f48;
+  --line-ctl: #7f8794;
+  --fg: #e3e6eb;
+  --dim: #9aa2ae;
+  --on: #5fd0a8;
+  --arm: #ff6b6b;
+  --solo: #f0f2f5;
+  --brand: #5aa9ff;
+  --on-brand: #06121f;
+  --hatch: rgba(255, 255, 255, .05);
+  --hatch-strong: rgba(255, 255, 255, .06);
+  --hatch-rail: rgba(0, 0, 0, .45);
+  --plate-a: rgba(255, 255, 255, .04);
+  --plate-b: rgba(255, 255, 255, .06);
+  --scrim: rgba(0, 0, 0, .78);
+  --scrim-soft: rgba(0, 0, 0, .72);
+  --scrim-start: rgba(0, 0, 0, .92);
+  --fam-drums-ink: #dda488; --fam-drums-dim: #a3745c; --fam-drums-wash: #2a1e18;
+  --fam-fx-ink: #ddc888; --fam-fx-dim: #a3915c; --fam-fx-wash: #2a2618;
+  --fam-time-ink: #88ddda; --fam-time-dim: #5ca3a0; --fam-time-wash: #182a2a;
+  --fam-keys-ink: #88c1dd; --fam-keys-dim: #5c8ba3; --fam-keys-wash: #18242a;
+  --fam-tone-ink: #98a8e1; --fam-tone-dim: #6977aa; --fam-tone-wash: #181c2a;
+  --fam-bass-ink: #b99ce2; --fam-bass-dim: #876dac; --fam-bass-wash: #20182a;
+  --fam-dynamics-ink: #de8cc9; --fam-dynamics-dim: #a46093; --fam-dynamics-wash: #2a1826;
+  --fam-utility-ink: #a9b1bc; --fam-utility-dim: #787e87; --fam-utility-wash: #1e2124;
+}
+
+/* Night (dark) */
+html[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #0d0807;
+  --panel: #150e0c;
+  --panel-raised: #1f1512;
+  --line: #33211b;
+  --line-ctl: #8a5f4c;
+  --fg: #e8c9b0;
+  --dim: #b08a72;
+  --on: #e8a23a;
+  --arm: #ff6a50;
+  --solo: #f2d2b0;
+  --brand: #ff7a45;
+  --on-brand: #1a0800;
+  --hatch: rgba(255, 255, 255, .05);
+  --hatch-strong: rgba(255, 255, 255, .06);
+  --hatch-rail: rgba(0, 0, 0, .45);
+  --plate-a: rgba(255, 255, 255, .04);
+  --plate-b: rgba(255, 255, 255, .06);
+  --scrim: rgba(0, 0, 0, .78);
+  --scrim-soft: rgba(0, 0, 0, .72);
+  --scrim-start: rgba(0, 0, 0, .92);
+  --fam-drums-ink: #d89879; --fam-drums-dim: #8f6651; --fam-drums-wash: #221711;
+  --fam-fx-ink: #d8c079; --fam-fx-dim: #8f8051; --fam-fx-wash: #221e11;
+  --fam-time-ink: #79d8d5; --fam-time-dim: #518f8d; --fam-time-wash: #112222;
+  --fam-keys-ink: #79b8d8; --fam-keys-dim: #517a8f; --fam-keys-wash: #111c22;
+  --fam-tone-ink: #889bdd; --fam-tone-dim: #59679c; --fam-tone-wash: #111422;
+  --fam-bass-ink: #ae8cde; --fam-bass-dim: #775b9f; --fam-bass-wash: #181122;
+  --fam-dynamics-ink: #d97dc2; --fam-dynamics-dim: #925383; --fam-dynamics-wash: #22111e;
+  --fam-utility-ink: #9ea7b3; --fam-utility-dim: #696f77; --fam-utility-wash: #17191c;
+}
+
+/* Bridges: rules in files owned by others (ui/app.js, ui/index.html, ui/import-view.css) that still carry a colour literal for
+ * chrome. Each selector here is one step more specific than the rule it covers and resolves to the same value in the default
+ * theme; delete a line when its owner switches the literal to the token named in it. */
+html .ap-play[aria-pressed="true"], html .hv-start-btn, html .ap-btn.ap-primary { color: var(--on-brand); }
+html .ap-modal { background: var(--scrim-soft); }
+html .iv-modal { background: var(--scrim); }
+html #start-overlay { background: var(--scrim-start); }
+
+/* chosen fonts (ui/appearance.js sets --font-ui / --font-mono and data-font-ui / data-font-mono on <html>) */
+html[data-font-ui] body, html[data-font-ui] .wn-win, html[data-font-ui] .sv-root, html[data-font-ui] .se { font-family: var(--font-ui); }
+html[data-font-mono] .sv-menu .sv-mp { font-family: var(--font-mono); }
 
 /* ---------- page base ---------- */
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
@@ -53,7 +254,7 @@ body { font: 500 12px/1.35 var(--font-ui); }
 .btn {
   appearance: none; box-sizing: border-box; min-width: 24px; min-height: 24px; padding: 0 8px;
   font: 600 10px/1 var(--font-ui); letter-spacing: .07em; text-transform: uppercase;
-  color: var(--fg); background: var(--panel-raised); border: 1px solid var(--line); border-radius: var(--r-ctl);
+  color: var(--fg); background: var(--panel-raised); border: 1px solid var(--line-ctl); border-radius: var(--r-ctl);
   cursor: pointer;
 }
 .btn:hover { border-color: var(--dim); }
@@ -102,20 +303,20 @@ body { font: 500 12px/1.35 var(--font-ui); }
 
 /* plate: depth earned by the focused or expanded device (lighten, never shadow) */
 .face[data-skin="plate"] {
-  background-image: linear-gradient(180deg, rgba(255,255,255,.04), transparent 40%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  background-image: linear-gradient(180deg, var(--plate-a), transparent 40%);
+  box-shadow: inset 0 1px 0 var(--plate-b);
 }
 .face[data-selected="true"] { border-color: var(--fam-dim); }
 /* bypass: keep the family, look "off" (underline dims, hatch, hero dashed by the drawing code) */
 .face[data-bypass="true"] .face-head {
   border-bottom-color: var(--fam-dim);
-  background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.05) 5px 6px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--hatch) 5px 6px);
 }
 .face[data-bypass="true"] .face-glyph { color: var(--fam-dim); }
 /* mute: neutral ink, hatch, readable in greyscale */
 .face[data-mute="true"] { --fam-ink: var(--dim); --fam-dim: var(--line); --fam-wash: var(--panel-raised); }
 .face[data-mute="true"] .face-head {
-  background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.06) 5px 6px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--hatch-strong) 5px 6px);
 }
 
 /* ---------- .chip : 28px device slot, glyph + name only ----------
@@ -123,7 +324,7 @@ body { font: 500 12px/1.35 var(--font-ui); }
 .chip {
   appearance: none; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px;
   height: 28px; min-width: 24px; padding: 0 8px; margin: 0;
-  background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-bottom: 2px solid var(--fam-ink);
+  background: var(--panel); color: var(--fg); border: 1px solid var(--line-ctl); border-bottom: 2px solid var(--fam-ink);
   border-radius: var(--r-ctl); font: 600 11px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
 }
 .chip:hover { background: var(--panel-raised); }
@@ -136,7 +337,7 @@ body { font: 500 12px/1.35 var(--font-ui); }
 .chip[data-pinned="right"] { margin-left: auto; }
 .chip-variant { /* variant letter chip: A B C */
   display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px;
-  border: 1px solid var(--line); border-radius: var(--r-ctl); font: 700 11px/1 var(--font-mono); color: var(--dim);
+  border: 1px solid var(--line-ctl); border-radius: var(--r-ctl); font: 700 11px/1 var(--font-mono); color: var(--dim);
   background: transparent; cursor: pointer; padding: 0 4px; box-sizing: border-box;
 }
 .chip-variant[aria-pressed="true"], .chip-variant[data-current="true"] { color: var(--fg); border-color: var(--fam-ink); background: var(--fam-wash); }
@@ -166,14 +367,14 @@ body { font: 500 12px/1.35 var(--font-ui); }
 .row-cells { flex: none; display: inline-flex; gap: 2px; }
 .row-cell {
   appearance: none; box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 4px; margin: 0;
-  background: var(--panel-raised); color: var(--dim); border: 1px solid var(--line); border-radius: var(--r-ctl);
+  background: var(--panel-raised); color: var(--dim); border: 1px solid var(--line-ctl); border-radius: var(--r-ctl);
   font: 700 10px/1 var(--font-mono); cursor: pointer;
 }
 .row-cell[data-current="true"] { color: var(--bg); background: var(--on); border-color: var(--on); }   /* current section: filled --on */
 .row[data-selected="true"] { background: var(--panel-raised); }
 .row[data-mute="true"] { --track: var(--line); }
 .row[data-mute="true"] .row-chip, .row[data-mute="true"] .row-name { color: var(--dim); }
-.row[data-mute="true"] .row-rail { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(0,0,0,.45) 3px 4px); }
+.row[data-mute="true"] .row-rail { background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--hatch-rail) 3px 4px); }
 
 /* ---------- widgets ---------- */
 .hv-ctl {
@@ -236,7 +437,7 @@ body { font: 500 12px/1.35 var(--font-ui); }
 /* toggle */
 .hv-toggle {
   appearance: none; gap: 6px; padding: 0 8px; margin: 0; font: inherit; cursor: pointer;
-  background: var(--panel-raised); border: 1px solid var(--line); border-radius: var(--r-ctl);
+  background: var(--panel-raised); border: 1px solid var(--line-ctl); border-radius: var(--r-ctl);
 }
 .hv-toggle:hover { border-color: var(--dim); }
 .hv-lamp { width: 10px; height: 10px; flex: none; box-sizing: border-box; border: 1.5px solid var(--dim); border-radius: 50%; background: transparent; }
@@ -248,7 +449,7 @@ body { font: 500 12px/1.35 var(--font-ui); }
 .hv-select { flex-direction: column; align-items: flex-start; gap: 2px; justify-content: flex-start; }
 .hv-selectbox {
   box-sizing: border-box; min-height: 24px; max-width: 12em; padding: 0 6px; font: 500 12px/1.2 var(--font-ui);
-  color: var(--fg); background: var(--panel-raised); border: 1px solid var(--line); border-radius: var(--r-ctl);
+  color: var(--fg); background: var(--panel-raised); border: 1px solid var(--line-ctl); border-radius: var(--r-ctl);
 }
 .hv-ctl[data-size="window"].hv-select .hv-selectbox { min-height: 44px; font-size: 13px; }
 
@@ -256,7 +457,7 @@ body { font: 500 12px/1.35 var(--font-ui); }
 .hv-steps { display: flex; gap: 2px; align-items: stretch; width: 100%; min-width: 0; }
 .hv-step {
   appearance: none; position: relative; box-sizing: border-box; flex: 1 1 0; min-width: 14px; height: 24px; padding: 0; margin: 0;
-  background: var(--panel-raised); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; touch-action: none;
+  background: var(--panel-raised); border: 1px solid var(--line-ctl); border-radius: var(--r-ctl); cursor: pointer; touch-action: none;
   overflow: hidden;
 }
 .hv-step.hv-beat { margin-left: 4px; }

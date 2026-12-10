@@ -1,0 +1,47 @@
+[
+ {
+  "start": 1.8,
+  "end": 5.8,
+  "text": "Recut in a browser. Audio starts after one click."
+ },
+ {
+  "start": 5.8,
+  "end": 10.9,
+  "text": "Play: the built-in demo arrangement runs on the timeline."
+ },
+ {
+  "start": 10.9,
+  "end": 15.8,
+  "text": "+ track: add a bass line synth, the HVT-303."
+ },
+ {
+  "start": 15.8,
+  "end": 18.6,
+  "text": "Double-click the new track to open the HVT-303's panel."
+ },
+ {
+  "start": 18.6,
+  "end": 30.5,
+  "text": "Turn a knob: drag it up or down; a label shows its value."
+ },
+ {
+  "start": 30.5,
+  "end": 36.2,
+  "text": "Step View: write a pattern by clicking steps."
+ },
+ {
+  "start": 36.2,
+  "end": 41.4,
+  "text": "Mixer: levels, pans, mutes and solos for every track."
+ },
+ {
+  "start": 41.4,
+  "end": 48.2,
+  "text": "Export: the mix or stems, the whole song or a span, as WAV."
+ },
+ {
+  "start": 48.2,
+  "end": 53.3,
+  "text": "This recording is silent. Nobody has listened to Recut yet."
+ }
+]
