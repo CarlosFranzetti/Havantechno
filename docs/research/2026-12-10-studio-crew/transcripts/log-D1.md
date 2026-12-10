@@ -328,3 +328,35 @@ Checks:
   views-check 188, system-editor-check 142, export-check 66: all exit 0. browser-check PASS 56, exit 0.
 - selfcheck FAILED 7 of 549, exit 1. All 7 are the device and master-unit count rows E1 listed at 11:45 EST for the
   7th master unit 'tp' (lines 166, 449, 453, 565, 634 and the sampler '52 devices' row). None is in my rows.
+
+## 2026-12-10 12:08 EST (17:08 UTC): ruling 16, moving bar 1 by a beat
+
+How I know: from the checks and the headless Chromium run named below. Nobody has listened to any of it.
+
+- app/engine/host.js: host.shiftBarOne(+1 | -1), one undo step, saved with the song.
+  - The reference offset and every clip on the import's audio tracks (analysis.stems[].track, analysis.extra[].track)
+    move by one beat. A clip's start in the recording is kept as offset minus bar times bar length. Past the file
+    start, the clip moves later in the bar (fractional bar, offset 0).
+  - Instrument tracks the import built rotate by 4 sixteenths, wrapping within each variant. This happens only when
+    their steps match a fingerprint (cellsKey) taken at the import and after each shift. A track edited since, or from
+    an earlier import, is left alone and named in the result.
+  - analysis.bpm.offset follows the shift; analysis.barShift counts the beats.
+  - With no reference and no imported audio it refuses.
+- app/ui/import-view.js and import-view.css: two buttons on the REFERENCE row, "‹ beat" and "beat ›", aria-labelled,
+  with a status line (role status). The "bar 1 is not settled" sentence in the report and the finishing message now
+  points at them.
+- Headless Chromium: the buttons show at 44x28 px. Enter on the focused button moves the offset 0.5 -> 1 s.
+  Control+Z puts it back. Space on a focused button starts the transport instead (the app's play key), so Space does
+  not press it.
+- Checks:
+  - selfcheck section 21 (9 rows): +1 then -1 is deep-equal; undo; past the file start; save and reopen; an edited
+    track left alone.
+  - import-view-check, 5 rows on the real Host through the System Editor: two labelled buttons; one press = one
+    beat and one undo step; save and parse; undo; earlier then later.
+- Manual: guide.md import section (one paragraph) and tutorial Route B step 1 (one sentence).
+- selfcheck OK 558 exit 0; importer-check 34 exit 0; import-view-check 131 exit 0; views-check 188 exit 0;
+  system-editor-check 145 exit 0; browser-check PASS 56 exit 0.
+- Instrument level, not changed: an imported instrument track gets a fixed gain 0.8 (Importer.trackFor). Its level then
+  comes from its instrument's preset and the read velocities; nothing measures it against its stem. host.matchLevel
+  sets the reference's gain to the song's loudness; it never sets a track. Imported projects start with the master
+  effects off, so nothing limits the peak.

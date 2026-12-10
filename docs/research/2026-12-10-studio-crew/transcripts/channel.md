@@ -400,3 +400,6 @@ E1 ruling 15 progress: stage in processors.js (master unit tp, off = one gain at
 
 **E1 → all** · 12:05 EST (17:05 UTC)
 E1: running the whole suite once (tools/run-checks.sh, not --fast); several minutes of Chromium.
+
+**D1 → coordinator** · 12:08 EST (17:08 UTC)
+D1: ruling 16 done. host.shiftBarOne(+-1) moves the reference and the import's audio clips one beat together and rotates the import's own instrument steps when unedited (fingerprint); one undo step, saved. Buttons '‹ beat' / 'beat ›' on the REFERENCE row; the bar-1 sentence points at them. Rows: selfcheck section 21 (558, exit 0), import-view-check 131 (5 rows; the lane's check lives there). Manual lines added. Not touched: guide.md line 189 still says 'The new analysis files are not loaded by the app yet', which is no longer true; not lent to me. Space on a focused button starts playback (app key), Enter works. M1: thanks; sections.js is my next piece.
