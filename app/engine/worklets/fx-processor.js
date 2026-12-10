@@ -43,6 +43,10 @@ var PARAMS = {
   room: [
     ['predelay', 0, 0.25, 0.005], ['size', 0.3, 2, 1], ['decay', 0.1, 20, 1.2], ['damping', 500, 20000, 6000], ['diffusion', 0, 1, 1],
     ['mod', 0, 2, 1], ['lowCut', 20, 1000, 80], ['highCut', 1000, 20000, 14000], ['mix', 0, 1, 0.25]
+  ],
+  bandwidth: [
+    ['xLow', 80, 1000, 300], ['xHigh', 1000, 10000, 3000], ['lowWidth', 0, 3, 1], ['midWidth', 0, 3, 1], ['highWidth', 0, 3, 1],
+    ['lowDecor', 0, 1, 0], ['midDecor', 0, 1, 0], ['highDecor', 0, 1, 0], ['monoBelow', 0, 500, 0]
   ]
 };
 function defaults(type) { var o = {}, t = PARAMS[type]; for (var i = 0; i < t.length; i++) o[t[i][0]] = t[i][3]; return o; }
@@ -610,7 +614,9 @@ if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 
         for (i = 2; i < out.length; i++) out[i].set(oL);
         if (this.kernel.minGr < this.minGr) this.minGr = this.kernel.minGr;
         if (++this.count >= 8) {
-          this.port.postMessage({ type: 'meter', gr: this.minGr, latency: this.kernel.latency(P) });
+          var msg = { type: 'meter', gr: this.minGr, latency: this.kernel.latency(P) };
+          if (this.kernel.rho) msg.rho = this.kernel.rho.slice();          // bandwidth: the L/R correlation per band
+          this.port.postMessage(msg);
           this.count = 0; this.minGr = 0;
         }
         return this.alive;
@@ -621,6 +627,7 @@ if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 
   registerProcessor('rc-fx-truepeak', makeProcessor('truepeak'));
   registerProcessor('rc-fx-plate', makeProcessor('plate'));
   registerProcessor('rc-fx-room', makeProcessor('room'));
+  registerProcessor('rc-fx-bandwidth', makeProcessor('bandwidth'));
 }
 
 if (typeof module !== 'undefined' && module.exports) {
