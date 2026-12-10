@@ -33,7 +33,7 @@ function readWav(p) {
   return { L: L, R: R, sr: fmt.sr };
 }
 
-var FILES = ['app/analysis/dsp.js', 'app/analysis/grid.js', 'app/analysis/drumsteps.js', 'app/analysis/pitch.js', 'app/analysis/chords.js', 'app/analysis/patterns.js', 'app/engine/importer.js'];
+var FILES = ['app/analysis/dsp.js', 'app/analysis/grid.js', 'app/analysis/drumsteps.js', 'app/analysis/pitch.js', 'app/analysis/chords.js', 'app/analysis/patterns.js', 'app/analysis/sections.js', 'app/engine/importer.js'];
 var loaded = false;
 function load() {
   if (!loaded) {
