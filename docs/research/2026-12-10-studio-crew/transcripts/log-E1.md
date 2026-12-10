@@ -177,3 +177,7 @@ V4 (`app/engine/song.js`, the GUIDANCE_V4 block, one setting and its comment): `
 Interface: an Off/On button beside the master tp chip in the System Editor's device row (aria-pressed, labelled), calling host.setParam('master.tp.on'); the chip opens the truepeak face (the `on` switch is in the face's "more" drawer). Manual: processors.md Truepeak section, one sentence; guide.md line 53 (device row paragraph, MASTER chips), one sentence.
 
 Checks rows: fx-check section 7 (off by default, nothing built; an older file loads, saves, parses and reloads without tp; on survives Project serialize, parse and load; master:tp is a truepeak device) and section 8 (V4's limiter settings, a 12 kHz sine at 45 degrees: +0.469 dBTP with the stage off, -1.195 dBTP with it on at -1, independent 16x meter; latency 95 = reported). system-editor-check: 3 rows for the button.
+
+### 12:15 EST (17:15 UTC) Ruling 15: whole suite
+
+RECUT_PYTHON=/root/.recut/venv/bin/python tools/run-checks.sh: exit 0. Every line 0 except drums-score (exit 1, its baseline 100/3) and fit-check (not run). selfcheck 558, fx-check 136, processors-check 92, export-check 66, presets-check 1909, faces-check 2665, system-editor-check 145, browser-check 56, views-check 188, info-check 263. The A/B alignment line in host.js went to D1 (ruling 18). Nobody has listened.

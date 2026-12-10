@@ -26,7 +26,7 @@ Handed back and checked by the coordinator on 10 December:
 
 **The rebrand of 10 December (ruling 10, `prd.md` 6e).** By the owner's word everything carries the Recut name and logo and the instruments are the RC machines. `P.brand` in `app/ui/panels.js` draws the logo on every panel; the pages' header and start button carry it. HVT became RC in every living file; dated records keep the old names. The reading of "RC-Machines" as the prefix RC-303 and so on has been told to the owner and not yet confirmed.
 
-The Operator Crew (8 December) and the Studio Crew have no report yet.
+The Operator Crew (8 December) has its report (`docs/research/2026-12-08-operator-crew/REPORT.md`, written 10 December from the records); the Studio Crew has none yet.
 
 **What exists and is checked.** The whole suite, run by the coordinator on 10 December on the renamed tree (second run, after the rebrand; the first finished 03:40 EST), suite exit 0 and every check exit 0: selfcheck 537, analysis 26, browser 56, classics 198, drums 382, export 66, faces 2663, fx 85, import-view 126, importer 21, info 263, pages-audio 39, panels 275, presets 1909, processors 92, rom909 12, sampled909 116, separate 25, shell-files 227, shell-separate 97, site 113, solo 245, step-view 102, synths 169, system-editor 123, themes-browser 409, themes 46, transcribe 48, views 188, widgets 157; the archived studio's selfcheck 161; `tools/drums-score.js` 100 pass, 3 fail (exit 1, its baseline). `tools/run-checks.sh` runs them (`RECUT_PYTHON=/root/.recut/venv/bin/python` for the separation check). What the app does is listed in `README.md`, each line with its file. Not run by anyone: the app under Electron on this tree; a desktop build; a Mac or Windows machine.
 

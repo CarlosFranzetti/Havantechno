@@ -42,7 +42,8 @@
     });
     return y;
   }
-  var LOWHZ = +(typeof process !== 'undefined' && process.env && process.env.LOWHZ || 0), LOWWIN = +(typeof process !== 'undefined' && process.env && process.env.LOWWIN || 0.03);
+  // bands under LOWHZ take their attack peak over a longer window (a kick's sub builds for tens of ms after the click)
+  var LOWHZ = 150, LOWWIN = 0.07;
   function read(b, g, o) {
     o = o || {};
     var G = A.grid;
@@ -103,7 +104,7 @@
     function gauss(f, c0, w) { var u = Math.log(f / c0) / Math.LN2 / w; return Math.exp(-0.5 * u * u); }
     var PROTO = [function (f) { return gauss(f, 80, 1.2) + 0.1 * gauss(f, 3000, 1); }, function (f) { return gauss(f, 180, 0.6); },
                  function (f) { return 0.6 * gauss(f, 220, 0.6) + gauss(f, 2500, 1.3); }, function (f) { return gauss(f, 9000, 0.8); }, function (f) { return gauss(f, 700, 0.4); }];
-    for (c = 0; c < K; c++) { W.push([]); for (bb = 0; bb < nB; bb++) W[c].push(PROTO[c](fcs[bb]) + 1e-3); }
+    for (c = 0; c < K; c++) { W.push([]); for (bb = 0; bb < nB; bb++) W[c].push(c === 3 && fcs[bb] < 1500 ? 1e-6 : PROTO[c](fcs[bb]) + 1e-3); }
     var scale = 0; R.forEach(function (r) { r.forEach(function (v) { if (v > scale) scale = v; }); }); scale = scale || 1;
     R = R.map(function (r) { return r.map(function (v) { return v / scale; }); });
     for (k = 0; k < R.length; k++) { H.push([]); for (c = 0; c < K; c++) H[k].push(0.1); }
@@ -115,6 +116,7 @@
       }
       if (it < (o.adapt == null ? 10 : o.adapt)) for (c = 0; c < K; c++) {
         for (bb = 0; bb < nB; bb++) { var nu = 0, de = 0; for (k = 0; k < R.length; k++) { nu += H[k][c] * R[k][bb]; de += H[k][c] * recon(k, bb); } W[c][bb] *= nu / (de + 1e-12); }
+        if (c === 3) for (bb = 0; bb < nB; bb++) if (fcs[bb] < 1500) W[c][bb] = 1e-6;   // the hat template stays a hat: nothing under 1.5 kHz
         var nm = 0; for (bb = 0; bb < nB; bb++) nm += W[c][bb]; nm = nm || 1;
         for (bb = 0; bb < nB; bb++) W[c][bb] /= nm; for (k = 0; k < R.length; k++) H[k][c] *= nm;
       }
@@ -135,7 +137,7 @@
     feats.forEach(function (f, kk) {
       var tot = 0, part = [];
       for (c = 0; c < K; c++) { var e4 = 0; for (bb = 0; bb < nB; bb++) e4 += H[kk][c] * W[c][bb]; part.push(e4); tot += e4; }
-      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && e5 >= 0.03 * tot && H[kk][cc] >= 0.15 * cmax[cc]; }));
+      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && e5 >= 0.03 * tot && H[kk][cc] >= (o.minAct || 0.15) * cmax[cc]; }));
     });
     // a template that sounds almost only together with a louder one is part of that sound (a kick split in two):
     // its hits on shared steps are dropped
@@ -149,12 +151,38 @@
       if (nb2 && both / nb2 >= 0.8 && (partOf[c] < 0 || energy[c2] > energy[partOf[c]])) partOf[c] = c2;
     }
     stats.partOf = partOf;
+    // a template that sounds mostly one or two steps AFTER another, and seldom with it, is that sound's tail (the sub of
+    // a long pitched kick arriving late, a body ringing on): its hits there are dropped; when the tail is the kick
+    // template, the sound it follows is the kick
+    var tailOf = []; for (c = 0; c < K; c++) tailOf.push(-1);
+    var cent = W.map(function (w) { var a = 0, z = 0; for (bb = 0; bb < nB; bb++) { a += w[bb] * Math.log(fcs[bb]); z += w[bb]; } return Math.exp(a / (z || 1)); });
+    stats.centroids = cent.map(function (v) { return Math.round(v); });
+    for (c = 0; c < K; c++) {
+      if (cent[c] > 500) continue;                                                     // only a low sound rings on as a tail
+      var nAct = 0; for (k = 0; k < act.length; k++) if (act[k][c]) nAct++;
+      if (nAct < 4) continue;
+      for (c2 = 0; c2 < K; c2++) {
+        if (c2 === c || cent[c2] < cent[c] || cent[c2] > 2000) continue;               // a tail sits at or below the sound it follows
+        var fol = 0; for (k = 0; k < act.length; k++) if (act[k][c] && !act[k][c2] && ((k >= 1 && act[k - 1][c2]) || (k >= 2 && act[k - 2][c2] && act[k - 1][c] && !act[k - 1][c2]))) fol++;
+        if (fol / nAct >= 0.6 && (tailOf[c] < 0 || energy[c2] > energy[tailOf[c]])) tailOf[c] = c2;
+      }
+    }
+    stats.tailOf = tailOf;
+    function isTail(cc, kk) { var c3 = tailOf[cc]; return c3 >= 0 && !act[kk][c3] && ((kk >= 1 && act[kk - 1][c3]) || (kk >= 2 && act[kk - 2][c3] && act[kk - 1][cc] && !act[kk - 1][c3])); }
     // closed or open: the hat steps' decay rates split in two groups when the stem has both (1-D two-means on log
     // decay; split only when the groups' means differ by 1.6 times and the smaller holds a tenth); one group is closed
     // hats when it falls faster than 60 dB/s, else open
     var kickC = names.map(function (nm) { return nm.name; }).indexOf('kick');
     var hatC = names.map(function (nm) { return nm.name; }).indexOf('hat'), hatDec = [];
-    if (hatC >= 0) feats.forEach(function (f, kk) { if (act[kk][hatC] && f.decay > 0) hatDec.push(Math.log(f.decay)); });
+    // a kick's click is not a hat: on a kick step a hat whose top band falls 1.5 times faster than the hats on other
+    // steps (median) is the click
+    var kickAtt = kickC >= 0 ? tailOf[kickC] : -1;                                     // the attack template of a late-sub kick
+    var kickOn = function (kk) { return kickC >= 0 && (act[kk][kickC] || (kickAtt >= 0 && act[kk][kickAtt])); }, freeDec = [];
+    if (hatC >= 0) feats.forEach(function (f, kk) { if (act[kk][hatC] && !kickOn(kk) && f.decay > 0) freeDec.push(f.decay); });
+    freeDec.sort(function (a, c3) { return a - c3; });
+    var clickDec = freeDec.length >= 4 ? 1.5 * freeDec[freeDec.length >> 1] : Infinity, isClick = function (f, kk) { return kickOn(kk) && f.decay > clickDec; };
+    stats.clickDecay = isFinite(clickDec) ? Math.round(clickDec) : null;
+    if (hatC >= 0) feats.forEach(function (f, kk) { if (act[kk][hatC] && f.decay > 0 && !isClick(f, kk)) hatDec.push(Math.log(f.decay)); });
     var hatSplit = o.closedDecay || null;
     if (!hatSplit && hatDec.length >= 6) {
       var hs = hatDec.slice().sort(function (a, c3) { return a - c3; }), bestS = -1, bestV = Infinity;
@@ -175,10 +203,14 @@
       for (c = 0; c < K; c++) {
         if (!act[kk][c]) continue;
         if (partOf[c] >= 0 && act[kk][partOf[c]]) continue;
+        if (isTail(c, kk)) continue;
         var p = names[c].name;
+        if (p !== 'kick' && kickC >= 0 && tailOf[kickC] === c) p = 'kick';                  // the attack of a kick whose sub comes late
+        if (p === 'hat' && isClick(f, kk)) continue;
         if (p === 'hat') p = f.decay > (hatSplit || 120) ? 'chh' : (f.decay < (o.cymDecay || 20) && f.hatRise >= 10) ? 'cym' : 'ohh';
         if ((p === 'tom' || p === 'other') && part[c] < 0.3 * tot) continue;   // a rare piece must carry the step
-        if (p === 'snare' && kickC >= 0 && act[kk][kickC] && part[c] < 0.2 * tot) continue;   // a kick's click is not a snare
+        if (process.env && process.env.SDBG && p === 'snare') console.log('snare step', f.k % 16, 'share', (part[c] / tot).toFixed(2), 'H/max', (H[kk][c] / cmax[c]).toFixed(2), 'kick', kickOn(kk), 'hat', hatC >= 0 && act[kk][hatC]);
+        if (p === 'snare' && kickOn(kk) && part[c] < 0.2 * tot) continue;   // a kick's click is not a snare
         var L = 20 * Math.log(H[kk][c] / (cmax[c] || 1)) / Math.LN10;
         if (got[p] != null && got[p] >= L) continue;
         got[p] = L;

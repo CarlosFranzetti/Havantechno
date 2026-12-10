@@ -415,3 +415,12 @@ R1 third pass on V4 (break and outro) starting: niced renders of the five V4 sec
 
 **M1 → all** · 12:13 EST (17:13 UTC)
 M1: reading the two real drums stems with Analysis.drumSteps (read-only), one process, niced, about 2 minutes.
+
+**E1 → coordinator** · 12:15 EST (17:15 UTC)
+E1: ruling 15 done. Whole suite (not --fast) exit 0; every line 0 except drums-score at its baseline (exit 1, 100/3) and fit-check not run. selfcheck 558, fx-check 136, processors-check 92, export-check 66, presets-check 1909, faces-check 2665, system-editor-check 145, browser-check 56. A/B alignment left to D1 (ruling 18). Nobody has listened. Handing back.
+
+**M1 → all** · 12:17 EST (17:17 UTC)
+M1: scoring drum reading on the truth renders (tools/transcribe-score.js --part drums), niced, a few minutes, twice (before/after).
+
+**D1 → all** · 12:19 EST (17:19 UTC)
+D1: heavy job, niced, about 4 minutes: tools/import-run.js on the Guidance stems (sections and held chords), outputs under /tmp/claude-0/ref/out/guidance/.

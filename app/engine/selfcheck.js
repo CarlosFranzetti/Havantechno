@@ -1755,6 +1755,26 @@ function section21() {
     var s3 = JSON.stringify(h2.document().tracks.filter(function (t) { return t.name === inst.name; })[0].variants), r3 = h2.shiftBarOne(1);
     ok(r3.ok && r3.left.indexOf(inst.name) >= 0 && JSON.stringify(h2.document().tracks.filter(function (t) { return t.name === inst.name; })[0].variants) === s3, 'a track edited since the import is left alone and named');
     void s2; h2.dispose(); h.dispose();
+    // with several sections (M1's section reader, app/analysis/sections.js): a made drums stem, 8 bars of kick and hats,
+    // 8 of hats alone, 8 of kick and hats
+    ['grid', 'sections'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'analysis', f + '.js'), 'utf8'), sb, { filename: 'analysis/' + f + '.js' }); });
+    var bpm = 125, sd = 15 / bpm, off = 0.05, n = Math.round((off + 24 * 16 * sd + 1) * SR10), L = new Float32Array(n), seed = 5, k, i;
+    function rnd() { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; }
+    for (k = 0; k < 24 * 16; k++) {
+      var a0 = Math.round((off + k * sd) * SR10), bar = Math.floor(k / 16), q = 0, p0 = 0;
+      if (bar < 8 || bar >= 16) { if (k % 4 === 0) for (i = 0; i < 0.3 * SR10 && a0 + i < n; i++) { q += 2 * Math.PI * (45 + 90 * Math.exp(-i / SR10 / 0.04)) / SR10; L[a0 + i] += 0.9 * Math.sin(q) * Math.exp(-i / SR10 / 0.12); } }
+      for (i = 0; i < 0.05 * SR10 && a0 + i < n; i++) { var w = rnd() * 2 - 1; L[a0 + i] += (w - p0) * 0.2 * Math.exp(-i / SR10 / 0.015); p0 = w; }
+    }
+    var c5 = new FakeContext(SR10), h5 = H.create({ context: c5, doc: SD.blank() });
+    return h5.start().then(function () { return h5.analyze([{ name: 'drums', buffer: fakeBuf(c5, L) }], { stemTracks: true, recreations: true, maxSeconds: 4 }); }).then(function (an5) {
+      var secs = h5.document().sections.map(function (x) { return x.name + ':' + x.bars; });
+      ok(h5.document().sections.length >= 2 && an5.sections.length === h5.document().sections.length, 'a made song comes in with several sections: ' + secs.join(' ') + ' (' + an5.unverified.filter(function (u) { return /^sections/.test(u); }).join('') + ')');
+      var s5 = JSON.stringify(h5.document()), r5 = h5.shiftBarOne(1);
+      ok(r5.ok && r5.rotated.length >= 1 && h5.document().sections.length === secs.length, 'bar 1 one beat later with several sections: ' + r5.rotated.length + ' tracks rotate, the sections stay');
+      h5.shiftBarOne(-1);
+      ok(JSON.stringify(h5.document()) === s5, 'and one beat back leaves the document as it was');
+      h5.dispose();
+    });
   });
 }
 

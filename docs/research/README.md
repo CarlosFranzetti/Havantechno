@@ -24,7 +24,7 @@ Standing rules, repeated in every brief: cite only URLs actually seen, mark ever
 | Pressing Crew | 2026-11-26 | Version 0.2: audio export and import, a mixer and a clip view, settings, packaged builds for three platforms; research for 0.3 (VST and AU hosting). | `2026-11-26-pressing-crew/` | Built and verified as version 0.2.0; builds never run on GitHub; `REPORT.md`. |
 | Selector Crew | 2026-11-27 | First build round of the strategy plan: the separator's float output and residual, oversampling and seeded variance in the Juno, and fitting by synthesis on the app's own renders (the detection engine's second version, step C1). | `2026-11-27-selector-crew/` | Built 27 November, resumed 8 December, no REPORT.md. T1 (float stems, residual, sidecar fields) and T2 (4x Juno oversampling, seeded variance, 303 `tuneError` row) handed back with their own checks; the coordinator had rerun none at the pause, and T2's requests to the engine owner were not applied then (the Juno rows are dormant in the app). T3 (`fit.js`, `fit-check.js`) stopped at reading and is unfinished; `fit-check.js` must not be run. See `RESEARCH.md`. |
 | Cutting Crew | 2026-12-05 | Thirteen MP3s for the owner: the V3 fourth pass of 24 October, the renders since, the same material from today's tree, and a new V3 with the 909; titled, described and tagged. | `2026-12-05-cutting-crew/` | Delivered 5 December; the coordinator's log holds the checks. |
-| Operator Crew | 2026-12-08 | The standing brief of 8 December: one synthesizer at a time (303, Model D, 106), their documents, circuits and open emulations, and a UX review of the app. | `2026-12-08-operator-crew/` | In progress: three agents (D1, B3, A7) stopped by the usage limit on 8 December and resumed on 10 December; no REPORT.md yet. |
+| Operator Crew | 2026-12-08 | The standing brief of 8 December: one synthesizer at a time (303, Model D, 106), their documents, circuits and open emulations, and a UX review of the app. | `2026-12-08-operator-crew/` | Three agents (D1, B3, A7) were stopped by the usage limit on 8 December and resumed on 10 December; `REPORT.md` written 10 December from the records. |
 | Studio Crew | 2026-12-10 | First round run as teams, each with a lead who keeps a machine or feature across rounds: housekeeping and documents, the engine, import, the 303, 808, Model D and 106 teams, pages, effects, brand and plug-ins. | `2026-12-10-studio-crew/` | In progress. |
 | Faceplate | 2026-10-23 | How should the Havantechno DAW be laid out, and how does each device get its own look? Ableton Live and Logic Pro as references. | `2026-10-23-faceplate-layout/` | Complete: 12 reports, 12 discussion files, 12 ballots; Strip Bench won and is now the System Editor view. A round-5 follow-up (desktop, floating windows, Step View) is in transcripts/round5-*. See REPORT.md, DISCUSSION.md, VOTE.md and the canvas linked in the report. |
 
@@ -269,6 +269,7 @@ Every file an agent wrote, as a record. Line counts at the time of this index.
 **`2026-12-08-operator-crew/`**
 
 - `2026-12-08-operator-crew/BRIEF.md` (83 lines)
+- `2026-12-08-operator-crew/REPORT.md` (178 lines)
 - `2026-12-08-operator-crew/transcripts/A1-303-documents.md` (240 lines)
 - `2026-12-08-operator-crew/transcripts/A2-303-circuit.md` (207 lines)
 - `2026-12-08-operator-crew/transcripts/A3-303-emulations.md` (236 lines)

@@ -386,18 +386,26 @@
     intro2.play.bass = 'L';                                         // the held bass the duck is measured on
     intro2.set = intro2.set || {}; intro2.set['hat_closed.level'] = 1; intro2.set['kick.lc.mid'] = 0; intro2.set['hat_closed.tone'] = 7500; intro2.set['bass.level'] = 1;
     var brk = s[findSectionIndex(d, 'break')];   // the record's break: 4.5 LU under its main, the kick's lows filtered, dark
-    brk.set['kick.lc.low'] = -10; brk.set['master.lp.cutoff'] = 7000; brk.set['kick.level'] = 0.8; brk.set['clap.level'] = 0.12;
-    brk.set['sub.level'] = 0.03; brk.set['bass.level'] = 0.1; brk.set['stab.level'] = 0.35; brk.set['lead.level'] = 0.8;   // the record's break has almost no bass
-    brk.set['stab.width.width'] = 1.6; brk.set['pad.width.width'] = 2.0; brk.set['lead.width.width'] = 1.0;   // the break's mids wide
+    brk.set['kick.lc.low'] = -10; brk.set['master.lp.cutoff'] = 7000; brk.set['kick.level'] = 1.3; brk.set['clap.level'] = 0.12;
+    brk.set['sub.level'] = 0.03; brk.set['bass.level'] = 0.04; brk.set['stab.level'] = 0.35; brk.set['lead.level'] = 0.8;   // the record's break has almost no bass
+    // pass 3: the low band between kicks was the bass (solo: -30.8 dB re the kick's peak at 300-450 ms; the kick's tail -36.3);
+    // the 300 Hz-1 kHz band was the lead (rho 0.36) against the kick's mono mids
+    brk.set['kick.decay'] = 0.3; brk.set['kick.lc.mid'] = -12; brk.set['kick.lp.cutoff'] = 500;
+    brk.set['stab.width.width'] = 1.0; brk.set['pad.width.width'] = 2.0; brk.set['lead.width.width'] = 0.8;   // the break's mids wide
     s[findSectionIndex(d, 'breakEnd')].set = { 'master.lp.cutoff': 20000, 'kick.level': 0.6, 'kick.lc.low': 0, 'clap.level': 0.6,
-                                               'sub.level': 1, 'bass.level': 1, 'stab.level': 1, 'lead.level': 1 };   // the baseline's break values again
+                                               'sub.level': 1, 'bass.level': 1, 'stab.level': 1, 'lead.level': 1, 'kick.decay': 0.55, 'kick.lc.mid': 0, 'kick.lp.cutoff': 4000 };   // the baseline's break values again
     var mb = s[findSectionIndex(d, 'mainB')];
     mb.set['kick.lc.low'] = 0; mb.set['master.lp.cutoff'] = 20000; mb.set['sub.level'] = 1; mb.set['bass.level'] = 1; mb.set['stab.level'] = 1;
     mb.set['stab.width.width'] = 1.0; mb.set['pad.width.width'] = 0.8; mb.set['lead.width.width'] = 0.4; mb.set['lead.level'] = 0.7;
     s[findSectionIndex(d, 'mainA')].set['kick.lc.low'] = 0;
     var out = s[findSectionIndex(d, 'outro')];   // the record's outro is low-passed from its first bar (2-16 kHz 21-25 dB down)
-    out.set = { 'stab.level': 0.2, 'clap.level': 0.5 };
-    out.ramp = [{ param: 'stab.cutoff', from: 1500, to: 300, curve: 'expo' }, { param: 'master.lp.cutoff', from: 20000, to: 400, bars: [0, 4], curve: 'expo' }];
+    // pass 3: the outro was mono above 300 Hz (only the kick, the clap and a quiet stab, then the master low-pass at 400 Hz).
+    // The darkening moves onto the mono parts (kick low-pass, clap tone) so the master stays open, and our own open hats
+    // (pattern B, quiet, through their decorrelate and widener) carry the stereo top; the clap gets a reverb send.
+    out.play.hat_open = 'B';
+    out.set = { 'stab.level': 0.4, 'clap.level': 0.15, 'clap.tone': 800, 'clap.send.reverb': 0.5, 'stab.send.delay': 0.35, 'stab.width.width': 2.0,
+                'kick.lp.cutoff': 450, 'kick.lc.mid': -6, 'bass.lp.cutoff': 500, 'hat_open.level': 0.05 };
+    out.ramp = [{ param: 'stab.cutoff', from: 1500, to: 300, curve: 'expo' }];
     // one trim for every track, set over five render-and-measure passes (log-R1.md): at 0.6 the mains measured 2 LU over the
     // record with the master's clipper working (crest 7.6 dB); 0.47 puts them within about 1 LU with a crest near the record's
     for (var i = 0; i < d.tracks.length; i++) d.tracks[i].gain = Math.round(d.tracks[i].gain * 0.45 * 1000) / 1000;
