@@ -390,3 +390,12 @@ A correction first: in a message to the owner a little earlier the coordinator w
 ## 2026-12-10 13:09 EST (18:09 UTC): the failing selfcheck row named
 
 The second run finished: the one failing row is D1's half-written ruling-18 row (with the true-peak stage on, the fake context reports a latency of 0 samples, so the row cannot see the addition it tests). Posted on the channel for D1; not E1's. The same run prints "level match failed: OfflineAudioContext unavailable" four times, which is ruling 17's skip path in Node, as ruled.
+
+## 2026-12-10 13:20 EST (18:20 UTC): the owner moves to a new session; hand-over
+
+- The owner wrote (after the session's worker was restarted again and E1, M1 and D1 had been stopped by the usage limit a second time): "I want to start a new cloud environment with only Recut can you zip eveything up and send this whole chat somewhere as a md and a pdf and tell me how to import it".
+- No agent is running. None was resumed: a new session cannot carry their conversations, so their state is left in their logs, the channel and this log, and `memory.md` now opens with a hand-over section saying what each was in the middle of.
+- The tree at `fdd48e6`, checked by the coordinator: selfcheck 565, fx-check --quick 141, processors 92, importer 41, import-view 131, transcribe 117, analysis 26, faces 2665, presets 1909, system-editor 145, views 188, export 66, shell-files 227, each exit 0; info-check exit 1, one row (E1's unfinished `bandwidth` unit has no manual heading yet). The checks that open Chromium were not run. `main` stays at `4b1010b`.
+- Read from GitHub: the default branch is `main`, the repository is public. So the conversation's export, the recordings, `local/` and the import results go to the owner as files and not into the repository.
+- The cloud environment this session runs in is already named "Recut" (personal, a list of allowed hosts, no setup script). The fresh container needs `tools/setup-separation.sh` and ngspice.
+- Rulings 14 to 20 are not yet in `DISCUSSION.md`, and the Studio Crew has no report: both are left for the next session, with `HISTORY.md`'s entry for 10 December afternoon and the stale counts in `README.md`, `app/README.md` and `CLAUDE.md`.
