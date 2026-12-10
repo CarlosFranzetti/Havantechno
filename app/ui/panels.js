@@ -2878,12 +2878,18 @@
         if (t && cap) P.text(G, x, y + 30, cap, { fill: C.ink, 'font-size': 8.5, 'font-weight': 700 });
         return t;
       };
-      // Printed scales as the reissue manual shows them (RM p.16, p.28, read in the page images by A4). Only the printing: the rows
-      // and the engine's laws are untouched. The cutoff dial prints -4..+4 across the whole travel of the row, whatever its range
-      // (a row of -5..+5 prints mark x 4/5), so the numbers stay right if the row is rescaled.
-      var cutE = P.voice(null).entry('cutoff'), cutMax = cutE && isNum(cutE.max) && cutE.max > 0 ? cutE.max : 5, cutK = cutMax / 4;
-      function cutPrinted(v) { var p = Math.round(v / cutK * 10) / 10; return (p > 0 ? '+' : '') + p.toFixed(1); }
-      var CUT_AT = [-4, -2, 0, 2, 4].map(function (m) { return [m * cutK, String(m)]; });
+      // Printed scales as the reissue manual shows them (RM p.16 and p.28, rendered at 400 dpi and counted): numbers where the manual
+      // prints them, ticks where it has ticks, the travel is the engine row's own. CUTOFF: 11 ticks, numbers -4 -2 0 2 4 (the end ticks,
+      // -5 and +5, carry none); TUNE: 11 ticks, numbers -2 -1 0 1 2 on ticks 1, 3, 5, 7, 9 (the end ticks carry none); FREQUENCY: 17 ticks,
+      // numbers -7 to 7 at the odd ticks (the end ticks, beyond 7, carry none). The manual's text gives no range for TUNE or FREQUENCY.
+      function atPos(param, list) {      // [[position 0..1 along the travel, text]] -> [[value, text]] on the row's range
+        var e = P.voice(null).entry(param); if (!e) return [];
+        return list.map(function (n) { return [e.min + n[0] * (e.max - e.min), n[1]]; });
+      }
+      function signed(v) { var x = Math.round(v * 10) / 10; return (x > 0 ? '+' : '') + x.toFixed(1); }
+      var CUT_AT = [-4, -2, 0, 2, 4].map(function (m) { return [m, String(m)]; });
+      var TUNE_AT = atPos('tune', [[0.1, '-2'], [0.3, '-1'], [0.5, '0'], [0.7, '1'], [0.9, '2']]);
+      var FREQ_AT = {}; [2, 3].forEach(function (n) { FREQ_AT[n] = atPos('osc' + n + 'Detune', [-7, -5, -3, -1, 1, 3, 5, 7].map(function (v) { return [(v + 8) / 16, String(v)]; })); });
       var SECS = '#e8a460';                         // the seconds half of the contour dials is printed apart from the milliseconds
       var TIME_AT = [[1, '10'], [2, '200'], [4, '600'], [6, '1', SECS], [8.5, '5', SECS], [10, '10', SECS]];   // M-SEC then SEC, where the engine reads them (timePts)
       var GLYPH = { tri: 'M-6 3 L-3 -3 L0 3 L3 -3 L6 3', shark: 'M-6 3 L-2 -3 L0 3 L4 -3 L6 3', revsaw: 'M-6 -3 L0 3 L0 -3 L6 3', saw: 'M-6 3 L0 -3 L0 3 L6 -3',
@@ -2900,7 +2906,7 @@
       }
       // CONTROLLERS
       group('ctrl'); section(62, 236, 'CONTROLLERS');
-      K(120, 92, 'tune', 'TUNE', { numbers: ['-2', '-1', '0', '1', '2'], st: Object.assign({}, ks, { ticks: 9 }) });
+      K(120, 92, 'tune', 'TUNE', { numbers: [], extra: { numbersAt: TUNE_AT } });
       K(120, 212, 'glide', 'GLIDE');
       K(120, 332, 'modMix', 'MOD MIX', { numbers: ['OSC3', '', '', '', '', 'NOISE'] });
       R(198, 120, 'oscMod', 'OSC MOD', C.orange, null, 'oscillator modulation');
@@ -2914,7 +2920,7 @@
         var y = 96 + j * 118;
         P.text(G, 248, y - 44, 'OSC ' + n, { 'text-anchor': 'start', fill: C.ink, 'font-size': 9.5, 'font-weight': 700 });
         P.choice(G, { x: 300, y: y, r: 20, param: 'osc' + n + 'Range', options: ['lo', '32', '16', '8', '4', '2'], labels: RL, label: 'oscillator ' + n + ' range', style: wedgeSt, sweep: 220, legendR: 17, legendSize: 8 });
-        if (n > 1) K(418, y, 'osc' + n + 'Detune', 'FREQUENCY', { r: 25, st: Object.assign({}, big, { ticks: 15, numSize: 7.5 }), numbers: ['-7', '-5', '-3', '-1', '1', '3', '5', '7'], extra: { label: 'oscillator ' + n + ' frequency' } });
+        if (n > 1) K(418, y, 'osc' + n + 'Detune', 'FREQUENCY', { r: 25, st: Object.assign({}, big, { ticks: 17, numSize: 7.5 }), numbers: [], extra: { label: 'oscillator ' + n + ' frequency', numbersAt: FREQ_AT[n] } });
         else R(418, y, 'osc3Keys', 'OSC 3 CONTROL', C.blue, null, 'oscillator 3 control');
         P.choice(G, { x: 536, y: y, r: 20, param: 'osc' + n + 'Wave', options: n === 3 ? ['tri', 'revsaw', 'saw', 'square', 'wide', 'narrow'] : ['tri', 'shark', 'saw', 'square', 'wide', 'narrow'], labels: WL, names: WNAME, glyph: glyph, label: 'oscillator ' + n + ' waveform', style: wedgeSt, sweep: 220, legendR: 17, legendSize: 8 });
       });
@@ -2947,7 +2953,7 @@
       // MODIFIERS
       group('mod'); section(850, 1214, 'MODIFIERS');
       P.text(G, 1032, 40, 'FILTER', { fill: C.ink, 'font-size': 10, 'font-weight': 700, 'letter-spacing': 1 });
-      K(930, 104, 'cutoff', 'CUTOFF', { r: 26, st: Object.assign({}, big, { ticks: 9 }), numbers: [], extra: { numbersAt: CUT_AT, format: cutPrinted } });
+      K(930, 104, 'cutoff', 'CUTOFF', { r: 26, st: big, numbers: [], extra: { numbersAt: CUT_AT, format: signed } });
       K(1040, 104, 'emphasis', 'EMPHASIS', { r: 22 });
       K(1150, 104, 'contour', 'AMOUNT OF CONTOUR', { r: 22 });
       R(868, 186, 'keyTrack1', 'KBD 1', C.blue, null, 'keyboard control 1 (1/3 tracking)'); R(902, 186, 'keyTrack2', 'KBD 2', C.blue, null, 'keyboard control 2 (2/3 tracking)');

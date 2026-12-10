@@ -629,9 +629,11 @@ function txt(g) { return g.find(function (n) { return n.tagName === 'TEXT'; }).m
 var cutT = txt(ctl(rDx, 'cutoff')).filter(function (t) { return /^-?\d$/.test(t); });
 ok(['-4', '-2', '0', '2', '4'].every(function (t) { return cutT.indexOf(t) >= 0; }) && cutT.indexOf('5') < 0 && cutT.indexOf('-5') < 0, 'HVT-D cutoff dial prints -4 to +4 as the manual does (' + cutT.join(' ') + ')');
 var cutC = ctl(rDx, 'cutoff'); cutC.fire('keydown', { key: 'End' });
-ok(/^\+4\.0$/.test(cutC.attrs['aria-valuetext']) && cutC.attrs['aria-valuemax'] === String(dD.spec.cutoff.max), 'cutoff at the end of its travel reads +4.0 on the printed scale, the row itself unchanged (' + cutC.attrs['aria-valuetext'] + ')');
-ok(txt(ctl(rDx, 'tune')).join(',').indexOf('-2,-1,0,1,2') >= 0, 'TUNE prints -2 -1 0 1 2');
-ok(txt(ctl(rDx, 'osc2Detune')).join(',').indexOf('-7,-5,-3,-1,1,3,5,7') >= 0, 'FREQUENCY prints -7 to 7 in steps of two with 0 at the top');
+ok(cutC.attrs['aria-valuetext'] === '+' + Number(dD.spec.cutoff.max).toFixed(1) && cutC.attrs['aria-valuemax'] === String(dD.spec.cutoff.max), 'cutoff at the end of its travel reads the row\'s own value, +5.0 (' + cutC.attrs['aria-valuetext'] + ')');
+function ticksOf(c) { var g = c.find(function (n) { return n.className === 'pn-ticks'; })[0]; return g ? g.children.length : -1; }
+ok(ticksOf(ctl(rDx, 'cutoff')) === 11 && ticksOf(ctl(rDx, 'tune')) === 11 && ticksOf(ctl(rDx, 'osc2Detune')) === 17, 'ticks as the manual has them: cutoff 11, tune 11, frequency 17 (end ticks carry no number)');
+ok(txt(ctl(rDx, 'tune')).filter(function (x) { return /\d/.test(x); }).join(',') === '-2,-1,0,1,2', 'TUNE prints -2 -1 0 1 2');
+ok(txt(ctl(rDx, 'osc2Detune')).filter(function (x) { return /\d/.test(x); }).join(',') === '-7,-5,-3,-1,1,3,5,7', 'FREQUENCY prints -7 to 7 in steps of two, none on the end ticks');
 ['fAttack', 'fDecay', 'attack', 'decay'].forEach(function (pn) {
   var tt = txt(ctl(rDx, pn)).filter(function (t) { return /^\d+$/.test(t); });
   ok(['10', '200', '600', '1', '5'].every(function (t) { return tt.indexOf(t) >= 0; }) && tt.filter(function (t) { return t === '10'; }).length === 2, pn + ' dial prints 10 200 600 (m-sec) then 1 5 10 (sec)');

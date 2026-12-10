@@ -459,6 +459,46 @@
       if (tr.duck) for (var i = 0; i < tr.duck.length; i++) { var d = seq.tracks[tr.duck[i]]; if (d && d.sc && d.sc.trigger) d.sc.trigger(t); }
     }
     // schedule one absolute step at audio time t. Returns false past the end of the arrangement.
+    // The cell of track tr that starts in sixteenth A of the song, after cond and prob, or null when none plays there:
+    // the same lookup as schedule() below. For a variant with div (fewer steps than sixteenths) and no step starting
+    // in A, the next step to start is taken.
+    function cellAt(tr, A) {
+      var bar = Math.floor(A / STEPS), st = A % STEPS, sec = seq.sectionAt(bar);
+      if (!sec || bar >= seq.totalBars) return null;
+      var variation = sec.play[tr.name];
+      if (!variation) return null;
+      if (variation === true) variation = 'A';
+      var v = tr.variants[variation] || tr.variants.A, bis = bar - sec.start, cell;
+      if (!v) return null;
+      if (v.steps == null && v.div == null) cell = v.cells[(bis % v.bars) * STEPS + st];
+      else { var dv = v.div || STEPS; cell = v.cells[Math.ceil((bis * STEPS + st) * dv / STEPS) % (v.steps || v.cells.length)]; }
+      if (!cell) return null;
+      if (cell.cond && !condOk(cell.cond, bis)) return null;
+      if (cell.prob != null && cell.prob < 1 && chance(tr.name, A, variation) >= cell.prob) return null;
+      return cell;
+    }
+    // B3's request (Operator Crew channel, 8 December 20:26): the MIDI note of the step a melody track plays next after
+    // this note and its tie (len steps on), or null when that step is a rest. It wraps with the variant, crosses into
+    // the next section (null when that section does not play the track), follows a looped section back to its start,
+    // and at the song's end wraps to bar 0 only while playing live with loopAll (a render ends there: null).
+    function nextNote(tr, sec, absStep, st, bis, v, cell) {
+      var len = cell.len == null ? 1 : Math.max(1, cell.len), A;
+      if (v.steps == null && v.div == null) A = absStep + len;
+      else {
+        var dv = v.div || STEPS, kk = Math.ceil((bis * STEPS + st) * dv / STEPS) + len;
+        A = sec.start * STEPS + Math.floor(kk * STEPS / dv);
+      }
+      if (seq.loopSection != null) {
+        var ls = seq.section(seq.loopSection);
+        if (ls && A >= (ls.start + ls.bars) * STEPS) A = ls.start * STEPS + (A - (ls.start + ls.bars) * STEPS) % (ls.bars * STEPS);
+      }
+      if (A >= seq.totalBars * STEPS) {
+        if (!(live && seq.loopAll && seq.loopSection == null && seq.totalBars > 0)) return null;
+        A = A % (seq.totalBars * STEPS);
+      }
+      var c = cellAt(tr, A);
+      return c && c.note != null ? c.note : null;
+    }
     function schedule(absStep, t, quiet) {
       var bar = Math.floor(absStep / STEPS), st = absStep % STEPS, sec = seq.sectionAt(bar);
       if (!sec || bar >= seq.totalBars) return false;
@@ -509,6 +549,7 @@
           if (cell.note == null) continue;
           e.midi = cell.note;
           e.dur = Math.max(0.03, (cell.len == null ? 1 : cell.len) * sdv * 0.95 - 0.01);
+          e.next = nextNote(tr, sec, absStep, st, bis, v, cell);
         } else {
           e.dur = Math.max(0.02, (cell.len == null ? tr.gate : cell.len) * sdv);
           if (tr.kind === 'chord') e.notes = K.chordNotes(chordFor(sec, bar), tr.octave, tr.voicing);
