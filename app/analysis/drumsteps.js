@@ -11,8 +11,16 @@
  * other shapes (the templates adapt for 10 iterations, then hold); a template is named by the shape it started from, and a
  * piece sounds on a step where its template carries enough of that step's attack. Hats are split into closed and open by
  * their decay above 6 kHz (two groups found in the stem itself); a short bright hit with a fast rise can be a cymbal.
- * Several pieces can sound on one step. No trained model: measured on the app's own 808, 909 and synth kits only
- * (tools/transcribe-score.js), where the Guidance synth kick reads as snare and simultaneous open and closed hats as open.
+ * Several pieces can sound on one step. Rules added on 10 December 2026 for real separated stems: bands under 150 Hz
+ * take their attack peak over 70 ms (a kick's sub builds after the click); the hat template holds nothing under 1.5 kHz;
+ * a low template that sounds on the step(s) right after another is that sound's tail (and when it is the kick template,
+ * the sound it follows is the kick); a swell under 90 Hz with no real rise above it on the step after a kick is not a
+ * kick (its sub growing, or a sub-bass note bleeding into the drums stem); on a kick step a hat that falls 1.5 times
+ * faster than the fastest hats elsewhere is the kick's click, and a weak snare must stand out from the kick's own;
+ * a clap on some of the kicks is not merged into the kick. Ghost hits about 20 dB under the loudest are not read
+ * (o.minAct, default 0.15 of a template's largest activation; 0.07 reads about two thirds of them, with some false
+ * snares under reverb). No trained model: measured on the app's own 808, 909 and synth kits (tools/transcribe-score.js)
+ * and on synthetic cases in tools/transcribe-check.js; simultaneous open and closed hats still read as open.
  * A bar 1 more than a 16th after the start is read from whole bars earlier: lead (bars) and offset say where cells start.
  * Requires Analysis.grid (grid.js).
  */

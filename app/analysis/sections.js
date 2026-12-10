@@ -76,7 +76,7 @@
     if (!g || !(g.bpm > 0) || g.offset == null) throw new Error('Analysis.sections: a grid {bpm, offset} is needed');
     var I = readInput(input), barSec = 240 / g.bpm, HOP = o.hop > 0 ? o.hop : 512;
     var bars = o.bars > 0 ? (o.bars | 0) : Math.max(1, Math.floor((I.mix.duration - g.offset) / barSec + 0.25));
-    var W = o.window > 0 ? o.window | 0 : 4, TH = o.threshold > 0 ? o.threshold : 1.0, MINB = o.minBars > 0 ? o.minBars | 0 : 4, OFF = o.offGrid > 0 ? o.offGrid : 1.5, why = [];
+    var W = o.window > 0 ? o.window | 0 : 4, TH = o.threshold > 0 ? o.threshold : 1.0, MINB = o.minBars > 0 ? o.minBars | 0 : 4, OFF = o.offGrid > 0 ? o.offGrid : 1.5, HOLD = o.hold > 0 ? o.hold | 0 : 4, HOLDTOL = o.holdTol > 0 ? o.holdTol : 0.5, why = [];
     var FM = G.frames(I.mix, { hop: HOP }), P = barFeatures(FM, g, bars);
     var stemNames = Object.keys(I.stems), SP = {};
     stemNames.forEach(function (k) {
@@ -98,11 +98,18 @@
     var V = []; for (var b = 0; b < bars; b++) V.push(vec(b));
     function meanV(b0, b1) { var d = V[0].length, s = new Float64Array(d), n = 0; for (var i = Math.max(0, b0); i < Math.min(bars, b1); i++) { n++; for (var k = 0; k < d; k++) s[k] += V[i][k]; } if (n) for (k = 0; k < d; k++) s[k] /= n; return s; }
     function dist(p, q) { var s = 0; for (var k = 0; k < p.length; k++) s += (p[k] - q[k]) * (p[k] - q[k]); return Math.sqrt(s); }
-    var nov = new Float64Array(bars + 1), sharp = new Float64Array(bars + 1);
+    var nov = new Float64Array(bars + 1), sharp = new Float64Array(bars + 1), nov4 = new Float64Array(bars + 1), nov2 = new Float64Array(bars + 1), steadyAfter = new Float64Array(bars + 1);
+    function spread(b0, b1) { var m = meanV(b0, b1), s = 0, n = 0; for (var i = Math.max(0, b0); i < Math.min(bars, b1); i++) { s = Math.max(s, dist(V[i], m)); n++; } return n ? s : 0; }
     for (b = 1; b < bars; b++) {
       var w = Math.min(W, b, bars - b), w2 = Math.min(2, w);
-      nov[b] = w >= 1 ? dist(meanV(b - w, b), meanV(b, b + w)) * (w < W ? Math.sqrt(w / W) : 1) : 0;   // short windows at the ends count less
-      if (w2 >= 2) nov[b] = Math.max(nov[b], dist(meanV(b - 2, b), meanV(b, b + 2)));   // and two bars each side: a short section or a ramp into a change
+      nov4[b] = nov[b] = w >= 1 ? dist(meanV(b - w, b), meanV(b, b + w)) * (w < W ? Math.sqrt(w / W) : 1) : 0;   // short windows at the ends count less
+      // two bars each side (a short section, or a ramp into a change) count only when the bars after the change hold
+      // steady for o.hold (4) bars: parts that come and go every two bars inside a section do not make a boundary
+      if (w2 >= 2) {
+        nov2[b] = dist(meanV(b - 2, b), meanV(b, b + 2));
+        steadyAfter[b] = spread(b, b + HOLD);
+        if (b + HOLD <= bars && steadyAfter[b] <= HOLDTOL * nov2[b]) nov[b] = Math.max(nov[b], nov2[b]);
+      }
       sharp[b] = dist(V[b - 1], V[b]);
     }
     // phrase phase: where bar-to-bar changes fall, mod 4 bars (0 unless one phase clearly leads: 1.25 times the next)
@@ -123,6 +130,10 @@
     cand.forEach(function (pk) {
       var best = pk, k;
       for (k = Math.max(1, pk - 2); k <= Math.min(bars - 1, pk + 2); k++) if (sharp[k] > sharp[best]) best = k;
+      // a fill in the last bar of a section is also a sharp change: of the sharp bars (at least 0.4 of the sharpest)
+      // take the one after which the music holds steadiest for the next HOLD bars
+      var sb = sharp[best];
+      for (k = Math.max(1, pk - 2); k <= Math.min(bars - 1, pk + 2); k++) if (sharp[k] >= 0.4 * sb && k + HOLD <= bars && steadyAfter[best] > 0 && spread(k, k + HOLD) < 0.6 * spread(best, best + HOLD)) best = k;
       var at = best, snapped = false;
       if (o.snap !== false) [8, 4].some(function (m) {
         for (var j = best - 1; j <= best + 1; j++) if (j > 0 && j < bars && onGrid(j, m) && sharp[j] >= 0.7 * sharp[best]) { snapped = j !== best; at = j; return true; }
@@ -158,7 +169,7 @@
     if (!kept.length) why.push('no bar-to-bar change reached the threshold (' + TH + '): one section, low confidence');
     if (!stemNames.length) why.push('no stems given: boundaries from the mix alone');
     return { bars: bars, sections: sections, boundaries: kept, flat: !kept.length, phase: phase, why: why,
-      perBar: P.map(function (f, i) { return { bar: i, low: Math.round(f.low * 10) / 10, kick: f.kick, novelty: Math.round(nov[i] * 100) / 100, sharp: Math.round(sharp[i] * 100) / 100 }; }) };
+      perBar: P.map(function (f, i) { return { bar: i, low: Math.round(f.low * 10) / 10, kick: f.kick, novelty: Math.round(nov[i] * 100) / 100, nov4: Math.round(nov4[i] * 100) / 100, nov2: Math.round(nov2[i] * 100) / 100, steadyAfter: Math.round(steadyAfter[i] * 100) / 100, sharp: Math.round(sharp[i] * 100) / 100 }; }) };
   }
 
   A.sections = { read: read };
