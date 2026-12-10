@@ -334,8 +334,12 @@
       for (j = 0; j < nB; j++) {
         var t0 = g.offset + j * beat + 0.03, t1 = g.offset + (j + 0.6) * beat, a0 = Math.max(0, Math.round((t0 - tr.t0) / tr.dt)), a1 = Math.min(tr.midi.length - 1, Math.round((t1 - tr.t0) / tr.dt)), v = [], tot = 0;
         for (var i = a0; i <= a1; i++) { tot++; if (tr.midi[i] === tr.midi[i]) v.push(tr.midi[i]); }
-        var nn = v.length >= 0.3 * tot && v.length > 2 ? Math.round(median(v)) : null;
-        if (nn != null && prevN != null && nn !== prevN) cp[posOf(j)]++;
+        // the beat's note: the most common semitone among voiced frames, held by at least half of them (a stable note);
+        // a change of a whole octave is read as the tracker's octave slip, not a new note
+        var hist = {}, bestN = null, bestC = 0;
+        v.forEach(function (x) { var r = Math.round(x); hist[r] = (hist[r] || 0) + 1; if (hist[r] > bestC) { bestC = hist[r]; bestN = r; } });
+        var nn = v.length >= 0.3 * tot && v.length > 2 && bestC >= 0.5 * v.length ? bestN : null;
+        if (nn != null && prevN != null && nn !== prevN && Math.abs(nn - prevN) !== 12) cp[posOf(j)]++;
         if (nn != null) prevN = nn;
       }
       cues.push({ name: 'bass pitch changes', counts: cp });
