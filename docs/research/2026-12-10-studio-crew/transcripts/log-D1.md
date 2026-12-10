@@ -360,3 +360,52 @@ How I know: from the checks and the headless Chromium run named below. Nobody ha
   comes from its instrument's preset and the read velocities; nothing measures it against its stem. host.matchLevel
   sets the reference's gain to the song's loudness; it never sets a track. Imported projects start with the master
   effects off, so nothing limits the peak.
+
+## 2026-12-10 12:27 EST (17:27 UTC): M1's sections and held-mode chords in the import
+
+How I know: from the checks and the runs named below. Nobody has listened to any of it.
+
+Sections:
+- app/analysis/sections.js is loaded after grid.js (index.html); CONTRACT.md lists it. shell-files-check 227, exit 0.
+- host.analyze runs Analysis.sections.read on the mix with the stems, on the import's grid. project.js passes the file
+  as o.mix (its import part, mine).
+- Importer.sectionsFrom applies M1's rules:
+  - keep boundaries at 0.5 or more on the 4-bar grid;
+  - when there is more than one boundary per 12 bars, keep only 0.7 or more;
+  - a flat reading stays one section.
+- Importer.build makes one section per span, named by M1's name or label.
+- Each track's pattern is cut per span, and the spans of one letter (A, A2) are folded together. If the fold is no
+  longer than the shortest of those spans, they share one variant. Otherwise each span keeps its own bars in a variant
+  named by its label, so a section never plays another section's bars.
+- A track with nothing in a span is left out of that section's play.
+- A stem played back whole (no recreation) plays in the first section only.
+- The audio lanes stay one clip. The report's unverified list gives the kept boundaries with their confidence, the ones
+  left out, and says they are a first guess.
+- Rows:
+  - importer-check: a made song gets boundaries at bars 9, 17 and 25; the break leaves the kick out; A and A2 share a
+    variant; a flat loop stays one section; a crowded reading keeps 0.7 or more.
+  - selfcheck section 21: an import with several sections, shifted one beat and back, is deep-equal.
+
+Guidance through tools/import-run.js (--stems, --export 32:48): exit 0, 18 of 18 checks; import 156.6 s.
+- Boundaries kept (bar numbers from 1): 57 (0.68), 65 (1), 97 (0.99), 129 (0.54), 145 (1), 153 (1), 161 (1), 193 (1).
+- Left out: 49 (0.37, under 0.5) and 186 (0.99, off the 4-bar grid). M1's ten, counted from 0, were 48, 56, 64, 96,
+  128, 144, 152, 160, 185, 192: the same ten.
+- Sections: A 1-56, C 57-64, D 65-96, D2 97-128, E 129-144, F 145-152, G 153-160, D3 161-192, H 193-209.
+- The bass, other and vocals tracks keep separate variants for D, D2 and D3: their bars did not fold to one loop.
+- 'other' and 'vocals' did not read as chords in held mode (2.63 and 3.76 changes a bar) and were kept as lines.
+- Exports: as it plays -10.21 LUFS, peak -0.33 dBFS, no clipping; instruments alone -15.43 LUFS, peak -1.3 dBFS,
+  no clipping. The level match of ruling 17 is not built yet; the export no longer clips because the patterns changed.
+
+Chords:
+- A stem is read with {held: true}. When stats.chordLike is false, the part keeps the line reading (Importer.notes)
+  with an unverified line. A band of the mix keeps the onset reading.
+- Rows: held one a bar, 6 of 8 exact (two A minor chords read as 60,64); twice a bar, not chord-like, kept as a line;
+  a band, 16 of 16 by onsets.
+- 751: no cap. The onset reading found 860 onsets on Guidance's other stem and 1046 on Modus's. Off the grid:
+  86 and 254. On a step already taken: 22 and 41. That leaves 752 and 751 changes; one Guidance change was too short.
+  The equal counts are a coincidence.
+
+Checks:
+- selfcheck 561, importer-check 40, import-view-check 131, analysis-check 26, transcribe-check 89,
+  shell-files-check 227, views-check 188, export-check 66, system-editor-check 145: all exit 0.
+- browser-check PASS 56, exit 0.

@@ -720,3 +720,131 @@ the true-peak unit would hold it, and it is not on V4's master (10.2).
 "OK 8 equal" (GUIDANCE, V2, V3, document(), documentV2(), documentV3(), LEAD_BREAK, LEAD_HOOK deep-equal). `/app/?demo=v4` in
 headless Chromium opened "Guidance-style v4 (mix)", 128 BPM, 13 tracks, no page errors; `?demo=1` still opened "Guidance-style"
 at 126; no parameter still opened "Untitled" at 120.
+
+## 11. Third pass on V4: the break and the outro, 10 December 2026, finished 12:24 EST (17:24 UTC)
+
+Nobody has listened to V4 in any pass. No figure here says how anything sounds. E1's true-peak stage on V4's master
+(`tp: {on: true, ceiling: -0.3}`, ruling 15) is E1's line and was not touched; the master's other values are unchanged.
+
+### 11.1 The break
+
+What carries the low band between kicks: solo renders of the break (4 bars, every part that plays there), 40-120 Hz folded on
+the beat, level 300-450 ms after the beat in dB re the full mix's kick peak: bass -30.8, kick -36.3 (its tail), perc -63.7,
+sub -73.3, everything else under -80; the mix -29.8. So it was the bass, even at the pass-2 level of 0.1 (its pattern C has notes in
+that part of the beat), with the kick's tail next.
+
+What carries the mids: in the same solos the lead is the loudest part from 150 Hz to 6 kHz (300 Hz-1 kHz -28.9 dB at rho 0.36,
+1-4 kHz -32.3 dB at rho -0.03); the kick's mono mids next (300 Hz-1 kHz -30.6); stab and pad are anti-correlated but 15 to 25 dB under.
+
+Changes in the break's `set` (breakEnd puts each back): bass level 0.1 -> 0.04; kick decay 0.55 -> 0.3, kick mid (eq3 `lc`, 1 kHz,
+Q 0.7) -12 dB, kick level 0.8 -> 1.3 (the break had been 1.6 LU under the record); lead widener 1.0 -> 0.8; stab widener 1.6 -> 1.0.
+Tried and taken back: kick low-pass at 300 or 500 Hz in the break (mean 1.06 and 0.96 against 0.80 without), bass at 0.02 (plateau
+5 dB under), lead at 0.65.
+
+| break | recording | pass 2 | pass 3 |
+|---|---|---|---|
+| LUFS | -13.92 | -15.49 | -13.76 |
+| true peak dBTP | -0.37 | -3.39 | -1.86 |
+| 500 Hz-2 kHz re total | -10.97 | -8.62 | -11.65 |
+| 2-6 kHz | -21.36 | -18.76 | -21.46 |
+| 6-16 kHz | -32.49 | -32.25 | -34.55 |
+| rho 300 Hz-1 kHz | 0.35 | 0.52 | 0.60 |
+| rho 1-4 kHz | 0.21 | 0.11 | 0.22 |
+| rho 10-16 kHz | 0.74 | 0.63 | 0.73 |
+| 40-120 Hz plateau re kick | -40.76 | -27.47 | -40.22 |
+
+The low band closed (13.3 dB over -> 0.5 dB over). The 1-4 kHz width closed (0.22 against 0.21). The 300 Hz-1 kHz band went the
+other way (0.52 -> 0.60, record 0.35): narrowing the lead to fix 1-4 kHz narrows its 300 Hz-1 kHz too (11.3).
+
+### 11.2 The outro
+
+Why it was mono above 300 Hz: it plays only the kick, sub, bass, clap and a stab at 0.2 whose cutoff falls to 300 Hz, and pass 2's
+master low-pass closed to 400 Hz in the first four bars, so above 300 Hz there was only what the mono kick and clap left through it.
+Sending the clap to the reverb and the stab to the delay did not change that (rho 0.98) while the master low-pass was closing.
+
+Changes, in the outro's `set` (it is the last section) and its play, our own material: the master low-pass ramp is gone (the master
+stays open); the darkening is on the mono parts instead (kick low-pass 450 Hz and mid -6 dB, bass low-pass 500 Hz, clap tone 800 Hz
+at level 0.15); the stab at 0.4 with widener 2.0 and a delay send of 0.35; the clap's reverb send 0.5; the open hat plays its existing
+pattern B at level 0.05 through its decorrelate and widener.
+
+| outro | recording | pass 2 | pass 3 |
+|---|---|---|---|
+| LUFS | -9.97 | -9.16 | -9.37 |
+| true peak dBTP | -0.30 | -0.52 | -0.54 |
+| 500 Hz-2 kHz re total | -27.24 | -22.99 | -26.06 |
+| 2-6 kHz | -39.71 | -35.50 | -42.22 |
+| 6-16 kHz | -43.54 | -47.51 | -45.07 |
+| rho 300 Hz-1 kHz | 0.89 | 1.00 | 0.99 |
+| rho 1-4 kHz | 0.47 | 1.00 | 0.27 |
+| rho 10-16 kHz | 0.54 | 1.00 | 0.64 |
+
+Above 1 kHz the outro is no longer mono (1-4 kHz now wider than the record, 10-16 kHz near it). 300 Hz-1 kHz stays mono (0.99 against
+0.89): that band is the kick, bass and clap, and the parts that could widen it (stab, delay, reverb) widen 1-4 kHz far more first.
+
+### 11.3 The request to E1: a width-by-frequency unit (specification; not built)
+
+The need, measured: after three passes the 300 Hz-1 kHz correlation is the measure no existing unit closes without moving the
+1-4 kHz one the wrong way. mainA 0.98 against 0.75; the break 0.60 against 0.35; the outro 0.99 against 0.89, while 1-4 kHz is
+at or past the record in all three (0.87/0.81, 0.22/0.21, 0.27/0.47). In the break the one move that fixed 1-4 kHz (lead widener
+1.0 -> 0.8: 0.11 -> 0.22) moved 300 Hz-1 kHz from 0.52 to 0.60, because the widener and the decorrelator act on every band at once.
+
+Unit `bandwidth` (insert, stereo in, stereo out; any track chain):
+- Three bands split by two crossovers, `xLow` (default 300 Hz, range 80-1000) and `xHigh` (default 3000 Hz, range 1000-10000),
+  Linkwitz-Riley 4th order so the bands sum flat when every control is at its default.
+- Per band (`low`, `mid`, `high`): `width` 0-3 (side gain; 1 = unchanged, 0 = mono, as `widener.width`) and `decorrelate` 0-1
+  (amount of a decorrelated copy of the band's mid fed into its side, by an all-pass chain rather than a Haas delay, so it adds no
+  comb and no level change in mono).
+- `monoBelow` 0-500 Hz as on `widener` (folded to mono below it, whatever the low band's width).
+- A `rho` meter per band (the correlation of L and R over the last 300 ms) on the unit's port, like the comp's reduction meter,
+  so a panel and a check can read it.
+- Latency 0 (IIR crossovers); automatable by path like any unit (`pad.bw.mid.width`).
+- The check: pink noise through the unit, decorrelate 0.5 on the mid band alone moves rho 300 Hz-1 kHz to under 0.5 and leaves
+  rho 3-10 kHz at 1.00 +-0.02 and the summed level within 0.2 dB; all defaults null against the input to -90 dB.
+Where V4 would use it: on the lead and pad in the break (mid band decorrelate up, high band width down), on the stab in mainA
+(mid band), and on the clap's reverb return in the outro (mid band).
+
+### 11.4 The 14 measures, all sections (same method as passes 1 and 2)
+
+Mean |render - recording| over LUFS, true peak, crest, six bands, rho x 10 for 300 Hz-1 kHz, 1-4 kHz and 10-16 kHz, the plateau and
+kick f 60-150 ms / 5; the break on render bars 0-8 against recording bars 152-160, the rest on 16 bars:
+
+| section | baseline | V4 pass 2 | V4 pass 3 |
+|---|---|---|---|
+| intro | 3.90 | 1.01 | 1.00 |
+| mainA | 2.60 | 0.73 | 0.74 |
+| mainB | 3.01 | 0.70 | 0.70 |
+| break | 6.29 | 2.25 | 0.80 |
+| outro | 4.71 | 2.04 | 1.00 |
+| mean | 4.10 | 1.35 | 0.85 |
+
+Loudness and true peak (V4 pass 3 with E1's true-peak stage on; my meter, 4x oversampled):
+
+| section | recording LUFS / dBTP | baseline | V4 pass 2 | V4 pass 3 |
+|---|---|---|---|---|
+| intro | -10.24 / -0.55 | -12.49 / -5.49 | -11.05 / -0.36 | -11.05 / -0.50 |
+| mainA | -9.43 / -0.19 | -11.24 / -4.47 | -9.16 / -0.36 | -9.16 / -0.50 |
+| mainB | -9.42 / -0.22 | -10.67 / -4.66 | -9.05 / +0.02 | -9.06 / -0.50 |
+| break | -13.92 / -0.37 | -9.03 / -5.27 | -15.49 / -3.39 | -13.76 / -1.86 |
+| outro | -9.97 / -0.30 | -12.04 / -5.22 | -9.16 / -0.52 | -9.37 / -0.54 |
+
+Every V4 section's true peak is under -0.3 dBTP (highest -0.50). The intro, mainA and mainB changes from pass 2 are E1's stage only.
+
+Worse in pass 3 than in pass 2 (|diff| larger by more than 0.05): mainA true peak (-0.50 against -0.19; was -0.36: E1's ceiling);
+break crest (13.54 against 14.85; was 13.75), 150-500 Hz (-3.95 against -4.61; was -4.34), 6-16 kHz (-34.55 against -32.49; was
+-32.25), rho 300 Hz-1 kHz (0.60 against 0.35; was 0.52); outro 60-150 Hz (-2.78 against -3.00; was -2.86), plateau (-15.56 against
+-14.32; was -15.30). Worse than the baseline: intro rho 1-4 kHz; mainA 2-6 kHz, rho 300 Hz-1 kHz, plateau; mainB 20-60 Hz, plateau;
+outro rho 300 Hz-1 kHz, plateau.
+
+### 11.5 What the owner could hear
+
+Renders of pass 3 (outside the repository, 44.1 kHz WAV, 16 bars each plus a 2.5 s tail):
+`/tmp/claude-0/ref/r1/v4r/app-break-0-16-v4.wav` and `/tmp/claude-0/ref/r1/v4r/app-outro-0-16-v4.wav` (the two sections this pass
+changed), then `/tmp/claude-0/ref/r1/v4r/app-mainA-0-16-v4.wav`, `.../app-mainB-0-16-v4.wav`, `.../app-intro-0-16-v4.wav`; pass 2's
+break and outro for comparison in `/tmp/claude-0/ref/r1/v4l/`; the baseline's in `/tmp/claude-0/ref/r1/before/app-<section>-0-16.wav`;
+the duck on the held bass in `/tmp/claude-0/ref/r1/duck/a/app-intro2-0-4-v4-solo-bass.wav`.
+
+### 11.6 Checks after the last edit
+
+`node app/engine/selfcheck.js` exit 0 (OK: 561); `node tools/export-check.js` exit 0 (66); `node tools/views-check.js` exit 0 (188);
+`node tools/browser-check.js` exit 0 (PASS, 56). `equiv.js` against the snapshot from before my first edit: "OK 8 equal" (baseline,
+V2, V3 data and documents unchanged). No server or browser of mine is left running (the renders and checks start and close their own).

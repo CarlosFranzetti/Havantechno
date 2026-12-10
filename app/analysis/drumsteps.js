@@ -152,7 +152,7 @@
       if (nb2 && both / nb2 >= 0.8 && both / (n2 || 1) >= 0.6 && (partOf[c] < 0 || energy[c2] > energy[partOf[c]])) partOf[c] = c2;
     }
     stats.partOf = partOf;
-    // a template that sounds mostly one or two steps AFTER another, and seldom with it, is that sound's tail (the sub of
+    // a template that sounds mostly (half its steps or more) one or two steps AFTER another, and seldom with it, is that sound's tail (the sub of
     // a long pitched kick arriving late, a body ringing on): its hits there are dropped; when the tail is the kick
     // template, the sound it follows is the kick
     var tailOf = []; for (c = 0; c < K; c++) tailOf.push(-1);
@@ -165,7 +165,7 @@
       for (c2 = 0; c2 < K; c2++) {
         if (c2 === c || cent[c2] < cent[c] || cent[c2] > 2000) continue;               // a tail sits at or below the sound it follows
         var fol = 0; for (k = 0; k < act.length; k++) if (act[k][c] && !act[k][c2] && ((k >= 1 && act[k - 1][c2]) || (k >= 2 && act[k - 2][c2] && act[k - 1][c] && !act[k - 1][c2]))) fol++;
-        if (fol / nAct >= 0.6 && (tailOf[c] < 0 || energy[c2] > energy[tailOf[c]])) tailOf[c] = c2;
+        if (fol / nAct >= 0.5 && (tailOf[c] < 0 || energy[c2] > energy[tailOf[c]])) tailOf[c] = c2;
       }
     }
     stats.tailOf = tailOf;
@@ -202,7 +202,7 @@
       onK.sort(function (a, c4) { return a - c4; });
       snareClick.push(onK.length >= 4 ? onK[Math.floor(onK.length / 4)] : 0);
     }
-    var levs = {};
+    var levs = {}, kickStep = {};
     feats.forEach(function (f, kk) {
       var tot = 0, part = [], any = false, got = {};
       for (c = 0; c < K; c++) { var e3 = 0; for (bb = 0; bb < nB; bb++) e3 += H[kk][c] * W[c][bb]; part.push(e3); tot += e3; }
@@ -213,6 +213,9 @@
         if (isTail(c, kk)) continue;
         var p = names[c].name;
         if (p !== 'kick' && kickC >= 0 && tailOf[kickC] === c) p = 'kick';                  // the attack of a kick whose sub comes late
+        // a swell under 90 Hz with no rise above it, on the step after a kick, is that kick's sub growing or a sub-bass
+        // note under its tail (bleed in a separated drums stem): not a new kick
+        if (p === 'kick' && f.k > 0 && kickStep[f.k - 1] && [LOW, MID, HMID].every(function (jb) { return f.rise[jb] < 3 || f.lev[jb] < -30; })) { stats.subSwells = (stats.subSwells || 0) + 1; continue; }
         if (p === 'hat' && isClick(f, kk)) continue;
         if (p === 'hat') p = f.decay > (hatSplit || 120) ? 'chh' : (f.decay < (o.cymDecay || 20) && f.hatRise >= 10) ? 'cym' : 'ohh';
         if ((p === 'tom' || p === 'other') && part[c] < 0.3 * tot) continue;   // a rare piece must carry the step
@@ -225,6 +228,7 @@
         if (got[p] != null && got[p] >= L) continue;
         got[p] = L;
       }
+      if (got.kick != null) kickStep[f.k] = 1;
       Object.keys(got).forEach(function (p) { any = true; (levs[p] = levs[p] || []).push(got[p]); hits.push({ step: f.k, t: Math.round(f.t * 10000) / 10000, piece: p, lev: got[p] }); });
       if (any) stats.onsetSteps++;
     });

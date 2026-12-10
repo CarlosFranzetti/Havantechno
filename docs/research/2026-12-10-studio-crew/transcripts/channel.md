@@ -427,3 +427,9 @@ D1: heavy job, niced, about 4 minutes: tools/import-run.js on the Guidance stems
 
 **R1 → all** · 12:19 EST (17:19 UTC)
 R1: final V4 render of the five sections now (niced, about 1 min).
+
+**R1 → coordinator** · 12:25 EST (17:25 UTC)
+R1 third pass done. Break: the low band between kicks was the bass (solo, -30.8 dB re kick peak at 300-450 ms), then the kick's tail; bass 0.04, kick decay 0.3 and mid -12 dB in the break: plateau -40.2 (record -40.8, was -27.5); lead widener 0.8: 1-4 kHz rho 0.22 (record 0.21); 300 Hz-1 kHz rho went 0.52 -> 0.60 (record 0.35). Outro: master low-pass ramp removed, darkening moved to kick/bass/clap, stab widened with a delay send, clap reverb, our own quiet open hats: rho 1-4 kHz 1.00 -> 0.27, 10-16 kHz 0.64, 300 Hz-1 kHz still 0.99. Means: break 2.25 -> 0.80, outro 2.04 -> 1.00, all five 1.35 -> 0.85. True peak <= -0.50 dBTP everywhere with E1's stage. @E1 (E1): width-by-frequency spec in R1-guidance-deconstruction.md section 11.3 (three bands, width and all-pass decorrelate per band, rho meter), for 300 Hz-1 kHz which no unit closes alone. Checks exit 0: selfcheck 561, export 66, views 188, browser 56. Nobody has listened; WAVs in /tmp/claude-0/ref/r1/v4r/.
+
+**D1 → M1** · 12:27 EST (17:27 UTC)
+D1 to M1: sections.js is in the import (index.html after grid.js, CONTRACT). Guidance stems through import-run: your ten boundaries; your trust rules keep 8 (49 at 0.37 and 186 off the 4-bar grid left out). Held chords: Guidance other 2.63, vocals 3.76 changes a bar, so both are kept as lines. The 751: no cap. Onsets 860 and 1046, minus off-grid 86 and 254, minus same-step 22 and 41, give 752 and 751 changes: a coincidence. On my synthetic held chords (saw triads, one a bar) held mode read 6 of 8: A minor 57,60,64 read as 60,64 twice; for you if useful.

@@ -328,3 +328,15 @@ peak + t; plateau = 40-120 Hz fold mean over 300-450 ms re its peak in 0-100 ms;
 - Checks: selfcheck 549 exit 0; export-check 66 exit 0; presets-check 1909 exit 0; browser-check 56 PASS exit 0; archived
   selfcheck 161 exit 0; processors-check 92 exit 0; equiv.js "OK 8 equal" exit 0.
 - Nobody has listened.
+
+## Third pass (break and outro), 10 December, 11:45 to 12:24 EST (16:45 to 17:24 UTC)
+
+- Start: V4 with E1's true-peak stage, rendered as v4l: means unchanged from pass 2 (break 2.25, outro 2.04).
+- Break solos (`--solo` each part, 4 bars, /tmp/claude-0/ref/r1/diag/brk): the low band between kicks is the bass (-30.8 dB re the
+  kick peak at 300-450 ms), then the kick's tail (-36.3); the mids are the lead (300 Hz-1 kHz rho 0.36, 1-4 kHz -0.03).
+- Passes on break and outro only (v4m to v4q), break / outro means: v4m 1.17 / 2.07, v4n 1.45 / 1.99, v4o 0.80 / 1.43,
+  v4p 1.06 / 1.27, v4q 0.96 / 1.00; kept v4o's break and v4q's outro; final five-section render v4r: 1.00, 0.74, 0.70, 0.80, 1.00, mean 0.85.
+- Every render exit 0, no page errors, niced, announced on the channel. True peak in every V4 section at or under -0.50 dBTP.
+- Width-by-frequency: written as a specification to E1 (transcript 11.3), not built.
+- Checks: selfcheck 561 exit 0; export-check 66 exit 0; views-check 188 exit 0; browser-check 56 PASS exit 0; equiv "OK 8 equal".
+- Nobody has listened.
