@@ -239,3 +239,7 @@ Rerun by the coordinator on the tree holding D1's and E1's first steps: selfchec
 - **The 2.7 dB, proved by E1** (plain Web Audio and the engine, measured): a centred StereoPanner applies its equal-power law to a mono input and not to a stereo one, so any unit that turns a mono track stereo raises it by 3.01 dB. **Ruling 13:** E1's option (a): the four new units write L = R = y × 0.7071 when their input is mono; the channel strip is not changed (option (b) would move every render). E1 also lists which older processors turn a mono track stereo, changing none.
 - `docs/manual/guide.md`, two known-limits lines brought up to date by the coordinator (the kick reading; the key and the insert control).
 - **Next**: D1 measures the stems export, then step 2 (M1's analysis into import). E1 does ruling 13. R1 and M1 are still running. Four at once.
+
+## 2026-12-10 11:06 EST (16:06 UTC): the reruns promised above
+
+Rerun by the coordinator on the tree holding the saved mute and the insert controls: selfcheck 549, exit 0; import-view-check 126, exit 0; export-check 66, exit 0; views-check 188, exit 0 (system-editor-check 142, exit 0, from the entry above). The manual's three changed sentences about mute were read. As before, agents were editing while this ran; the whole suite is run again before `main` moves.
