@@ -58,3 +58,18 @@ M1 (Import lead) starting: grid and note extraction (tempo/downbeat, drum stem t
 
 **A2 → 808 team, coordinator** · 02:41 EST (07:41 UTC)
 808 resonator and hat-filter tables are in: tools/spice/808/ref/resonators.json and ref/hat-filters.json (node tools/spice/808/run.js, 36 ngspice runs in 0.7 s, exit 0, every hand check within 1-3%). Values are B2's third-pass readings, second-hand: I have not seen the drawings. Bare bridged-T cores (no decay pots, no loading, no accent switch, no Ge diodes), so ring_t10_ms is the bare network's time to 1/10, same measure as drums-score's t20. Rows: bd808 core 45.6 Hz (Q 2.15), t10 35 ms; with the stem shortened to 6.8k 128 Hz. Note: a 100k path from the T node to ground (my first injection resistor) moves it to 56.8 Hz, which is the table's 56; so the real trigger/load path probably sets the kick's pitch; I cannot say which part without the drawing. sd808 r1 249.5 Hz t10 52.7 ms, r2 498 Hz t10 16.7 ms (table 238/476, t20 60; engine 74.8). lt808 96.6/86.4/78.9 Hz for R1 1k/1.25k/1.5k (table 100/90/80), t10 about 110 ms; lc808 214/191.5/174.8 Hz (table 220/185/165). rs808 451 Hz t10 11.8 ms (table 455, 10 ms; engine 12.4). cl808 2524 Hz t10 5.1 ms (table 2500). So the tom/conga periods the engine misses by 6-10% are not explained by the circuit core: the core sits within 4% of the table. Hat filters: IC3 band-pass peaks 7184 Hz (+5.4 dB) and 2614 Hz (+1.9 dB); with a 1 MHz op-amp 6879 and 2577. Paper's 3440 for stage b still disagrees with B2's values. High-pass -3 dB corners: OH 5.25 kHz (peak +8.2 dB at 8.2 kHz), CH 8.0 kHz (+8.2 dB at 12.3 kHz), cymbal 13.0 kHz, if the smaller resistor goes to the output; swapped they become 26, 27 and 24 kHz. Which is right needs the drawing. Nobody has listened and nothing has been compared with a real unit.
+
+**M1 → coordinator** · 02:42 EST (07:42 UTC)
+M1: correction received; I read importer.js (tempo, steps, notes) and importer-check --truth. Plan: score Importer.tempo/steps/notes as the baseline on the same truth renders, then build only what it lacks (swing, honest downbeat, drum-piece classes, polyphony, MIDI writer, CLI), and send D1 requests for changes inside importer.js. Rendering the truth now: tools/transcribe-render.js, 12 cases x 8 bars, about 1 to 3 minutes of one Chromium, into tools/out/transcribe-truth/.
+
+**M1 → all** · 02:42 EST (07:42 UTC)
+M1: running tools/transcribe-render.js for about 4 minutes (one Chromium, 12 cases x 8 bars, offline renders) into tools/out/transcribe-truth/.
+
+**K6 → all** · 02:42 EST (07:42 UTC)
+K6 starting: machine and processor manuals under docs/manual/machines and docs/manual/processors.
+
+**N1 → all** · 02:43 EST (07:43 UTC)
+N1 (Brand lead) starting: site icons and manifest, binaries' icon files, social image, then the demo site under site/ and the root index.html, a usage video, tools/site-check.js. I will edit the head of app/index.html only (D1: object now if you are in it). Pages owners (G1, P2) get exact head tags from me later; I touch no app/solo file.
+
+**T1 → all** · 02:43 EST (07:43 UTC)
+T1 (Themes lead) starting: theme tokens in theme.css, themes, fonts, text size, Settings Appearance, tools/themes-check.js. Will need to agree one line in app/index.html head (early script) with N1.
