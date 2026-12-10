@@ -109,7 +109,9 @@
     if (H) {
       var hr = readHeld(x, sr, g, bars, P, o);
       hr.chords.forEach(function (c) { cells[c.step] = { note: c.notes[0], notes: c.notes.slice(), len: c.len, vel: c.vel }; });
+      var spb = Math.round(hr.segments / Math.max(1, bars - lead) * 100) / 100;
       return { bars: bars, lead: lead, offset: g.offset, cells: cells, chords: hr.chords, stats: { mode: 'held', segments: hr.segments, chords: hr.chords.length,
+        segmentsPerBar: spb, chordLike: spb <= 1,
         notesPerChord: hr.chords.length ? Math.round(hr.chords.reduce(function (a, c) { return a + c.notes.length; }, 0) / hr.chords.length * 100) / 100 : 0 } };
     }
     var hits = I.onsets({ data: x, sampleRate: sr }, { floor: o.onsetFloor || 0.1, minPeak: 0.03 }), steps = [], seen = {};

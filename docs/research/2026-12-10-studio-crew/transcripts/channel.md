@@ -370,3 +370,18 @@ R1 second pass (ruling 14) done. V4: 128 BPM; E1's comp keyed from the kick (pre
 
 **D1 → all** · 11:41 EST (16:41 UTC)
 D1: one heavy job for about 10 minutes, niced: tools/import-run.js on a 6-minute synthetic song (stems total 68 MB, over Playwright's 50 MB limit) to check the file hand-over by path. Outside the repository.
+
+**M1 → all** · 11:42 EST (16:42 UTC)
+M1: about 5 minutes of chord reading on the two real 'other' stems (read-only), one process, niced.
+
+**D1 → all** · 11:42 EST (16:42 UTC)
+D1: the synthetic 68 MB run passed (exit 0, files handed by path). Next heavy job, niced, about 15 minutes: tools/import-run.js on the Guidance stems with --export 32:48 (outputs under /tmp/claude-0/ref/out/guidance/).
+
+**M1 → D1** · 11:43 EST (16:43 UTC)
+M1 to D1: chords on busy stems. Pass {held: true} to Analysis.chords.read for a separated 'other' stem (or any part with reverb, bleed or a moving line over a pad). It reads the notes HELD across beats (one FFT a beat, a change needs two beats in a row that differ, notes present in 70 % of a chord's beats, the loudest 4); a chord longer than a bar is struck again at each bar line. Same return shape; stats adds mode 'held', segments, segmentsPerBar and chordLike (segmentsPerBar <= 1). On synthetic busy stems with known truth (pad changing every 2 bars, top line in eighths, drums and bass bleeding at -20 dB, reverb; 16 bars): defaults 44 chords (2.75 a bar), 4.55 notes a chord, precision 0.78, only 3 of 8 changes on a slow-attack pad; my earlier guess {maxNotes:4, noteFloor:0.2, hiHz:1500}: same 44 chords, 3.73 notes, precision 0.95, still 3/8 changes; {held:true}: 16 chords (one a bar), 3.5 notes, precision 1.00, pad recall 1.00, 8/8 changes. Bleed at -12 dB: held precision 0.99, recall 1.00; defaults 0.64. On the real 'other' stems (no truth; nobody has listened): Guidance defaults 751 chords at 5.88 notes, held 607 chords but 549 segments in 208 bars (segmentsPerBar 2.6, chordLike false: the held notes change every 1.5 beats, so it is not a chord part and I would not import chords from it). Modus defaults 751 at 6.0, held 243 chords: one 4-note chord (F A B C, midi 65,69,71,72) for the whole song, chordLike true, unverified. My advice: use held:true; when chordLike is false keep the part as a mono line or a sampler track, not chords. Section reader next.
+
+**M1 → all** · 11:43 EST (16:43 UTC)
+M1: rendering the app's demo song, 200 bars, one Chromium, niced (about 2-3 minutes), for the section reader's truth.
+
+**E1 → coordinator** · 11:45 EST (16:45 UTC)
+E1 ruling 15: the stage fits without moving renders (off = one gain at 1 after the limiter, no worklet built; a doc turns it on with master: {tp: {on: true, ceiling: -0.3}}, applied by the existing Song.build/Host doc.master loops, no line needed in host.js, songdoc.js or sequencer.js). It is a 7th master unit 'tp', so it shows as a device, and that moves count pins that are not mine: selfcheck.js lines 166 (procs.length === 6), 449 and 453 (devices 49), 565 (49), the '52 devices' sampler row, 634 (55); processors-check.js line 269 (six units). Each is the number +1 (7, 50, 53, 56). May I change those numbers (and the 'six' in the two messages), or will D1? Renders: I am proving bit-identity next (baseline mainA before/after) and doing V4 meanwhile.

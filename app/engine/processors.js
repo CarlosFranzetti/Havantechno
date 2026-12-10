@@ -780,6 +780,45 @@
   }
 
   // master chain: eq -> hp -> lp -> glue compressor -> saturator -> limiter
+  // the master's optional true-peak stage (ruling 15): a truepeak unit named 'tp' after the limiter, with one more
+  // parameter, on (default false). Off, its input reaches its output through one gain at 1 (sample for sample: the
+  // renders of every document that does not turn it on are unchanged) and no worklet is built; on, a truepeak unit is
+  // built inside it (worklet, or the limiter fallback) and takes the signal. A document turns it on with
+  // master: {tp: {on: true, ceiling: -0.3}}; Song.build and the Host apply doc.master entries as master.tp.<param>.
+  function masterTruePeak(ctx) {
+    var spec = copySpec(FX_SPECS.truepeak);
+    spec.on = { value: false };
+    var p = makeProc(ctx || null, 'truepeak', spec, null, function (q) {
+      var thru = q.track(q.ctx.createGain()), gate = q.track(q.ctx.createGain()), inner = null;
+      val(gate.gain, 0);
+      q.input.connect(thru); thru.connect(q._wet); gate.connect(q._wet);
+      q.engine = 'off'; q.node = null;
+      // latency in samples: the inner unit's (it updates from the worklet's messages) while on, 0 while off
+      try { Object.defineProperty(q, 'latency', { configurable: true, enumerable: true, get: function () { return q.params.on && inner ? (inner.latency || 0) : 0; }, set: function () {} }); } catch (e) { q.latency = 0; }
+      function setG(g, v) { if (!q.ctx.currentTime) val(g.gain, v); else target(g.gain, v, q.ctx.currentTime, 0.005); }
+      q.onParam = function (n, v, o) {
+        if (n === 'on') {
+          if (v && !inner) {
+            var P0 = {};
+            for (var k in q.params) if (q.params.hasOwnProperty(k) && k !== 'on') P0[k] = q.params[k];
+            inner = create(q.ctx, 'truepeak', P0);
+            q.input.connect(inner.input); inner.output.connect(gate);
+          }
+          setG(thru, v ? 0 : 1); setG(gate, v ? 1 : 0);
+          q.engine = v ? (inner ? inner.engine : 'none') : 'off';
+          q.node = v && inner ? inner.node : null;
+          return;
+        }
+        if (inner) inner.set(n, v, o);
+      };
+      var d0 = q.dispose; q.dispose = function () { if (inner) inner.dispose(); d0(); };
+    });
+    if (!ctx) { p.engine = 'none'; p.latency = 0; }
+    p._fxInit = false;
+    p.name = 'tp';
+    return p;
+  }
+
   function master(ctx, opts) {
     var ch = chain(ctx, [
       { type: 'eq3', name: 'eq', low: 1.5, lowFreq: 90, mid: -1, midFreq: 400, midQ: 0.8, high: 1, highFreq: 8000 },
@@ -787,7 +826,8 @@
       { type: 'filter', name: 'lp', cutoff: 20000, q: 0.7 },
       { type: 'compressor', name: 'glue', threshold: -14, ratio: 2.5, attack: 0.02, release: 0.25, knee: 8, makeup: 0.5 },
       { type: 'saturator', name: 'sat', drive: 0.12, mix: 0.5, tone: 16000 },
-      { type: 'limiter', name: 'limiter', threshold: -6, release: 0.08, ceiling: -4.2, clipOn: true, clip: -0.5 }
+      { type: 'limiter', name: 'limiter', threshold: -6, release: 0.08, ceiling: -4.2, clipOn: true, clip: -0.5 },
+      masterTruePeak(ctx)
     ]);
     if (opts) for (var k in opts) if (opts.hasOwnProperty(k)) ch.set(k, opts[k]);
     return ch;
