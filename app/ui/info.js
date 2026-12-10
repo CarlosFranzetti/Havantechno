@@ -46,9 +46,9 @@
   var PROCESSORS = {
     filter: 'Filter', saturator: 'Saturator', delay: 'Delay', reverb: 'Reverb', eq3: 'EQ3', compressor: 'Compressor',
     limiter: 'Limiter', sidechain: 'Sidechain', widener: 'Widener', chorus: 'Chorus', decorrelate: 'Decorrelate',
-    // the Effects team's four newer units: the manual names them in one section and says they are not yet documented
+    // the Effects team's newer units (comp, truepeak, plate, room, bandwidth), each with its own section of the manual
     comp: 'Comp', truepeak: 'Truepeak',
-    plate: 'Plate', room: 'Room'
+    plate: 'Plate', room: 'Room', bandwidth: 'Bandwidth'
   };
   var PROC_TITLE = { eq3: 'EQ3' };
 

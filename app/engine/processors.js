@@ -10,7 +10,7 @@
  *        reverb (generated impulse, or algo 'freeverb' on native nodes; seed makes the impulse repeatable),
  *        eq3, compressor, limiter, sidechain (ducker: proc.trigger(t); curve 'lin'|'db'),
  *        widener (mid/side; monoBelow keeps the low end mono), chorus (base delay; invert the right channel).
- *        comp, truepeak, plate, room (AudioWorklet units, worklets/fx-processor.js; a native fallback without it; see below).
+ *        comp, truepeak, plate, room, bandwidth (AudioWorklet units, worklets/fx-processor.js; a native fallback without it; see below).
  * Helpers: Processors.chain(ctx, specs), Processors.channel(ctx), Processors.master(ctx); for the AudioWorklet units
  *        Processors.connectKey(proc, node), Processors.wireKeys(chain, resolve) (a chain spec's key: '<track>') and
  *        Processors.presets(type).
@@ -526,7 +526,7 @@
   };
 
   // ------------------------------------------------------------ effect units on AudioWorklet (Effects team, E1)
-  // comp, truepeak, plate, room: the DSP is app/engine/worklets/fx-processor.js (processors rc-fx-*), which the context must have
+  // comp, truepeak, plate, room, bandwidth: the DSP is app/engine/worklets/fx-processor.js (processors rc-fx-*), which the context must have
   // loaded (Worklets.load, once the module is in its list). Every control is a k-rate AudioParam of the same name, so set() with
   // {at, ramp} automates it like the native units. Choices and switches are 0/1 on the node (detector 'peak' 0, 'rms' 1).
   // When the node cannot be built (no AudioWorklet, module not loaded, the Node checks' fake context) the unit wraps the nearest
@@ -535,6 +535,7 @@
   //   truepeak  -> a gain (drive) then limiter (threshold ceiling - 1, clipOn at the ceiling: a sample-peak clip, not true peak)
   //   plate     -> reverb algo 'freeverb' (size = decay time, damp = damping, hp = low cut; no high cut, size, diffusion, mod)
   //   room      -> the same
+  //   bandwidth -> the same design in plain nodes (bandFallback; no rho meters)
   // proc.key (comp only): a GainNode wired to the node's second input, the external key; Processors.connectKey(proc, node) or a
   // chain spec's `key: '<track>'` with Processors.wireKeys(chain, resolve) feeds it, and turns extKey on.
   // proc.node: {reduction: dB} on the worklet path (updated about every 1024 frames from the processor), the native compressor
@@ -551,9 +552,13 @@
              lowCut: { min: 20, max: 1000, value: 80, unit: 'Hz' }, highCut: { min: 1000, max: 20000, value: 12000, unit: 'Hz' }, mix: { min: 0, max: 1, value: 0.25 } },
     room: { predelay: { min: 0, max: 0.25, value: 0.005, unit: 's' }, size: { min: 0.3, max: 2, value: 1 }, decay: { min: 0.1, max: 20, value: 1.2, unit: 's' },
             damping: { min: 500, max: 20000, value: 6000, unit: 'Hz' }, diffusion: { min: 0, max: 1, value: 1 }, mod: { min: 0, max: 2, value: 1 },
-            lowCut: { min: 20, max: 1000, value: 80, unit: 'Hz' }, highCut: { min: 1000, max: 20000, value: 14000, unit: 'Hz' }, mix: { min: 0, max: 1, value: 0.25 } }
+            lowCut: { min: 20, max: 1000, value: 80, unit: 'Hz' }, highCut: { min: 1000, max: 20000, value: 14000, unit: 'Hz' }, mix: { min: 0, max: 1, value: 0.25 } },
+    bandwidth: { xLow: { min: 80, max: 1000, value: 300, unit: 'Hz' }, xHigh: { min: 1000, max: 10000, value: 3000, unit: 'Hz' },
+                 lowWidth: { min: 0, max: 3, value: 1 }, midWidth: { min: 0, max: 3, value: 1 }, highWidth: { min: 0, max: 3, value: 1 },
+                 lowDecor: { min: 0, max: 1, value: 0 }, midDecor: { min: 0, max: 1, value: 0 }, highDecor: { min: 0, max: 1, value: 0 },
+                 monoBelow: { min: 0, max: 500, value: 0, unit: 'Hz' } }
   };
-  var FX_NODE = { comp: 'rc-fx-comp', truepeak: 'rc-fx-truepeak', plate: 'rc-fx-plate', room: 'rc-fx-room' };
+  var FX_NODE = { comp: 'rc-fx-comp', truepeak: 'rc-fx-truepeak', plate: 'rc-fx-plate', room: 'rc-fx-room', bandwidth: 'rc-fx-bandwidth' };
   var fxWarned = false;
   function fxNum(name, v) { return name === 'detector' ? (v === 'rms' ? 1 : 0) : (typeof v === 'boolean' ? (v ? 1 : 0) : v); }
   function fxNode(ctx, type, P) {
@@ -577,6 +582,65 @@
     if (type === 'truepeak') return { threshold: clamp(P.ceiling - 1, -30, 0), release: clamp(P.release, 0.01, 1), ceiling: 0, clipOn: true, clip: P.ceiling };
     return { algo: 'freeverb', size: clamp(P.decay, 0.2, 8), damp: P.damping, predelay: clamp(P.predelay, 0, 0.2), hp: clamp(P.lowCut, 20, 2000), mix: P.mix };
   }
+  // bandwidth without the worklet: the same design in plain nodes (the mid passes; the side is split subtractively into three
+  // bands, each times its width; LR8 bands of the mid, times sqrt(amount), through 24 all-pass biquads into the side; a
+  // high-pass on the side for monoBelow). Differences from the worklet: no rho meters (node.rho stays null), the input is
+  // up-mixed to two channels first (a mono source comes out at the level of a stereo one: the 3 dB step of ruling 13 is not
+  // corrected here), and a control's change glides (15 ms) where the worklet ramps over one block. The defaults null to the
+  // input within float rounding, not bit for bit.
+  var BW_DB = 20 * Math.log(Math.SQRT1_2) / Math.LN10, BW4_Q = [0.5411961001461969, 1.3065629648763766], BW_AP = { n: 24, f0: 40, f1: 16000, q: 0.6 };
+  function bandFallback(p) {
+    var ctx = p.ctx, P = p.params, i;
+    function g(v) { var n = p.track(ctx.createGain()); val(n.gain, v); return n; }
+    function bq(type, f, q) { var n = p.track(ctx.createBiquadFilter()); n.type = type; val(n.frequency, f); val(n.Q, q); return n; }
+    function series(list) { for (var k = 1; k < list.length; k++) list[k - 1].connect(list[k]); return { first: list[0], last: list[list.length - 1], list: list }; }
+    function lr4(type, f) { return series([bq(type, f, BW_DB), bq(type, f, BW_DB)]); }
+    // Web Audio's low-pass and high-pass Q is in dB
+    function lr8(type, f) { var l = []; for (var k = 0; k < 4; k++) l.push(bq(type, f, 20 * Math.log(BW4_Q[k & 1]) / Math.LN10)); return series(l); }
+    var up = p.track(ctx.createGain());
+    try { up.channelCount = 2; up.channelCountMode = 'explicit'; up.channelInterpretation = 'speakers'; } catch (e) {}
+    var sp = p.track(ctx.createChannelSplitter(2)), mg = p.track(ctx.createChannelMerger(2));
+    var M = g(1), S = g(1), lh = g(0.5), rh = g(0.5), lh2 = g(0.5), rn = g(-0.5);
+    p.input.connect(up); up.connect(sp);
+    sp.connect(lh, 0); sp.connect(rh, 1); lh.connect(M); rh.connect(M);
+    sp.connect(lh2, 0); sp.connect(rn, 1); lh2.connect(S); rn.connect(S);
+    var xh = Math.max(P.xHigh, P.xLow * 1.25);
+    // side, subtractive: sl, r = S - sl, sm, sh = r - sm
+    var sl = lr4('lowpass', P.xLow), r = g(1), slN = g(-1), sm = lr4('lowpass', xh), sh = g(1), smN = g(-1);
+    S.connect(sl.first); S.connect(r); sl.last.connect(slN); slN.connect(r);
+    r.connect(sm.first); r.connect(sh); sm.last.connect(smN); smN.connect(sh);
+    var wl = g(P.lowWidth), wm = g(P.midWidth), wh = g(P.highWidth), so = g(1);
+    sl.last.connect(wl); sm.last.connect(wm); sh.connect(wh); wl.connect(so); wm.connect(so); wh.connect(so);
+    // decorrelation from LR8 bands of the mid
+    var bl = lr8('lowpass', P.xLow), bmh = lr8('highpass', P.xLow), bml = lr8('lowpass', xh), bh = lr8('highpass', xh);
+    bmh.last.connect(bml.first);
+    var gl = g(Math.sqrt(P.lowDecor)), gm = g(Math.sqrt(P.midDecor)), gh = g(Math.sqrt(P.highDecor)), dsum = g(1);
+    M.connect(bl.first); M.connect(bmh.first); M.connect(bh.first);
+    bl.last.connect(gl); bml.last.connect(gm); bh.last.connect(gh); gl.connect(dsum); gm.connect(dsum); gh.connect(dsum);
+    var aps = [];
+    for (i = 0; i < BW_AP.n; i++) aps.push(bq('allpass', BW_AP.f0 * Math.pow(BW_AP.f1 / BW_AP.f0, (i + 0.5) / BW_AP.n), BW_AP.q));
+    var ap = series(aps);
+    dsum.connect(ap.first); ap.last.connect(so);
+    // monoBelow, as the widener: the high-pass path gated in above 0
+    var sA = g(P.monoBelow > 0 ? 0 : 1), sB = g(P.monoBelow > 0 ? 1 : 0), hpS = bq('highpass', Math.max(P.monoBelow, 20), BW_DB);
+    so.connect(sA); so.connect(hpS); hpS.connect(sB);
+    var sP = g(1), sN = g(-1);
+    sA.connect(sP); sA.connect(sN); sB.connect(sP); sB.connect(sN);
+    M.connect(mg, 0, 0); M.connect(mg, 0, 1); sP.connect(mg, 0, 0); sN.connect(mg, 0, 1);
+    mg.connect(p._wet);
+    p.engine = 'fallback'; p.latency = 0; p.node = { reduction: 0, rho: null };
+    var W = { lowWidth: wl, midWidth: wm, highWidth: wh }, D = { lowDecor: gl, midDecor: gm, highDecor: gh };
+    p.onParam = function (n, v, o) {
+      if (W[n]) auto(ctx, W[n].gain, v, o);
+      else if (D[n]) auto(ctx, D[n].gain, Math.sqrt(Math.max(0, v)), o);
+      else if (n === 'xLow' || n === 'xHigh') {
+        var a = P.xLow, b = Math.max(P.xHigh, P.xLow * 1.25), k;
+        for (k = 0; k < 2; k++) auto(ctx, sl.list[k].frequency, a, o);
+        for (k = 0; k < 2; k++) auto(ctx, sm.list[k].frequency, b, o);
+        for (k = 0; k < 4; k++) { auto(ctx, bl.list[k].frequency, a, o); auto(ctx, bmh.list[k].frequency, a, o); auto(ctx, bml.list[k].frequency, b, o); auto(ctx, bh.list[k].frequency, b, o); }
+      } else if (n === 'monoBelow') { auto(ctx, hpS.frequency, Math.max(v, 20), o); auto(ctx, sA.gain, v > 0 ? 0 : 1, o); auto(ctx, sB.gain, v > 0 ? 1 : 0, o); }
+    };
+  }
   function fxBuild(type) {
     return function (p) {
       var ctx = p.ctx, P = p.params, node = fxNode(ctx, type, P);
@@ -587,8 +651,9 @@
         p._fxInit = true;
         p.track(node);
         var meter = { reduction: 0 };
+        if (type === 'bandwidth') meter.rho = [null, null, null];
         p.node = meter;
-        try { node.port.onmessage = function (e) { var d = e && e.data; if (d && d.type === 'meter') { meter.reduction = d.gr; p.latency = d.latency; } }; } catch (e) {}
+        try { node.port.onmessage = function (e) { var d = e && e.data; if (d && d.type === 'meter') { meter.reduction = d.gr; p.latency = d.latency; if (d.rho) meter.rho = d.rho; } }; } catch (e) {}
         p.input.connect(node, 0, 0);
         if (p.key) p.key.connect(node, 0, 1);
         node.connect(p._wet);
@@ -605,6 +670,7 @@
       }
       p.engine = 'fallback';
       p.latency = 0;
+      if (type === 'bandwidth') { bandFallback(p); return; }
       if (!fxWarned) { fxWarned = true; try { if (typeof console !== 'undefined' && console.warn) console.warn('[Processors] effect worklet not available on this context: ' + type + ' (and later units) use the nearest native processor'); } catch (e) {} }
       var innerType = type === 'comp' ? 'compressor' : (type === 'truepeak' ? 'limiter' : 'reverb');
       var inner = create(ctx, innerType, fxInnerParams(type, P)), drive = null;
@@ -647,6 +713,12 @@
       { name: 'Short room', params: { predelay: 0.004, size: 0.6, decay: 0.5, damping: 5000, diffusion: 0.9, mod: 0.5, lowCut: 100, highCut: 12000, mix: 0.2 } },
       { name: 'Hall', params: { predelay: 0.025, size: 1.6, decay: 3.5, damping: 5000, diffusion: 1, mod: 1, lowCut: 60, highCut: 12000, mix: 0.25 } },
       { name: 'Long tail 6 s', params: { predelay: 0.02, size: 2, decay: 6, damping: 4000, diffusion: 1, mod: 1, lowCut: 80, highCut: 12000, mix: 0.3 } }
+    ],
+    bandwidth: [
+      { name: 'Spread the mids', params: { xLow: 300, xHigh: 1000, lowWidth: 1, midWidth: 1, highWidth: 1, lowDecor: 0, midDecor: 0.5, highDecor: 0, monoBelow: 0 } },
+      { name: 'Mono lows', params: { xLow: 150, xHigh: 3000, lowWidth: 0, midWidth: 1, highWidth: 1, lowDecor: 0, midDecor: 0, highDecor: 0, monoBelow: 120 } },
+      { name: 'Narrow highs', params: { xLow: 300, xHigh: 3000, lowWidth: 1, midWidth: 1, highWidth: 0.6, lowDecor: 0, midDecor: 0, highDecor: 0, monoBelow: 0 } },
+      { name: 'Wide pad', params: { xLow: 250, xHigh: 4000, lowWidth: 0.8, midWidth: 1.2, highWidth: 1.2, lowDecor: 0, midDecor: 0.4, highDecor: 0.25, monoBelow: 150 } }
     ]
   };
   function presets(type) {

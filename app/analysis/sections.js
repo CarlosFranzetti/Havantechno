@@ -15,8 +15,16 @@
  *   Novelty at bar b: distance between the mean of bars [b-w, b) and of [b, b+w), on fixed scales (6 dB a unit, kick
  *   share 0.5, flux a factor 2, chroma 0.35, a stem switching on or off 1, each stem's terms divided by the square root of
    *   the number of stems), not normalised to the song, so a flat song
- *   stays flat. A peak at or above the threshold is a boundary; its bar is the sharpest single-bar change within two
- *   bars, then snapped. Confidence of a boundary: (novelty - need / 2) / (1.5 * need), clipped to 0..1, where need is the
+ *   stays flat. A 2-bar window (nov2) also counts, but only where the music then holds: the largest distance of any of
+ *   the next o.hold (4) bars from their mean must be at most o.holdTol (0.5) times nov2. So a part that comes in for 2
+ *   bars and goes again, inside a section, is not a boundary; a change that holds 4 bars is.
+ *   A peak at or above the threshold is a boundary; its bar is the sharpest single-bar change within two bars, but a
+ *   bar within two bars with at least 40 % of that change is taken instead when the o.hold bars after it are steadier
+ *   (spread under 60 %), so a boundary lands on the first bar after a fill rather than on the fill; then snapped.
+ *   Measured on a synthetic crowded arrangement (parts in and out every 2 or 4 bars, a fill each 8; before: 8 and 15
+ *   and 39 for 16, 32, 40; after: 16, 32, 40) and on the demo render (7 of 8 within one bar, 0 false, before and
+ *   after). On two real recordings with no truth it gave fewer boundaries (12 against 23 on one mix) but still 22 on
+ *   that recording's stems: changes that hold 4 to 6 bars are still read as boundaries. Confidence of a boundary: (novelty - need / 2) / (1.5 * need), clipped to 0..1, where need is the
    *   threshold (times o.offGrid off the 4-bar grid).
  *   With no boundary the whole song is one section with confidence 0.2 and flat true.
  *   Labels by similarity of section means (same scales; under 0.7 is the same letter): A, B, A2, C... Names only on plain

@@ -105,7 +105,7 @@ var Proc = null, Fake = null;
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'engine', 'core.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'engine', 'processors.js'), 'utf8'), ctx);
   Proc = sb.Processors;
-  ['comp', 'truepeak', 'plate', 'room'].forEach(function (t) {
+  ['comp', 'truepeak', 'plate', 'room', 'bandwidth'].forEach(function (t) {
     var spec = Proc.spec(t), rows = FX.PARAMS[t], bad = [];
     if (!spec) { ok(false, t + ': no spec in processors.js'); return; }
     rows.forEach(function (r) {
@@ -338,13 +338,106 @@ function ir(type, sr, P, secs) {
   });
 })();
 
+// ------------------------------------------------------------------ 4b. band width (bandwidth, ruling 19)
+// pink noise (Paul Kellet's filter on the seeded noise); band measures by one FFT over 2^17 samples after 1 s: the band's
+// correlation sum(L R) / sqrt(sum L^2 sum R^2) and its level from the bins inside the band (a brick-wall band)
+function pink(n, seed) {
+  var r = rng(seed), b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, o = new Float32Array(n);
+  for (var i = 0; i < n; i++) {
+    var w = r() * 2 - 1;
+    b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520; b3 = 0.86650 * b3 + w * 0.3104856;
+    b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980; o[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.05; b6 = w * 0.115926;
+  }
+  return o;
+}
+function fftR(x, off, N) {
+  var re = new Float64Array(N), im = new Float64Array(N), i, j = 0, k, len;
+  for (i = 0; i < N; i++) re[i] = x[off + i] || 0;
+  for (i = 1; i < N; i++) { var bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { var t = re[i]; re[i] = re[j]; re[j] = t; } }
+  for (len = 2; len <= N; len <<= 1) {
+    var ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), h = len >> 1;
+    for (i = 0; i < N; i += len) { var cr = 1, ci = 0; for (k = 0; k < h; k++) { var a = i + k, b = a + h, vr = re[b] * cr - im[b] * ci, vi = re[b] * ci + im[b] * cr; re[b] = re[a] - vr; im[b] = im[a] - vi; re[a] += vr; im[a] += vi; var nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } }
+  }
+  return [re, im];
+}
+function bandMeasure(L, R, sr, bands) {
+  var N = 1 << 17, off = sr, A = fftR(L, off, N), B = fftR(R, off, N);
+  return bands.map(function (bd) {
+    var k0 = Math.ceil(bd[0] * N / sr), k1 = Math.floor(bd[1] * N / sr), ll = 0, rr = 0, lr = 0, ss = 0;
+    for (var k = k0; k <= k1; k++) {
+      ll += A[0][k] * A[0][k] + A[1][k] * A[1][k]; rr += B[0][k] * B[0][k] + B[1][k] * B[1][k]; lr += A[0][k] * B[0][k] + A[1][k] * B[1][k];
+      var sr0 = A[0][k] + B[0][k], si = A[1][k] + B[1][k]; ss += sr0 * sr0 + si * si;
+    }
+    return { rho: lr / Math.sqrt(ll * rr), stereo: ll + rr, mono: ss };
+  });
+}
+console.log('4b. bandwidth: three-band width and decorrelation (ruling 19)');
+(function () {
+  var BANDS = [[20, 300], [300, 1000], [1000, 3000], [3000, 10000], [10000, 20000]];
+  [48000, 44100].forEach(function (sr) {
+    if (QUICK && sr !== 48000) return;
+    var n = sr + (1 << 17) + 256, x = pink(n, 7), y = pink(n, 9), xl = new Float32Array(n), xr = new Float32Array(n), i;
+    for (i = 0; i < n; i++) { xl[i] = x[i] + 0.4 * y[i]; xr[i] = x[i] - 0.4 * y[i]; }
+    var tag = ' (' + sr / 1000 + ' kHz)';
+    // 1. defaults: the output is the input, sample for sample (ruling 1: a true null, the side split is subtractive)
+    var d0 = run('bandwidth', sr, xl, xr, {}), dm = run('bandwidth', sr, x, x, {}), e = 0;
+    for (i = 0; i < n; i++) e = Math.max(e, Math.abs(d0.L[i] - xl[i]), Math.abs(d0.R[i] - xr[i]), Math.abs(dm.L[i] - x[i]), Math.abs(dm.R[i] - x[i]));
+    ok(e === 0, 'bandwidth at its defaults returns the input sample for sample, stereo and mono pink noise (largest difference ' + e + '; the row asks -90 dB)' + tag);
+    // 2. R1's check: mono pink noise, mid decorrelation 0.5 alone
+    var o = run('bandwidth', sr, x, x, { midDecor: 0.5 }), m = bandMeasure(o.L, o.R, sr, BANDS), m0 = bandMeasure(x, x, sr, BANDS);
+    var monoDb = m.map(function (b, j) { return 10 * Math.log10(b.mono / m0[j].mono); }), stDb = m.map(function (b, j) { return 10 * Math.log10(b.stereo / m0[j].stereo); });
+    console.log('     midDecor 0.5, mono pink: rho ' + m.map(function (b, j) { return BANDS[j].join('-') + ' ' + r3(b.rho); }).join(', ') + '; mono sum re input ' + monoDb.map(r3).join(' / ') + ' dB; stereo level re input ' + stDb.map(r2).join(' / ') + ' dB; meters ' + o.kernel.rho.map(r3).join(' / '));
+    ok(m[1].rho < 0.5, 'R1: midDecor 0.5 moves rho 300 Hz-1 kHz under 0.5 (' + r3(m[1].rho) + ')' + tag);
+    ok(Math.abs(m[3].rho - 1) <= 0.02, 'R1: rho 3-10 kHz stays 1.00 within 0.02 (' + r3(m[3].rho) + ')' + tag);
+    ok(monoDb.every(function (v) { return Math.abs(v) <= 0.2; }), 'R1 and ruling 2: the summed level (L+R) is the input\'s within 0.2 dB in every band (largest ' + r3(Math.max.apply(null, monoDb.map(Math.abs))) + ' dB)' + tag);
+    // the meter against the FFT measure of the same output over its mid band (xLow-xHigh)
+    var mm = bandMeasure(o.L, o.R, sr, [[300, 3000]])[0];
+    ok(o.kernel.rho[1] !== null && Math.abs(o.kernel.rho[1] - mm.rho) <= 0.05, 'the mid band\'s rho meter reads ' + r3(o.kernel.rho[1]) + ' against ' + r3(mm.rho) + ' measured 300 Hz-3 kHz (within 0.05; LR8 band, 300 ms)' + tag);
+    // 3. ruling 2 at any setting: the mono sum of the output is the mono sum of the input (the side alone is changed)
+    var worst = 0, wsd = 0, sets = [{ lowWidth: 3, midWidth: 0, highWidth: 2, lowDecor: 1, midDecor: 1, highDecor: 1, xLow: 80, xHigh: 10000, monoBelow: 500 },
+      { lowWidth: 0, midWidth: 2.5, highWidth: 0.3, lowDecor: 0.2, midDecor: 0.7, highDecor: 0, xLow: 1000, xHigh: 1000, monoBelow: 0 },
+      { midWidth: 3, highDecor: 0.6, monoBelow: 120, xLow: 450, xHigh: 2200 }];
+    sets.forEach(function (P) {
+      var q = run('bandwidth', sr, xl, xr, P), mq = bandMeasure(q.L, q.R, sr, BANDS), mi = bandMeasure(xl, xr, sr, BANDS);
+      mq.forEach(function (b, j) { worst = Math.max(worst, Math.abs(10 * Math.log10(b.mono / mi[j].mono))); });
+      for (i = 0; i < n; i++) wsd = Math.max(wsd, Math.abs((q.L[i] + q.R[i]) - (xl[i] + xr[i])));
+    });
+    ok(worst <= 0.2 && wsd < 1e-6, 'ruling 2: at three extreme settings the mono sum L+R matches the input\'s within 0.2 dB in every band (largest ' + r3(worst) + ' dB; largest sample difference ' + wsd.toExponential(1) + ')' + tag);
+    // 4. ruling 3: a mono input stays mono with every decorrelation at 0, whatever the widths; becomes stereo when one is above 0
+    var a = run('bandwidth', sr, x, x, { lowWidth: 3, midWidth: 0, highWidth: 2, monoBelow: 200 }), b = run('bandwidth', sr, x, x, { highDecor: 0.3 }), dLR = 0, dLR2 = 0;
+    for (i = 0; i < n; i++) { dLR = Math.max(dLR, Math.abs(a.L[i] - a.R[i])); dLR2 = Math.max(dLR2, Math.abs(b.L[i] - b.R[i])); }
+    ok(dLR === 0 && dLR2 > 1e-3, 'ruling 3: a mono input stays mono (L = R) with decorrelation 0 at any width; highDecor 0.3 makes it stereo (largest L-R ' + r3(dLR2) + ')' + tag);
+    // 5. equal widths are exact: 0 is mono, 2 doubles the side
+    var w0 = run('bandwidth', sr, xl, xr, { lowWidth: 0, midWidth: 0, highWidth: 0 }), w2 = run('bandwidth', sr, xl, xr, { lowWidth: 2, midWidth: 2, highWidth: 2 }), e0 = 0, e2 = 0;
+    for (i = 0; i < n; i++) { e0 = Math.max(e0, Math.abs(w0.L[i] - w0.R[i])); e2 = Math.max(e2, Math.abs((w2.L[i] - w2.R[i]) - 2 * (xl[i] - xr[i]))); }
+    ok(e0 === 0 && e2 < 1e-6, 'equal widths act on the whole side: 0 gives L = R exactly, 2 gives twice the side (largest error ' + e2.toExponential(1) + ')' + tag);
+  });
+  // 6. one band's width: highWidth 0 narrows 10-20 kHz to mono and leaves 20-300 Hz as it was
+  var sr = 48000, n = sr + (1 << 17) + 256, x = pink(n, 7), y = pink(n, 9), xl = new Float32Array(n), xr = new Float32Array(n), i;
+  for (i = 0; i < n; i++) { xl[i] = x[i] + 0.4 * y[i]; xr[i] = x[i] - 0.4 * y[i]; }
+  var h0 = bandMeasure(run('bandwidth', sr, xl, xr, { highWidth: 0 }).L, run('bandwidth', sr, xl, xr, { highWidth: 0 }).R, sr, [[20, 300], [10000, 20000]]), hin = bandMeasure(xl, xr, sr, [[20, 300], [10000, 20000]]);
+  ok(h0[1].rho > 0.999 && Math.abs(h0[0].rho - hin[0].rho) < 0.01, 'highWidth 0: rho 10-20 kHz ' + r3(h0[1].rho) + ' (mono), 20-300 Hz ' + r3(h0[0].rho) + ' (input ' + r3(hin[0].rho) + ')');
+  // 7. determinism and latency 0
+  var r1 = run('bandwidth', sr, xl, xr, { midDecor: 0.5, highWidth: 0.5 }), r2_ = run('bandwidth', sr, xl, xr, { midDecor: 0.5, highWidth: 0.5 });
+  ok(same(r1.L, r2_.L) && same(r1.R, r2_.R) && r1.latency === 0, 'two runs are identical; latency 0');
+  // 8. CPU per 128-frame block, not counted: the kernel against a mid/side widener written the same way in JS
+  var K = new FX.KERNELS.bandwidth(sr), P = FX.readParams('bandwidth', { midDecor: 0.5, highWidth: 0.6 }), bl = xl.slice(0, 128), br = xr.slice(0, 128), oL = new Float32Array(128), oR = new Float32Array(128), it = QUICK ? 2000 : 20000, t0, t1, j;
+  t0 = process.hrtime.bigint(); for (j = 0; j < it; j++) K.process(bl, br, oL, oR, 128, P); t1 = process.hrtime.bigint();
+  var usB = Number(t1 - t0) / 1e3 / it, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  t0 = process.hrtime.bigint();
+  for (j = 0; j < it; j++) for (i = 0; i < 128; i++) { var M = (bl[i] + br[i]) * 0.5, S = (bl[i] - br[i]) * 0.5 * 1.2, yy = 0.9 * S - 1.8 * x1 + 0.9 * x2 + 1.79 * y1 - 0.8 * y2; x2 = x1; x1 = S; y2 = y1; y1 = yy; oL[i] = M + yy; oR[i] = M - yy; }
+  t1 = process.hrtime.bigint();
+  var usW = Number(t1 - t0) / 1e3 / it;
+  console.log('     CPU, not counted: bandwidth ' + r2(usB) + ' us per 128-frame block (' + r2(usB / (128 / sr * 1e6) * 100) + ' % of one core at 48 kHz); a JS mid/side widener with its high-pass ' + r2(usW) + ' us');
+})();
+
 // ------------------------------------------------------------------ 5. robustness
 console.log('5. every control at its ends with noise, silence, DC, a full-scale square and non-finite input');
 (function () {
   var sr = 48000, n = QUICK ? 6144 : 24576, i;
   var inputs = { noise: noise(n, 1, 9), silence: new Float32Array(n), dc: new Float32Array(n).fill(1), square: (function () { var a = new Float32Array(n); for (i = 0; i < n; i++) a[i] = (i % 96) < 48 ? 1 : -1; return a; })(),
     nonfinite: (function () { var a = noise(n, 1, 13); for (i = 0; i < n; i += 97) a[i] = [NaN, Infinity, -Infinity, 1e30][(i / 97) % 4 | 0]; return a; })() };
-  ['comp', 'truepeak', 'plate', 'room'].forEach(function (type) {
+  ['comp', 'truepeak', 'plate', 'room', 'bandwidth'].forEach(function (type) {
     var rows = FX.PARAMS[type], sets = [{}], lo = {}, hi = {};
     rows.forEach(function (r) { var a = {}; a[r[0]] = r[1]; sets.push(a); var b = {}; b[r[0]] = r[2]; sets.push(b); lo[r[0]] = r[1]; hi[r[0]] = r[2]; });
     sets.push(lo, hi, { NaN: 1, threshold: NaN, decay: Infinity, ceiling: -Infinity });
@@ -396,6 +489,15 @@ console.log('6. processors.js on a context without AudioWorklet (fake): fallback
     Proc.presets(t).forEach(function (pr) { var p = Proc.create(null, t); for (var k in pr.params) if (pr.params.hasOwnProperty(k)) { if (!p.set(k, pr.params[k]) || (typeof pr.params[k] === 'number' && p.params[k] !== pr.params[k])) { allValid = false; console.log('     preset ' + pr.name + ': ' + k + ' out of range or unknown'); } } });
   });
   ok(allValid, 'every preset value is a control of its type and within its range');
+  // bandwidth (ruling 19): its own plain-node fallback (no wrapped unit)
+  var bw = Proc.create(c, 'bandwidth', {}), okBw = true;
+  for (var kb in bw.spec) if (bw.spec.hasOwnProperty(kb)) okBw = bw.set(kb, bw.spec[kb].max) && bw.set(kb, bw.spec[kb].min, { at: 1, ramp: 0.5 }) && okBw;
+  ok(bw.type === 'bandwidth' && bw.engine === 'fallback' && !bw.inner && bw.latency === 0 && bw.node && bw.node.rho === null && okBw && bw.input.connections.length > 0,
+    'bandwidth: engine ' + bw.engine + ' (plain nodes, no wrapped unit), latency 0, node.rho null (no meters without the worklet), every control accepted');
+  bw.dispose();
+  var bwp = Proc.presets('bandwidth'), bwValid = bwp.length >= 3;
+  bwp.forEach(function (pr) { var p = Proc.create(null, 'bandwidth'); for (var k in pr.params) if (pr.params.hasOwnProperty(k)) if (!p.set(k, pr.params[k]) || p.params[k] !== pr.params[k]) bwValid = false; });
+  ok(bwValid, 'bandwidth presets: ' + bwp.map(function (x) { return x.name; }).join(', ') + ' (every value a control, in range)');
 })();
 
 // ------------------------------------------------------------------ 7. key routing in the engine (fake context, Node)

@@ -343,6 +343,43 @@ function boundScore(found, truth) { var used = {}, hit = 0, fal = 0; found.forEa
   ok(s2.hit === 4 && s2.fals === 0, 'sections: phrases 2 bars off the grid\'s bar 1 are found at 6, 22, 30, 46 (found ' + b2.join(',') + ', phase ' + r2.phase + ')');
   var threw = false; try { A.sections.read(S.mix, { bpm: 0 }); } catch (e) { threw = true; }
   ok(threw, 'sections: a missing grid is an error');
+
+  // A crowded arrangement: inside sections of 16, 16, 8 and 24 bars the hats, a second percussion line and the
+  // bass come and go every 2 or 4 bars, and the last bar of each 8 is a fill (kick out, snare roll). The reader
+  // must give the section boundaries (16, 32, 40) and not the arrangement changes or the fills.
+  function crowdSong(o) {
+    var sd0 = 15 / 125, off = 0.3, plan = [['A', 16], ['B', 16], ['C', 8], ['D', 24]], bars = 64, seed = 4242;
+    function rn() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; }
+    var x = new Float32Array(Math.round((off + bars * 16 * sd0 + 1) * SR)), b0 = 0, truth = [];
+    function add(t, dur, fn) { var i0 = Math.round(t * SR); for (var i = 0; i < dur * SR && i0 + i < x.length; i++) if (i0 + i >= 0) x[i0 + i] += fn(i / SR); }
+    function kk(t) { var ph = 0; add(t, 0.3, function (u) { ph += 2 * Math.PI * (50 + 120 * Math.exp(-u / 0.03)) / SR; return 0.8 * Math.sin(ph) * Math.exp(-u / 0.12) * Math.min(1, (0.3 - u) / 0.02); }); }
+    function ht(t, a, dec) { var p = 0; add(t, 0.2, function (u) { var n = rn(), h = n - p; p = n; return a * h * Math.exp(-u / dec); }); }
+    function sn(t, a) { add(t, 0.2, function (u) { return a * (0.6 * rn() * Math.exp(-u / 0.06) + 0.5 * Math.sin(2 * Math.PI * 190 * u) * Math.exp(-u / 0.05)); }); }
+    function tn(t0, t1, m, a, nh) { var i0 = Math.round(t0 * SR), i1 = Math.min(x.length, Math.round(t1 * SR)), f = 440 * Math.pow(2, (m - 69) / 12);
+      for (var i = i0; i < i1; i++) { var u = (i - i0) / SR, s = 0; for (var h = 1; h <= nh; h++) s += Math.sin(2 * Math.PI * h * f * u) / h; x[i] += a * s * Math.min(1, u / 0.01, (t1 - i / SR) / 0.02); } }
+    plan.forEach(function (p, pi) { if (pi) truth.push(b0); var kind = p[0];
+      for (var bb = b0; bb < b0 + p[1]; bb++) { var rel = bb - b0, tb = off + bb * 16 * sd0, ch = [[57, 60, 64], [53, 57, 60]][Math.floor(bb / 2) % 2];
+        var hatsOn = o.crowd ? rel % 4 < 2 : true, percOn = o.crowd && rel % 4 >= 2, fill = o.crowd && rel % 8 === 7, bassOn = o.crowd ? (rel % 8 < 6 || kind === 'A') : true;
+        for (var k = 0; k < 16; k++) { var t = tb + k * sd0;
+          if (kind !== 'C' && k % 4 === 0 && !(fill && k >= 12)) kk(t);
+          if (kind !== 'C' && hatsOn && k % 4 === 2) ht(t, 0.15, 0.03);
+          if (kind !== 'C' && percOn && k % 4 === 3) ht(t, 0.08, 0.08);
+          if ((kind === 'B' || kind === 'D') && (k === 4 || k === 12)) sn(t, 0.35);
+          if (fill && k >= 8) sn(t, 0.12 + 0.03 * (k - 8));
+          if (kind !== 'C' && bassOn && k % 2 === 0) tn(t, t + 1.5 * sd0, ch[0] - 24 + (k % 8 === 6 ? 12 : 0), 0.18, 4);
+          if ((kind === 'C' || kind === 'D') && k % 2 === 0 && (!o.crowd || rel % 4 < 3)) tn(t, t + 1.8 * sd0, ch[(k / 2) % 3] + 12, 0.04, 3); }
+        if (kind !== 'A') ch.forEach(function (m) { tn(tb, tb + 16 * sd0 - 0.01, m, kind === 'C' ? 0.05 : 0.025, 3); }); }
+      b0 += p[1]; });
+    return { mix: { data: x, sampleRate: SR }, grid: { bpm: 125, offset: off }, truth: truth };
+  }
+  [['plain', {}], ['crowded', { crowd: true }]].forEach(function (c) {
+    var C = crowdSong(c[1]), rc = A.sections.read(C.mix, C.grid), bc = rc.boundaries.map(function (x) { return x.bar; }), sc = boundScore(bc, C.truth);
+    ok(sc.hit === 3 && sc.fals === 0, 'sections, ' + c[0] + ' arrangement (parts in and out every 2 or 4 bars, a fill each 8): 16, 32, 40 found, none false (found ' + bc.join(',') + ')');
+  });
+  var C2 = crowdSong({ crowd: true }), rx = A.sections.read(C2.mix, C2.grid), bx = rx.boundaries.map(function (x) { return x.bar; });
+  ok(bx.join(',') === '16,32,40', 'sections, crowded arrangement: the boundaries fall on the first bar after each fill, not on the fill (found ' + bx.join(',') + ')');
+  var rh = A.sections.read(C2.mix, C2.grid, { hold: 1 }), bh = rh.boundaries.map(function (x) { return x.bar; });
+  ok(bh.join(',') !== '16,32,40', 'sections: with a 1-bar hold the crowded arrangement is read differently (boundaries on the fills), so the 4-bar hold is what places them (found ' + bh.join(',') + ')');
 })();
 
 // ---------------------------------------------------------------- patterns and MIDI

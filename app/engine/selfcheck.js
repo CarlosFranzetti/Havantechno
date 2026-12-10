@@ -1124,6 +1124,15 @@ function section10() {
     ok(host.setReferenceParam('offset', 1.25) && host.document().reference.offset === 1.25 && refSrcs().length === n1 + 1, 'setReferenceParam offset: stored, the playing reference re-seeks');
     host.transport.stop();
     ok(refSrcs()[refSrcs().length - 1].n.stoppedAt != null, 'stop fades the reference out');
+    // ruling 18: with the master's tp stage on, the reference starts later by the stage's latency / rate; off, as before
+    var tpU = s.master && s.master.get('tp'), tpLat = 0, tOff, tOn;
+    if (tpU) {
+      ctx.currentTime = 1; host.transport.play(); tOff = refSrcs()[refSrcs().length - 1].t; host.transport.stop();
+      tpU.set('on', true); tpLat = tpU.latency || 0;
+      host.transport.play(); tOn = refSrcs()[refSrcs().length - 1].t; host.transport.stop();
+      tpU.set('on', false);
+    }
+    ok(tpU && tpLat > 0 && Math.abs(tOff - (1 + 0.06)) < 1e-9 && Math.abs(tOn - tOff - tpLat / ctx.sampleRate) < 1e-9, 'ruling 18: tp off, the reference starts where it did (' + tOff + ' s); tp on, later by its latency ' + tpLat + ' samples / ' + ctx.sampleRate + ' Hz');
     var json = P.serialize(host.document()), back = P.parse(json);
     ok(back.reference && back.reference.audio === rf.id && back.reference.gain === 0.5 && back.reference.offset === 1.25, 'save and load keep doc.reference');
     var bad = SDoc.load({ v: 1, tracks: [], sections: [], reference: { gain: 2 }, analysis: 'x' });

@@ -631,14 +631,25 @@
   // ruled by the coordinator): a boundary is kept with confidence 0.5 or more on the 4-bar grid (M1's phrase phase);
   // when the reading is crowded (more than one boundary per 12 bars on average) only those at 0.7 or more; a flat
   // reading is one section. Each span takes the label and name of M1's section it starts with.
-  // -> {spans: [{start, bars, label, name, confidence}], kept: [boundaries], left: [boundaries], crowded, flat, notes}
-  function sectionsFrom(r, bars) {
+  // o.downbeatKnown false (Importer.withGrid's reading: bar 1 not placed) adds to an off-grid reason that the grid
+  // itself may be a beat or a bar off. Each left-out boundary carries why, in plain words.
+  // -> {spans: [{start, bars, label, name, confidence}], kept: [boundaries], left: [boundaries + why], crowded, flat, notes}
+  function sectionsFrom(r, bars, o) {
+    o = o || {};
     var out = { spans: [], kept: [], left: [], crowded: false, flat: true, notes: [] };
     if (!r || !isArr(r.sections) || !isArr(r.boundaries)) return null;
     var total = bars > 0 ? bars : r.bars, ph = r.phase || 0, all = r.boundaries.filter(function (x) { return x.bar > 0 && x.bar < total; });
     out.crowded = all.length > total / 12;
     var need = out.crowded ? 0.7 : 0.5;
-    all.forEach(function (x) { if (x.confidence >= need && ((x.bar - ph) % 4 + 4) % 4 === 0) out.kept.push(x); else out.left.push(x); });
+    var gridDoubt = o.downbeatKnown === false ? ' (bar 1 is not settled, so the grid itself may be a beat or a bar off)' : '';
+    all.forEach(function (x) {
+      var low = !(x.confidence >= need), off = ((x.bar - ph) % 4 + 4) % 4 !== 0, why = [];
+      if (!low && !off) { out.kept.push(x); return; }
+      if (low) why.push(out.crowded ? 'under 0.7 (a crowded reading)' : 'under 0.5');
+      if (off) why.push('not on the 4-bar grid' + gridDoubt);
+      var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; }); y.why = why.join(' and ');
+      out.left.push(y);
+    });
     if (r.flat || !out.kept.length) { out.spans = [{ start: 0, bars: total, label: 'A', name: null, confidence: r.flat ? 0.2 : 0.3 }]; out.notes.push(r.flat ? 'sections: no change between bars reached the reader\'s threshold: one section' : 'sections: no boundary passed the trust rules: one section'); return out; }
     out.flat = false;
     var starts = [0].concat(out.kept.map(function (x) { return x.bar; }));
@@ -648,7 +659,7 @@
       out.spans.push({ start: s0, bars: s1 - s0, label: m ? m.label : String.fromCharCode(65 + Math.min(25, i)), name: m ? m.name : null, confidence: i ? out.kept[i - 1].confidence : 1 });
     });
     out.notes.push('sections are a first guess (Analysis.sections, no model; nobody has listened): boundaries at ' + out.kept.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ')'; }).join(', ') +
-      (out.left.length ? '; left out (' + (out.crowded ? 'a crowded reading needs 0.7' : 'under 0.5') + ' or off the 4-bar grid): ' + out.left.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ')'; }).join(', ') : ''));
+      (out.left.length ? '; left out: ' + out.left.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ', ' + x.why + ')'; }).join('; ') : ''));
     return out;
   }
   // a track's read pattern over the whole song -> one variant per section letter (A, A2 and A3 share 'A') when that

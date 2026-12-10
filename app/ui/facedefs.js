@@ -444,6 +444,33 @@
     var mb = P(d, host, 'monoBelow') || 0;
     if (!g.small) txt(c, (width === 0 ? 'mono' : 'width ' + (Math.round(width * 100) / 100)) + (mb > 0 ? '  mono below ' + Math.round(mb) + ' Hz' : ''), cx, g.y1 + 10, 'center');
   }
+  // bandwidth (E1, ruling 19): three bands on a log frequency axis split at the two crossovers; per band, the width as the
+  // height of a solid bar (1 = the dashed line, 0 = the floor, 3 = the top), the decorrelation as a lighter bar above it, and
+  // the band's live L/R correlation (worklet meter, rho) as a dot on a -1..+1 scale under the band; mono below shaded
+  function heroBandwidth(c, w, hh, d, host) {
+    var p = pal(), g = plot(w, hh, hh < 64), xl = P(d, host, 'xLow'), xh = Math.max(P(d, host, 'xHigh'), xl * 1.25), mb = P(d, host, 'monoBelow') || 0;
+    var ms = g.small ? 0 : 10, gh = g.h - ms, i;
+    function X(f) { return g.x0 + lx(f, 20, 20000) * g.w; }
+    function Y(v) { return g.y0 + gh - clamp(v, 0, 3) / 3 * gh; }
+    var edges = [20, xl, xh, 20000], names = ['low', 'mid', 'high'];
+    var m = safe(function () { return d.ref && d.ref.node ? d.ref.node : null; }, null), rho = m && m.rho ? m.rho : null;
+    if (mb > 0) { c.globalAlpha = 0.12; c.fillStyle = p.dim; c.fillRect(X(20), g.y0, X(mb) - X(20), gh); c.globalAlpha = 1; }
+    line(c, g.x0, Y(1), g.x1, Y(1), p.line, 1, true);
+    for (i = 0; i < 3; i++) {
+      var a = X(edges[i]) + 2, b = X(edges[i + 1]) - 2, wd = P(d, host, names[i] + 'Width'), dc = P(d, host, names[i] + 'Decor') || 0;
+      c.globalAlpha = 0.35; c.fillStyle = p.ink; c.fillRect(a, Y(wd), b - a, Y(0) - Y(wd)); c.globalAlpha = 1;
+      line(c, a, Y(wd), b, Y(wd), p.ink, 2);
+      if (dc > 0) { var top = Y(wd) - dc * gh * 0.25; c.globalAlpha = 0.25; c.fillStyle = p.fg; c.fillRect(a, top, b - a, Y(wd) - top); c.globalAlpha = 1; }
+      if (ms) {
+        var y = g.y1 - 2, r = rho && typeof rho[i] === 'number' ? rho[i] : null;
+        line(c, a, y, b, y, p.line, 3);
+        if (r !== null) dot(c, a + (r + 1) / 2 * (b - a), y, 3, p.on);
+        if (b - a > 40) txt(c, names[i] + (r !== null ? ' ' + (Math.round(r * 100) / 100) : ''), (a + b) / 2, y - 5, 'center');
+      }
+    }
+    line(c, X(xl), g.y0, X(xl), g.y1, p.fg, 1); line(c, X(xh), g.y0, X(xh), g.y1, p.fg, 1);
+    if (!g.small) txt(c, fhz(xl) + ' Hz  |  ' + fhz(xh) + ' Hz' + (mb > 0 ? '   mono below ' + Math.round(mb) + ' Hz' : ''), g.x0 + 2, g.y1 + 10);
+  }
   function heroChorus(c, w, hh, d, host) {
     var p = pal(), g = plot(w, hh, hh < 64), rate = P(d, host, 'rate'), depth = P(d, host, 'depth') * 1000, mix = P(d, host, 'mix'), T = Math.min(2 / rate, 4);
     var base = P(d, host, 'base') || 14, inv = !!P(d, host, 'invert'), lo = Math.max(0, base - 8), hi = base * 1.5 + 8, bar = g.small ? 0 : 6, gh = g.h - bar;
@@ -868,7 +895,7 @@
     reverb: '<path d="M2 3v10M2 5Q6 5 14 13"/>', chorus: '<path d="M1 8c2-6 4-6 5 0s3 6 5 0 3-3 4 0"/>',
     filter: '<path d="M1 6h8Q12 6 15 14"/>', eq3: '<path d="M1 10Q4 4 8 9T15 6"/><circle cx="3" cy="8" r="1"/><circle cx="8" cy="9" r="1"/><circle cx="13" cy="7" r="1"/>',
     saturator: '<path d="M2 13C7 13 5 3 14 3"/>', widener: '<path d="M3 3Q-1 8 3 13M13 3Q17 8 13 13M8 4v8"/>',
-    channel: '<path d="M5 2v12M11 2v12M3 6h4M9 10h4"/>', fm: '<path d="M1 8q2-6 4 0t4 0t4 0M3 13h10"/>', decorrelate: '<path d="M2 12V4M5 12V7M10 12V4M13 12V7"/>', sampler: '<path d="M2 8h1M4 5v6M6 3v10M8 6v4M10 2v12M12 5v6M14 7v2"/>'
+    channel: '<path d="M5 2v12M11 2v12M3 6h4M9 10h4"/>', fm: '<path d="M1 8q2-6 4 0t4 0t4 0M3 13h10"/>', decorrelate: '<path d="M2 12V4M5 12V7M10 12V4M13 12V7"/>', bandwidth: '<path d="M2 13V9M7 13V4M12 13V7M5 2v12M10 2v12"/>', sampler: '<path d="M2 8h1M4 5v6M6 3v10M8 6v4M10 2v12M12 5v6M14 7v2"/>'
   };
 
   Faces.define('kick', { glyph: G.kick, hero: heroKick, width: W(176, 440, 560),
@@ -934,6 +961,9 @@
     sections: [sec('space', ['predelay', 'size', 'decay', 'diffusion', 'mod']), sec('tone', ['damping', 'lowCut', 'highCut']), sec('mix', ['mix'])], strip: ['decay', 'damping', 'mix'] });
   Faces.define('room', { glyph: G.reverb, hero: heroFxVerb, width: W(176, 460, 600),
     sections: [sec('space', ['predelay', 'size', 'decay', 'diffusion', 'mod']), sec('tone', ['damping', 'lowCut', 'highCut']), sec('mix', ['mix'])], strip: ['decay', 'size', 'mix'] });
+  Faces.define('bandwidth', { glyph: G.bandwidth, hero: heroBandwidth, live: true, width: W(176, 420, 560), heroH: { strip: 44, face: 100, window: 200 },
+    sections: [sec('low', ['lowWidth', 'lowDecor']), sec('mid', ['midWidth', 'midDecor']), sec('high', ['highWidth', 'highDecor']),
+      sec('crossover', ['xLow', 'xHigh', 'monoBelow'])], strip: ['midWidth', 'midDecor', 'highWidth'] });
   Faces.define('chorus', { glyph: G.chorus, hero: heroChorus, width: W(176, 340, 460),
     sections: [sec('modulation', ['rate', 'depth']), sec('voices', ['base', 'invert']), sec('mix', ['mix'])], strip: ['rate', 'depth', 'mix'] });
   Faces.define('sampler', { glyph: G.sampler, hero: heroSampler, heroPointer: samplerPointer, panels: PROGRAM_PANELS,

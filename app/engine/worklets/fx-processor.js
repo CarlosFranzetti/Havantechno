@@ -455,19 +455,25 @@ RoomKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
 };
 
 // ------------------------------------------------------------------ Band width kernel (bandwidth; ruling 19, R1's section 11.3)
-// Width and decorrelation in three bands, split at xLow and xHigh. The mid (L+R)/2 passes untouched, so the mono sum of the
-// output is the mono sum of the input at any setting; everything the unit does is in the side (L-R)/2:
-//   side bands, subtractive: sl = LR4 low-pass(S) at xLow, r = S - sl, sm = LR4 low-pass(r) at xHigh, sh = r - sm. The three
-//     sum to S exactly, so equal widths give exactly width x S, and the defaults (widths 1, decorrelation 0) return the input
-//     bit for bit. The price: a subtractive band is not an LR4 band (each complement peaks about +3.5 dB at its crossover).
-//   decorrelation: LR4 bands of the mid (low-pass at xLow; high-pass at xLow then low-pass at xHigh; high-pass at xHigh), each
-//     times sqrt(amount), summed and passed through one all-pass chain (BW_AP: second-order sections spread over the audio band)
-//     and added to the side. For a band of a centred source, amount a gives an L/R correlation of (1 - a) / (1 + a): 0.5 gives
-//     1/3, 1 gives 0. Being in the side only, it adds no comb and no level in mono; the stereo level of that band rises by
-//     10 log10(1 + a) dB (+3.01 dB at 1).
+// Width and decorrelation in three bands, split at xLow and xHigh by Linkwitz-Riley 4th-order crossovers. Everything the unit
+// changes is in the side (L-R)/2; the mid (L+R)/2 only passes the crossovers' all-pass, so the mono sum keeps its magnitude
+// at every setting:
+//   side bands: low = LR4 low-pass at xLow then the all-pass of xHigh; mid = LR4 high-pass at xLow then low-pass at xHigh;
+//     high = the same high-pass then LR4 high-pass at xHigh. The three sum to AP(S), AP = the all-pass of xLow times that of
+//     xHigh (second order each, Q 1/sqrt 2), and the mid goes through the same AP. So at the defaults the output is AP(input):
+//     the magnitude is flat, L and R get the same phase (the correlation of any input is unchanged), a mono input stays mono,
+//     but it is not the input sample for sample: the phase turns near the crossovers (ruling 1, option two). A subtractive
+//     split (low = LP(S), rest = S - low) would give a true null, but its bands are not bands: with xHigh at 3 kHz its high
+//     band is at -0.6 dB at 1 kHz and falls 6 dB an octave below that, so a band's width would move the others.
+//   decorrelation: LR8 bands of the mid (after the AP), each times sqrt(amount), summed, through one all-pass chain (BW_AP:
+//     second-order sections spread over the audio band), added to the side. For a band of a centred source, amount a gives an
+//     L/R correlation of (1 - a) / (1 + a): 0.5 gives 1/3, 1 gives 0. In the side only, it adds no comb and no level in mono;
+//     the stereo level of that band rises by 10 log10(1 + a) dB (+3.01 dB at 1). LR8 (48 dB an octave) keeps a band's
+//     decorrelation in its band; with LR4 a third of the mid band's reached 3-10 kHz.
 //   monoBelow: a Butterworth high-pass on the side (off at 0), as the widener's.
-// Meters: rho[low, mid, high] = the L/R correlation of the OUTPUT in each LR4 band over the last 300 ms (null while silent).
-// Latency 0. Widths and amounts glide linearly over each 128-frame block; a crossover change steps the coefficients.
+// Meters: rho[low, mid, high] = the L/R correlation of the OUTPUT in each LR8 band over the last 300 ms (null while silent).
+// Latency 0 (the crossovers are IIR; the all-pass delays the low end by its group delay, as any IIR crossover does).
+// Widths and amounts glide linearly over each 128-frame block; a crossover change steps the coefficients.
 function BQ() { this.b0 = 1; this.b1 = 0; this.b2 = 0; this.a1 = 0; this.a2 = 0; this.x1 = 0; this.x2 = 0; this.y1 = 0; this.y2 = 0; }
 BQ.prototype.set = function (type, f, q, sr) {
   var w = 2 * Math.PI * Math.min(f, 0.45 * sr) / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
@@ -487,8 +493,14 @@ function LR4() { this.a = new BQ(); this.b = new BQ(); }
 LR4.prototype.set = function (type, f, sr) { this.a.set(type, f, Math.SQRT1_2, sr); this.b.set(type, f, Math.SQRT1_2, sr); };
 LR4.prototype.run = function (x) { return this.b.run(this.a.run(x)); };
 LR4.prototype.reset = function () { this.a.reset(); this.b.reset(); };
-// LR4 bands of one signal: [low, mid, high]
-function Bands3() { this.lo = new LR4(); this.mh = new LR4(); this.ml = new LR4(); this.hi = new LR4(); this.out = [0, 0, 0]; }
+// Linkwitz-Riley 8th order: a 4th-order Butterworth (biquads at Q 0.5412 and 1.3066) twice
+var BW4_Q = [0.5411961001461969, 1.3065629648763766];
+function LR8() { this.s = [new BQ(), new BQ(), new BQ(), new BQ()]; }
+LR8.prototype.set = function (type, f, sr) { for (var i = 0; i < 4; i++) this.s[i].set(type, f, BW4_Q[i & 1], sr); };
+LR8.prototype.run = function (x) { var s = this.s; return s[3].run(s[2].run(s[1].run(s[0].run(x)))); };
+LR8.prototype.reset = function () { for (var i = 0; i < 4; i++) this.s[i].reset(); };
+// LR8 bands of one signal: [low, mid, high]
+function Bands3() { this.lo = new LR8(); this.mh = new LR8(); this.ml = new LR8(); this.hi = new LR8(); this.out = [0, 0, 0]; }
 Bands3.prototype.set = function (xl, xh, sr) { this.lo.set('lp', xl, sr); this.mh.set('hp', xl, sr); this.ml.set('lp', xh, sr); this.hi.set('hp', xh, sr); };
 Bands3.prototype.run = function (x) { var o = this.out; o[0] = this.lo.run(x); o[1] = this.ml.run(this.mh.run(x)); o[2] = this.hi.run(x); return o; };
 Bands3.prototype.reset = function () { this.lo.reset(); this.mh.reset(); this.ml.reset(); this.hi.reset(); };
@@ -496,9 +508,11 @@ Bands3.prototype.reset = function () { this.lo.reset(); this.mh.reset(); this.ml
 // circle many times across each band and the copy's correlation with the mid averages near 0 within a band
 var BW_AP = { n: 24, f0: 40, f1: 16000, q: 0.6 };
 var BW_METER = 0.3;            // seconds of the rho meters' window
+var BW_TAIL = 0.5;             // seconds the decorrelation chain keeps running after every amount reached 0
 function BandKernel(sr) {
   this.sr = sr;
-  this.sl = new LR4(); this.sm = new LR4();
+  this.lpL = new LR4(); this.hpL = new LR4(); this.lpH = new LR4(); this.hpH = new LR4(); this.apHs = new BQ();
+  this.apLm = new BQ(); this.apHm = new BQ();
   this.mb = new Bands3(); this.ob = new Bands3();
   this.ap = []; for (var i = 0; i < BW_AP.n; i++) this.ap.push(new BQ());
   this.hp = new HP2();
@@ -508,9 +522,10 @@ function BandKernel(sr) {
   this.reset();
 }
 BandKernel.prototype.reset = function () {
-  this.sl.reset(); this.sm.reset(); this.mb.reset(); this.ob.reset(); this.hp.reset();
+  this.lpL.reset(); this.hpL.reset(); this.lpH.reset(); this.hpH.reset(); this.apHs.reset(); this.apLm.reset(); this.apHm.reset();
+  this.mb.reset(); this.ob.reset(); this.hp.reset();
   for (var i = 0; i < this.ap.length; i++) this.ap[i].reset();
-  this.w = null; this.g = null; this.acc.fill(0); this.slot = 0; this.fill = 0; this.inSlot = 0; this.minGr = 0;
+  this.w = null; this.g = null; this.acc.fill(0); this.slot = 0; this.tail = 0; this.minGr = 0;
   this.rho = [null, null, null];
 };
 BandKernel.prototype.latency = function () { return 0; };
@@ -518,7 +533,8 @@ BandKernel.prototype.setX = function (xl, xh) {
   var sr = this.sr, i;
   if (xl === this.xl && xh === this.xh) return;
   this.xl = xl; this.xh = xh;
-  this.sl.set('lp', xl, sr); this.sm.set('lp', xh, sr);
+  this.lpL.set('lp', xl, sr); this.hpL.set('hp', xl, sr); this.lpH.set('lp', xh, sr); this.hpH.set('hp', xh, sr);
+  this.apHs.set('ap', xh, Math.SQRT1_2, sr); this.apLm.set('ap', xl, Math.SQRT1_2, sr); this.apHm.set('ap', xh, Math.SQRT1_2, sr);
   this.mb.set(xl, xh, sr); this.ob.set(xl, xh, sr);
   if (!this.apSet) {
     this.apSet = true;
@@ -532,35 +548,33 @@ BandKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
   var w1 = [P.lowWidth, P.midWidth, P.highWidth], g1 = [Math.sqrt(P.lowDecor), Math.sqrt(P.midDecor), Math.sqrt(P.highDecor)];
   var w0 = this.w || w1, g0 = this.g || g1;
   this.w = w1; this.g = g1;
-  var flatW = w0[0] === w0[1] && w0[1] === w0[2] && w1[0] === w1[1] && w1[1] === w1[2] && w0[0] === w1[0];
   var anyG = g0[0] > 0 || g0[1] > 0 || g0[2] > 0 || g1[0] > 0 || g1[1] > 0 || g1[2] > 0;
+  if (anyG) this.tail = Math.ceil(BW_TAIL * sr / n);
+  var runAp = anyG || this.tail > 0;
   var ap = this.ap, na = ap.length, acc = this.acc, base = this.slot * 9;
   for (i = 0; i < n; i++) {
     var u = (i + 1) / n, xl = fin(iL[i]), xr = fin(iR[i]);
-    var M = (xl + xr) * 0.5, S = (xl - xr) * 0.5;
-    var a = this.sl.run(S), r = S - a, m = this.sm.run(r), h = r - m, so;
-    if (flatW) so = w1[0] === 1 ? S : w1[0] * S;
-    else so = (w0[0] + (w1[0] - w0[0]) * u) * a + (w0[1] + (w1[1] - w0[1]) * u) * m + (w0[2] + (w1[2] - w0[2]) * u) * h;
+    var M = this.apHm.run(this.apLm.run((xl + xr) * 0.5)), S = (xl - xr) * 0.5;
+    var lo = this.apHs.run(this.lpL.run(S)), rest = this.hpL.run(S), mi = this.lpH.run(rest), hi = this.hpH.run(rest);
+    var so = (w0[0] + (w1[0] - w0[0]) * u) * lo + (w0[1] + (w1[1] - w0[1]) * u) * mi + (w0[2] + (w1[2] - w0[2]) * u) * hi;
     var mb = this.mb.run(M);
-    if (anyG) {
+    if (runAp) {
       var d = (g0[0] + (g1[0] - g0[0]) * u) * mb[0] + (g0[1] + (g1[1] - g0[1]) * u) * mb[1] + (g0[2] + (g1[2] - g0[2]) * u) * mb[2];
       for (j = 0; j < na; j++) d = ap[j].run(d);
       so += d;
-    } else {
-      // keep the chain's state moving with silence so that switching it on starts clean
-      for (j = 0; j < na; j++) ap[j].run(0);
     }
     so = this.hp.run(so);
     oL[i] = M + so; oR[i] = M - so;
     var ob = this.ob.run(so);
     for (b = 0; b < 3; b++) { var mm = mb[b], ss = ob[b]; acc[base + b * 3] += mm * mm; acc[base + b * 3 + 1] += ss * ss; acc[base + b * 3 + 2] += mm * ss; }
   }
-  var bad = !(Math.abs(this.sl.b.y1) < 1e6) || !(Math.abs(this.ob.hi.b.y1) < 1e6) || !(Math.abs(ap[na - 1].y1) < 1e6);
+  var bad = !(Math.abs(this.hpH.b.y1) < 1e6) || !(Math.abs(this.ob.hi.s[3].y1) < 1e6) || !(Math.abs(ap[na - 1].y1) < 1e6) || !(Math.abs(this.mb.lo.s[3].y1) < 1e6);
   if (!bad) for (i = 0; i < n; i++) { if (!(Math.abs(oL[i]) < 1e6) || !(Math.abs(oR[i]) < 1e6)) { bad = true; break; } }
   if (bad) { this.reset(); for (i = 0; i < n; i++) { oL[i] = 0; oR[i] = 0; } return false; }
+  // the chain's tail has rung out: stop running it (its state is cleared, so the next use starts clean)
+  if (!anyG && this.tail > 0 && --this.tail === 0) for (j = 0; j < na; j++) ap[j].reset();
   // the meters: sums of mid^2, side^2 and mid x side per band over the last `blocks` blocks
   this.slot = (this.slot + 1) % this.blocks;
-  if (this.fill < this.blocks) this.fill++;
   var tot = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   for (j = 0; j < this.blocks; j++) for (b = 0; b < 9; b++) tot[b] += acc[j * 9 + b];
   for (b = 0; b < 9; b++) acc[this.slot * 9 + b] = 0;

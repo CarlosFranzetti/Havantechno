@@ -86,7 +86,7 @@ var DENS = ['chip', 'strip', 'face', 'window'];
 eq(TYPES.length, 58, 'type list is 15 instruments + 15 processor types + channel + 27 drum voices');
 TYPES.forEach(function (t) { check(Faces.has(t), 'Faces.has(' + t + ')'); });
 check(!Faces.has('nonesuch'), 'Faces.has is false for an unknown type');
-eq(Faces.types().length, 58, 'exactly 58 definitions (15 instruments, 15 processor types, channel, 27 drum voices)');
+eq(Faces.types().length, 59, 'exactly 59 definitions (15 instruments, 16 processor types, channel, 27 drum voices)');
 
 // ---------------------------------------------------------------- host, with a spy on the writes
 var host = global.Host.create();

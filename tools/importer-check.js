@@ -253,6 +253,12 @@ function nodeChecks() {
   var crowd = I.sectionsFrom({ bars: 48, phase: 0, flat: false, sections: [{ start: 0, label: 'A' }, { start: 8, label: 'B' }, { start: 16, label: 'A2' }, { start: 24, label: 'B2' }, { start: 32, label: 'C' }],
     boundaries: [{ bar: 8, confidence: 0.9 }, { bar: 16, confidence: 0.6 }, { bar: 24, confidence: 0.75 }, { bar: 32, confidence: 0.55 }, { bar: 13, confidence: 0.95 }] }, 48);
   check('sections: a crowded reading keeps only 0.7 or more on the 4-bar grid', crowd.crowded && JSON.stringify(crowd.kept.map(function (x) { return x.bar; })) === '[8,24]', JSON.stringify(crowd.kept.map(function (x) { return x.bar; })) + ' of 5');
+  var whyOf = function (sf) { var w = {}; sf.left.forEach(function (x) { w[x.bar] = x.why; }); return w; }, cw = whyOf(crowd);
+  var loose = I.sectionsFrom({ bars: 96, phase: 0, flat: false, sections: [{ start: 0, label: 'A' }, { start: 32, label: 'B' }], boundaries: [{ bar: 32, confidence: 0.9 }, { bar: 48, confidence: 0.37 }, { bar: 85, confidence: 0.99 }] }, 96, { downbeatKnown: false });
+  var lw = whyOf(loose), note = loose.notes.join(' | ');
+  check('sections: each left-out boundary says why in plain words, and an off-grid one adds the grid doubt when bar 1 is not settled',
+    cw[16] === 'under 0.7 (a crowded reading)' && cw[13] === 'not on the 4-bar grid' && lw[48] === 'under 0.5' && lw[85] === 'not on the 4-bar grid (bar 1 is not settled, so the grid itself may be a beat or a bar off)' &&
+    note.indexOf('bar 86 (0.99, not on the 4-bar grid (bar 1 is not settled') >= 0 && note.indexOf('bar 49 (0.37, under 0.5)') >= 0, JSON.stringify(cw) + ' ' + JSON.stringify(lw));
   console.log(failed.length ? 'FAILED: ' + failed.length + ' of ' + (passed + failed.length) + ' checks' : 'OK: ' + passed + ' checks passed');
   process.exit(failed.length ? 1 : 0);
 }

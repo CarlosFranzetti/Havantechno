@@ -1165,15 +1165,21 @@
       } catch (e) { try { c.src.stop(); } catch (e2) {} }
     }
     function stopRef() { if (ref.cur && ctx) fadeOutRef(ref.cur, ctx.currentTime); ref.cur = null; }
+    // ruling 18 (E1's wording, Studio Crew, 10 December): the master's true-peak stage ('tp', ruling 15) delays the song by
+    // its latency while it is on; the reference waits as long, so A/B stays aligned. Seconds; 0 when off or absent
+    function tpDelay() {
+      var m = seq && seq.master, q = m && typeof m.get === 'function' ? m.get('tp') : null, sr = ctx && ctx.sampleRate;
+      return q && sr > 0 ? (Number(q.latency) || 0) / sr : 0;
+    }
     // (re)start the reference so that song step `step` sounds at audio time t; the previous source fades out at t
     function startRef(step, t) {
       var r = refDoc(), buf = r ? getBuffer(r.audio) : null;
       if (!live || !ctx || !seq) return;
       var now = ctx.currentTime;
       if (!(t >= now)) t = now;
-      fadeOutRef(ref.cur, t + ref.latency); ref.cur = null;
+      fadeOutRef(ref.cur, t + ref.latency + tpDelay()); ref.cur = null;
       if (!buf || !ensureRefNodes()) return;
-      t += ref.latency;
+      t += ref.latency + tpDelay();
       var pos = num(r.offset, 0) + step * seq.stepSec(), dur = typeof buf.duration === 'number' ? buf.duration : buf.length / buf.sampleRate;
       if (pos >= dur) return;
       try {
@@ -1418,7 +1424,7 @@
               list.forEach(function (x) { if (x.name === 'mix') mixB = x.buf; else if (ROLES[x.name]) { stemsIn[x.name] = x.buf; nS++; } });
               if (!mixB && o.mix != null) mixB = typeof o.mix === 'string' ? getBuffer(o.mix) : o.mix;
               var secIn = nS ? { mix: mixB, stems: stemsIn } : mixB;
-              if (secIn) secRead = I.sectionsFrom(A.sections.read(secIn, { bpm: tp.bpm, offset: tp.offset }), 0);
+              if (secIn) secRead = I.sectionsFrom(A.sections.read(secIn, { bpm: tp.bpm, offset: tp.offset }), 0, { downbeatKnown: tp.downbeatKnown });
               if (secRead) secRead.notes.forEach(function (n) { unver.push(n); });
             } catch (e) { secRead = null; unver.push('the section reader failed (' + ((e && e.message) || e) + '): one section'); }
           }
@@ -1479,10 +1485,14 @@
             analysis.elements.forEach(function (e) { delete e.bandKey; });
             ed.doc.analysis = analysis;
           });
-          host.commit();
-          prog('build', 1, 1, (wantRec ? built.tracks.length : 0) + ' instrument tracks' + (wantStems ? ', ' + list.length + ' audio' : ''));
-          emit('analysis', { status: 'done', elements: analysis.elements.length });
-          return analysis;
+          // ruling 17: each built track's level matched to its own stem (or band), inside the import's undo step
+          var lv = wantRec && o.matchTracks !== false ? matchTrackLevels(analysis, bufs, tp, function (d, t, note) { prog('build', 0.5 + 0.4 * d / Math.max(1, t), 1, note); }) : Promise.resolve(null);
+          return lv.then(function () {
+            host.commit();
+            prog('build', 1, 1, (wantRec ? built.tracks.length : 0) + ' instrument tracks' + (wantStems ? ', ' + list.length + ' audio' : ''));
+            emit('analysis', { status: 'done', elements: analysis.elements.length });
+            return analysis;
+          });
         });
       });
     };
@@ -1551,6 +1561,61 @@
       for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
       return s.length + ':' + h.toString(36);
     }
+    // ruling 17 (Studio Crew D1, 10 December): each instrument track the import built is rendered alone over the 8 bars
+    // where its own audio (the stem, or the band of the mix) is loudest, and its gain is set so its integrated loudness
+    // (ITU-R BS.1770-4, Importer.loudness) matches that audio's over the same bars; a second render checks it and corrects
+    // once when it is more than 1 LU off (a channel strip that is not linear). A match over +12 dB or under -24 dB is
+    // clamped and named. The gain is the track's level in the document (track.gain). No OfflineAudioContext (Node): the
+    // fixed 0.8 stays and the report says so. analysis.levels: [{track, gain, gainDb, from, to, stemLufs, trackLufs,
+    // after, clamped | silent}], analysis.levelSeconds.
+    var LEVEL_BARS = 8, LEVEL_MAX_DB = 12, LEVEL_MIN_DB = -24;
+    function matchTrackLevels(analysis, bufs, tp, onStep) {
+      var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext, I = root.Importer;
+      var jobs = (analysis.elements || []).filter(function (e) { var t = e.track && ed.track(e.track); return t && !isAudioDef(t) && bufs[e.id]; });
+      if (!jobs.length) return Promise.resolve(null);
+      if (!OAC || !I || typeof I.loudness !== 'function') { analysis.unverified.push('the instrument tracks\' levels were not matched to their stems (no offline render here): each keeps the fixed level 0.8'); return Promise.resolve(null); }
+      var bpm = clamp(num(ed.doc.bpm, 120), 20, 400), barSec = 240 / bpm, off = num(tp.offset, 0), total = 0, t0 = Date.now(), out = [], LEAD = 0.05;
+      (ed.doc.sections || []).forEach(function (sc) { total += sc.bars | 0; });
+      var sr = (ctx && ctx.sampleRate) || 44100;
+      function renderAlone(name, from, to) {
+        var doc = clone(ed.doc);
+        doc.tracks.forEach(function (t) { if (t.name === name) delete t.muted; else t.muted = true; });
+        return Sequencer.render(function (s2) { buildSong(s2, doc); s2.seed = 1; }, { from: from, to: to, sampleRate: sr, tail: 0, seed: 1 }).then(function (b) { return I.loudness(b, { start: LEAD, end: LEAD + (to - from) * barSec }).lufs; });
+      }
+      return jobs.reduce(function (p, e, ji) {
+        return p.then(function () {
+          var t = ed.track(e.track), src = bufs[e.id], m, i;
+          try { m = src.getChannelData ? { x: src.getChannelData(0), sr: src.sampleRate } : { x: src.L || src.data, sr: src.sr || src.sampleRate }; } catch (x) { return; }
+          // per-bar energy of the track's own audio from bar 1; the loudest 8 bars (within the song)
+          var nb = Math.max(1, Math.min(total || 1, Math.floor((m.x.length / m.sr - off) / barSec))), en = [];
+          for (var b = 0; b < nb; b++) { var a0 = Math.max(0, Math.round((off + b * barSec) * m.sr)), a1 = Math.min(m.x.length, Math.round((off + (b + 1) * barSec) * m.sr)), s3 = 0; for (i = a0; i < a1; i++) s3 += m.x[i] * m.x[i]; en.push(s3); }
+          var W = Math.min(LEVEL_BARS, nb), best = -1, from = 0, run = 0;
+          for (b = 0; b < nb; b++) { run += en[b]; if (b >= W) run -= en[b - W]; if (b >= W - 1 && run > best) { best = run; from = b - W + 1; } }
+          var to = from + W, ref = I.loudness(src, { start: Math.max(0, off + from * barSec), end: off + to * barSec }).lufs, g0 = num(t.gain, 0.8);
+          onStep(ji, jobs.length, 'level of ' + t.name);
+          if (!isFinite(ref)) { out.push({ track: t.name, gain: g0, silent: 'its audio is silent over bars ' + (from + 1) + ' to ' + to }); return; }
+          return renderAlone(t.name, from, to).then(function (l1) {
+            if (!isFinite(l1)) { out.push({ track: t.name, gain: g0, from: from, to: to, stemLufs: r2(ref), silent: 'the track is silent over bars ' + (from + 1) + ' to ' + to }); return; }
+            var want = ref - l1, dB = clamp(want, LEVEL_MIN_DB, LEVEL_MAX_DB), g = g0 * Math.pow(10, dB / 20);
+            t.gain = Math.round(g * 10000) / 10000;
+            return renderAlone(t.name, from, to).then(function (l2) {
+              var miss = ref - l2;
+              if (isFinite(l2) && Math.abs(miss) > 1 && dB === want) { var dB2 = clamp(dB + miss, LEVEL_MIN_DB, LEVEL_MAX_DB); t.gain = Math.round(g0 * Math.pow(10, dB2 / 20) * 10000) / 10000; dB = dB2; }
+              var rec = { track: t.name, gain: t.gain, gainDb: r2(20 * Math.log(t.gain / g0) / Math.LN10), from: from, to: to, stemLufs: r2(ref), trackLufs: r2(l1), after: isFinite(l2) ? r2(l2) : null };
+              if (want > LEVEL_MAX_DB || want < LEVEL_MIN_DB) rec.clamped = r2(want);
+              out.push(rec);
+            });
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        analysis.levels = out;
+        analysis.levelSeconds = Math.round((Date.now() - t0) / 100) / 10;
+        var line = 'levels matched to each track\'s own audio (8 bars where it is loudest; integrated loudness; nobody has listened): ' +
+          out.map(function (x) { return x.track + ' ' + (x.silent ? 'kept at ' + x.gain + ' (' + x.silent + ')' : 'gain ' + x.gain + ' (' + (x.gainDb >= 0 ? '+' : '') + x.gainDb + ' dB, bars ' + (x.from + 1) + '-' + x.to + (x.clamped != null ? ', clamped: the match wanted ' + x.clamped + ' dB' : '') + ')'); }).join('; ');
+        analysis.unverified.push(line);
+      }, function (e2) { analysis.unverified.push('matching the instrument tracks\' levels failed (' + ((e2 && e2.message) || e2) + '): the levels read so far are kept'); });
+    }
+    function r2(x) { return Math.round(x * 100) / 100; }
     function uniqueSection(base) { var n = base, k = 2; while (ed.section(n)) n = base + '_' + (k++); return n; }
     function sumOf(bs) {
       var b0 = bs[0], n = 0, i, j; bs.forEach(function (b) { n = Math.max(n, b.length); });

@@ -54,7 +54,7 @@
   var FAMILY = {
     kick: 'drums', clap: 'drums', hat_closed: 'drums', hat_open: 'drums', shaker: 'drums', perc: 'drums', sub: 'bass', bass: 'bass',
     stab: 'keys', fm: 'keys', lead: 'keys', pad: 'keys', riser: 'fx', impact: 'fx', compressor: 'dynamics', limiter: 'dynamics', sidechain: 'dynamics', comp: 'dynamics', truepeak: 'dynamics', plate: 'time', room: 'time',
-    delay: 'time', reverb: 'time', chorus: 'time', filter: 'tone', eq3: 'tone', saturator: 'tone', widener: 'utility', decorrelate: 'utility', channel: 'utility', sampler: 'drums',
+    delay: 'time', reverb: 'time', chorus: 'time', filter: 'tone', eq3: 'tone', saturator: 'tone', widener: 'utility', decorrelate: 'utility', bandwidth: 'utility', channel: 'utility', sampler: 'drums',
     bd808: 'drums', sd808: 'drums', cp808: 'drums', ch808: 'drums', oh808: 'drums', cy808: 'drums', cb808: 'drums', lt808: 'drums', mt808: 'drums', ht808: 'drums', lc808: 'drums', mc808: 'drums', hc808: 'drums', rs808: 'drums', cl808: 'drums', ma808: 'drums',
     bd909: 'drums', sd909: 'drums', lt909: 'drums', mt909: 'drums', ht909: 'drums', rs909: 'drums', cp909: 'drums', ch909: 'drums', oh909: 'drums', cr909: 'drums', rd909: 'drums'
   };

@@ -128,3 +128,91 @@ Modus reads as many small changes. Whether these are real sections or the reader
 **Checks.** node tools/transcribe-check.js: OK, 89 checks passed, exit 0.
 
 **Not done, noted.** Swing on the 808 render at 98 BPM is still lost. The kick share is unreliable on the demo render. Section names are rare. Labels are not checked against an arrangement. Nothing here has been listened to or compared with a real unit.
+
+## 12:37 EST (17:37 UTC): drum reading on hard material, sections on crowded arrangements, the 751 chords
+
+Nobody has listened to anything below. Nothing has been compared with a real unit. On the real recordings there is no truth.
+
+**Where S1's two drum figures came from.** S1's REPORT.md files and log-S1.md show that both figures compare the Importer's drum tracks (importer.js, D1's) with S1's "second reading". That reading is onset counts per band of the drums stem: kick 0-150 Hz, snare 150-5000 Hz, hats above 6 kHz. S1 calls it "other methods, not ground truth".
+- Guidance, kick: engine 4.0 hits a bar against S1's 6.3 onsets a bar, so precision 0.98 and recall 0.62.
+- Modus, hats: engine 7.4 a bar against S1's 3.7, so precision 0.50 and recall 1.0. S1 says which is right is not established.
+- Neither figure measured Analysis.drumSteps.
+
+**Analysis.drumSteps on the real stems before this round:**
+- Guidance: the kick was read as "tom" (4.00 a bar, on the beats), plus a "kick" at 2.09 a bar on sixteenth 1.
+- Modus: hats 4.8 a bar, of which 1.10 a bar of "open hat" sat on the beat.
+
+**Synthetic cases.** These are now in tools/transcribe-check.js, under "drums on hard material": 8 bars at 128 BPM, 8 cases, 3 rows each. The cases:
+- a kick under a loud hat on the same step;
+- a kick under a clap on the same step;
+- a long pitched kick;
+- a long kick with a 16th kick in its decay;
+- hats in a long reverb;
+- a sub swell on the step after each kick;
+- a kick with a bright click, hats off the beat;
+- ghost hats at -20 dB.
+
+With the old drumsteps, 23 of those rows fail: the kick is missed or named tom, and hats are over-read (61 read for 32 true on the bright kick). With the new code, every case has kick, hat and clap precision and recall of 1. The ghost hats are not read: recall 0.33, or 0.64 with o.minAct 0.07, which also adds a few false snares in the reverb case.
+
+**Fixes in app/analysis/drumsteps.js:**
+- Bands below 150 Hz take their attack peak over 70 ms.
+- The hat template is masked below 1.5 kHz.
+- A tail rule: a low template that follows a brighter one on the next step is that hit's tail, and the kick attack is named kick.
+- A click rule: a hat with a decay longer than 1.5 times the 90th percentile on non-kick steps is dropped on a kick step.
+- Snare guards on kick steps and on hat steps.
+- A sub-swell rule: a "kick" on the step after a kick with no rise above the sub is dropped.
+- partOf needs 60 % overlap.
+- o.minAct.
+
+**Truth renders** (transcribe-score, 9 renders, mean F, old to new):
+
+| Voice | Old | New |
+|---|---|---|
+| any | 0.963 | 0.971 |
+| kick | 0.652 | 0.993 |
+| snare | 0.651 | 0.678 |
+| chh | 0.686 | 0.651 |
+| ohh | 0.892 | 0.896 |
+| tom | 0.716 | 0.835 |
+
+**Real stems, per bar, no truth, before to after:**
+- Guidance: kick 2.13 (mostly sixteenth 1) plus "tom" 4.00, to kick 4.03 (3.94 on the beats); snare 0.08 to 1.31; chh 2.59 to 2.52; ohh 2.69 to 2.67. Guidance's sixteenth-1 "kicks" were a sub swell: the sub band rises 7 dB and the bands above fall.
+- Modus: kick 4.00 to 4.18; snare 2.80 to 2.96; chh 2.57 to 2.69; ohh 2.24 (1.10 on the beat) to 1.99 (0.87 on the beat); tom 0.15 to 1.00 (unexplained). Hats total 4.68 a bar, against S1's 3.7 and the Importer's 7.4.
+
+**Sections, crowded.** I made a synthetic song with sections of 16, 16, 8 and 24 bars. Inside them, hats, a second percussion line and the bass enter and leave every 2 or 4 bars, and each 8 ends in a fill.
+- The old reader gave 8, 15, 32 and 39: one false boundary, and two placed on the fills.
+- Changes to app/analysis/sections.js:
+  - A 2-bar novelty counts only when the next 4 bars hold steady (o.hold 4, o.holdTol 0.5).
+  - A boundary moves to a bar within two whose next 4 bars are steadier, so it lands after a fill.
+- The new reader gives 16, 32 and 40 exactly.
+- A harder variant (louder hats and a third line) misses 16, before and after.
+- The demo render is still 7 of 8 within one bar, 0 false.
+
+Real recordings, number of boundaries, old to new:
+
+| Recording | Old | New |
+|---|---|---|
+| Guidance mix | 6 | 7 (adds 96, confidence 0.47) |
+| Guidance stems | 10 | 10 (same bars) |
+| Modus mix | 23 | 12 |
+| Modus stems | 25 | 22 |
+
+Changes that hold 4 to 6 bars are still taken as boundaries on Modus's stems.
+
+**The 751 chords.** chords.read's own stats agree with D1's count:
+- Guidance: 860 onsets, 752 changes, 751 chords.
+- Modus: 1046 onsets, 751 changes, 751 chords.
+
+There is no cap in my files; the equal counts are a coincidence.
+
+**Checks:**
+- node tools/transcribe-check.js: OK, 117 checks passed, exit 0. Before this round it was 89; 24 drum rows and 4 section rows were added.
+- node tools/analysis-check.js: OK, 26 checks passed, exit 0. Renders skipped as absent.
+
+**Open:**
+- Ghost hits are not read.
+- On the guidance-174 render the snare is 0 of 16: partOf merges the clap into the kick attack.
+- chh F is down 0.035 on the truth renders.
+- Modus tom at 1.00 a bar is unexplained.
+- Modus stems give 22 boundaries.
+- importer.js does not call Analysis.drumSteps, so the Importer's drum figures are D1's.
