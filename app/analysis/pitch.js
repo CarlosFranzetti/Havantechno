@@ -116,6 +116,10 @@
     var I = root.Importer;
     if (!I || typeof I.notes !== 'function') throw new Error('Analysis.pitch: Importer (app/engine/importer.js) is not loaded');
     var m = A.grid.input(b), buf = { data: m.x, sampleRate: m.sr };
+    // a bar 1 found after the start of the file (a pickup, or a downbeat read late) would drop the notes before it:
+    // start reading whole bars earlier, so the pattern opens with a partial bar (lead) instead
+    var barSec = 240 / g.bpm, lead = g.offset > barSec / 16 ? Math.ceil((g.offset - barSec / 16) / barSec) : 0;
+    g = { bpm: g.bpm, offset: g.offset - lead * barSec, swing: g.swing || 0 };
     var base = I.notes(buf, { bpm: g.bpm, offset: g.offset, bars: o.bars }), cells = base.cells, sd = 15 / g.bpm;
     var tr = track(buf, o), stats = { importer: base.stats, slidesKept: 0, slidesRemoved: 0, slidesAdded: 0, accents: 0 };
     function T(k) { return A.grid.cellTime(g, k); }
@@ -151,7 +155,7 @@
     });
     var out = [];
     list.forEach(function (n) { out.push({ step: n.k, t: Math.round(T(n.k) * 10000) / 10000, midi: n.c.note, len: n.c.len || 1, slide: !!n.c.slide, acc: !!n.c.acc, vel: n.c.vel }); });
-    return { bars: base.bars, cells: cells, stats: stats, notes: out, track: o.keepTrack ? tr : undefined };
+    return { bars: base.bars, lead: lead, offset: g.offset, cells: cells, stats: stats, notes: out, track: o.keepTrack ? tr : undefined };
   }
 
   A.pitch = { track: track, notes: notes, decimate: decimate };

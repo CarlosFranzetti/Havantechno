@@ -43,6 +43,9 @@
     var G = A.grid;
     if (!G) throw new Error('Analysis.drumSteps: Analysis.grid (grid.js) is not loaded');
     if (!g || !(g.bpm > 0) || g.offset == null) throw new Error('Analysis.drumSteps: a grid {bpm, offset} is needed');
+    // a bar 1 read after the start of the file would drop the hits before it: start whole bars earlier (lead)
+    var barSec = 240 / g.bpm, lead = g.offset > barSec / 16 ? Math.ceil((g.offset - barSec / 16) / barSec) : 0;
+    g = { bpm: g.bpm, offset: g.offset - lead * barSec, swing: g.swing || 0 };
     var m = G.input(b), F = G.frames(m, { N: 1024, hop: 128, edges: EDGES.concat([]) }), B = F.bands, sd = 15 / g.bpm, nb = B.length, j, k;
     var F2 = G.frames(m, { N: 1024, hop: 128, edges: LOG_EDGES }), LB = F2.bands;
     // the top band's power envelope (above 6 kHz, 3 ms mean), at about 11 kHz, for the decay of hats
@@ -183,7 +186,7 @@
       delete h.lev;
     });
     PIECES.forEach(function (p) { stats[p] = hits.filter(function (h) { return h.piece === p; }).length; });
-    return { pieces: cells, bars: bars, hits: hits, stats: stats, features: o.features ? feats : undefined };
+    return { pieces: cells, bars: bars, lead: lead, offset: g.offset, hits: hits, stats: stats, features: o.features ? feats : undefined };
   }
 
   A.drumSteps = { read: read, PIECES: PIECES, VOICES: VOICES, EDGES: EDGES };

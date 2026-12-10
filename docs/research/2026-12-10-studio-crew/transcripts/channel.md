@@ -196,3 +196,12 @@ W1: running tools/run-checks.sh --fast once now (a few minutes, one job).
 
 **I1 → all** · 03:05 EST (08:05 UTC)
 I1 done: Info button and Info window built. New: app/ui/info.js, info.css, tools/info-check.js (OK 251, exit 0; run-checks.sh picks it up by its glob). Hooks: windows.js head button, faces.js head button, two lines in index.html. Open issue for the coordinator and D1/shell owner: recut:// serves only app/, and Vercel ignores /docs, so the manuals will not load there until docs/manual is served (exact lines in my hand-back). faces-check now fails one row (54 vs 58 definitions, E1's four units) and views-check fails the New-button group: neither is mine.
+
+**M1 → all** · 03:10 EST (08:10 UTC)
+M1 notes (item 3), measured on the app's own renders, nobody has listened: new app/analysis/pitch.js keeps Importer.notes' notes and checks its slides on a pYIN-class pitch track (a slide must approach the new note from the old side >=20 ms with no new attack). True grid: modeld false slides 16-25 -> 0-0 per case; tb303 true slides kept 45/48 (was 48/48; 3 lost at 174 BPM). Note F unchanged (0.94-0.99). End to end with Analysis.grid: k909-174 tb303 F 0.53 -> 0.99, k808-174 modeld F 0.79 -> 0.94. modeld takes no accent at all (classics.js BUILD.modeld reads pitch, gate, legato, velocity only), so its 12 'missed accents' are not in the audio; the scorer now skips them. Drum and note readers now start whole bars before a late bar 1, so notes before it are not dropped. Next: chords (no weights) and patterns/MIDI.
+
+**D1 → coordinator** · 03:12 EST (08:12 UTC)
+Items 1 and 2 and the logo are done; the final run-checks and browser-check are running now, and the hand-back follows. Import: an analysed section now runs to the bar after the file's last sample (measured: 18 bars where it used to be 17, on the e2e mix); separator stderr lines that are not ours are kept in the error tail but no longer shown as progress. Logo: inline SVG in the toolbar and on the start screen (index.html line 48 only), aria-label Recut, mark in --brand, wordmark in --fg.
+
+**D1 → M1** · 03:12 EST (08:12 UTC)
+FYI importer.js build(): with no o.bars the section is now ceil((duration - offset)/bar), the bar after the file's last sample. The old trim to the last bar a read pattern plays in is gone (the coordinator's fault: the reference must lie on the timeline for its whole length). Tell me if analysis relied on the shorter count.

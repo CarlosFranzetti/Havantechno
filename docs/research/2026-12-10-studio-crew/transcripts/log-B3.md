@@ -104,3 +104,111 @@ peak-to-peak at the ladder. The threshold is now 0.79 mV (TOL.oscPP in the bench
 
 The first bench run (scratch mb-run1.txt, started 02:55 EST) used 10 mV. Its onset rows are kept and reported as run 1.
 The osc section is rerun with the corrected threshold. Nothing else in the rules changed.
+
+## 2026-12-10 03:11 EST (08:11 UTC): HVT-D results, decisions, changed behaviour
+
+Bench runs: tools/modeld-bench.js. Run 1 started 02:55 EST with all sections and both tiers; load average 12.6 on 4 cores,
+because other agents were running. Run 2 started about 03:08 EST with drive, osc (the corrected threshold), cpu and live
+after the drive change; load average 6.7. Outputs are in scratch as mb-run1.txt/json and mb-run2.txt/json.
+- Tier 0 ("delayed") is the code that was in the tree this morning, so its rows are the "before".
+- The filter-test sections (ac, osc, dist) do not depend on MD.drive or the output gain. Track uses the voice with the
+  oscillators off, so it depends on neither.
+
+| Section (rule) | Tier 0, delayed (before) | Tier 1, delay-free |
+|---|---|---|
+| ac (1 to 3) | 60 / 96 | 93 / 96 |
+| osc (4), run 2 | 3 / 8 | 8 / 8 |
+| dist (5) | 30 / 30 (+18 info) | 30 / 30 (+18 info) |
+| track (7) | 4 / 8 (+6 info) | 0 / 8 (+6 info) |
+| drive (6) | 0 / 1 at drive 0.6 (49.7 mV against 13.07) | 1 / 1 at drive 0.1578 (13.074 mV) |
+
+Tier 0's failures, measured:
+- The k-0 corner drifts with fc: f3/fc is 0.481 at 100 uA, 0.517 at 200 uA and 0.568 at 400 uA, against A6's 0.450,
+  0.439 and 0.432.
+- The peaks sit 5 to 28 % sharp at k 0.9 to 2.3.
+- It is unstable at 200 and 400 uA from k 3.2: the peak is 97 and 112 dB.
+- Onset k 3.64 at 100 uA and 3.30 at 400 uA, against A6's (3.87, 4.08] and (3.84, 4.04].
+- It sings at 0.89 fc at 400 uA, against A6's 0.97.
+
+Tier 1's failures:
+- f3/fc at 50 uA is 0.4388 against 0.4712. A6's ladder top at 50 uA carries something our ideal ladder does not; A6's own
+  figure moves with current, from 0.471 to 0.432.
+- Peak f/fc at 400 uA R7000 is 0.5745 against 0.5992.
+- Peak height at 400 uA R1000 is 17.37 dB against 19.13.
+- Track: a constant offset of -10.6 cents at mark 8 (k 4.1) and -43.7 cents at mark 10 (k 4.51), the same within 0.5
+  cents from 549 Hz to 15.7 kHz. The tracking itself holds. The offset is the ladder singing flat as k rises, and A6's
+  circuit does the same: 0.987 at k 4.08, 0.946 at k 5.46. It fails rule 7, which takes the cutoff parameter (LAW.sing's
+  1.578 x corner) as the singing frequency at every emphasis. Not tuned away: the evidence says the circuit is flat too.
+  LAW.sing is CA-72's figure, measured at an emphasis I do not know, so this stays open.
+
+Diagnostics, not under any fixed rule (scratch singlvl.js, Node, filter-test):
+- The self-oscillation level at the ladder against A6's output level referred to the ladder (/ 63.3), at 100 uA:
+  - tier 1: 7.3, 17.5 and 24.6 mV p-p at k 4.08, 4.53 and 5.46, against A6's 8.8, 18.0 and 24.7;
+  - tier 0: 18.5, 23.9 and 29.1.
+- Newton iterations (scratch iters.js, a hot patch at k 4.3): 1 iteration is -16.6 dB from the converged answer,
+  2 iterations -80.5 dB, 3 iterations -160 dB. MD.zdfIter = 2.
+
+Cost:
+- Chromium offline, 20 s of the default bass line, best of 3: tier 0 1291 ms, tier 1 1069 ms (run 2, load 6.7).
+  Run 1 gave 1293 and 1096.
+- Node, the same 20 s, best of 3 (load 4.5): tier 0 1109 ms, tier 1 1050 ms.
+- About 5.5 % of real time per voice, or roughly 160 us of the 2902 us block budget.
+- Live, us per process() call (Date.now() has 1 ms resolution, so these are averages of coarse samples):
+  - 1 instance: tier 0 73 us, tier 1 64 us, no underruns;
+  - 8 instances: tier 0 118 us with 5 underruns, tier 1 140 us with 39 underruns (run 2).
+  - In run 1 the same rows were 54 / 28 us and 101 / 119 us, with 9 and 10 underruns.
+  - At a load average of 6.7 to 12.6 on 4 cores the live rows are not reliable in either direction.
+- Why tier 1 is no dearer: the voice's cost is mostly the three oscillators and the decimator at 4x. I have not
+  profiled this further.
+
+Decisions:
+- The default tier is delayfree. It measures better on ac (93 against 60 of 96) and osc (8 against 3 of 8), equal on
+  dist, and costs the same within the noise offline, under my 1.5x limit.
+- 4x oversampling is kept: nothing measured gave a reason to change it.
+- The delayed tier stays selectable as filterModel 'delayed'. It is hidden on pages with panels until Panels.b3d.
+- MD.drive is 0.1578, the circuit's ratio. outGain was re-measured by P5's rule: the default bass line peaks 0.8463,
+  against 0.8462 before.
+- The overload lamp threshold is 0.5 x 2VT (prior). The default patch stays dark, and three oscillators at 10 light it.
+
+Changed behaviour. Node, 4 s of the eighth-note bass line, scratch cb.js, before = the 02:46 copy:
+- defaults: the difference is -24.4 dB re the signal; peak 0.846 -> 0.846; RMS -0.37 dB.
+- three oscillators at 10, emphasis 6, contour 6: -10.1 dB; peak 0.628 -> 0.678; RMS -0.65 dB. The mixer no longer
+  saturates the input pair by default: 3.8x (11.6 dB) less drive.
+- one oscillator at 4, emphasis 2: -25.1 dB; peak 0.218 -> 0.190; RMS -0.42 dB.
+- emphasis 9, cutoff -1 (singing): +5.0 dB, meaning the difference is larger than the signal; peak 0.353 -> 0.566;
+  RMS +4.9 dB. The singing tone is louder against the notes. Its level at the ladder now follows A6 (above), and the
+  output gain is set by P5's rule on the notes.
+- The default patch's hash: 3582143172 -> 1295138594 (MDL_FNV in classics-check).
+
+A4's readings that differ from the code. None was changed: brief 2(d), and the coordinator's ruling of 10 December for
+the cutoff.
+- Cutoff dial: the code has marks -5..+5. A4 read -4..+4 in the reissue manual. The coordinator looked at the page at
+  400 dpi: eleven ticks from -5 to +5, numbers at -4, -2, 0, 2, 4. Not rescaled. Settled for the dial's scale. The
+  corner per mark is CA-72's measurement; an original unit's corner per mark would test it.
+- Contour width: the code has 9.7 oct at 10 (CA-72, derived); RM p.80 says 0 to 4 octaves. What would settle it: the
+  cutoff swing at contour 10, measured on a unit or in a SPICE deck of the contour-to-ladder current path, and which
+  document of the original (not the reissue) gives a width.
+- Keyboard tracking with both switches: the code has 0.967 (CA-72); RM p.30 and p.80 say one octave per octave. What
+  would settle it: the KBD control's resistor ratios on the original's drawing (A6 has no deck for it), or a tracking
+  measurement on a unit.
+- Glide range: the code has 116 / 58 / 29 / 3.9 / 1.65 oct/s up at marks 0 / 2.5 / 5 / 7.5 / 10 (CA-72); RM p.80 prints
+  "1 ms to 10 s" per octave. What would settle it: the glide RC (pot and capacitor values) from the original's keyboard
+  drawing, and whether the manual's figure is a time per octave or a time constant.
+
+Rows in tools/classics-check.js: 198, exit 0. Mutation results, each on a scratch copy with one change undone:
+
+| Change undone | Rows that fail |
+|---|---|
+| drive back to 0.6 | 7 |
+| voice ignores the delay-free tier | 8 |
+| filter test ignores it | 3 |
+| spec default 'delayed' | 4 |
+| no b3d gate | 2 |
+| bend ignored | 2 |
+| osc 1 rocker ignored | 2 |
+| main switch ignored | 2 |
+| overload never posted | 2 |
+| overload message ignored | 2 |
+
+Nothing in this section was listened to, and nothing was compared with a real unit. A6's tables are SPICE with generic
+transistor models.

@@ -60,3 +60,41 @@ baseline (86 pass, 19 fail). panels-check fails "without the engine rows there a
 A-440 switch" (panels.js and classics.js, P2 and B3's, the HVT-D rows in flight). views-check fails "three tabs: Audio,
 View, About" in the Settings view (not my file; it passed at 182 on 8 December after my changes). Neither is in a file of
 mine; reported, not fixed. browser-check, export-check and importer-check are skipped by --fast.
+
+## 2026-12-10 03:00 EST (08:00 UTC) to 2026-12-10 03:11 EST (08:11 UTC): the next piece, items 1 and 2 and the logo
+
+The coordinator asked for items 1 (blank project) and 2 (the two import faults) and the logo first; items 3 to 5 (seed
+measurement, sticky device heads and the window title, the Mac steps) wait for a later piece.
+
+**Blank project.** `SongDoc.blank()` (songdoc.js): no tracks, one 8-bar section named "section 1" that plays nothing,
+120 BPM, no swing, and the demo's delay and reverb returns. Why 120: it is the default tempo of most DAWs and drum
+machines a user will know, so a new project starts where they expect it to (the demo is at 126). Why keep the returns: a
+send knob on the first track added has somewhere to go. Why 8 bars: a loop long enough to write a phrase in, short enough
+to hear it come round. The app (app.js) boots on it; New gives the same (it was U3's kick and bass at 126 BPM). The empty
+System Editor shows a panel with three buttons: Import audio..., Add a machine (the + track menu), Open the demo song
+(`App.openDemo`, which loads `Song.document()`, the Guidance recreation, after the usual replace question).
+`Host.create()` with no doc still builds the demo, so the Node checks and tools/render.js are unaffected; a page that
+drives the app and needs the demo opens `/app/?demo=1` (`?song=v2` still works). Checked:
+- selfcheck section 18 (9 rows): blank shape, a Host on it, save, parse, load over the demo, add a machine, the
+  sequencer schedules its 128 steps, play, pause, play and stop on the fake context.
+- browser-check (blankChecks, 8 rows, measured): opens on 0 tracks, 1 section, 120 BPM; the three offers; Add a machine
+  opens the menu; plays (transport at step 11 after 1.2 s, no error); Save downloads 417 bytes with 0 tracks; the saved
+  file opens again; host.render of the empty project is 18.6 s of 2-channel silence, peak 0; Open the demo song loads 13
+  tracks and 9 sections.
+- Not my files: tools/views-check.js (New rows expect kick and bass; a tested patch sent to the coordinator) and
+  tools/themes-browser-check.js (T1: needs ?demo=1).
+
+**Import: the reference's whole length on the timeline.** importer.js `build()`: the section now runs to the bar after
+the file's last sample (`ceil((duration - offset) / bar)`); before, it dropped a tail under 0.3 bar and then cut the
+section at the last bar a read pattern played in. Measured in the real dialog in Chromium ('Analyse the mix' on
+tools/out/e2e/song.wav, 33.08 s at 126 BPM): 18 bars (was 17); the reopened project loads the stored file. importer-check
+21, exit 0 (a new row; the build row's 8 bars became 9 for its 8-bar file with a 0.5 s tail).
+
+**Import: third-party lines as progress.** separation.js `parseLine`: a line that is neither HT-Demucs' percentage bar
+nor one of tools/separate.py's own lines comes back `{quiet: true}`; it is kept in the tail used for error reports but
+not sent as progress. selfcheck section 19 (2 rows); shell-separate-check 97, exit 0.
+
+**Logo.** The text mark RECUT in the toolbar (app.js) and on the start screen (app/index.html line 48) is now the logo
+drawn inline: the mark from app/assets/brand/recut-mark.svg in currentColor (the theme's --brand) and the lowercase
+wordmark from recut-logo.svg stroked in var(--fg), one svg, role img, aria-label Recut; 18 px high in the toolbar, 44 px on
+the start screen. browser-check row added; the phone row's wording now says "the logo".

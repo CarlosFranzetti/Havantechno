@@ -50,12 +50,12 @@ function methods(G) {
   return {
     baseline: {
       grid: function (w) { var t = I.tempo(w); return { bpm: t.bpm, offset: t.offset, swing: 0, downbeatKnown: true, beatKnown: true, info: { confidence: t.confidence, downbeatConfidence: t.downbeatConfidence } }; },
-      drums: function (w, g) { var s = I.steps(w, { bpm: g.bpm, offset: g.offset }); return { any: s.cells }; },
+      drums: function (w, g) { var s = I.steps(w, { bpm: g.bpm, offset: g.offset }); return { pieces: { any: s.cells } }; },
       notes: function (w, g) { return I.notes(w, { bpm: g.bpm, offset: g.offset }); }
     },
     'new': A && A.grid ? {
       grid: function (w) { return A.grid.read(w); },
-      drums: A.drumSteps ? function (w, g) { return A.drumSteps.read(w, g, process.env.DRUM_OPTS ? JSON.parse(process.env.DRUM_OPTS) : undefined).pieces; } : null,
+      drums: A.drumSteps ? function (w, g) { var r = A.drumSteps.read(w, g, process.env.DRUM_OPTS ? JSON.parse(process.env.DRUM_OPTS) : undefined); return { pieces: r.pieces, offset: r.offset }; } : null,
       notes: A.pitch ? function (w, g) { return A.pitch.notes(w, g); } : null,
       chords: A.chords ? function (w, g) { return A.chords.read(w, g); } : null
     } : null
@@ -116,7 +116,8 @@ function truthDrumHits(truth) {
   });
   return hits.sort(function (a, b) { return a.t - b.t; });
 }
-function scoreDrums(res, g, truth) {
+function scoreDrums(rd, g, truth) {
+  g = gridOf(rd, g); var res = rd.pieces;
   var sd = 15 / truth.bpm, T = truthDrumHits(truth), out = {};
   // any piece: steps (union)
   var tSteps = {}, gSteps = [];
@@ -143,6 +144,8 @@ function scoreDrums(res, g, truth) {
   out.confusion = conf;
   return out;
 }
+// a reader that starts whole bars before the grid's bar 1 (a lead-in) returns the offset its cells start at
+function gridOf(res, g) { return res && typeof res.offset === 'number' ? { bpm: g.bpm, offset: res.offset, swing: g.swing } : g; }
 function cellsToNotes(cells, g) {
   var sd = 15 / g.bpm, out = [];
   cells.forEach(function (c, k) { if (c && typeof c.note === 'number') out.push({ t: cellTime(g, k), midi: c.note, len: c.len || 1, slide: !!c.slide, acc: !!c.acc, notes: c.notes }); });
@@ -154,7 +157,7 @@ function scoreNotes(res, g, truth, track) {
   // accented notes at the same velocity), so its accents are not in the audio and are not scored
   var silentAcc = truth.tracks && truth.tracks[track] && truth.tracks[track].inst === 'modeld';
   var T = (truth.events[track] || []).map(function (e) { return { t: bar1 + e.t, midi: e.midi, slide: !!e.slide, acc: !!e.accent && !silentAcc, dur: e.dur }; });
-  var G = cellsToNotes(res.cells, g);
+  var G = cellsToNotes(res.cells, gridOf(res, g));
   var pairs = matchTimes(T, G, sd / 2), tp = 0, slide = { tt: 0, tf: 0, ft: 0, ff: 0 }, acc = { tt: 0, tf: 0, ft: 0, ff: 0 }, octave = 0, wrong = 0;
   pairs.forEach(function (p) {
     var t = T[p[0]], q = G[p[1]];
@@ -176,7 +179,7 @@ function scoreChords(res, g, truth, track) {
   var bar1 = truth.bar1Sample / truth.sampleRate, sd = 15 / truth.bpm, T = truth.events[track] || [];
   var tp = 0, fp = 0, fn = 0, onsets = prf(0, 0, 0), chordExact = 0, chordN = 0;
   var tOn = T.map(function (e) { return { t: bar1 + e.t, notes: (e.notes || [e.midi]).slice().sort(function (a, b) { return a - b; }) }; });
-  var G = cellsToNotes(res.cells, g).map(function (n) { return { t: n.t, notes: (n.notes || [n.midi]).slice().sort(function (a, b) { return a - b; }), len: n.len }; });
+  var G = cellsToNotes(res.cells, gridOf(res, g)).map(function (n) { return { t: n.t, notes: (n.notes || [n.midi]).slice().sort(function (a, b) { return a - b; }), len: n.len }; });
   var pairs = matchTimes(tOn, G, sd / 2);
   pairs.forEach(function (p) {
     var a = tOn[p[0]].notes, b = G[p[1]].notes;
