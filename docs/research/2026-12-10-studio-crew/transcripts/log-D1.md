@@ -242,3 +242,41 @@ Checks:
 
 Not measured: the loudness of a real stems export after the change. The render row shows the instrument tracks are
 muted in the export's engine; nobody has listened.
+
+## 2026-12-10 11:30 EST (16:30 UTC): step 2, first piece (M1's readers in the import) and the owed stems export
+
+How I know: each figure below comes from a run named beside it; nobody has listened to any of it, and nothing has been
+compared with a real unit.
+
+The stems export as it plays (owed from the saved-mute piece). S1's tools/import-run.js could not take the stems:
+Playwright refuses a transfer over 50 MB (the WAV stems are 137 MB, FLAC 95 MB), Opus at 31 MB timed out setFiles at
+30 s twice, and its 'all' export calls h.mute(name, false) on every track, which clears the saved mute. I did not change
+it (said on the channel). I used my own driver outside the repo: serve a shadow root, fetch the Guidance recording and
+its four stems in the page, Project.importTrack with place 'both', export bars 32-48 as 'mix', tail 0, no mute touched.
+- exportAudio: -10.21 LUFS, peak -0.33 dBFS, 0 clipped samples; 6 instrument tracks came in saved-muted.
+- tools/score.py on the export: integrated -10.213 LUFS, sample peak -0.329 dBFS, true peak -0.306 dBTP.
+  The recording itself over the same bars: -10.210 LUFS, -0.355 dBFS, -0.323 dBTP.
+- Before the saved mute the same export read -9.09 LUFS and clipped (+0.55 dBTP).
+
+The M button walk-through (same driver, after the stems import): before my fix, undo left the button showing unmuted
+while the engine and document were muted. Fix: onMuteParam beside syncMS in app/ui/system-editor.js (lent for this),
+listening to 'param' events with source 'document'. After: import pressed/live/saved true/true/true; one press
+false/false/false; Ctrl+Z true/true/true.
+
+M1's readers wired into Importer.build (app/engine/importer.js), on the importer's own grid, swing 0; grid.js not used
+yet (M1 answered at 11:28 EST; that is the next piece):
+- a part judged poly (juno, or monoPoly 'poly') is read by Analysis.chords.read; method 'chords', one unverified line.
+- a mono line is read by Analysis.pitch.notes (same notes as Importer.notes, slides and accents checked); reader
+  'Analysis.pitch'.
+- if a reader is missing or throws, the present reading is kept, with an unverified line.
+On the real stems (no truth exists): bass notes identical; slides Guidance 508 -> 264, Modus 427 -> 139; accents rise
+(222 -> 315, 145 -> 202). Chords on the 'other' stems: 751 chords on each song, about 6 notes a chord, likely an
+over-reading; kept with its unverified line. M1's untested guess for such a stem is {maxNotes 4, noteFloor 0.2,
+hiHz 1500}; not applied.
+- app/index.html loads grid, drumsteps, pitch, chords, patterns after analysis/report.js; app/CONTRACT.md lists them.
+- tools/importer-check.js: two rows on synthetic audio: four saw chords read 8 of 8 exact as chords; a mono line goes
+  through Analysis.pitch with 7 notes against 7.
+
+Checks (niced, run directly): selfcheck OK 549 exit 0; importer-check 29 exit 0; import-view-check 126 exit 0;
+analysis-check 26 exit 0; transcribe-check 64 exit 0; shell-files-check 227 exit 0; system-editor-check 142 exit 0;
+views-check 188 exit 0; export-check 66 exit 0; browser-check PASS 56 exit 0.

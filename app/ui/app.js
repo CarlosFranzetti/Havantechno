@@ -1037,6 +1037,7 @@
     var opts = {};
     try {
       if (new root.URLSearchParams(root.location.search).get('song') === 'v2' && root.Song && typeof root.Song.documentV2 === 'function') opts.doc = root.Song.documentV2();
+      else if (new root.URLSearchParams(root.location.search).get('demo') === 'v4' && root.Song && typeof root.Song.documentV4 === 'function') opts.doc = root.Song.documentV4();   // Studio Crew R1: ?demo=v4 opens V4
       else if (!wantsDemo()) opts.doc = newSongDocument();       // Studio Crew D1: the app starts on a blank project
     } catch (e0) { report('song param', e0); }
     // V2: the saved audio options (Settings 'audio.*') go to the engine before its context exists (V1's opts.audio)

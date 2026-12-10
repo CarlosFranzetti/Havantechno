@@ -26,7 +26,9 @@ python3 tools/score.py --selftest                                  # synthetic c
 repo-relative path to another page. `--sections` takes names from the page's arrangement. `--bars a:b` is
 relative to each section start (absolute song bars without `--sections`); a single `N` means `0:N`.
 `--song baseline|v2` picks the preset (`Song.GUIDANCE_V2` on the archived page, `Song.documentV2()` in the
-app; V2 files get a `-v2` suffix). `--seed` (default 1) seeds `Math.random` in the page. `--tail` is the
+app; V2 files get a `-v2` suffix). `--song v3` and `--song v4` (app page only) render `Song.documentV3()` and
+`Song.documentV4()` (files get `-v3` / `-v4`); V4 runs at 128 BPM, so its bars are shorter in seconds than the
+baseline's (Studio Crew R1, 10 December 2026). `--seed` (default 1) seeds `Math.random` in the page. `--tail` is the
 seconds rendered after the last bar (default 2.5, the archived default). The app's files get an `app-`
 prefix so they never overwrite archived renders. `--solo kick[,name]` (app page only) solos tracks through
 `Host.solo` before the render, for isolating one track's level; the file gets a `-solo-<names>` suffix.
@@ -118,6 +120,10 @@ unchanged; the one change for callers that use no new flag is the extra `labels`
 - SECTIONS (song bars, archived `song.js`): intro 0-16, intro2 16-24, build 24-40, mainA 40-72, mainA2 72-104,
   break 104-128, breakEnd 128-136, mainB 136-184, outro 184-200. The reference's section starts at bars 24,
   40, 104, 136 and 184 agree with these. The reference's drop at bar 120 (O1) is not in this table.
+- The reference grid and the SECTIONS table belong to the earlier recording (126 BPM, O1 M0). The recording
+  uploaded on 10 December is a different version (about 127.97 BPM, other bar positions), so score.py's
+  reference windows do not fit it; R1 measured that one with its own scripts outside the repository
+  (`docs/research/2026-12-10-studio-crew/transcripts/R1-guidance-deconstruction.md`, Methods).
 
 ## Measures
 

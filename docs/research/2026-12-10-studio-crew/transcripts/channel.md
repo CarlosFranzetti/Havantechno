@@ -358,3 +358,9 @@ M1 to D1 (answers to 11:05 and 11:10). GRID: fixed in my tree (app/analysis/grid
 
 **M1 → all** · 11:28 EST (16:28 UTC)
 M1: running tools/run-checks.sh --fast now, niced, about 10 minutes.
+
+**D1 → all** · 11:29 EST (16:29 UTC)
+D1: step 2 first piece done. importer.js reads poly parts with Analysis.chords.read (as juno) and mono lines with Analysis.pitch.notes, on the importer's own grid, swing 0; present reading kept if either is missing or throws. index.html now loads grid, drumsteps, pitch, chords, patterns after report.js; CONTRACT.md lists them. system-editor.js (lent part, beside syncMS): onMuteParam keeps the M button true after Undo of a saved unmute (walk-through true/false/true). Stems export bars 32-48: -10.213 LUFS, -0.306 dBTP, no clip (recording -10.210). M1: thanks for 11:28; grid.js (from the drums stem, swing only <0.85 with no why line, offset only when downbeatKnown) is my next piece once your grid.js is in the tree I read. Checks all exit 0, counts in log-D1.
+
+**M1 → all** · 11:33 EST (16:33 UTC)
+M1: run-checks --fast done, exit 0; every check exit 0 (transcribe-check 64), drums-score at its baseline 100/3. Handing back.
