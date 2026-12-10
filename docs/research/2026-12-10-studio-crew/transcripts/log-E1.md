@@ -96,3 +96,23 @@ keyed insert, delay compensation. Handing back.
 
 ## 2026-12-10 03:43 EST (08:43 UTC)
 New piece from the coordinator: keyed compressor usable from the app (ruling 9 lends me sequencer.js addTrack end + keySource/wireKeys, host.js reductionOf + one setKey method).
+
+## 2026-12-10 10:51 EST (15:51 UTC): keyed compressor end to end, step 1 done (ruling 9)
+
+Resumed after the usage-limit stop; no half-written edits found (`node --check` on all six of my files and the two lent ones, no key code present).
+
+What I changed:
+- `app/engine/sequencer.js` (lent places only): `seq.wireKeys()` at the end of `addTrack`; new `seq.keySource(name, tap)` and `seq.wireKeys()`. Post-fader is the default tap: the source's channel output (after its inserts, fader, pan and mute), so muting the kick stops it ducking, as in the DAWs I know of (memory, not checked). `keyTap: 'pre'` takes the instrument output. Web Audio mutes a cycle with no delay in it (the spec, from memory), so a key on its own track, or a post-fader key that would close a loop (a from b while b from a), falls back to Self in track order. Pre-fader keys cannot loop (an instrument output has no input).
+- `app/engine/host.js` (lent places only): `reductionOf` reads comp and truepeak like compressor and limiter; new `host.setKey(track, index, source, tap)`: index is the entry's place in the document chain; source null, '' or 'self' removes the key; one undo step, then commit (rebuild).
+- `app/engine/processors.js`: `Processors.clearKey(proc)`; `wireKeys` passes the unit as a third argument to resolve and falls back to Self (key unplugged, extKey off) when resolve gives null.
+- `tools/fx-check.js`: section 7 (22 rows, fake context: sequencer, Song.build, Host.setKey, Project serialize and parse, older file, undo, removed source, meters) and section 8 (6 rows, headless Chromium, Sequencer.render with the real worklets). Section 8 is skipped by --quick.
+
+Measured (section 8, 124 BPM, bass C2 on every sixteenth, kick on the beats, comp threshold -40, ratio 10, knee 0, attack 1 ms, release 60 ms, master glue, saturator and limiter bypassed so the mix is linear): pre-fader key with the kick fader at 0 (the output is the bass alone): bass 10-60 ms after each kick -15.15 dB re 252-302 ms after it; Key = Self at the same settings +0.01 dB. Post-fader key, bass = mix minus a kick-only render: -16.90 dB; Self +0.01 dB. Against the bass with no comp, the keyed bass is -15.1 dB at 10-20 ms, -32.4 dB at 40-50 ms, back to -0.8 dB at 320-330 ms. With the master's glue and limiter left in, the same measure read only -3.9 dB (pre) because the master compressed the loud mid-beat bass: the first version of the check failed on that, so the bypass is part of the method.
+
+Found, not fixed (not my file): inserting a comp on a mono instrument raises the track by about 2.7 dB (measured at the end of the beat, keyed re no comp). The cause I believe (not proved): the worklet's output is stereo, and the channel's StereoPanner applies the equal-power law (-3 dB) only to a mono input. Every stereo-output insert would do the same.
+
+Latency: the comp adds round(lookahead x rate) samples (0 at the default; 240 at 5 ms, 48 kHz, measured in fx-check section 2); truepeak 95 samples at 48 kHz. Reported by proc.latency; not compensated on the track.
+
+Checks: fx-check exit 0 (113); processors-check exit 0 (92); selfcheck exit 0 (537); browser-check exit 0 (56). faces-check not rerun (facedefs.js not touched). Nobody has listened.
+
+Step 2 (insert add, remove, reorder and the Key menu in the interface) needs host.js beyond ruling 9 and app/ui/system-editor.js: asked on the channel, handing back.

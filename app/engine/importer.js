@@ -540,10 +540,14 @@
     var ns = []; v.cells.forEach(function (c) { if (c && typeof c.note === 'number') ns.push(c.note); });
     return ns.length ? Math.round(median(ns)) : null;
   }
-  function patternConfidence(kind, st, tempoConf) {
+  function patternConfidence(kind, st, tempoConf, bars) {
     var p;
     if (kind === 'melody') p = st.notes ? clamp(0.4 + 0.5 * Math.min(1, st.voicedSteps / Math.max(1, st.notes * 2)), 0, 0.9) : 0;
     else p = st.onsets ? clamp(st.onGrid, 0, 1) * 0.9 : 0;
+    // a pattern read from almost nothing is not a confident one: under one hit (or note) a bar, p falls in proportion.
+    // One kick in 242 bars read "high" (on grid 1.0) on 10 December (Studio Crew S1)
+    var count = kind === 'melody' ? st.notes : st.kept != null ? st.kept : st.onsets;
+    if (bars > 0 && count != null) p *= clamp(count / bars, 0, 1);
     p = Math.round(p * clamp(tempoConf == null ? 0.5 : 0.4 + 0.6 * tempoConf, 0, 1) * 100) / 100;
     return { p: p, confidence: word(p) };
   }
@@ -591,7 +595,7 @@
       var f = fold(variant, { kind: kind, agree: 0.9 });
       if (f) { folded = { bars: f.bars, agreement: f.agreement, from: pat.bars }; variant = { bars: f.bars, cells: f.cells }; }
     }
-    var pc = method === 'stem playback' ? { p: 1, confidence: 'high' } : patternConfidence(kind, pat.stats || {}, o.tempoConf);
+    var pc = method === 'stem playback' ? { p: 1, confidence: 'high' } : patternConfidence(kind, pat.stats || {}, o.tempoConf, pat.bars);
     var name = uniqueName(baseNameFor(el), o.used);
     def = { name: name, inst: type, kind: kind, gain: 0.8, params: params, variants: { A: variant } };
     if (type === 'sampler') { def.type = 'sampler'; def.family = percussive || method === 'stem playback' ? 'drums' : 'keys'; }

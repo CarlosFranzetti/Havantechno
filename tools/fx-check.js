@@ -398,5 +398,210 @@ console.log('6. processors.js on a context without AudioWorklet (fake): fallback
   ok(allValid, 'every preset value is a control of its type and within its range');
 })();
 
-console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
-process.exit(fails ? 1 : 0);
+// ------------------------------------------------------------------ 7. key routing in the engine (fake context, Node)
+// a song document with a kick on the four beats and a bass under it; the bass's comp is keyed from the kick
+var STEPS16 = 16;
+function duckDoc(key, opts) {
+  opts = opts || {};
+  var kc = [], bc = [], i;
+  for (i = 0; i < STEPS16; i++) { kc.push(i % 4 === 0 ? { vel: 1 } : null); bc.push({ vel: 0.9 }); }
+  var comp = { type: 'comp', threshold: -40, ratio: 10, knee: 0, attack: 0.001, release: 0.06 };
+  if (key) comp.key = key;
+  if (opts.tap) comp.keyTap = opts.tap;
+  if (opts.noComp) comp = null;
+  return { v: 1, name: 'duck', bpm: 124, swing: 0, progression: ['C'], sends: {},
+    sections: [{ name: 'a', bars: opts.bars || 4, play: { kick: 'A', bass: opts.noBass ? null : 'A' } }],
+    tracks: [
+      { name: 'bass', inst: 'bass', note: 'C2', gate: 1, gain: 0.8, chain: comp ? [comp] : [], variants: { A: { bars: 1, cells: bc } } },
+      { name: 'kick', inst: 'kick', gain: opts.kickGain == null ? 0.8 : opts.kickGain, variants: { A: { bars: 1, cells: kc } } }
+    ] };
+}
+function engineSandbox() {
+  var sb = { console: { warn: function () {}, log: function () {}, error: console.error }, setInterval: setInterval, clearInterval: clearInterval, setTimeout: setTimeout, clearTimeout: clearTimeout,
+    Promise: Promise, Float32Array: Float32Array, Uint8Array: Uint8Array, ArrayBuffer: ArrayBuffer, DataView: DataView, WeakMap: WeakMap, Math: Math };
+  sb.window = sb; sb.globalThis = sb;
+  var c = vm.createContext(sb);
+  ['core', 'synths', 'drums', 'worklets', 'classics', 'programs', 'processors', 'songdoc', 'sequencer', 'song', 'host', 'project'].forEach(function (f) {
+    var file = path.join(ROOT, 'app', 'engine', f + '.js');
+    if (fs.existsSync(file)) vm.runInContext(fs.readFileSync(file, 'utf8'), c, { filename: f + '.js' });
+  });
+  return sb;
+}
+function keyedTo(proc, node) { return !!(proc && node && node.connections.indexOf(proc.key) >= 0); }
+async function section7() {
+  console.log('7. key routing: sequencer, Song.build, Host.setKey, the document, meters (fake context)');
+  var sb;
+  try { sb = engineSandbox(); } catch (e) { ok(false, 'engine loads in Node: ' + e.message); return; }
+  var S = sb.Sequencer, SD = sb.SongDoc, H = sb.Host, P = sb.Project;
+  // 7a. the sequencer: a key named before its source exists is wired when the source is added
+  var c = new Fake(48000), seq = S.create(c, { bpm: 124 });
+  ok(typeof seq.keySource === 'function' && typeof seq.wireKeys === 'function', 'seq.keySource and seq.wireKeys exist');
+  var bass = seq.addTrack('bass', { inst: 'bass', note: 'C2', chain: [{ type: 'comp', key: 'kick' }] });
+  var cb = bass.chain.procs[0];
+  ok(cb.params.extKey === false && !cb._keyFrom, 'a key naming a track not yet added: Self for now (extKey off), no throw');
+  var kick = seq.addTrack('kick', { inst: 'kick' });
+  ok(keyedTo(cb, kick.channel.output) && cb.params.extKey === true, 'adding the kick wires its channel output (post-fader) to the bass comp key, extKey on');
+  ok(seq.keySource('kick') === kick.channel.output && seq.keySource('kick', 'pre') === kick.inst.out && seq.keySource('nope') === null, 'keySource: post = channel output, pre = instrument output, missing = null');
+  var n0 = kick.channel.output.connections.length;
+  ok(seq.wireKeys() === 1 && kick.channel.output.connections.length === n0, 'wireKeys again: 1 key, no second connection (idempotent)');
+  var threw = false, miss;
+  try { miss = seq.addTrack('pad', { inst: 'bass', chain: [{ type: 'comp', key: 'ghost' }] }); } catch (e) { threw = true; }
+  ok(!threw && miss && miss.chain.procs[0].params.extKey === false && !miss.chain.procs[0]._keyFrom, 'a key naming a missing track falls back to Self without throwing');
+  var self = seq.addTrack('lead', { inst: 'bass', chain: [{ type: 'comp', key: 'lead' }] });
+  ok(self.chain.procs[0].params.extKey === false, 'a key naming its own track falls back to Self');
+  // a loop: a keyed from b, b keyed from a (post-fader) -> the second, in track order, falls back
+  var s2 = S.create(new Fake(48000), { bpm: 124 });
+  var ta = s2.addTrack('a', { inst: 'bass', chain: [{ type: 'comp', key: 'b' }] });
+  var tb = s2.addTrack('b', { inst: 'bass', chain: [{ type: 'comp', key: 'a' }] });
+  var aOn = ta.chain.procs[0].params.extKey, bOn = tb.chain.procs[0].params.extKey;
+  ok(aOn !== bOn && (aOn || bOn), 'a post-fader key loop (a from b, b from a): one is wired, the other falls back to Self (a ' + aOn + ', b ' + bOn + ')');
+  var s3 = S.create(new Fake(48000), { bpm: 124 });
+  var pa = s3.addTrack('a', { inst: 'bass', chain: [{ type: 'comp', key: 'b', keyTap: 'pre' }] });
+  var pb = s3.addTrack('b', { inst: 'bass', chain: [{ type: 'comp', key: 'a', keyTap: 'pre' }] });
+  ok(pa.chain.procs[0].params.extKey && pb.chain.procs[0].params.extKey && keyedTo(pa.chain.procs[0], pb.inst.out), 'pre-fader keys cannot loop: both wired, from the instrument outputs');
+  // panic and stop keep the wiring
+  try { seq.play && seq.play(); seq.stop && seq.stop(); } catch (e) {}
+  ok(keyedTo(cb, kick.channel.output) && cb.params.extKey === true, 'play and stop (panic) leave the key wired');
+
+  // 7b. Song.build from a document
+  var doc = SD.load(duckDoc('kick'));
+  var s4 = S.create(new Fake(48000), { bpm: 124 }); sb.Song.build(s4, doc);
+  ok(keyedTo(s4.tracks.bass.chain.procs[0], s4.tracks.kick.channel.output), 'Song.build: the document entry key: "kick" wires the bass comp from the kick');
+
+  // 7c. Host.setKey, save and open, an older file without key
+  var host = H.create({ context: new Fake(48000), doc: SD.load(duckDoc(null)) });
+  await host.start();
+  ok(typeof host.setKey === 'function', 'Host.setKey exists');
+  var e0 = host.document().tracks[0].chain[0];
+  ok(e0.key === undefined && host.engine().tracks.bass.chain.procs[0].params.extKey === false, 'an older document with no key loads: Self');
+  ok(host.setKey('bass', 0, 'kick') === true && host.document().tracks[0].chain[0].key === 'kick', 'Host.setKey(bass, 0, kick) stores key: "kick" on the insert');
+  ok(keyedTo(host.engine().tracks.bass.chain.procs[0], host.engine().tracks.kick.channel.output), 'after setKey the running engine is rewired');
+  ok(host.setKey('bass', 0, 'bass') === false && host.setKey('bass', 7, 'kick') === false && host.setKey('ghost', 0, 'kick') === false, 'setKey refuses its own track, a missing insert, a missing track');
+  var json = P.serialize(host.document()), back = P.parse(json);
+  ok(back.tracks[0].chain[0].key === 'kick', 'Project.serialize then parse keeps key: "kick"');
+  host.loadDocument(back);
+  ok(keyedTo(host.engine().tracks.bass.chain.procs[0], host.engine().tracks.kick.channel.output), 'the reopened document is wired again');
+  ok(host.setKey('bass', 0, 'self') === true && host.document().tracks[0].chain[0].key === undefined && host.engine().tracks.bass.chain.procs[0].params.extKey === false, 'setKey(bass, 0, "self") removes the key: Self again');
+  var undid = host.editor().undo(); host.commit();
+  ok(undid && host.document().tracks[0].chain[0].key === 'kick' && keyedTo(host.engine().tracks.bass.chain.procs[0], host.engine().tracks.kick.channel.output), 'setKey is one undo step: undo brings key: "kick" back, wired');
+  // a document naming a track that is later removed
+  host.loadDocument(back);
+  var ed = host.editor(); ed.removeTrack('kick'); threw = false;
+  try { host.commit(); } catch (e) { threw = true; }
+  ok(!threw && host.engine().tracks.bass.chain.procs[0].params.extKey === false, 'removing the source track: the comp falls back to Self, no throw');
+
+  // 7d. meters: comp and truepeak report gain reduction through Host.meter like the compressor
+  var mh = H.create({ context: new Fake(48000), doc: SD.load({ v: 1, name: 'm', bpm: 120, swing: 0, progression: ['C'], sends: {}, sections: [{ name: 'a', bars: 1, play: {} }],
+    tracks: [{ name: 'x', inst: 'bass', chain: [{ type: 'comp' }, { type: 'truepeak' }], variants: {} }] }) });
+  await mh.start();
+  var dc = mh.device('track:x:comp'), dt = mh.device('track:x:truepeak');
+  if (dc && dc.ref && dc.ref.node) dc.ref.node.reduction = -6.5;
+  if (dt && dt.ref && dt.ref.node) dt.ref.node.reduction = -1.25;
+  var mc = mh.meter('track:x:comp'), mt = mh.meter('track:x:truepeak');
+  ok(!!dc && !!dt && mc.reduction === -6.5 && mt.reduction === -1.25, 'Host.meter reduction for comp ' + mc.reduction + ' dB, truepeak ' + mt.reduction + ' dB (read from the unit node)');
+}
+
+// ------------------------------------------------------------------ 8. offline render in headless Chromium: the bass is ducked
+// Sequencer.render (OfflineAudioContext, the real worklets) of a bass under a four-on-the-floor kick; the bass's own signal is
+// isolated two ways: (a) pre-fader key with the kick's fader at 0, so the output is the bass alone; (b) post-fader key, the
+// bass = full mix minus a kick-only render. Level in 10-60 ms after each kick against 252-302 ms after it (the same place in
+// the sixteenth), keyed and with Key = Self at the same settings.
+var PLAYWRIGHT_PATH = process.env.PLAYWRIGHT_PATH || '/opt/node22/lib/node_modules/playwright';
+var CHROMIUM_PATH = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium';
+var RENDER_PAGE = '<!doctype html><meta charset="utf-8"><title>fx-check</title>' +
+  ['core', 'programs', 'synths', 'drums', 'worklets', 'classics', 'processors', 'songdoc', 'sequencer', 'song'].map(function (f) { return '<script src="/app/engine/' + f + '.js"></script>'; }).join('');
+async function section8() {
+  console.log('8. offline render (headless Chromium, real worklets): a bass under a four-on-the-floor kick');
+  var playwright, http = require('http');
+  try { playwright = require(PLAYWRIGHT_PATH); } catch (e) { ok(false, 'Playwright not found at ' + PLAYWRIGHT_PATH + ' (use --quick to skip this section)'); return; }
+  var server = http.createServer(function (req, res) {
+    var p = decodeURIComponent(req.url.split('?')[0]);
+    var h = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cache-Control': 'no-store' };
+    if (p === '/__render.html') { h['Content-Type'] = 'text/html; charset=utf-8'; res.writeHead(200, h); return res.end(RENDER_PAGE); }
+    var file = path.normalize(path.join(ROOT, p));
+    if (file.indexOf(ROOT) !== 0) { res.writeHead(403, h); return res.end(); }
+    fs.readFile(file, function (e, d) {
+      if (e) { res.writeHead(404, h); return res.end(); }
+      h['Content-Type'] = /\.js$/.test(file) ? 'text/javascript; charset=utf-8' : 'application/octet-stream';
+      res.writeHead(200, h); res.end(d);
+    });
+  });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  var browser;
+  try {
+    browser = await playwright.chromium.launch({ executablePath: CHROMIUM_PATH, headless: true });
+    var page = await browser.newPage();
+    await page.goto('http://127.0.0.1:' + server.address().port + '/__render.html');
+    var docs = { keyedPre: duckDoc('kick', { tap: 'pre', kickGain: 0 }), selfPre: duckDoc(null, { kickGain: 0 }),
+                 keyedPost: duckDoc('kick'), selfPost: duckDoc(null), kickOnly: duckDoc('kick', { noBass: true }),
+                 dryPre: duckDoc(null, { kickGain: 0, noComp: true }) };
+    var out = await page.evaluate(function (docs) {
+      var SR = 48000;
+      function rms(x, a, b) { var s = 0, n = 0; for (var i = Math.max(0, a); i < Math.min(x.length, b); i++) { s += x[i] * x[i]; n++; } return Math.sqrt(s / Math.max(1, n)); }
+      function one(d) {
+        var doc = SongDoc.load(d), engine = null;
+        // the master's glue compressor, saturator and limiter are bypassed so the mix is linear (mix - kick = bass)
+        return Sequencer.render(function (s) {
+          Song.build(s, doc);
+          if (s.ctx) { engine = s; ['glue', 'sat', 'limiter'].forEach(function (n) { var u = s.master.get(n); if (u && u.bypass) u.bypass(true); }); }
+        }, { sampleRate: SR, tail: 0.3 }).then(function (buf) {
+          var p = engine && engine.tracks.bass && engine.tracks.bass.chain.procs[0];
+          return { L: Array.from(buf.getChannelData(0)), engine: p ? p.engine : null, extKey: p ? p.params.extKey : null, latency: p ? p.latency : null };
+        });
+      }
+      var names = Object.keys(docs), res = {};
+      return names.reduce(function (pr, n) { return pr.then(function () { return one(docs[n]).then(function (r) { res[n] = r; }); }); }, Promise.resolve()).then(function () {
+        var beat = 60 / 124, t0 = 0.05, out = {};
+        function measure(x) {
+          var aft = 0, mid = 0, k = 0, finite = true, i;
+          for (i = 0; i < x.length; i++) if (!isFinite(x[i])) { finite = false; break; }
+          for (var b = 1; b < 15; b++) {                      // skip the first beat (the comp's state settles) and the last
+            var tk = t0 + b * beat;
+            aft += rms(x, Math.round((tk + 0.010) * SR), Math.round((tk + 0.060) * SR));
+            mid += rms(x, Math.round((tk + 0.252) * SR), Math.round((tk + 0.302) * SR));
+            k++;
+          }
+          aft /= k; mid /= k;
+          return { after: 20 * Math.log10(Math.max(aft, 1e-12)), mid: 20 * Math.log10(Math.max(mid, 1e-12)), finite: finite };
+        }
+        function minus(a, b) { var r = new Float32Array(a.length); for (var i = 0; i < a.length; i++) r[i] = a[i] - (b[i] || 0); return r; }
+        out.keyedPre = measure(res.keyedPre.L); out.selfPre = measure(res.selfPre.L);
+        out.keyedPost = measure(minus(res.keyedPost.L, res.kickOnly.L)); out.selfPost = measure(minus(res.selfPost.L, res.kickOnly.L));
+        out.kickOnlyPeak = 0; for (var i = 0; i < res.kickOnly.L.length; i++) out.kickOnlyPeak = Math.max(out.kickOnlyPeak, Math.abs(res.kickOnly.L[i]));
+        // gain reduction trace of the pre-fader keyed bass against the bass with no comp, 10 ms bins over one beat (beats 1-14)
+        out.trace = [];
+        for (var q = 0; q < 48; q++) {
+          var a = 0, z = 0;
+          for (var bb = 1; bb < 15; bb++) { var s0 = Math.round((t0 + bb * beat + q * 0.01) * SR); a += rms(res.keyedPre.L, s0, s0 + 480); z += rms(res.dryPre.L, s0, s0 + 480); }
+          out.trace.push(Math.round(20 * Math.log10(Math.max(a, 1e-12) / Math.max(z, 1e-12)) * 10) / 10);
+        }
+        out.meta = {}; names.forEach(function (n) { out.meta[n] = { engine: res[n].engine, extKey: res[n].extKey, latency: res[n].latency }; });
+        return out;
+      });
+    }, docs);
+    function d(m) { return r2(m.after - m.mid); }
+    console.log('     keyed bass re no comp, dB per 10 ms from the kick: ' + out.trace.join(' '));
+    console.log('     engine ' + out.meta.keyedPre.engine + '; extKey keyedPre ' + out.meta.keyedPre.extKey + ', selfPre ' + out.meta.selfPre.extKey + ', keyedPost ' + out.meta.keyedPost.extKey + '; comp latency ' + out.meta.keyedPre.latency + ' samples (lookahead 0); kick-only peak ' + r3(out.kickOnlyPeak));
+    console.log('     pre-fader key, kick fader 0 (bass alone): keyed after ' + r2(out.keyedPre.after) + ' dB, mid ' + r2(out.keyedPre.mid) + ' dB; Self after ' + r2(out.selfPre.after) + ', mid ' + r2(out.selfPre.mid));
+    console.log('     post-fader key, bass = mix - kick-only: keyed after ' + r2(out.keyedPost.after) + ' dB, mid ' + r2(out.keyedPost.mid) + ' dB; Self after ' + r2(out.selfPost.after) + ', mid ' + r2(out.selfPost.mid));
+    ok(out.meta.keyedPre.engine === 'worklet' && out.meta.keyedPre.extKey === true && out.meta.keyedPost.extKey === true && out.meta.selfPre.extKey === false, 'the render runs the worklet comp; keyed renders have extKey on, Self renders off');
+    ok(out.keyedPre.finite && out.selfPre.finite && out.keyedPost.finite && out.selfPost.finite, 'every rendered sample finite');
+    ok(d(out.keyedPre) <= -10, 'pre-fader key: the bass is ducked after each kick by ' + d(out.keyedPre) + ' dB (re mid-beat), at most -10 dB');
+    ok(Math.abs(d(out.selfPre)) <= 1.5, 'Key = Self, same settings: after-kick re mid-beat ' + d(out.selfPre) + ' dB (within 1.5 dB: not ducked)');
+    ok(d(out.keyedPost) <= -10, 'post-fader key (the default): the bass is ducked after each kick by ' + d(out.keyedPost) + ' dB, at most -10 dB');
+    ok(Math.abs(d(out.selfPost)) <= 1.5, 'post-fader, Key = Self: ' + d(out.selfPost) + ' dB (within 1.5 dB: not ducked)');
+  } catch (e) {
+    ok(false, 'offline render: ' + (e && e.message));
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+  }
+}
+
+(async function () {
+  try { await section7(); } catch (e) { ok(false, 'section 7 threw: ' + (e && e.stack)); }
+  if (!QUICK) { try { await section8(); } catch (e) { ok(false, 'section 8 threw: ' + (e && e.stack)); } }
+  else console.log('8. offline render: skipped (--quick)');
+  console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
+  process.exit(fails ? 1 : 0);
+})();

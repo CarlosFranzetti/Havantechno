@@ -123,3 +123,85 @@ Failures that are not mine:
 
 E1's three requests on the channel (sidechain keySource and wireKeys in sequencer.js, reductionOf in host.js) are not
 done. They are outside this paced piece and are left for the next one.
+
+## 2026-12-10 10:41 EST (15:41 UTC) to 2026-12-10 10:48 EST (15:48 UTC): the kick fault in Importer.onsets
+
+Resumed after the usage stop. `node --check` passed on every file I own; no half-written edits were found.
+
+**Reproduced first, on real material** (read-only, outside the repository; numbers only). Each mix or drums stem was
+split into its 0-150 Hz band with Analysis.dsp.band, order 4, then read with Importer.steps on the engine's own grid
+(bpm, offset and bars from S1's s1stems.json). The old importer.js gave:
+- Modus mix: 0 cells in 242 bars.
+- Guidance mix: 819 cells, 3.92 a bar. These equal S1's "engine" figures (0 and 713 + 106).
+- Modus drums stem: 1 cell in 243 bars.
+- Guidance drums stem: 3.96 a bar.
+
+**Cause** (measured on S1's 30 s kick-band array):
+- The flux maximum is on the file's first frame (666) and its last frame (757). The 99th percentile frame is 15 and
+  the median 2.3.
+- A frame that holds the start or end of the audio sees a cut edge against the zeros past it, and that edge spreads
+  over every bin of the log-magnitude flux.
+- The floor is 0.08 of the largest frame, so it let 2 frames through.
+- S1's own note fits this: a 200 ms fade-in still gave 0 hits, because the end edge was still there.
+- Kicks in a low band rise softly, so their flux is small next to an edge. In a band with snares or hats, a hit's
+  flux is large and the edge does not dominate, which is why snare and hats read well.
+
+**Fix** (importer.js `onsets`):
+- The floor's reference is the largest frame away from the two ends (the first and last 3 frames).
+- It is also capped at 4 times the 98th percentile frame, so a single outlier inside the file cannot set it either; a
+  40 ms dropout to digital silence makes the same edges.
+- Why the 98th percentile: with a hit on every beat, hits fill about 3 % of the frames, so the 98th percentile is an
+  ordinary hit, and the cap bites only on a frame over 4 of them. A median-based floor would sit in the noise on sparse
+  material.
+- The end frames still count as candidates.
+- `patternConfidence` now scales p by hits (or notes) per bar when there are fewer than one a bar. One hit in 8 bars
+  gives p 0.11, "low"; it was 0.9, "high".
+
+**After the fix**, the same inputs give:
+
+| input | before | after | S1's own onsets |
+|---|---|---|---|
+| Modus mix | 0 a bar | 7.24 a bar (1753 cells, 2 bars silent) | 7.65 a bar |
+| Guidance mix | 3.92 a bar | 5.56 a bar | 7.86 a bar |
+| Modus drums stem | 1 cell | 5.31 a bar (4 bars silent) | 7.48 a bar |
+| Guidance drums stem | 3.96 a bar | 3.96 a bar, unchanged | 6.31 a bar |
+
+- On the Guidance drums stem the floor was never the limit there. The remaining gap (recall 0.62 by S1) is
+  not explained yet.
+- I could not give recall and precision against S1's onsets: S1's comparison JSON holds counts, not onset times. I
+  have asked S1 for the lists.
+- Hats on the Modus drums stem read 7.38 a bar before and after (S1's own count is 3.67), so they are not this
+  threshold.
+
+**Synthetic reproduction** (importer-check rows; synthetic audio only). The material is a mix cut from inside a
+track, then its band from Analysis.dsp.band: a kick on every beat, a saw bass changing note every eighth, a clap and
+hats. Six rows; all fail on the old importer.js (0 of 32 beats each; one hit read "high", p 0.9) and pass on the new:
+
+| case | before | after | threshold |
+|---|---|---|---|
+| kick 1, bass 0.3 | 0 of 32 | 31 of 32 | at least 30 |
+| kick 1, bass 0.6 | 0 of 32 | 31 of 32 | at least 30 |
+| kick 0.6, bass 0.6 | 0 of 32 | 26 of 32 | at least 24 |
+| kick with a 0.5 s tail, bass 0.6 | 0 of 32 | 29 of 32 | at least 26 |
+| 40 ms dropout inside | 0 of 32 | 31 of 32 | at least 30 |
+
+- A variant without the cap (ends excluded only) reads 0 of 32 on the dropout row.
+- The bass notes in the band read as hits too (30 to 44 off-beat cells): a band split cannot keep a bass out of the
+  kick band.
+
+Nobody has listened to any of this.
+
+**Coordinator's item 2, the import mute:** the document has no saved mute (host.js persists every track parameter but
+.mute; SongDoc tracks have no mute field). I posted a proposal on the channel and wait for the coordinator's word
+before writing it.
+
+### 10:51 EST (15:51 UTC): checks
+
+- selfcheck: OK 537, exit 0
+- importer-check: OK 27, exit 0
+- import-view-check: OK 126, exit 0
+- views-check: OK 188, exit 0
+- browser-check: RESULT PASS (56 checks), exit 0
+- analysis-check: OK 26, exit 0
+
+All were run niced while a separation job was running.

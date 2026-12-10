@@ -49,6 +49,27 @@ function synthLine(bpm, off, bars, sr, glide) {
   return { L: y, ev: ev };
 }
 
+// a mix cut from inside a track (no fade at either end) and its < 150 Hz band as the analysis makes it
+// (Analysis.dsp.band, 4th order, zero phase): a kick on every beat with o.tail s of decay, a saw bass changing note
+// every eighth at o.bass, a clap and off-beat hats. o.gap: a 40 ms dropout to digital silence at that time in the band.
+// Before 10 December the band's first or last frame (a cut edge, over every bin) set the onset floor and the kick read
+// one hit in 8 bars (Studio Crew S1 measured the same on two real mixes: 0 hits in 242 bars, and a recall of 0.43)
+function cutMixBand(D, o) {
+  var sr = 44100, bpm = 128, sd = 15 / bpm, bars = 8, pre = 0.9, n = Math.round((pre + bars * 16 * sd) * sr), x = new Float32Array(n), R = rng(5), i, s;
+  function add(t, len, f, g) { var a = Math.round(t * sr); for (i = 0; i < len && a + i < n; i++) if (a + i >= 0) x[a + i] += g * f(i / sr); }
+  var notes = [33, 33, 45, 33, 36, 33, 43, 31], ph2 = 0;
+  for (i = 0; i < n; i++) { var t = i / sr, e = Math.floor(t / (2 * sd)), hz = 440 * Math.pow(2, (notes[e % 8] - 69) / 12), u = t - e * 2 * sd; ph2 = (ph2 + hz / sr) % 1; x[i] += o.bass * (2 * ph2 - 1) * Math.min(1, u / 0.004) * (u < 1.9 * sd ? 1 : 0.3); }
+  for (s = -4; s < bars * 16 + 4; s++) {
+    var t0 = pre + 0.13 + s * sd;
+    if (s % 4 === 0) { var ph = 0; add(t0, Math.round(0.5 * sr), function (u) { ph += 2 * Math.PI * (45 + 110 * Math.exp(-u / 0.03)) / sr; return Math.sin(ph) * Math.exp(-u / (o.tail || 0.15)); }, o.kick); }
+    if (((s % 8) + 8) % 8 === 4) add(t0, Math.round(0.15 * sr), function (u) { return ((R() * 2 - 1) * 0.6 + 0.4 * Math.sin(2 * Math.PI * 190 * u)) * Math.exp(-u / 0.05); }, 0.5);
+    if (((s % 2) + 2) % 2 === 1) add(t0, Math.round(0.04 * sr), function (u) { return (R() * 2 - 1) * Math.exp(-u / 0.01); }, 0.2);
+  }
+  var b = new Float32Array(D.band(x.subarray(Math.round(pre * sr)), 0, 150, sr, 4));
+  if (o.gap) for (i = Math.round(o.gap * sr); i < Math.round((o.gap + 0.04) * sr); i++) b[i] = 0;
+  return { data: b, sampleRate: sr };
+}
+
 function nodeChecks() {
   vm.runInThisContext(fs.readFileSync(path.join(REPO, 'app', 'engine', 'importer.js'), 'utf8'), { filename: 'importer.js' });
   var I = globalThis.Importer, SR = 44100, passed = 0, failed = [];
@@ -92,6 +113,24 @@ function nodeChecks() {
   v.cells[100] = { vel: 1 }; v.cells[101] = { vel: 1 }; v.cells[102] = { vel: 1 };
   fo = I.fold(v, { agree: 0.95 });
   check('fold: a pattern with a fill does not fold at 95 % agreement', fo === null);
+  // the kick band of a mix cut from inside a track (Studio Crew D1, 10 December): kicks on the 32 beats of 8 bars
+  vm.runInThisContext(fs.readFileSync(path.join(REPO, 'app', 'analysis', 'dsp.js'), 'utf8'), { filename: 'dsp.js' });
+  var DSP = globalThis.Analysis.dsp;
+  function beatsFound(o) { var st = I.steps(cutMixBand(DSP, o), { bpm: 128, offset: 0.13, bars: 8 }), on = 0; st.cells.forEach(function (c, k) { if (c && k % 4 === 0) on++; }); return on; }
+  [[1, 0.3, 30], [1, 0.6, 30], [0.6, 0.6, 24]].forEach(function (c) {
+    var on = beatsFound({ kick: c[0], bass: c[1] });
+    check('kick band cut from a mix, kick ' + c[0] + ' over a saw bass at ' + c[1] + ': the kicks are read', on >= c[2], on + ' of 32 beats (at least ' + c[2] + '; the bass notes in the band read as hits too)');
+  });
+  var onT = beatsFound({ kick: 1, bass: 0.6, tail: 0.5 });
+  check('kick band cut from a mix, a kick with a 0.5 s tail over the bass: the kicks are read', onT >= 26, onT + ' of 32 beats (at least 26)');
+  var onG = beatsFound({ kick: 1, bass: 0.3, gap: 8.3 });
+  check('kick band with a 40 ms dropout inside: one outlier frame does not set the floor', onG >= 30, onG + ' of 32 beats (at least 30)');
+  // a drum pattern read from one hit in many bars is not a confident one (it read "high" before 10 December)
+  var one = new Float32Array(SR * 16); for (i = 0; i < 0.3 * SR; i++) one[Math.round(2 * SR) + i] = Math.sin(2 * Math.PI * 55 * i / SR) * Math.exp(-i / SR / 0.1);
+  var an1 = { version: 1, source: { name: 'x', duration: 16, sampleRate: SR }, bpm: { value: 120, confidence: 1, offset: 0 },
+              elements: [{ id: 'k', name: 'mix: kick band', role: 'drums', band: [0, 150], decisions: {}, recreation: { type: 'bd909', confidence: 'high' }, source: { audio: 'k' } }] };
+  var t1 = I.build(an1, { buffers: { k: { data: one, sampleRate: SR } } }).tracks[0].analysis.pattern;
+  check('build: one hit in 8 bars gives a low pattern confidence, not high', t1.confidence !== 'high' && t1.confidence !== 'medium' && t1.p < 0.2, t1.stats.kept + ' hit, p ' + t1.p + ', ' + t1.confidence);
   // build: element reports -> tracks
   var drums = synthDrums(125, 0.05, 8, SR), line = synthLine(125, 0.05, 8, SR);
   var an = { version: 1, source: { name: 'x', duration: drums.L.length / SR, sampleRate: SR }, bpm: { value: 125, confidence: 0.9, offset: 0.05 },
