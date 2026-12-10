@@ -13,3 +13,29 @@ round and the Operator Crew's, with its import table: a 33 s clip took about 590
 scratch harness `import-e2e.js`, `tools/serve.js`, `app/shell/separation.js`, `tools/separate.py` (head) and
 `app/ui/import-view.js` (the dialog). `separate.py --check --model htdemucs`: Python 3.13.18, nothing missing,
 HT-Demucs weights cached, ffmpeg /usr/bin/ffmpeg.
+
+## 03:13 EST (08:13 UTC): where the files go, my own readings, the harness
+
+- **Keeping the recordings out of the repository.** `tools/serve.js` stores every upload and the separator's output
+  under `<its root>/tools/out/separation/`, and `ROOT` is the folder above its own file. Inside the repository that is
+  git-ignored but still inside the working tree. So `tools/import-run.js` serves the app from a *shadow root* outside
+  the repository: every top-level entry a symbolic link to the repository (not `local/`, not `.git`), `tools/` a real
+  folder of links whose `out/` is a real folder, and `node --preserve-symlinks --preserve-symlinks-main` so serve.js
+  takes the shadow as its root. The app, serve.js, separation.js and separate.py that run are the repository's own files
+  (links), unmodified. Default when `--out` is outside the repository.
+- **My own tempo reading** (a scratch script, not in the repository): log-magnitude spectral flux (2048-point STFT, hop
+  256), a Fourier tempogram over the whole file (60 to 200 BPM, 0.001 BPM steps around the peak), beat phase from the
+  peak's phase, tempo per 32 s window; downbeat by the mean change of five band energies into each beat, grouped by beat
+  index mod 4 (a heuristic). Measured on the full decoded files:
+  - Guidance (390.37 s): **127.969 BPM**; candidates 127.95 (1.0), 191.95 (0.26), 63.95 (0.18); windows 127.89 to 128.17
+    except the last (126.86, the end); first beat 0.214 s; downbeat phase 3 (z 2.46 against the other three), so the
+    first downbeat at **1.621 s**, bar 1.8755 s. Not 126: this recording is not the 126 BPM reference the demo imitates.
+  - Modus (464.01 s): **125.256 BPM**; candidates 125.25 (1.0), 187.9 (0.86), 62.6 (0.51); windows 124.92 to 125.52;
+    first beat 0.2005 s; downbeat phase 3 (z 1.93, weak), first downbeat **1.638 s**, bar 1.9161 s.
+- **tools/import-run.js** written (CLI as briefed; reads D1's harness for the dialog steps). First run: a 30 s excerpt
+  of Guidance (a WAV cut outside the repository), `--mode mix --export 0:4 --play 3`: exit 0, 14 of 14 checks, import
+  75.6 s through the dialog, 127.945 BPM, offset 0.0378 s, 16 bars, tracks mix (audio), kick (bd909), snare (cp909),
+  hats (ma808); reopened in a fresh browser context with every file loaded; three exports of bars 0 to 4.
+- **First fault seen (that excerpt, mix mode):** the kick track (the mix's 0-150 Hz band) holds **one hit in 16 bars**
+  (Importer.steps stats: onsets 1, kept 1) and its pattern confidence says **high**. My own onset count in the same band:
+  148 onsets, 7.6 a bar. To be checked on the drums stem before it goes to D1 and M1.
