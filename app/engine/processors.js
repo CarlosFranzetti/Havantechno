@@ -473,7 +473,7 @@
       mg.connect(p._wet);
       p.onParam = function (n, v, o) {
         if (n === 'width') { auto(ctx, sW.gain, v, o); auto(ctx, sWn.gain, -v, o); }
-        else if (n === 'monoBelow') { auto(ctx, hpS.frequency, Math.max(v, 20), o); auto(ctx, sA.gain, v > 0 ? 0 : 1, o); auto(ctx, sB.gain, v > 0 ? 1 : 0, o); }
+        else if (n === 'monoBelow') { auto(ctx, hpS.frequency, Math.max(v, 20), o); auto(ctx, sA.gain, v > 20.5 ? 0 : 1, o); auto(ctx, sB.gain, v > 20.5 ? 1 : 0, o); }
       };
     }
   };
@@ -582,12 +582,15 @@
     if (type === 'truepeak') return { threshold: clamp(P.ceiling - 1, -30, 0), release: clamp(P.release, 0.01, 1), ceiling: 0, clipOn: true, clip: P.ceiling };
     return { algo: 'freeverb', size: clamp(P.decay, 0.2, 8), damp: P.damping, predelay: clamp(P.predelay, 0, 0.2), hp: clamp(P.lowCut, 20, 2000), mix: P.mix };
   }
-  // bandwidth without the worklet: the same design in plain nodes (the mid passes; the side is split subtractively into three
-  // bands, each times its width; LR8 bands of the mid, times sqrt(amount), through 24 all-pass biquads into the side; a
-  // high-pass on the side for monoBelow). Differences from the worklet: no rho meters (node.rho stays null), the input is
-  // up-mixed to two channels first (a mono source comes out at the level of a stereo one: the 3 dB step of ruling 13 is not
-  // corrected here), and a control's change glides (15 ms) where the worklet ramps over one block. The defaults null to the
-  // input within float rounding, not bit for bit.
+  // bandwidth without the worklet: the worklet's design in plain nodes. The side is split into Linkwitz-Riley 4th-order bands
+  // (low = low-pass at xLow then the all-pass of xHigh; mid = high-pass at xLow then low-pass at xHigh; high = the same
+  // high-pass then high-pass at xHigh), each times its width; the mid passes the two crossovers' all-pass (second order, Q
+  // 1/sqrt 2, at xLow and at xHigh), which is what the three side bands sum to; LR8 bands of that mid, times sqrt(amount),
+  // through 24 all-pass biquads into the side; a high-pass on the side for monoBelow. Differences from the worklet: no rho
+  // meters (node.rho stays null); the input is up-mixed to two channels first, so a mono source comes out at the level of
+  // a stereo one (the 3 dB step of ruling 13 is not corrected here: plain nodes cannot tell a mono input from a stereo one);
+  // a control's change glides (15 ms) where the worklet ramps over one block, and a crossover glides where the worklet
+  // steps; monoBelow under 20.5 Hz is off in both, here by a cross-fade of two paths.
   var BW_DB = 20 * Math.log(Math.SQRT1_2) / Math.LN10, BW4_Q = [0.5411961001461969, 1.3065629648763766], BW_AP = { n: 24, f0: 40, f1: 16000, q: 0.6 };
   function bandFallback(p) {
     var ctx = p.ctx, P = p.params, i;
@@ -605,28 +608,30 @@
     sp.connect(lh, 0); sp.connect(rh, 1); lh.connect(M); rh.connect(M);
     sp.connect(lh2, 0); sp.connect(rn, 1); lh2.connect(S); rn.connect(S);
     var xh = Math.max(P.xHigh, P.xLow * 1.25);
-    // side, subtractive: sl, r = S - sl, sm, sh = r - sm
-    var sl = lr4('lowpass', P.xLow), r = g(1), slN = g(-1), sm = lr4('lowpass', xh), sh = g(1), smN = g(-1);
-    S.connect(sl.first); S.connect(r); sl.last.connect(slN); slN.connect(r);
-    r.connect(sm.first); r.connect(sh); sm.last.connect(smN); smN.connect(sh);
+    // the mid through the crossovers' all-pass
+    var apLm = bq('allpass', P.xLow, Math.SQRT1_2), apHm = bq('allpass', xh, Math.SQRT1_2), Mo = g(1);
+    M.connect(apLm); apLm.connect(apHm); apHm.connect(Mo);
+    // the side in LR4 bands: low (then the all-pass of xHigh), and the rest above xLow split at xHigh
+    var sl = lr4('lowpass', P.xLow), apHs = bq('allpass', xh, Math.SQRT1_2), rest = lr4('highpass', P.xLow), sm = lr4('lowpass', xh), sh = lr4('highpass', xh);
+    S.connect(sl.first); sl.last.connect(apHs); S.connect(rest.first); rest.last.connect(sm.first); rest.last.connect(sh.first);
     var wl = g(P.lowWidth), wm = g(P.midWidth), wh = g(P.highWidth), so = g(1);
-    sl.last.connect(wl); sm.last.connect(wm); sh.connect(wh); wl.connect(so); wm.connect(so); wh.connect(so);
+    apHs.connect(wl); sm.last.connect(wm); sh.last.connect(wh); wl.connect(so); wm.connect(so); wh.connect(so);
     // decorrelation from LR8 bands of the mid
     var bl = lr8('lowpass', P.xLow), bmh = lr8('highpass', P.xLow), bml = lr8('lowpass', xh), bh = lr8('highpass', xh);
     bmh.last.connect(bml.first);
     var gl = g(Math.sqrt(P.lowDecor)), gm = g(Math.sqrt(P.midDecor)), gh = g(Math.sqrt(P.highDecor)), dsum = g(1);
-    M.connect(bl.first); M.connect(bmh.first); M.connect(bh.first);
+    Mo.connect(bl.first); Mo.connect(bmh.first); Mo.connect(bh.first);
     bl.last.connect(gl); bml.last.connect(gm); bh.last.connect(gh); gl.connect(dsum); gm.connect(dsum); gh.connect(dsum);
     var aps = [];
     for (i = 0; i < BW_AP.n; i++) aps.push(bq('allpass', BW_AP.f0 * Math.pow(BW_AP.f1 / BW_AP.f0, (i + 0.5) / BW_AP.n), BW_AP.q));
     var ap = series(aps);
     dsum.connect(ap.first); ap.last.connect(so);
-    // monoBelow, as the widener: the high-pass path gated in above 0
-    var sA = g(P.monoBelow > 0 ? 0 : 1), sB = g(P.monoBelow > 0 ? 1 : 0), hpS = bq('highpass', Math.max(P.monoBelow, 20), BW_DB);
+    // monoBelow, as the widener: the high-pass path gated in above 20.5 Hz (where the worklet's high-pass turns on)
+    var sA = g(P.monoBelow > 20.5 ? 0 : 1), sB = g(P.monoBelow > 20.5 ? 1 : 0), hpS = bq('highpass', Math.max(P.monoBelow, 20), BW_DB);
     so.connect(sA); so.connect(hpS); hpS.connect(sB);
     var sP = g(1), sN = g(-1);
     sA.connect(sP); sA.connect(sN); sB.connect(sP); sB.connect(sN);
-    M.connect(mg, 0, 0); M.connect(mg, 0, 1); sP.connect(mg, 0, 0); sN.connect(mg, 0, 1);
+    Mo.connect(mg, 0, 0); Mo.connect(mg, 0, 1); sP.connect(mg, 0, 0); sN.connect(mg, 0, 1);
     mg.connect(p._wet);
     p.engine = 'fallback'; p.latency = 0; p.node = { reduction: 0, rho: null };
     var W = { lowWidth: wl, midWidth: wm, highWidth: wh }, D = { lowDecor: gl, midDecor: gm, highDecor: gh };
@@ -635,10 +640,10 @@
       else if (D[n]) auto(ctx, D[n].gain, Math.sqrt(Math.max(0, v)), o);
       else if (n === 'xLow' || n === 'xHigh') {
         var a = P.xLow, b = Math.max(P.xHigh, P.xLow * 1.25), k;
-        for (k = 0; k < 2; k++) auto(ctx, sl.list[k].frequency, a, o);
-        for (k = 0; k < 2; k++) auto(ctx, sm.list[k].frequency, b, o);
+        auto(ctx, apLm.frequency, a, o); auto(ctx, apHm.frequency, b, o); auto(ctx, apHs.frequency, b, o);
+        for (k = 0; k < 2; k++) { auto(ctx, sl.list[k].frequency, a, o); auto(ctx, rest.list[k].frequency, a, o); auto(ctx, sm.list[k].frequency, b, o); auto(ctx, sh.list[k].frequency, b, o); }
         for (k = 0; k < 4; k++) { auto(ctx, bl.list[k].frequency, a, o); auto(ctx, bmh.list[k].frequency, a, o); auto(ctx, bml.list[k].frequency, b, o); auto(ctx, bh.list[k].frequency, b, o); }
-      } else if (n === 'monoBelow') { auto(ctx, hpS.frequency, Math.max(v, 20), o); auto(ctx, sA.gain, v > 0 ? 0 : 1, o); auto(ctx, sB.gain, v > 0 ? 1 : 0, o); }
+      } else if (n === 'monoBelow') { auto(ctx, hpS.frequency, Math.max(v, 20), o); auto(ctx, sA.gain, v > 20.5 ? 0 : 1, o); auto(ctx, sB.gain, v > 20.5 ? 1 : 0, o); }
     };
   }
   function fxBuild(type) {
