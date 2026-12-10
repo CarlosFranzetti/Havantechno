@@ -1128,11 +1128,14 @@ function section10() {
     var tpU = s.master && s.master.get('tp'), tpLat = 0, tOff, tOn;
     if (tpU) {
       ctx.currentTime = 1; host.transport.play(); tOff = refSrcs()[refSrcs().length - 1].t; host.transport.stop();
+      // the fake context has no worklet, so the inner true-peak unit is the fallback with latency 0 (processors.js);
+      // the row stubs the stage's latency as a worklet would report it at 48 kHz (95 samples, E1), 0 while off
+      Object.defineProperty(tpU, 'latency', { configurable: true, enumerable: true, get: function () { return tpU.params.on ? 95 : 0; }, set: function () {} });
       tpU.set('on', true); tpLat = tpU.latency || 0;
       host.transport.play(); tOn = refSrcs()[refSrcs().length - 1].t; host.transport.stop();
       tpU.set('on', false);
     }
-    ok(tpU && tpLat > 0 && Math.abs(tOff - (1 + 0.06)) < 1e-9 && Math.abs(tOn - tOff - tpLat / ctx.sampleRate) < 1e-9, 'ruling 18: tp off, the reference starts where it did (' + tOff + ' s); tp on, later by its latency ' + tpLat + ' samples / ' + ctx.sampleRate + ' Hz');
+    ok(tpU && tpLat > 0 && Math.abs(tOff - (1 + 0.06)) < 1e-9 && Math.abs(tOn - tOff - tpLat / ctx.sampleRate) < 1e-9, 'ruling 18: tp off, the reference starts where it did (' + tOff + ' s); tp on, later by its latency (stubbed ' + tpLat + ' samples) / ' + ctx.sampleRate + ' Hz');
     var json = P.serialize(host.document()), back = P.parse(json);
     ok(back.reference && back.reference.audio === rf.id && back.reference.gain === 0.5 && back.reference.offset === 1.25, 'save and load keep doc.reference');
     var bad = SDoc.load({ v: 1, tracks: [], sections: [], reference: { gain: 2 }, analysis: 'x' });

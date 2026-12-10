@@ -379,10 +379,18 @@ console.log('4b. bandwidth: three-band width and decorrelation (ruling 19)');
     var n = sr + (1 << 17) + 256, x = pink(n, 7), y = pink(n, 9), xl = new Float32Array(n), xr = new Float32Array(n), i;
     for (i = 0; i < n; i++) { xl[i] = x[i] + 0.4 * y[i]; xr[i] = x[i] - 0.4 * y[i]; }
     var tag = ' (' + sr / 1000 + ' kHz)';
-    // 1. defaults: the output is the input, sample for sample (ruling 1: a true null, the side split is subtractive)
-    var d0 = run('bandwidth', sr, xl, xr, {}), dm = run('bandwidth', sr, x, x, {}), e = 0;
-    for (i = 0; i < n; i++) e = Math.max(e, Math.abs(d0.L[i] - xl[i]), Math.abs(d0.R[i] - xr[i]), Math.abs(dm.L[i] - x[i]), Math.abs(dm.R[i] - x[i]));
-    ok(e === 0, 'bandwidth at its defaults returns the input sample for sample, stereo and mono pink noise (largest difference ' + e + '; the row asks -90 dB)' + tag);
+    // 1. defaults (ruling 1, the second option: LR4 bands sum to an all-pass, which the mid passes too): the magnitude is
+    // flat, L and R get the same phase (the correlation of any input unchanged), a mono input stays mono
+    var imp = new Float32Array(1 << 15); imp[0] = 1;
+    var hi = run('bandwidth', sr, imp, imp, {}), H = fftR(hi.L, 0, 1 << 15), dev = 0, e;
+    for (var k = Math.ceil(20 * (1 << 15) / sr); k <= Math.floor(20000 * (1 << 15) / sr); k++) dev = Math.max(dev, Math.abs(10 * Math.log10(H[0][k] * H[0][k] + H[1][k] * H[1][k])));
+    var hs = run('bandwidth', sr, imp, new Float32Array(1 << 15), {}), Hs = fftR(hs.L, 0, 1 << 15), Hr = fftR(hs.R, 0, 1 << 15), devS = 0;
+    for (k = Math.ceil(20 * (1 << 15) / sr); k <= Math.floor(20000 * (1 << 15) / sr); k++) devS = Math.max(devS, Math.abs(10 * Math.log10(Hs[0][k] * Hs[0][k] + Hs[1][k] * Hs[1][k])), Math.abs(10 * Math.log10(Hr[0][k] * Hr[0][k] + Hr[1][k] * Hr[1][k] + 1e-30) - 10 * Math.log10(0)) > 1e9 ? 0 : 0);
+    ok(dev <= 0.1 && devS <= 0.1, 'defaults: the magnitude is flat within 0.1 dB from 20 Hz to 20 kHz, centre and one-sided input (largest ' + r3(Math.max(dev, devS)) + ' dB)' + tag);
+    var d0 = run('bandwidth', sr, xl, xr, {}), dm = run('bandwidth', sr, x, x, {}), md = bandMeasure(d0.L, d0.R, sr, BANDS), mi0 = bandMeasure(xl, xr, sr, BANDS), drho = 0, eM = 0;
+    md.forEach(function (b, j) { drho = Math.max(drho, Math.abs(b.rho - mi0[j].rho)); });
+    for (i = 0; i < n; i++) eM = Math.max(eM, Math.abs(dm.L[i] - dm.R[i]));
+    ok(drho <= 0.01 && eM === 0, 'defaults: the correlation of stereo pink noise is unchanged in every band (largest change ' + r3(drho) + '; 0.01 allowed) and a mono input stays mono (L = R)' + tag);
     // 2. R1's check: mono pink noise, mid decorrelation 0.5 alone
     var o = run('bandwidth', sr, x, x, { midDecor: 0.5 }), m = bandMeasure(o.L, o.R, sr, BANDS), m0 = bandMeasure(x, x, sr, BANDS);
     var monoDb = m.map(function (b, j) { return 10 * Math.log10(b.mono / m0[j].mono); }), stDb = m.map(function (b, j) { return 10 * Math.log10(b.stereo / m0[j].stereo); });
@@ -393,30 +401,31 @@ console.log('4b. bandwidth: three-band width and decorrelation (ruling 19)');
     // the meter against the FFT measure of the same output over its mid band (xLow-xHigh)
     var mm = bandMeasure(o.L, o.R, sr, [[300, 3000]])[0];
     ok(o.kernel.rho[1] !== null && Math.abs(o.kernel.rho[1] - mm.rho) <= 0.05, 'the mid band\'s rho meter reads ' + r3(o.kernel.rho[1]) + ' against ' + r3(mm.rho) + ' measured 300 Hz-3 kHz (within 0.05; LR8 band, 300 ms)' + tag);
-    // 3. ruling 2 at any setting: the mono sum of the output is the mono sum of the input (the side alone is changed)
+    // 3. ruling 2 at any setting: the mono sum of the output is the mono sum of the input (the side alone is changed; the mid
+    // passes the crossovers' all-pass, so its magnitude is kept and its samples are those of the defaults)
     var worst = 0, wsd = 0, sets = [{ lowWidth: 3, midWidth: 0, highWidth: 2, lowDecor: 1, midDecor: 1, highDecor: 1, xLow: 80, xHigh: 10000, monoBelow: 500 },
       { lowWidth: 0, midWidth: 2.5, highWidth: 0.3, lowDecor: 0.2, midDecor: 0.7, highDecor: 0, xLow: 1000, xHigh: 1000, monoBelow: 0 },
       { midWidth: 3, highDecor: 0.6, monoBelow: 120, xLow: 450, xHigh: 2200 }];
     sets.forEach(function (P) {
-      var q = run('bandwidth', sr, xl, xr, P), mq = bandMeasure(q.L, q.R, sr, BANDS), mi = bandMeasure(xl, xr, sr, BANDS);
+      var q = run('bandwidth', sr, xl, xr, P), mq = bandMeasure(q.L, q.R, sr, BANDS), mi = bandMeasure(xl, xr, sr, BANDS), q0 = run('bandwidth', sr, xl, xr, { xLow: P.xLow, xHigh: P.xHigh });
       mq.forEach(function (b, j) { worst = Math.max(worst, Math.abs(10 * Math.log10(b.mono / mi[j].mono))); });
-      for (i = 0; i < n; i++) wsd = Math.max(wsd, Math.abs((q.L[i] + q.R[i]) - (xl[i] + xr[i])));
+      for (i = 0; i < n; i++) wsd = Math.max(wsd, Math.abs((q.L[i] + q.R[i]) - (q0.L[i] + q0.R[i])));
     });
-    ok(worst <= 0.2 && wsd < 1e-6, 'ruling 2: at three extreme settings the mono sum L+R matches the input\'s within 0.2 dB in every band (largest ' + r3(worst) + ' dB; largest sample difference ' + wsd.toExponential(1) + ')' + tag);
+    ok(worst <= 0.2 && wsd < 1e-6, 'ruling 2: at three extreme settings the mono sum L+R matches the input\'s within 0.2 dB in every band (largest ' + r3(worst) + ' dB), and is that of the defaults sample for sample (largest difference ' + wsd.toExponential(1) + ')' + tag);
     // 4. ruling 3: a mono input stays mono with every decorrelation at 0, whatever the widths; becomes stereo when one is above 0
     var a = run('bandwidth', sr, x, x, { lowWidth: 3, midWidth: 0, highWidth: 2, monoBelow: 200 }), b = run('bandwidth', sr, x, x, { highDecor: 0.3 }), dLR = 0, dLR2 = 0;
     for (i = 0; i < n; i++) { dLR = Math.max(dLR, Math.abs(a.L[i] - a.R[i])); dLR2 = Math.max(dLR2, Math.abs(b.L[i] - b.R[i])); }
     ok(dLR === 0 && dLR2 > 1e-3, 'ruling 3: a mono input stays mono (L = R) with decorrelation 0 at any width; highDecor 0.3 makes it stereo (largest L-R ' + r3(dLR2) + ')' + tag);
     // 5. equal widths are exact: 0 is mono, 2 doubles the side
     var w0 = run('bandwidth', sr, xl, xr, { lowWidth: 0, midWidth: 0, highWidth: 0 }), w2 = run('bandwidth', sr, xl, xr, { lowWidth: 2, midWidth: 2, highWidth: 2 }), e0 = 0, e2 = 0;
-    for (i = 0; i < n; i++) { e0 = Math.max(e0, Math.abs(w0.L[i] - w0.R[i])); e2 = Math.max(e2, Math.abs((w2.L[i] - w2.R[i]) - 2 * (xl[i] - xr[i]))); }
+    for (i = 0; i < n; i++) { e0 = Math.max(e0, Math.abs(w0.L[i] - w0.R[i])); e2 = Math.max(e2, Math.abs((w2.L[i] - w2.R[i]) - 2 * (d0.L[i] - d0.R[i]))); }
     ok(e0 === 0 && e2 < 1e-6, 'equal widths act on the whole side: 0 gives L = R exactly, 2 gives twice the side (largest error ' + e2.toExponential(1) + ')' + tag);
   });
   // 6. one band's width: highWidth 0 narrows 10-20 kHz to mono and leaves 20-300 Hz as it was
   var sr = 48000, n = sr + (1 << 17) + 256, x = pink(n, 7), y = pink(n, 9), xl = new Float32Array(n), xr = new Float32Array(n), i;
   for (i = 0; i < n; i++) { xl[i] = x[i] + 0.4 * y[i]; xr[i] = x[i] - 0.4 * y[i]; }
-  var h0 = bandMeasure(run('bandwidth', sr, xl, xr, { highWidth: 0 }).L, run('bandwidth', sr, xl, xr, { highWidth: 0 }).R, sr, [[20, 300], [10000, 20000]]), hin = bandMeasure(xl, xr, sr, [[20, 300], [10000, 20000]]);
-  ok(h0[1].rho > 0.999 && Math.abs(h0[0].rho - hin[0].rho) < 0.01, 'highWidth 0: rho 10-20 kHz ' + r3(h0[1].rho) + ' (mono), 20-300 Hz ' + r3(h0[0].rho) + ' (input ' + r3(hin[0].rho) + ')');
+  var hw = run('bandwidth', sr, xl, xr, { highWidth: 0 }), HB = [[20, 300], [300, 1000], [10000, 20000]], h0 = bandMeasure(hw.L, hw.R, sr, HB), hin = bandMeasure(xl, xr, sr, HB);
+  ok(h0[2].rho > 0.999 && Math.abs(h0[0].rho - hin[0].rho) < 0.01 && Math.abs(h0[1].rho - hin[1].rho) < 0.02, 'one band alone: highWidth 0 makes 10-20 kHz mono (rho ' + r3(h0[2].rho) + ') and leaves 20-300 Hz at ' + r3(h0[0].rho) + ' (input ' + r3(hin[0].rho) + '), 300 Hz-1 kHz at ' + r3(h0[1].rho) + ' (input ' + r3(hin[1].rho) + ')');
   // 7. determinism and latency 0
   var r1 = run('bandwidth', sr, xl, xr, { midDecor: 0.5, highWidth: 0.5 }), r2_ = run('bandwidth', sr, xl, xr, { midDecor: 0.5, highWidth: 0.5 });
   ok(same(r1.L, r2_.L) && same(r1.R, r2_.R) && r1.latency === 0, 'two runs are identical; latency 0');

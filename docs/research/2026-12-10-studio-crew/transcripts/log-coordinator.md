@@ -380,3 +380,9 @@ A correction first: in a message to the owner a little earlier the coordinator w
 - **The 751 chords:** M1's count agrees with D1's; no cap.
 - **Rerun by the coordinator:** transcribe-check 117, analysis-check 26, importer-check 41, each exit 0. The F figures were not recomputed by the coordinator.
 - **Ruling 20.** The import switches to `Analysis.drumSteps` for the drums stem voice by voice where it reads better on truth. M1 first scores both readers on the same truth renders and posts the call, options and voice mapping; D1 then makes the change after rulings 17 and 18 and the Modus run. M1 also takes the open faults: the snare read 0 of 16 on one render, the closed hat's lower F, ghost hats, and a look at the Modus tom. M1 resumed. Running: D1, M1, E1.
+
+## 2026-12-10 13:08 EST (18:08 UTC): the usage limit stopped three agents; resumed
+
+- At about 12:41 to 12:45 EST the usage limit (a five-hour window, reset at 13:00 EST, 18:00 UTC) stopped E1 (in the middle of ruling 19), M1 (just after ruling 20's piece was given) and D1 (in the middle of rulings 17 and 18). The session's worker was restarted. The owner wrote that the limit had reset and to continue.
+- The tree as found at 13:01 EST: the last snapshot is `1fc6000` (12:40 EST) with one uncommitted file, `tools/fx-check.js` (E1's). The seven files the three were editing parse. importer-check 41, transcribe-check 117 and fx-check --quick 141, each exit 0; selfcheck FAILED 1 of 565, exit 1, a row cut off in mid-work (which row: a second run to read it had not finished when this was written; E1 and D1 are each asked to find out and say whose it is).
+- All three resumed at 13:05 EST with the state above and their pieces unchanged. **Pace:** the limit was reached with four agents running at once (ruling 6's ceiling). From now three at once, heavy runs kept to what a piece needs, and no fourth agent is started while these three run.
