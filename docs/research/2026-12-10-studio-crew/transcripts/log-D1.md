@@ -409,3 +409,22 @@ Checks:
 - selfcheck 561, importer-check 40, import-view-check 131, analysis-check 26, transcribe-check 89,
   shell-files-check 227, views-check 188, export-check 66, system-editor-check 145: all exit 0.
 - browser-check PASS 56, exit 0.
+
+## 2026-12-10 13:08 EST (18:08 UTC) - resumed after the usage limit; rulings 17 and 18, left-out reasons
+
+- The coordinator's 13:01 note: selfcheck failed 1 of 565. It was my own half-made ruling 18 row, not one of E1's count
+  pins. The row turned on the master's tp stage and read its latency. On the fake context there is no worklet, so the
+  inner true-peak unit is the fallback with latency 0 (processors.js), and the row saw 0 samples. The row now stubs
+  the stage's latency at 95 samples while on (0 while off) and says so in its text.
+- Ruling 18 is in host.js:
+  - `tpDelay()` = `seq.master.get('tp').latency / ctx.sampleRate` (0 when off or absent). The names were checked
+    against processors.js (`p.name = 'tp'`, the latency getter) and sequencer.js (`master.get`).
+  - `startRef` adds it to the old source's fade-out time and to the new source's start.
+  - `stopRef` fades at once (now), so it is unchanged.
+- Left-out reasons: `Importer.sectionsFrom(r, bars, {downbeatKnown})` gives each left-out boundary a `why`:
+  - "under 0.5" or "under 0.7 (a crowded reading)";
+  - "not on the 4-bar grid", with "(bar 1 is not settled, so the grid itself may be a beat or a bar off)" when
+    downbeatKnown is false.
+  host.analyze passes `tp.downbeatKnown` from Importer.withGrid. One importer-check row: 41, exit 0.
+- Ruling 17 (matchTrackLevels in host.js) was written before the stop. In Node there is no OfflineAudioContext, so it
+  gives the skip line. It has not yet run on Guidance.
