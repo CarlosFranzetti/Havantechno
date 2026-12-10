@@ -7,12 +7,20 @@
  *     offset: seconds of the buffer at a bar start (bar 1 beat 1); the earliest bar start at or after -1/4 beat
  *     swing:  in the app's units (odd sixteenths late by swing x 0.33 x a sixteenth, sequencer.js), 0..1
  *     o.bpm:  a known tempo (skips the tempo search; the phase, bar and swing are still read)
+ *     o.bass: the bass stem (any of the forms above), for bar 1 from the bass's note changes; o.drums: a drums stem when
+ *             buffer is a mix. Read the grid from the drums stem or the mix: on real bass and 'other' stems the tempo
+ *             octave and the beat are often wrong (measured; the beat is then reported not known).
+ *     downbeatConfidence: 0..1 (see downbeat below); downbeatKnown is true only when settled or, with little counted
+ *             evidence, when the cue vote agrees with what is counted. why[] says why not.
+ *     swing 0.85 or more comes with a why[] line: a full shuffle, or triplet hits on a straight grid.
+ *   Analysis.grid.downbeat(grid, {bass, drums, mix}, o) -> {beat, offset, settled, confidence, blocked, evidence, why}
  *   Analysis.grid.frames(buffer, o) -> {sr, hop, n, dt, low, mid, high, air, chroma: [n][12], flux}   (shared front end)
  *   Analysis.grid.cellTime(grid, k) -> seconds of sixteenth k on a grid (swing included)
  *
  * Tempo and the sixteenth lattice come from Importer.tempo (app/engine/importer.js, Dubplate Crew), which measured exact
  * on the app's renders. What this file adds: the beat phase read from the whole file (no start-of-file prior), the bar
- * phase from four cues (harmonic change, kick, backbeat, crash), a confidence margin that says "unknown", and swing.
+ * phase from counted evidence by beat (pitch changes, drum jumps) checked against four cues (harmonic change, kick,
+ * backbeat, crash), a confidence that says "not settled", and swing measured against hits of the same kind.
  * Requires Importer at call time (it loads after this file in app/index.html).
  */
 (function () {
@@ -278,8 +286,17 @@
     else if (dbe && dbe.blocked) { out.downbeatKnown = false; out.downbeatConfidence = dbe.confidence; if (dbe.beat != null) db = dbe.beat; }
     // the cues above decide only when there is too little counted evidence to say anything (a short loop): counted
     // evidence that exists and does not settle (12 or more counts in a cue) leaves bar 1 not known
-    else if (dbe && dbe.counted >= 12) { out.downbeatKnown = false; out.downbeatConfidence = dbe.confidence; }
-    else { out.downbeatKnown = out.beatKnown && cuesKnown; out.downbeatConfidence = out.downbeatKnown ? r3(clamp(agree / 2, 0.4, 0.8)) : (dbe ? dbe.confidence : 0); }
+    else if (dbe && dbe.counted >= 12) { out.downbeatKnown = false; out.downbeatConfidence = dbe.confidence; if (dbe.beat != null) db = dbe.beat; }
+    else {
+      // with little counted evidence the cues above may decide, but only where some counted evidence (4 or more in a
+      // cue) exists and every such cue counts most on the same beat: on a real stem the cues alone claimed a bar 1
+      // that the counted evidence (and S1's reading) put a beat later
+      var some = dbe ? dbe.cueList.filter(function (c) { return c.total >= 4; }) : [], lean = some.filter(function (c) { return c.counts[db1] < c.counts[c.top]; });
+      out.downbeatKnown = out.beatKnown && cuesKnown && some.length > 0 && lean.length === 0;
+      if (lean.length && dbe.beat != null) db = dbe.beat;
+      out.downbeatConfidence = out.downbeatKnown ? r3(clamp(agree / 2, 0.4, 0.6)) : 0;
+      if (cuesKnown && !out.downbeatKnown) out.why.push('bar 1: the cues agree but ' + (some.length ? 'the counted evidence leans elsewhere (' + lean.map(function (c) { return c.name + ' ' + c.counts.join(','); }).join('; ') + ')' : 'there is no counted evidence (pitch changes, drum jumps) to confirm them'));
+    }
     if (out.beatKnown && !out.downbeatKnown) out.why.push('bar 1: not settled (' + (dbe && dbe.why.length ? dbe.why.join('; ') : 'cues for ' + r3(agree) + ', against ' + r3(against)) + '); beat ' + (db + 1) + ' of the four read is a guess');
     // offset: the earliest bar start at or after -1/4 beat
     var first = beats[db] != null ? S[beats[db]].t : base + bestQ * sd;
@@ -319,7 +336,8 @@
   //   grid: {bpm, offset} with offset on a beat; sources: {bass, drums, mix} buffers (any; the Importer's forms).
   //   beat: 0..3, the beat after grid.offset that starts the bar; offset: that bar start, the earliest at or after -1/4 beat.
   //   Counted per beat position (mod 4): pitch changes (the bass stem's pitch, median per beat, against the beat
-  //   before; without a bass stem, a chroma change of the mix) and drum jumps (a beat 3 dB louder than the same beat a bar
+  //   before; without a bass stem, a chroma change of the mix,
+  //   2.5 times the file's median change) and drum jumps (a beat 3 dB louder than the same beat a bar
   //   before and 1.5 dB louder than the beat before: a section or a fill ending). A cue is decisive when its top count is
   //   at least 5, 3 more than and twice the second, and 40 % of all its counts. Not settled, the guess is the beat with
   //   the largest summed share of each cue's counts. Settled: the decisive cues agree and no other cue with 12
@@ -351,7 +369,10 @@
     } else if (main) {
       var Fm = o.F || frames(main), nM = Math.floor((main.duration - g.offset) / beat), cc = [0, 0, 0, 0], tmax = 0, cs = [], te = [];
       for (j = 0; j < nM; j++) { var tj = g.offset + j * beat; cs.push(chromaMean(Fm, tj + 0.02, tj + beat - 0.02)); te.push(tonalEnergy(Fm, tj, tj + beat)); if (te[j] > tmax) tmax = te[j]; }
-      for (j = 1; j < nM; j++) if (db(te[j]) > db(tmax) - 25 && db(te[j - 1]) > db(tmax) - 25 && chromaDist(cs[j], cs[j - 1]) > 0.3) cc[posOf(j)]++;
+      // a change: the chroma distance to the beat before at least 2.5 times the file's median distance (and 0.06)
+      var dists = []; for (j = 1; j < nM; j++) dists.push(chromaDist(cs[j], cs[j - 1]));
+      var dTh = Math.max(0.06, 2.5 * (median(dists) || 0));
+      for (j = 1; j < nM; j++) if (db(te[j]) > db(tmax) - 25 && db(te[j - 1]) > db(tmax) - 25 && dists[j - 1] > dTh) cc[posOf(j)]++;
       cues.push({ name: 'harmonic changes', counts: cc });
     }
     // drum jumps
@@ -385,6 +406,7 @@
       out.beat = pick; out.blocked = blocked; out.settled = !blocked;
       out.confidence = r3(blocked ? Math.min(0.3, 0.5 * (1 - conf)) : 1 - conf);
     }
+    out.cueList = cues.map(function (c) { return { name: c.name, counts: c.counts.slice(), total: c.total, top: c.top }; });
     if (out.beat != null) { var BAR = 4 * beat, off = (((g.offset + out.beat * beat) % BAR) + BAR) % BAR; if (off > BAR - 0.25 * beat) off -= BAR; out.offset = Math.round(off * 10000) / 10000; }
     return out;
   }

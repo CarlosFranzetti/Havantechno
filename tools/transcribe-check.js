@@ -114,6 +114,8 @@ function barBeats(t, off, bpm) { var beat = 60 / bpm; return ((((t - off) / beat
   ok(e8.swing === 0, 'grid real-ish: eighth notes only read no swing');
 
   // bar 1 from counted evidence. True bar 1 is one beat after the first kick, as S1 read on a real stem.
+  ok(typeof G.downbeat === 'function', 'downbeat: Analysis.grid.downbeat exists');
+  if (typeof G.downbeat !== 'function') return;
   var bpm = 127.97, beat = 60 / bpm, off = 0.0286, trueBar = off + beat, bars = 24;
   function bassLine(changeAt, extra) {   // a stable note per beat; a new note on beat changeAt of each bar (+ extra beats)
     return function (b) { var r = [], notes = [33, 36, 31, 38, 29, 35], cur = 0, n = 0;

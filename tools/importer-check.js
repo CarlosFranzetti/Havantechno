@@ -143,6 +143,24 @@ function nodeChecks() {
   check('build: one track per element and one section playing them', b.tracks.length === 3 && b.sections.length === 1 && b.sections[0].bars === 9 && Object.keys(b.sections[0].play).length === 3, b.tracks.map(function (t) { return t.name + ':' + t.inst; }).join(', '));
   check('build: drum voice with steps, bass with notes, no recreation -> sampler playing the stem', b.tracks[0].kind === 'drum' && b.tracks[1].kind === 'melody' && b.tracks[2].type === 'sampler' && b.tracks[2].analysis.pattern.method === 'stem playback' && b.tracks[2].variants.A.cells[0]);
   check('build: confidences and the analysis decisions ride on the track', b.tracks[0].analysis.recreation.confidence === 'high' && b.tracks[0].analysis.decisions.drumMachine.confidence === 'high' && typeof b.tracks[1].analysis.pattern.p === 'number');
+  // M1's readers in Importer.build (Studio Crew D1, 10 December): with app/analysis/grid.js, pitch.js and chords.js
+  // loaded, a poly part (juno) is read as chords and a mono line goes through Analysis.pitch; without them, as before
+  ['grid', 'pitch', 'chords'].forEach(function (f) { vm.runInThisContext(fs.readFileSync(path.join(REPO, 'app', 'analysis', f + '.js'), 'utf8'), { filename: f + '.js' }); });
+  var CH = [[60, 64, 67], [65, 69, 72], [67, 71, 74], [57, 60, 64]], csd = 15 / 125, cOff = 0.05, cn = Math.round((cOff + 4 * 16 * csd + 0.5) * SR), cx = new Float32Array(cn);
+  for (var cb = 0; cb < 8; cb++) CH[cb % 4].forEach(function (mn) {
+    var hz = 440 * Math.pow(2, (mn - 69) / 12), a0 = Math.round((cOff + cb * 8 * csd) * SR), len = Math.round(7.5 * csd * SR), ph = 0;
+    for (var j = 0; j < len && a0 + j < cn; j++) { ph = (ph + hz / SR) % 1; cx[a0 + j] += 0.15 * (2 * ph - 1) * Math.min(1, j / (0.003 * SR)) * Math.exp(-j / SR / 1.5); }
+  });
+  var anC = { version: 1, source: { name: 'x', duration: cn / SR, sampleRate: SR }, bpm: { value: 125, confidence: 0.9, offset: cOff },
+              elements: [{ id: 'other', name: 'other', stem: 'other', role: 'other', decisions: { monoPoly: { value: 'poly', confidence: 'high', p: 0.9 } }, recreation: { type: 'juno', confidence: 'medium' }, source: { audio: 'o' } },
+                         { id: 'bass', name: 'bass', stem: 'bass', role: 'bass', decisions: { monoPoly: { value: 'mono', confidence: 'medium', p: 0.75 } }, recreation: { type: 'tb303', confidence: 'low' }, source: { audio: 'b' } }] };
+  var bC = I.build(anC, { buffers: { other: { data: cx, sampleRate: SR }, bass: { data: line.L, sampleRate: SR } } }), tC = bC.tracks[0], tB = bC.tracks[1];
+  var exact = 0, got = [];
+  var cellsC = [], vC = tC.variants.A; for (i = 0; i < 4 * 16; i++) cellsC.push(vC.cells[i % vC.cells.length]);
+  for (var q = 0; q < 8; q++) { var c0 = cellsC[q * 8], want = CH[q % 4].slice().sort().join(','), have = c0 && c0.notes ? c0.notes.slice().sort().join(',') : (c0 ? String(c0.note) : '-'); got.push(have); if (have === want) exact++; }
+  check('build: a poly part (juno) is read as chords by Analysis.chords', tC.analysis.pattern.method === 'chords' && exact >= 7, exact + ' of 8 chords exact (' + got.join(' | ') + ')');
+  check('build: a mono line goes through Analysis.pitch (same notes, slides checked)', tB.analysis.pattern.method === 'notes' && tB.analysis.pattern.stats.reader === 'Analysis.pitch' && tB.variants.A.cells.filter(Boolean).length === b.tracks[1].variants.A.cells.filter(Boolean).length,
+    tB.variants.A.cells.filter(Boolean).length + ' notes against ' + b.tracks[1].variants.A.cells.filter(Boolean).length + ' from Importer.notes');
   console.log(failed.length ? 'FAILED: ' + failed.length + ' of ' + (passed + failed.length) + ' checks' : 'OK: ' + passed + ' checks passed');
   process.exit(failed.length ? 1 : 0);
 }

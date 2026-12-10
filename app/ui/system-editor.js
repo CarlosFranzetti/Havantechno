@@ -458,6 +458,16 @@
       else applyEmulatedMutes();
       syncMS();
     }
+    // the Host moves a track's mute itself when the saved mute changes (undo or redo of M on a track that carried it,
+    // ruling 11): it says so with a 'param' event, source 'document'; the M button follows (D1, 10 December)
+    function onMuteParam(e) {
+      if (disposed || !e || e.source !== 'document' || !/\.mute$/.test(String(e.path || ''))) return;
+      var n = String(e.path).slice(0, -5);
+      if (!has(S.rows, n)) return;
+      S.muted[n] = !!e.value;
+      syncMS();
+    }
+    if (isFn(host.on)) safe(function () { host.on('param', onMuteParam); });
     function syncMS() {
       for (var n in S.rows) if (has(S.rows, n)) {
         attr(S.rows[n].mBtn, 'aria-pressed', !!S.muted[n]);
