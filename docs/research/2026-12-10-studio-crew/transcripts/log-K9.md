@@ -1,0 +1,9 @@
+# K9 log (documentation worker, Studio Crew)
+
+## 2026-12-10 11:16 EST (16:16 UTC): DISCUSSION.md written
+
+- Read: BRIEF.md in full; log-coordinator.md in full (rulings 1 to 13, lines 1 to 255); memory.md in full; prd.md section 6e; channel.md in full, the long messages read in full where they carry a figure or a ruling (lines 171, 177, 204, 210, 231, 249, 252, 276, 279, 288, 294, 309, 312, 321, 339, 342, 344, 345), the rest read cut to their first 330 characters. No other log-*.md file was opened: the coordinator's log does not point to one for the decisions retold.
+- Wrote: docs/research/2026-12-10-studio-crew/DISCUSSION.md (373 lines, 21 sections, each turn with its source, a Decided line and a Still open line, and a closing section on questions for the owner).
+- Left out, and why: the sentences the sources give as unverified were kept with their caveats; nothing was added. Left out: the other repository's name and the owner's GitHub handle (the handle appeared in one coordinator line and was removed from the file); the recording titles and every path under the scratch folders; model names (none appear); the Operator Crew's report (not written yet); the Chromium and Playwright details beyond what a turn needed.
+- Sources that disagree, recorded in DISCUSSION.md and in the hand-back: the Modus null test (channel.md, S1, 03:39 EST: -53.5 dB; log-coordinator.md, 10:44 EST and memory.md: -53.4 dB); the Modus kick fault (channel.md, S1, 03:39 EST: 0 hits in 242 bars; channel.md, S1, 10:42 EST and log-coordinator.md, 10:44 EST: 1 hit in 243 bars); the Guidance whole-track separation time (channel.md, S1, 03:23 EST estimated about 80 minutes; channel.md, S1, 03:42 EST corrected to 1038.6 s).
+- Not done: no git command, no network request, nothing under local/, no file other than DISCUSSION.md and this log written.

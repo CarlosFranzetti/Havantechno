@@ -67,6 +67,82 @@ ok(A && A.grid && A.drumSteps && A.pitch && A.chords && A.patterns && I, 'the an
   ok(dr2.lead === 2 && Math.abs(dr2.offset - (off - 16 * sd)) < 1e-6, 'drums: a bar 1 read a bar late starts two bars earlier');
 })();
 
+// ---------------------------------------------------------------- grid on material made to look like real stems
+// Straight sixteenths with onset smear (slow hat attacks, timing jitter), kicks with long tails, a reverb tail, late
+// percussion at one place in the beat, an off-beat bass alone, triplet hats, eighth notes only. Each reproduces an error
+// measured on real HT-Demucs stems or found while fixing them (M1's log, 10 December 2026).
+function verb(x, t60, wet) {   // four feedback combs, a cheap reverb tail
+  var y = new Float32Array(x.length), ds = [0.0297, 0.0371, 0.0411, 0.0437];
+  ds.forEach(function (d) { var n = Math.round(d * SR), g = Math.pow(10, -3 * d / t60), buf2 = new Float32Array(x.length); for (var i = 0; i < x.length; i++) { buf2[i] = x[i] + (i >= n ? g * buf2[i - n] : 0); y[i] += buf2[i] * wet / 4; } });
+  for (var i = 0; i < x.length; i++) x[i] += y[i];
+  return x;
+}
+function realish(o) {
+  var bpm = o.bpm, sd = 15 / bpm, off = o.off, bars = o.bars || 12, x = buf(off + bars * 16 * sd + 1.5), k;
+  function add(t, fn, dur) { var i0 = Math.round(t * SR); for (var i = 0; i < dur * SR && i0 + i < x.length; i++) if (i0 + i >= 0) x[i0 + i] += fn(i / SR); }
+  for (k = 0; k < bars * 16; k++) {
+    var t = off + k * sd + (o.jit ? rnd() * o.jit : 0) + (o.swing && k % 2 ? o.swing * sd * 0.33 : 0), bar = Math.floor(k / 16);
+    var gain = o.sections ? (bar % 4 === 3 && k % 16 >= 8 ? 0.15 : 1) : 1;   // the last half bar of every fourth bar drops out
+    if (o.drumJumpAt != null) gain = ((k - o.drumJumpAt) % 64 + 64) % 64 < 8 && k >= o.drumJumpAt ? 1 : (((k - o.drumJumpAt) % 64 + 64) % 64 >= 56 ? 0.15 : 1);
+    if (o.kick && k % 4 === 0) (function (tt, g) { var ph = 0; add(tt, function (u) { var f = 45 + 90 * Math.exp(-u / 0.04); ph += 2 * Math.PI * f / SR; return g * 0.9 * Math.sin(ph) * Math.exp(-u / o.kickTail) * Math.min(1, u / 0.002) + g * 0.2 * rnd() * Math.exp(-u / 0.004); }, 2.0); })(t, gain);
+    if (o.clap && (k % 16 === 4 || k % 16 === 12)) (function (tt, g) { add(tt, function (u) { return g * 0.4 * rnd() * Math.exp(-u / 0.09) * Math.min(1, u / 0.006); }, 0.6); })(t, gain);
+    if (o.perc && k % 16 === o.perc.pos) add(t + o.perc.late, function (u) { return o.perc.lev * Math.sin(2 * Math.PI * 620 * u) * Math.exp(-u / 0.05) * Math.min(1, u / 0.001); }, 0.3);
+    if (o.trip && k % 4 === 0) [0, 4 / 3, 8 / 3].forEach(function (f) { var p = 0; add(t + f * sd, function (u) { var n = rnd(), h = n - p; p = n; return 0.1 * h * Math.exp(-u / 0.03) * Math.min(1, u / 0.003); }, 0.3); });
+    if (o.hats && o.hats(k)) (function (tt, a, g) { var p = 0; add(tt, function (u) { var n = rnd(), h = n - p; p = n; return g * a * h * Math.exp(-u / 0.03) * Math.min(1, u / o.hatAtk); }, 0.3); })(t, k % 2 ? o.oddLev : o.evenLev, gain);
+  }
+  if (o.bass) o.bass(bars).forEach(function (nt) { voice(x, off + nt[0] * sd, off + (nt[0] + nt[2]) * sd * 0.999, (function (mm) { return function () { return mm; }; })(nt[1]), 0.25, function (u, left) { return Math.min(1, u / o.bassAtk, left / 0.01); }); });
+  if (o.verb) verb(x, o.verb, o.wet);
+  return { data: x, sampleRate: SR };
+}
+function phaseMs(g, off, bpm) { var beat = 60 / bpm, d = ((g.offset - off) / beat) % 1; if (d < 0) d += 1; return (d > 0.5 ? d - 1 : d) * beat * 1000; }
+function barBeats(t, off, bpm) { var beat = 60 / bpm; return ((((t - off) / beat) % 4) + 4) % 4; }
+(function () {
+  var G = A.grid;
+  var late1 = G.read(realish({ bpm: 127.97, off: 0.0286, kick: 1, kickTail: 0.4, clap: 1, hats: function (k) { return k % 4 === 2; }, evenLev: 0.12, oddLev: 0.1, hatAtk: 0.003, perc: { pos: 1, late: 0.022, lev: 0.3 }, verb: 1.0, wet: 0.4 }));
+  ok(late1.swing === 0, 'grid real-ish: a percussion hit 22 ms late at one off-beat place each bar is not swing (read ' + late1.swing + ')');
+  var smear = G.read(realish({ bpm: 125.276, off: 0.0205, kick: 1, kickTail: 0.4, clap: 1, hats: function () { return true; }, evenLev: 0.1, oddLev: 0.05, hatAtk: 0.03, verb: 1.5, wet: 0.7, jit: 0.003 }));
+  ok(smear.swing <= 0.08, 'grid real-ish: straight sixteenths with slow, quiet off-beat hats in reverb read as (nearly) straight (read ' + smear.swing + ')');
+  ok(Math.abs(phaseMs(smear, 0.0205, 125.276)) < 15, 'grid real-ish: beat phase within 15 ms with smeared hats and long kicks (' + phaseMs(smear, 0.0205, 125.276).toFixed(1) + ' ms)');
+  var sw = G.read(realish({ bpm: 122, off: 0.03, kick: 1, kickTail: 0.3, clap: 1, hats: function () { return true; }, evenLev: 0.1, oddLev: 0.08, hatAtk: 0.003, swing: 0.4, verb: 0.8, wet: 0.3 }));
+  near(sw.swing, 0.4, 0.1, 'grid real-ish: swung sixteenths (0.4) still read as swing');
+  var ob = G.read(realish({ bpm: 125.276, off: 0.0205, bass: function (b) { var r = []; for (var k = 2; k < b * 16; k += 4) r.push([k, [33, 33, 45, 36][((k - 2) / 4) % 4], 1.6]); return r; }, bassAtk: 0.015, verb: 0.6, wet: 0.3 }));
+  ok(!ob.beatKnown || Math.abs(phaseMs(ob, 0.0205, 125.276)) < 25, 'grid real-ish: an off-beat bass alone does not claim a beat it cannot see (known ' + ob.beatKnown + ', ' + phaseMs(ob, 0.0205, 125.276).toFixed(0) + ' ms)');
+  var tr = G.read(realish({ bpm: 125.276, off: 0.0205, kick: 1, kickTail: 0.35, clap: 1, trip: 1, verb: 0.8, wet: 0.3 }));
+  near(tr.bpm, 125.276, 0.1, 'grid real-ish: four-to-the-floor with triplet hats keeps its tempo (not 1.5 times it)');
+  var e8 = G.read(realish({ bpm: 125.276, off: 0.0205, kick: 1, kickTail: 0.35, clap: 1, hats: function (k) { return k % 4 === 2; }, evenLev: 0.15, oddLev: 0.1, hatAtk: 0.003 }));
+  near(e8.bpm, 125.276, 0.1, 'grid real-ish: eighth notes only keep their tempo (not half of it)');
+  ok(e8.swing === 0, 'grid real-ish: eighth notes only read no swing');
+
+  // bar 1 from counted evidence. True bar 1 is one beat after the first kick, as S1 read on a real stem.
+  var bpm = 127.97, beat = 60 / bpm, off = 0.0286, trueBar = off + beat, bars = 24;
+  function bassLine(changeAt, extra) {   // a stable note per beat; a new note on beat changeAt of each bar (+ extra beats)
+    return function (b) { var r = [], notes = [33, 36, 31, 38, 29, 35], cur = 0, n = 0;
+      for (var j = 0; j < b * 4; j++) { var pos = ((j - 1) % 4 + 4) % 4, barN = Math.floor((j - 1) / 4);
+        if (pos === changeAt || (extra && extra(pos, barN))) { n++; cur = notes[n % notes.length]; }
+        r.push([j * 4, cur, 3.6]); }
+      return r; };
+  }
+  var drumsG = realish({ bpm: bpm, off: off, bars: bars, kick: 1, kickTail: 0.4, clap: 1, hats: function (k) { return k % 2 === 0; }, evenLev: 0.1, oddLev: 0.1, hatAtk: 0.003, drumJumpAt: 4, verb: 0.6, wet: 0.3 });
+  var bassG = realish({ bpm: bpm, off: off, bars: bars, bass: bassLine(0, function (pos, barN) { return pos === 3 && barN % 3 === 0; }), bassAtk: 0.01 });
+  var dg = G.downbeat({ bpm: bpm, offset: off }, { drums: drumsG, bass: bassG });
+  ok(dg.settled === true && dg.confidence >= 0.5, 'downbeat: bass changes and drum jumps on the same beat settle bar 1 (settled ' + dg.settled + ', confidence ' + dg.confidence + ', ' + JSON.stringify(dg.evidence) + ')');
+  ok(dg.offset != null && Math.min(barBeats(dg.offset, trueBar, bpm), 4 - barBeats(dg.offset, trueBar, bpm)) < 0.05, 'downbeat: bar 1 found one beat after the first kick');
+  var rg = G.read(drumsG, { bass: bassG });
+  ok(rg.downbeatKnown === true && Math.min(barBeats(rg.offset, trueBar, bpm), 4 - barBeats(rg.offset, trueBar, bpm)) < 0.05, 'grid: read with the bass stem knows bar 1 (' + rg.downbeatKnown + ', ' + barBeats(rg.offset, trueBar, bpm).toFixed(2) + ' beats off)');
+  // Modus-like: the bass changes split between two beats, the drum jumps on a third
+  var bassM = realish({ bpm: bpm, off: off, bars: bars, bass: bassLine(2, function (pos, barN) { return pos === 3 && barN % 5 !== 0; }), bassAtk: 0.01 });
+  var drumsM = realish({ bpm: bpm, off: off, bars: bars, kick: 1, kickTail: 0.4, clap: 1, hats: function (k) { return k % 2 === 0; }, evenLev: 0.1, oddLev: 0.1, hatAtk: 0.003, drumJumpAt: 0, verb: 0.6, wet: 0.3 });
+  var dm = G.downbeat({ bpm: bpm, offset: off }, { drums: drumsM, bass: bassM });
+  ok(dm.settled === false && dm.confidence <= 0.3, 'downbeat: bass changes split between two beats and drum jumps on another are not settled (settled ' + dm.settled + ', confidence ' + dm.confidence + ', ' + JSON.stringify(dm.evidence) + ')');
+  var rm = G.read(drumsM, { bass: bassM });
+  ok(rm.downbeatKnown === false, 'grid: read with that bass stem does not claim bar 1');
+  ok(rm.why.some(function (w) { return /bar 1: not settled/.test(w); }), 'grid: and says why');
+  // a steady loop: nothing counted, nothing settled
+  var steady = realish({ bpm: bpm, off: off, bars: 8, kick: 1, kickTail: 0.3, hats: function (k) { return k % 2 === 0; }, evenLev: 0.1, oddLev: 0.1, hatAtk: 0.003 });
+  var ds = G.downbeat({ bpm: bpm, offset: off }, { drums: steady });
+  ok(ds.settled === false && ds.confidence === 0, 'downbeat: a steady loop gives no settled bar 1');
+})();
+
 // ---------------------------------------------------------------- mono line: notes, a glide (slide) and a legato jump (no slide)
 (function () {
   var bpm = 120, sd = 15 / bpm, off = 0.2, x = buf(off + 32 * sd + 0.5);

@@ -211,7 +211,7 @@
     // each band's presence is relative to its own loudest moment, so a band that is nearly empty (a bass stem's top
     // octaves) is weighed by how loud it gets against the loudest band (full weight within 25 dB, none below 45 dB)
     var mxAll = Math.max(mx.low, mx.mid, mx.high, mx.air), wAir = clamp((db(mx.air) - db(mxAll) + 45) / 20, 0, 1), wHigh = clamp((db(mx.high) - db(mxAll) + 45) / 20, 0, 1);
-    var bright = 0; S.forEach(function (s) { bright += wAir * s.air + wHigh * (s.snare + s.kick * s.hi); });
+    var bright = 0; S.forEach(function (s) { bright += (wAir * s.air + wHigh * (s.snare + s.kick * s.hi)) * (1 - s.ton); });   // a pitched onset's brightness is a note's, not a drum's
     info.bandWeights = { air: r3(wAir), high: r3(wHigh) };
     var percOk = bright > 0.05 * S.length;
     var lowSum = 0, airSum = 0, snSum = 0; S.forEach(function (s) { lowSum += s.kick; airSum += s.air; snSum += s.snare; }); info.beatAir = r3(airSum / Math.max(1, S.length)); info.beatSnare = r3(snSum / Math.max(1, S.length));

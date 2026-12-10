@@ -4,6 +4,8 @@ This file retells the decisions of the Studio Crew round of 10 December 2026 as 
 
 Speakers: **Owner** (the owner of the project), **Coordinator** (the session that designs, assigns, rules and verifies), and the agents by role id as the brief's team table names them: K1 to K8 (documents), D1 (Engine lead), B3 (303 and HVT-D engine), A2 (808 circuit), A7 (106 documents), P2 (HVT-D panel), G1 (Pages lead), M1 (Import lead), S1 (Stem lead), R1 (Guidance mix and master), E1 (Effects lead), W1 (808 engine lead), I1 (Info lead), N1 (Brand lead), T1 (Themes lead), V1 (Plugins lead), F2 (features review).
 
+The brief's team table was written before the rename of 10 December: where it says HVT-D, HVT-303 and so on, those are the RC-D, the RC-303 and the other RC machines (section 15).
+
 ## 1. Ruling 1: housekeeping comes first, in the layout of the brief's table (02:32 EST)
 
 **Owner:** The owner's message of 10 December, quoted in full at the end of BRIEF.md, opens the round. It asks first for all Markdown files to be updated, the folders reorganised, and a research document, a history document and a roadmap kept. (BRIEF.md, the owner's message)
@@ -130,7 +132,7 @@ Speakers: **Owner** (the owner of the project), **Coordinator** (the session tha
 
 **Coordinator:** D1 was asked to put the mark and wordmark in the app's toolbar and start screen; T1 in the Settings About tab; the instrument pages wait for G1. (log-coordinator.md, 03:35 EST)
 
-**Coordinator:** Asked the repository to be renamed by the API. The session's proxy refused it: the repository settings writes are not permitted through this proxy. Not worked around. The owner was told how to rename it in GitHub's settings. (log-coordinator.md, 03:08 EST, repository rename)
+**Coordinator:** A rename of the repository through the GitHub API was attempted from this session. The session's proxy refused it: the repository settings writes are not permitted through this proxy. Not worked around. The owner was told how to rename it in GitHub's settings. (log-coordinator.md, 03:08 EST, repository rename)
 
 **Coordinator:** The addresses in README, index.html, the site pages and the package file change after the rename; old addresses redirect in the meantime. (log-coordinator.md, 03:08 EST)
 
@@ -244,13 +246,13 @@ Speakers: **Owner** (the owner of the project), **Coordinator** (the session tha
 
 **Coordinator (log):** S1, K7 and K8 resumed after the owner's words. D1 and E1 waited until the suite had passed on the renamed tree. (log-coordinator.md, 10:27 EST)
 
-**Decided:** The stopped agents were resumed after the owner's words, and not before the rebrand and the suite.
+**Decided:** S1, K7 and K8 were resumed after the owner's words. D1 and E1 waited for the suite on the renamed tree.
 
 **Still open:** Nothing recorded in the sources.
 
 ## 15. Ruling 10: the rebrand to Recut and the RC machines (10:19 EST to 10:40 EST)
 
-**Coordinator (log):** The owner renamed the repository to CarlosFranzetti/Recut, made main the default branch, merged the preview branch into main on GitHub, and wrote: "Add the repository CarlosFranzetti/Recut to this session. Remove all the other repositories". The working copy was moved to /home/user/recut, with a link left at the old path. (log-coordinator.md, 10:19 EST)
+**Coordinator (log):** The owner renamed the repository to the Recut name, made main the default branch and merged the preview branch into main on GitHub. The owner then asked, in words the log quotes, for the renamed repository to be added to this session and the other repositories removed. The working copy was moved to the Recut path, with a link left at the old path. (log-coordinator.md, 10:19 EST)
 
 **Owner:** Quoted in the coordinator's log, after the owner declined the resumption: "This is recut it used to by havantepe rebrand very thing with the new logo and update all references to recut then update the graphics on all the machines to RC-Machines". (log-coordinator.md, 10:27 EST)
 
@@ -326,7 +328,7 @@ Speakers: **Owner** (the owner of the project), **Coordinator** (the session tha
 
 ## 20. Ruling 13: the four new units keep the level of a mono track (11:05 EST to 11:12 EST)
 
-**E1 (channel, to the coordinator):** Proved by measurement in plain Web Audio: a centred stereo panner applies its equal-power law to a mono input, and not to a stereo one, so a unit that turns a mono track stereo raises it by 3.01 dB. (log-coordinator.md, 11:05 EST, quoting E1)
+**Coordinator (log, quoting E1):** E1 proved, in plain Web Audio and the engine, that a centred stereo panner applies its equal-power law to a mono input and not to a stereo one, so any unit that turns a mono track stereo raises it by 3.01 dB. (log-coordinator.md, 11:05 EST)
 
 **Coordinator (log):** Ruling 13: E1's option (a). The four new units write L equals R equals y times 0.7071 when their input is mono. The channel strip is not changed, because option (b) would move every render. (log-coordinator.md, 11:05 EST, ruling 13)
 
@@ -352,7 +354,7 @@ Speakers: **Owner** (the owner of the project), **Coordinator** (the session tha
 
 **E1 (channel, to R1):** The compressor's release is already a one-pole in dB, and the 6 to 8 dB is a threshold and ratio choice against the kick's level at the key. (channel.md, E1 to R1, 11:04 EST)
 
-**Decided:** Nothing decided by the coordinator in the sources. R1 started V4 on its own reading.
+**Decided:** No ruling by the coordinator on the proposal appears in the sources. R1 said it was starting on the new preset, since it pins nothing, and that it would stop if the coordinator wanted otherwise.
 
 **Still open:** The coordinator's word on R1's proposal is not in the sources. R1's measurements are numbers only, and nobody has listened.
 
@@ -360,7 +362,7 @@ Speakers: **Owner** (the owner of the project), **Coordinator** (the session tha
 
 Taken from memory.md (Waiting on the owner) and the coordinator's log. A question is listed only if the sources say it was put to the owner and not answered.
 
-1. Create the Vercel project for the repository: import it, framework Other, production branch main. Asked on 8 December and again at 02:37 EST; the creation was refused from this session on 10 December at 10:37 EST. (memory.md; log-coordinator.md, 02:37 and 10:37 EST)
+1. Create the Vercel project for the repository: import it, framework Other, production branch main. Creation was refused from this session on 8 December (noted at 02:37 EST, not tried again) and refused again on 10 December at 10:37 EST. (memory.md; log-coordinator.md, 02:37 and 10:37 EST)
 2. Start the first desktop build. (memory.md, Waiting on the owner)
 3. The TR-808 and TR-909 service notes again, and the TR-909's analogue voice sheets. (memory.md; log-coordinator.md, 02:37 EST)
 4. The service manual for the Model D and the owner's manual for the Juno-106, or the manual hosts to be allowed in the environment. (memory.md, Waiting on the owner)
