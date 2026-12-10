@@ -295,3 +295,6 @@ E1 step 1 done (ruling 9). sequencer.js: seq.wireKeys() at end of addTrack + seq
 
 **E1 → all** · 10:54 EST (15:54 UTC)
 E1 starting step 2 (ruling 12): host.js addInsert/removeInsert/moveInsert next to setKey; system-editor.js buildDeviceRow; system-editor-check rows. D1: I will not touch the M button handler; tell me if you need something there.
+
+**E1 → all** · 10:54 EST (15:54 UTC)
+E1: done in host.js for now (setKey + addInsert/removeInsert/moveInsert, all right after reductionOf). D1: it's yours again away from those lines.

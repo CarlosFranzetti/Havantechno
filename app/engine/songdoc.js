@@ -294,6 +294,7 @@
     d.v = 1;
     for (var i = 0; i < d.tracks.length; i++) {
       normSampler(d.tracks[i]); normAudioTrack(d.tracks[i]);
+      if (d.tracks[i].muted !== true) delete d.tracks[i].muted;      // the saved mute is true or absent
       for (var k in d.tracks[i].variants) if (has(d.tracks[i].variants, k)) d.tracks[i].variants[k] = compact(d.tracks[i].variants[k]);
     }
     if (d.audio != null) d.audio = normAudio(d.audio);
@@ -312,6 +313,7 @@
       tr.variants = {};
       for (k in vs) if (has(vs, k)) tr.variants[k] = parseVariant(vs[k], tr.kind);
       normSampler(tr); normAudioTrack(tr);
+      if (tr.muted !== true) delete tr.muted;                       // the saved mute is true or absent
     }
     d.progression = d.progression || []; d.sends = d.sends || {};
     if (d.audio != null) d.audio = normAudio(d.audio);
@@ -421,6 +423,12 @@
       if (!prog) { var sec = ed.section(section); if (!sec) return false; prog = sec.progression = ed.doc.progression.slice(); }
       prog[index] = chord;
       return true;
+    };
+    // the saved mute (ruling 11, 10 December): true mutes the track from the start of every play, render and export;
+    // false removes the field. Refused (no undo entry) for an unknown track or when nothing changes.
+    ed.setMuted = function (track, b) {
+      var tr = ed.track(track); if (!tr || (tr.muted === true) === !!b) return false;
+      snap(); if (b) tr.muted = true; else delete tr.muted; return true;
     };
     ed.setTrackParam = function (track, key, value) { var tr = ed.track(track); if (!tr) return false; snap(); tr.params = tr.params || {}; tr.params[key] = value; return true; };
     ed.rename = function (name) { snap(); ed.doc.name = String(name); return true; };

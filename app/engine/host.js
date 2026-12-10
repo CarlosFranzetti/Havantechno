@@ -1601,6 +1601,47 @@
       host.commit();
       return true;
     };
+    // a track's inserts (E1, ruling 12). index is the place in the document's chain of that track. A key is stored on
+    // the keyed entry as the SOURCE TRACK's name (key: 'kick'), never as an index, so adding, removing or moving
+    // inserts on any track leaves every key pointing where it did; a key whose track is gone falls back to Self at build.
+    // Each is one undo step, then a commit (rebuild). addInsert returns the new entry's index, or -1.
+    function insertType(type) {
+      var P = root.Processors;
+      return typeof type === 'string' && type !== 'sidechain' && !!(P && P.spec && P.spec(type));
+    }
+    host.addInsert = function (track, type, index) {
+      var t = docTrack(ed.doc, track);
+      if (!t || !insertType(type)) return -1;
+      var chain = t.chain || [], names = {}, j, name = type, n = 2;
+      for (j = 0; j < chain.length; j++) { var nm = entryName(chain[j]); if (nm != null) names[nm] = true; }
+      while (names[name]) name = type + n++;              // a duplicate name would have no device id of its own
+      if (index == null || !(index >= 0) || index > chain.length) index = chain.length;
+      index = index | 0;
+      snapshot(ed);
+      t.chain = chain;
+      t.chain.splice(index, 0, name === type ? { type: type } : { type: type, name: name });
+      host.commit();
+      return index;
+    };
+    host.removeInsert = function (track, index) {
+      var t = docTrack(ed.doc, track);
+      if (!t || !t.chain || !(index >= 0 && index < t.chain.length)) return false;
+      snapshot(ed);
+      t.chain.splice(index | 0, 1);
+      host.commit();
+      return true;
+    };
+    host.moveInsert = function (track, from, to) {
+      var t = docTrack(ed.doc, track);
+      if (!t || !t.chain || !(from >= 0 && from < t.chain.length) || !(to >= 0 && to < t.chain.length)) return false;
+      from = from | 0; to = to | 0;
+      if (from === to) return true;
+      snapshot(ed);
+      var e = t.chain.splice(from, 1)[0];
+      t.chain.splice(to, 0, e);
+      host.commit();
+      return true;
+    };
     host.meter = function (id) {
       try {
         if (!live || !ctx) return { level: 0, peak: 0, reduction: null, correlation: null };

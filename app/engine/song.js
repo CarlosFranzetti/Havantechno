@@ -334,6 +334,8 @@
     var k, i;
     for (k in def.sends) if (def.sends.hasOwnProperty(k)) seq.addSend(k, def.sends[k]);
     for (i = 0; i < def.tracks.length; i++) seq.addTrack(def.tracks[i].name, def.tracks[i]);
+    // a document track's saved mute (muted: true, ruling 11) is its starting mute; the user's M press clears it
+    for (i = 0; i < def.tracks.length; i++) if (def.tracks[i].muted === true && seq.tracks[def.tracks[i].name]) seq.mute(def.tracks[i].name, true);
     seq.setArrangement(def.sections);
     // a document's (or a V3) master: the unit's bypass, then its parameters (the Host does the same for documents)
     if (def.master) for (var u in def.master) if (def.master.hasOwnProperty(u) && seq.master.get(u)) {
