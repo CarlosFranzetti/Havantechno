@@ -450,7 +450,125 @@ RoomKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
   return !bad;
 };
 
-var KERNELS = { comp: CompKernel, truepeak: TPKernel, plate: PlateKernel, room: RoomKernel };
+// ------------------------------------------------------------------ Band width kernel (bandwidth; ruling 19, R1's section 11.3)
+// Width and decorrelation in three bands, split at xLow and xHigh. The mid (L+R)/2 passes untouched, so the mono sum of the
+// output is the mono sum of the input at any setting; everything the unit does is in the side (L-R)/2:
+//   side bands, subtractive: sl = LR4 low-pass(S) at xLow, r = S - sl, sm = LR4 low-pass(r) at xHigh, sh = r - sm. The three
+//     sum to S exactly, so equal widths give exactly width x S, and the defaults (widths 1, decorrelation 0) return the input
+//     bit for bit. The price: a subtractive band is not an LR4 band (each complement peaks about +3.5 dB at its crossover).
+//   decorrelation: LR4 bands of the mid (low-pass at xLow; high-pass at xLow then low-pass at xHigh; high-pass at xHigh), each
+//     times sqrt(amount), summed and passed through one all-pass chain (BW_AP: second-order sections spread over the audio band)
+//     and added to the side. For a band of a centred source, amount a gives an L/R correlation of (1 - a) / (1 + a): 0.5 gives
+//     1/3, 1 gives 0. Being in the side only, it adds no comb and no level in mono; the stereo level of that band rises by
+//     10 log10(1 + a) dB (+3.01 dB at 1).
+//   monoBelow: a Butterworth high-pass on the side (off at 0), as the widener's.
+// Meters: rho[low, mid, high] = the L/R correlation of the OUTPUT in each LR4 band over the last 300 ms (null while silent).
+// Latency 0. Widths and amounts glide linearly over each 128-frame block; a crossover change steps the coefficients.
+function BQ() { this.b0 = 1; this.b1 = 0; this.b2 = 0; this.a1 = 0; this.a2 = 0; this.x1 = 0; this.x2 = 0; this.y1 = 0; this.y2 = 0; }
+BQ.prototype.set = function (type, f, q, sr) {
+  var w = 2 * Math.PI * Math.min(f, 0.45 * sr) / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
+  if (type === 'lp') { this.b0 = (1 - c) / 2 / a0; this.b1 = (1 - c) / a0; this.b2 = this.b0; }
+  else if (type === 'hp') { this.b0 = (1 + c) / 2 / a0; this.b1 = -(1 + c) / a0; this.b2 = this.b0; }
+  else { this.b0 = (1 - al) / a0; this.b1 = -2 * c / a0; this.b2 = 1; }            // all-pass: b2 = a0 / a0
+  this.a1 = -2 * c / a0; this.a2 = (1 - al) / a0;
+};
+BQ.prototype.run = function (x) {
+  var y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
+  this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y;
+  return y;
+};
+BQ.prototype.reset = function () { this.x1 = this.x2 = this.y1 = this.y2 = 0; };
+// Linkwitz-Riley 4th order: two Butterworth biquads (Q 1/sqrt 2) in series
+function LR4() { this.a = new BQ(); this.b = new BQ(); }
+LR4.prototype.set = function (type, f, sr) { this.a.set(type, f, Math.SQRT1_2, sr); this.b.set(type, f, Math.SQRT1_2, sr); };
+LR4.prototype.run = function (x) { return this.b.run(this.a.run(x)); };
+LR4.prototype.reset = function () { this.a.reset(); this.b.reset(); };
+// LR4 bands of one signal: [low, mid, high]
+function Bands3() { this.lo = new LR4(); this.mh = new LR4(); this.ml = new LR4(); this.hi = new LR4(); this.out = [0, 0, 0]; }
+Bands3.prototype.set = function (xl, xh, sr) { this.lo.set('lp', xl, sr); this.mh.set('hp', xl, sr); this.ml.set('lp', xh, sr); this.hi.set('hp', xh, sr); };
+Bands3.prototype.run = function (x) { var o = this.out; o[0] = this.lo.run(x); o[1] = this.ml.run(this.mh.run(x)); o[2] = this.hi.run(x); return o; };
+Bands3.prototype.reset = function () { this.lo.reset(); this.mh.reset(); this.ml.reset(); this.hi.reset(); };
+// the decorrelating all-pass chain: second-order sections at log-spaced frequencies, so the phase turns through a full
+// circle many times across each band and the copy's correlation with the mid averages near 0 within a band
+var BW_AP = { n: 24, f0: 40, f1: 16000, q: 0.6 };
+var BW_METER = 0.3;            // seconds of the rho meters' window
+function BandKernel(sr) {
+  this.sr = sr;
+  this.sl = new LR4(); this.sm = new LR4();
+  this.mb = new Bands3(); this.ob = new Bands3();
+  this.ap = []; for (var i = 0; i < BW_AP.n; i++) this.ap.push(new BQ());
+  this.hp = new HP2();
+  this.xl = -1; this.xh = -1;
+  this.blocks = Math.max(1, Math.round(BW_METER * sr / 128));
+  this.acc = new Float64Array(this.blocks * 9);
+  this.reset();
+}
+BandKernel.prototype.reset = function () {
+  this.sl.reset(); this.sm.reset(); this.mb.reset(); this.ob.reset(); this.hp.reset();
+  for (var i = 0; i < this.ap.length; i++) this.ap[i].reset();
+  this.w = null; this.g = null; this.acc.fill(0); this.slot = 0; this.fill = 0; this.inSlot = 0; this.minGr = 0;
+  this.rho = [null, null, null];
+};
+BandKernel.prototype.latency = function () { return 0; };
+BandKernel.prototype.setX = function (xl, xh) {
+  var sr = this.sr, i;
+  if (xl === this.xl && xh === this.xh) return;
+  this.xl = xl; this.xh = xh;
+  this.sl.set('lp', xl, sr); this.sm.set('lp', xh, sr);
+  this.mb.set(xl, xh, sr); this.ob.set(xl, xh, sr);
+  if (!this.apSet) {
+    this.apSet = true;
+    for (i = 0; i < BW_AP.n; i++) this.ap[i].set('ap', BW_AP.f0 * Math.pow(BW_AP.f1 / BW_AP.f0, (i + 0.5) / BW_AP.n), BW_AP.q, sr);
+  }
+};
+BandKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
+  var i, j, b, sr = this.sr;
+  this.setX(P.xLow, Math.max(P.xHigh, P.xLow * 1.25));
+  this.hp.set(P.monoBelow, sr);
+  var w1 = [P.lowWidth, P.midWidth, P.highWidth], g1 = [Math.sqrt(P.lowDecor), Math.sqrt(P.midDecor), Math.sqrt(P.highDecor)];
+  var w0 = this.w || w1, g0 = this.g || g1;
+  this.w = w1; this.g = g1;
+  var flatW = w0[0] === w0[1] && w0[1] === w0[2] && w1[0] === w1[1] && w1[1] === w1[2] && w0[0] === w1[0];
+  var anyG = g0[0] > 0 || g0[1] > 0 || g0[2] > 0 || g1[0] > 0 || g1[1] > 0 || g1[2] > 0;
+  var ap = this.ap, na = ap.length, acc = this.acc, base = this.slot * 9;
+  for (i = 0; i < n; i++) {
+    var u = (i + 1) / n, xl = fin(iL[i]), xr = fin(iR[i]);
+    var M = (xl + xr) * 0.5, S = (xl - xr) * 0.5;
+    var a = this.sl.run(S), r = S - a, m = this.sm.run(r), h = r - m, so;
+    if (flatW) so = w1[0] === 1 ? S : w1[0] * S;
+    else so = (w0[0] + (w1[0] - w0[0]) * u) * a + (w0[1] + (w1[1] - w0[1]) * u) * m + (w0[2] + (w1[2] - w0[2]) * u) * h;
+    var mb = this.mb.run(M);
+    if (anyG) {
+      var d = (g0[0] + (g1[0] - g0[0]) * u) * mb[0] + (g0[1] + (g1[1] - g0[1]) * u) * mb[1] + (g0[2] + (g1[2] - g0[2]) * u) * mb[2];
+      for (j = 0; j < na; j++) d = ap[j].run(d);
+      so += d;
+    } else {
+      // keep the chain's state moving with silence so that switching it on starts clean
+      for (j = 0; j < na; j++) ap[j].run(0);
+    }
+    so = this.hp.run(so);
+    oL[i] = M + so; oR[i] = M - so;
+    var ob = this.ob.run(so);
+    for (b = 0; b < 3; b++) { var mm = mb[b], ss = ob[b]; acc[base + b * 3] += mm * mm; acc[base + b * 3 + 1] += ss * ss; acc[base + b * 3 + 2] += mm * ss; }
+  }
+  var bad = !(Math.abs(this.sl.b.y1) < 1e6) || !(Math.abs(this.ob.hi.b.y1) < 1e6) || !(Math.abs(ap[na - 1].y1) < 1e6);
+  if (!bad) for (i = 0; i < n; i++) { if (!(Math.abs(oL[i]) < 1e6) || !(Math.abs(oR[i]) < 1e6)) { bad = true; break; } }
+  if (bad) { this.reset(); for (i = 0; i < n; i++) { oL[i] = 0; oR[i] = 0; } return false; }
+  // the meters: sums of mid^2, side^2 and mid x side per band over the last `blocks` blocks
+  this.slot = (this.slot + 1) % this.blocks;
+  if (this.fill < this.blocks) this.fill++;
+  var tot = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (j = 0; j < this.blocks; j++) for (b = 0; b < 9; b++) tot[b] += acc[j * 9 + b];
+  for (b = 0; b < 9; b++) acc[this.slot * 9 + b] = 0;
+  for (b = 0; b < 3; b++) {
+    var MM = tot[b * 3], SS = tot[b * 3 + 1], MS = tot[b * 3 + 2];
+    var den = (MM + SS) * (MM + SS) - 4 * MS * MS;          // E[L^2] E[R^2], with L = M + S, R = M - S
+    this.rho[b] = (MM + SS > 1e-12 && den > 0) ? clampf((MM - SS) / Math.sqrt(den), -1, 1) : null;
+  }
+  return true;
+};
+
+var KERNELS = { comp: CompKernel, truepeak: TPKernel, plate: PlateKernel, room: RoomKernel, bandwidth: BandKernel };
 
 // ------------------------------------------------------------------ AudioWorklet wrappers
 if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {

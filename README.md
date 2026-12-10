@@ -57,7 +57,7 @@ cd Recut
 node tools/serve.js
 ```
 
-`-b main` matters: GitHub's default branch is still an old `claude/` branch. Open <http://localhost:8000/app/> in
+`main` is the repository's default branch (read from GitHub on 10 December 2026), so `-b main` only makes it explicit. Open <http://localhost:8000/app/> in
 Chrome or Edge (only Chromium has been tested). Click **Start audio** (browsers make sound only after a click), then
 **Play**. Click a section name in the ruler to jump. If port 8000 is taken, run `node tools/serve.js 8080`. Stop with
 Ctrl+C.
@@ -203,7 +203,7 @@ files; its design notes are in [`docs/specs/2026-10-21-guidance-studio-design.md
 ## Branches
 
 `main` holds work the coordinator has verified. `preview` holds work in progress, including agents' unfinished files in
-commits labelled WIP. GitHub's default branch is still an old `claude/` branch, so clone with `-b main`. Nothing is
+commits labelled WIP. `main` is GitHub's default branch (read on 10 December 2026). Nothing is
 deployed: [`docs/DEPLOY.md`](docs/DEPLOY.md) describes the plan for Vercel, and no Vercel project exists yet.
 
 ## Desktop builds
