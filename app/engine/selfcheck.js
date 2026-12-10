@@ -1568,7 +1568,56 @@ function section16() {
   return Promise.resolve();
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(function () {
+// ------------------------------------------------------------------ 17. Studio Crew (D1), B3's request of 8 December:
+// a melody event carries e.next, the note of the step that plays next after this note and its tie, or null for a rest;
+// the 303 keeps a slid note's gate up only when the next step plays a pitch (classics.js reads it behind hasOwnProperty)
+function section17() {
+  console.log('17. e.next on melody events');
+  var sb = sandbox(); load(sb);
+  var S = sb.Sequencer, i;
+  function run(tracks, sections, bars, loop) {
+    var seq = S.create(null, { bpm: 120, swing: 0 }), got = {};
+    Object.keys(tracks).forEach(function (n) {
+      got[n] = [];
+      var inst = { type: 'probe', spec: {}, params: {}, out: null, set: function () { return false; }, get: function () {}, panic: function () {}, dispose: function () {}, trigger: function (t, e) { got[n].push(e); } };
+      seq.addTrack(n, { inst: inst, kind: tracks[n].kind, variants: tracks[n].variants });
+    });
+    seq.setArrangement(sections);
+    if (loop) seq.loopSection = loop;
+    var sd = seq.stepSec(), t = 0;
+    for (var st = 0; st < bars * 16; st++) { seq.scheduleStep(st, t); t += sd; }
+    return got;
+  }
+  function row(list) { var c = []; for (i = 0; i < 16; i++) c.push(list[i] || null); return c; }
+  var C2 = 48, D2 = 50, E2 = 52, G2 = 55;      // B3's numbering (E2 = 52)
+  // B3's three rows
+  var a = run({ m: { kind: 'melody', variants: { A: { bars: 1, cells: row({ 0: { note: C2, slide: true }, 2: { note: D2 }, 15: { note: G2, slide: true } }) } } } }, [{ name: 's', bars: 2, play: { m: 'A' } }], 2).m;
+  ok(a[0].midi === C2 && a[0].hasOwnProperty('next') && a[0].next === null, '[C2 slide, rest, D2]: the event for C2 carries next: null (' + a[0].next + ')');
+  ok(a[2].midi === G2 && a[2].next === C2, 'the last cell with slide: next is the first cell\'s note as the variant loops (' + a[2].next + ')');
+  var b = run({ m: { kind: 'melody', variants: { A: { bars: 1, cells: row({ 0: { note: C2, slide: true, len: 2 }, 2: { note: E2 } }) } } } }, [{ name: 's', bars: 1, play: { m: 'A' } }], 1).m;
+  ok(b[0].next === E2, '[C2 slide len 2, -, E2]: next is 52 (' + b[0].next + ')');
+  // across sections: the next section's variant, or null when it does not play the track; the song's end in a render
+  var tr = { m: { kind: 'melody', variants: { A: { bars: 1, cells: row({ 0: { note: C2 }, 15: { note: G2, slide: true } }) }, B: { bars: 1, cells: row({ 0: { note: E2 } }) } } } };
+  var c = run(tr, [{ name: 's1', bars: 1, play: { m: 'A' } }, { name: 's2', bars: 1, play: { m: 'B' } }, { name: 's3', bars: 1, play: {} }, { name: 's4', bars: 1, play: { m: 'A' } }], 4).m;
+  ok(c[1].midi === G2 && c[1].next === E2, 'at a section\'s last step next is the next section\'s first note (' + c[1].next + ')');
+  ok(c[2].midi === E2 && c[2].next === null, 'when the next section does not play the track, next is null');
+  ok(c[4].midi === G2 && c[4].next === null, 'at the end of the song in a render next is null');
+  // a looped section comes back to its own start
+  var l = run(tr, [{ name: 's1', bars: 1, play: { m: 'A' } }, { name: 's2', bars: 1, play: { m: 'B' } }], 1, 's1').m;
+  ok(l[1].next === C2, 'with the section looped, its last note\'s next is its own first note (' + l[1].next + ')');
+  // a rest by cond or prob is a rest; drum tracks carry no next
+  var d = run({ m: { kind: 'melody', variants: { A: { bars: 1, cells: row({ 0: { note: C2, slide: true }, 1: { note: D2, prob: 0 } }) } } }, k: { kind: 'drum', variants: { A: { bars: 1, cells: row({ 0: { vel: 1 } }) } } } }, [{ name: 's', bars: 1, play: { m: 'A', k: 'A' } }], 1);
+  ok(d.m[0].next === null, 'a next step that will not play (prob 0) counts as a rest');
+  ok(d.k.length === 1 && !d.k[0].hasOwnProperty('next'), 'drum events carry no next');
+  // a timed variant (div 12): next is read on its own steps
+  var cells12 = []; for (i = 0; i < 16; i++) cells12.push(null);
+  cells12[0] = { note: C2, slide: true }; cells12[1] = { note: D2 }; cells12[11] = { note: E2, slide: true };
+  var t = run({ m: { kind: 'melody', variants: { A: { bars: 1, cells: cells12, steps: 12, div: 12 } } } }, [{ name: 's', bars: 2, play: { m: 'A' } }], 2).m;
+  ok(t[0].next === D2 && t[2].midi === E2 && t[2].next === C2, 'div 12: next follows the triplet steps and the 12-step loop (' + t[0].next + ', ' + t[2].next + ')');
+  return Promise.resolve();
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

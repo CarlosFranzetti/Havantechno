@@ -52,14 +52,14 @@ They compare numbers, not sound.
 
 | Module | Role |
 |---|---|
-| `engine/core.js` | `Kit` helpers (`setV`, `lin`, `expo`, `target`, `defineParams`, `mtof`, noise and shaper utilities). Differs from the archive's copy in its header line and one chord-table entry. |
+| `engine/core.js` | `Kit` helpers (`setV`, `lin`, `expo`, `target`, `defineParams`, `mtof`, noise and shaper utilities). Differs from the archive's copy in one added chord-table entry (`m11f`) and the header. |
 | `engine/synths.js` | `Synths.create(ctx, type, opts)`: instruments with `trigger`, `set`/`get`, `panic`, `dispose`. Includes the sampler (not in `Synths.types()`), its program path and `fm`; falls back to `Drums` and `Classics`. |
 | `engine/programs.js` | `Programs`: sampler programs as plain data. SFZ parse and write, the file-name parser, auto-map, slicing, YIN pitch detection, WAV metadata. No AudioContext; runs in Node. |
 | `engine/drums.js` | `Drums`: 27 TR-808 and TR-909 voices on the `Synths` API. The 909 hats, ride and crash are rendered once per context into buffers, or played from the owner's chip images (`loadRom`, `romStatus`, `unloadRom`, `loadRomsFrom`). |
 | `engine/sampled909.js` | `Sampled909`: the 909's eleven voices played from the Rob Roy set (`sampledOf`, `synthOf`, `load`, `available`, `loadFiles`). |
 | `engine/assets.js` | `Assets`: reads `assets/manifest.json` and loads only the sets it lists (`ready(ctx, doc)`); awaited by `Host.start` and `Sequencer.render`. |
 | `engine/worklets.js`, `engine/classics.js`, `engine/worklets/classics-processor.js` | `Worklets` and `Classics`: the HVT-303 (`tb303`, filter tiers `draft` and `circuit`), HVT-D (`modeld`) and HVT-106 (`juno`) as AudioWorklet instruments with a plain-node fallback. The worklet must be loaded on a real context: `await Worklets.load(ctx)`. |
-| `engine/processors.js` | `Processors`: channel strips and effect units (EQ, filter, delay, reverbs, chorus, widener, compressor, saturator, limiter). |
+| `engine/processors.js` | `Processors`: effect units and channel strips: filter, saturator, delay, reverb (generated impulse or Freeverb), eq3, compressor, limiter, sidechain, widener, chorus. |
 | `engine/audiotrack.js` | `AudioTrack`: audio tracks with clips on the grid, not time-stretched. |
 | `engine/importer.js` | `Importer`: import a track and its stems, analysis, loudness. |
 | `engine/presets.js` | `Presets`: factory and user patches, kits and patterns; validation, storage, text import and export, `Presets.menu`. |

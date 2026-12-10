@@ -73,12 +73,14 @@ jobs:
 
       - name: Node checks (no browser)
         # selfcheck.js and every tools/*-check.js except the three that start headless Chromium
-        # (browser-check, export-check, importer-check: run those locally). All run even if one fails.
+        # (browser-check, export-check, importer-check: run those locally), fit-check (unfinished, a render job of
+        # about 4 GB) and separate-check (needs a Python with numpy and scipy, which this job does not install).
+        # All run even if one fails.
         run: |
           failed=0
           for f in app/engine/selfcheck.js tools/*-check.js; do
             case "$f" in
-              tools/browser-check.js|tools/export-check.js|tools/importer-check.js) continue ;;
+              tools/browser-check.js|tools/export-check.js|tools/importer-check.js|tools/fit-check.js|tools/separate-check.js) continue ;;
             esac
             echo "::group::$f"
             if node "$f"; then echo "ok $f"; else echo "FAILED $f" >&2; failed=1; fi

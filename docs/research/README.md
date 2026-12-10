@@ -1,5 +1,7 @@
 # Roundtable
 
+What the crews found, by subject and with pointers into these folders, is in `RESEARCH.md` at the repository root. This file lists the crews and indexes their records.
+
 Roundtable is the name for how research is done in this repo: a team of agents on different models researches a question in parallel, writes every finding to a transcript file, reads each other's work, argues about it in writing, and (when asked) votes. The coordinator (the Fable session) writes the brief, runs the rounds and writes the final referenced report. Nothing is reported that is not in a transcript.
 
 Standing rules, repeated in every brief: cite only URLs actually seen, mark every claim verified or unverified, invent no names, give prices only with dates, say "not found" rather than guess.
@@ -20,8 +22,10 @@ Standing rules, repeated in every brief: cite only URLs actually seen, mark ever
 | Circuit Crew | 2026-11-21 | Research: the chips and schematics of the five instruments, open emulations and reverse-engineering projects, and the modelling methods the best emulations use. | `2026-11-21-circuit-crew/` | Done: three transcripts and `REPORT.md`; the plan is `docs/plans/2026-11-21-strategy.md`. |
 | Showroom Crew | 2026-11-26 | A page for each instrument that plays in a browser, with step sequencers, a presets engine and pattern save and load, also in the app. | `2026-11-26-showroom-crew/` | Built and verified; five pages published; `REPORT.md`. |
 | Pressing Crew | 2026-11-26 | Version 0.2: audio export and import, a mixer and a clip view, settings, packaged builds for three platforms; research for 0.3 (VST and AU hosting). | `2026-11-26-pressing-crew/` | Built and verified as version 0.2.0; builds never run on GitHub; `REPORT.md`. |
-| Selector Crew | 2026-11-27 | First build round of the strategy plan: the separator's float output and residual, oversampling and seeded variance in the Juno, and fitting by synthesis on the app's own renders (the detection engine's second version, step C1). | `2026-11-27-selector-crew/` | Dispatched 27 November: three builders at work. |
+| Selector Crew | 2026-11-27 | First build round of the strategy plan: the separator's float output and residual, oversampling and seeded variance in the Juno, and fitting by synthesis on the app's own renders (the detection engine's second version, step C1). | `2026-11-27-selector-crew/` | Built 27 November, resumed 8 December, no REPORT.md. T1 (float stems, residual, sidecar fields) and T2 (4x Juno oversampling, seeded variance, 303 `tuneError` row) handed back with their own checks; the coordinator had rerun none at the pause, and T2's requests to the engine owner were not applied then (the Juno rows are dormant in the app). T3 (`fit.js`, `fit-check.js`) stopped at reading and is unfinished; `fit-check.js` must not be run. See `RESEARCH.md`. |
 | Cutting Crew | 2026-12-05 | Thirteen MP3s for the owner: the V3 fourth pass of 24 October, the renders since, the same material from today's tree, and a new V3 with the 909; titled, described and tagged. | `2026-12-05-cutting-crew/` | Delivered 5 December; the coordinator's log holds the checks. |
+| Operator Crew | 2026-12-08 | The standing brief of 8 December: one synthesizer at a time (303, Model D, 106), their documents, circuits and open emulations, and a UX review of the app. | `2026-12-08-operator-crew/` | In progress: three agents (D1, B3, A7) stopped by the usage limit on 8 December and resumed on 10 December; no REPORT.md yet. |
+| Studio Crew | 2026-12-10 | First round run as teams, each with a lead who keeps a machine or feature across rounds: housekeeping and documents, the engine, import, the 303, 808, Model D and 106 teams, pages, effects, brand and plug-ins. | `2026-12-10-studio-crew/` | In progress. |
 | Faceplate | 2026-10-23 | How should the Havantechno DAW be laid out, and how does each device get its own look? Ableton Live and Logic Pro as references. | `2026-10-23-faceplate-layout/` | Complete: 12 reports, 12 discussion files, 12 ballots; Strip Bench won and is now the System Editor view. A round-5 follow-up (desktop, floating windows, Step View) is in transcripts/round5-*. See REPORT.md, DISCUSSION.md, VOTE.md and the canvas linked in the report. |
 
 Each group folder holds `BRIEF.md`, `transcripts/` (one file per agent per round), and `REPORT.md` by the coordinator. Faceplate also has `DISCUSSION.md` and `VOTE.md`, the separate transcript of the group's debate and ballot.
@@ -30,7 +34,7 @@ Each group folder holds `BRIEF.md`, `transcripts/` (one file per agent per round
 
 - **Roundtable** is the process: agent teams on several models research in parallel, write every finding to a transcript, read each other, argue in writing, vote or settle disputes by measurement, and the coordinator writes the report.
 - **The Soundsystem** is the whole company of agents across every group, named 2026-10-24 at the owner's request. In dub a sound system is the crew as a whole, from the selectors and the engineer to the box builders, and that is what these agents are to this studio. The coordinator (the Fable session) is its operator.
-- Each group is a **crew** with its own name and roster: Gear Crew, Faceplate, Build Crew, Ear Crew, Crate Crew, Box Crew, Lab Crew, Patch Crew, Dubplate Crew, Stem Crew, Circuit Crew, Showroom Crew, Pressing Crew, Selector Crew, Cutting Crew. Inside a crew, agents carry a role id (H1, S3, O2; F-S4; A7; E1) and a model, not a personal name, so a reader can tell which model said what.
+- Each group is a **crew** with its own name and roster: Gear Crew, Faceplate, Build Crew, Ear Crew, Crate Crew, Box Crew, Lab Crew, Patch Crew, Dubplate Crew, Stem Crew, Circuit Crew, Showroom Crew, Pressing Crew, Selector Crew, Cutting Crew, Operator Crew, Studio Crew. Inside a crew, agents carry a role id (H1, S3, O2; F-S4; A7; E1) and a model, not a personal name, so a reader can tell which model said what.
 - Compilers of the discussion transcripts are "the scribe"; the coordinator appears in every log as "the coordinator".
 
 ## Transcript index
@@ -264,11 +268,50 @@ Every file an agent wrote, as a record. Line counts at the time of this index.
 
 **`2026-12-08-operator-crew/`**
 
-Files are still being written by other agents; this lists what existed when the index was run (9 December 2026).
+- `2026-12-08-operator-crew/BRIEF.md` (83 lines)
+- `2026-12-08-operator-crew/transcripts/A1-303-documents.md` (240 lines)
+- `2026-12-08-operator-crew/transcripts/A2-303-circuit.md` (207 lines)
+- `2026-12-08-operator-crew/transcripts/A3-303-emulations.md` (236 lines)
+- `2026-12-08-operator-crew/transcripts/A4-D-documents.md` (225 lines)
+- `2026-12-08-operator-crew/transcripts/A5-D-emulations.md` (159 lines)
+- `2026-12-08-operator-crew/transcripts/A6-D-circuit.md` (196 lines)
+- `2026-12-08-operator-crew/transcripts/A7-106-documents.md` (339 lines)
+- `2026-12-08-operator-crew/transcripts/A8-106-emulations.md` (202 lines)
+- `2026-12-08-operator-crew/transcripts/C1-ux-review.md` (116 lines)
+- `2026-12-08-operator-crew/transcripts/channel.md` (210 lines)
+- `2026-12-08-operator-crew/transcripts/log-A1.md` (5 lines)
+- `2026-12-08-operator-crew/transcripts/log-A2.md` (10 lines)
+- `2026-12-08-operator-crew/transcripts/log-A3.md` (9 lines)
+- `2026-12-08-operator-crew/transcripts/log-A4.md` (8 lines)
+- `2026-12-08-operator-crew/transcripts/log-A5.md` (11 lines)
+- `2026-12-08-operator-crew/transcripts/log-A6.md` (6 lines)
+- `2026-12-08-operator-crew/transcripts/log-A7.md` (4 lines)
+- `2026-12-08-operator-crew/transcripts/log-A8.md` (9 lines)
+- `2026-12-08-operator-crew/transcripts/log-B1.md` (95 lines)
+- `2026-12-08-operator-crew/transcripts/log-B2.md` (4 lines)
+- `2026-12-08-operator-crew/transcripts/log-B3.md` (117 lines)
+- `2026-12-08-operator-crew/transcripts/log-C1.md` (2 lines)
+- `2026-12-08-operator-crew/transcripts/log-D1.md` (94 lines)
+- `2026-12-08-operator-crew/transcripts/log-F1.md` (7 lines)
+- `2026-12-08-operator-crew/transcripts/log-L1.md` (3 lines)
+- `2026-12-08-operator-crew/transcripts/log-P2.md` (63 lines)
+- `2026-12-08-operator-crew/transcripts/log-U1.md` (20 lines)
+- `2026-12-08-operator-crew/transcripts/log-U2.md` (7 lines)
+- `2026-12-08-operator-crew/transcripts/log-U3.md` (9 lines)
+- `2026-12-08-operator-crew/transcripts/log-U4.md` (15 lines)
+- `2026-12-08-operator-crew/transcripts/log-coordinator.md` (179 lines)
 
-- `2026-12-08-operator-crew/BRIEF.md` (54 lines)
-- `2026-12-08-operator-crew/transcripts/channel.md` (6 lines)
-- `2026-12-08-operator-crew/transcripts/log-coordinator.md` (13 lines)
+**`2026-12-10-studio-crew/`**
+
+- `2026-12-10-studio-crew/BRIEF.md` (73 lines)
+- `2026-12-10-studio-crew/transcripts/channel.md` (51 lines)
+- `2026-12-10-studio-crew/transcripts/log-A2.md` (4 lines)
+- `2026-12-10-studio-crew/transcripts/log-E1.md` (4 lines)
+- `2026-12-10-studio-crew/transcripts/log-G1.md` (4 lines)
+- `2026-12-10-studio-crew/transcripts/log-K1.md` (7 lines)
+- `2026-12-10-studio-crew/transcripts/log-K3.md` (4 lines)
+- `2026-12-10-studio-crew/transcripts/log-K4.md` (13 lines)
+- `2026-12-10-studio-crew/transcripts/log-coordinator.md` (20 lines)
 
 **`./`**
 

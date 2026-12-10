@@ -17,8 +17,8 @@ Standing items, in force through every phase:
 | Item | Done means | Status | Source |
 |---|---|---|---|
 | Documents | `README.md`, `ROADMAP.md`, `HISTORY.md`, `RESEARCH.md`, `memory.md` (Now only), `CLAUDE.md`, `prd.md`, `THIRD_PARTY.md` brought to the layout of the brief; every path and link in them exists. | In progress: K1 (HISTORY.md, archive), K2 (RESEARCH.md), K3 (this file), K4 (README.md and the build and deploy documents), K5 audit after them; the coordinator owns `memory.md`, `CLAUDE.md`, `prd.md`, `THIRD_PARTY.md`. | `docs/research/2026-12-10-studio-crew/BRIEF.md` |
-| `docs/archive/` | `context.md`, `context history.md`, `future.md` and the old part of `memory.md` moved there word for word. | In progress: `future.md` moved by K3 with this file; the others by K1. | same |
-| Spec folder | `docs/superpowers/specs/` moved to `docs/specs/`. | In progress: K4. | same |
+| `docs/archive/` | `context.md`, `context history.md`, `future.md` and the old part of `memory.md` moved there word for word. | Done on 10 December by K1 and K3 (the copy of `memory.md`'s old part is identical by diff). | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` |
+| Spec folder | `docs/superpowers/specs/` moved to `docs/specs/`. | Done by K4 on 10 December. | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` |
 | Archived studio's folder | `olde Havantechno dub studio/` moved to `legacy/dub-studio/` in one commit with every path that names it, after the code agents are idle. | Blocked on the code agents being idle (D1, B3, A7, P2, G1 are running). | same; `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` ruling 4 |
 | Stale statements | The statements the repository no longer bears out are corrected: `CLAUDE.md` selfcheck count and crew list, the check list missing `tools/separate-check.js`, `README.md`'s Roundtable table, `app/README.md`'s THIRD_PARTY statements, `core.js` called byte-identical, dated check tables. | In progress with the documents above (H1's list). | `docs/research/2026-12-08-operator-crew/transcripts/log-coordinator.md` (entry of 19:37 EST, 8 December) |
 

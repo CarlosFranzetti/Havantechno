@@ -293,6 +293,24 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   ok(W3.slide.at(5 + st) === 1 && W3.gate.at(5 + st - 1e-4) === 1, 'B3 (B2 request 3): a slide on the last step glides into the first step when the pattern repeats (the trigger at the loop start is legato)');
   t3.trigger(6, { midi: 36, dur: 3 * st * 0.95 - 0.01, step: 40, accent: true }); t3.trigger(6 + 4 * st, { midi: 36, dur: d, step: 44 });
   ok(W3.acc.at(6 + 2.5 * st) === 1 && W3.acc.at(6 + 3.5 * st) === 1 && W3.acc.at(6 + 4 * st) === 0, 'B3 (B2 request 4): an accent is latched through its tie and the rest after it, until the next (unaccented) note');
+  // end to end (B3, 2026-12-10): the sequencer's ev.next (D1, sequencer.js nextNote) reaches plan303. One bar at 120 BPM:
+  // step 0 slides into a rest, step 4 slides into step 5, step 15 slides across the loop point into step 0 (live loopAll)
+  (function () {
+    ['processors', 'songdoc', 'sequencer'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(ENGINE, f + '.js'), 'utf8'), sw, { filename: f + '.js' }); });
+    var t4 = CW.create(ctx, 'tb303'), n4 = ctx.worklets[ctx.worklets.length - 1], W4 = {}, seen = [], cells = [];
+    n4.parameters.forEach(function (p, k) { W4[k] = p; });
+    for (var c = 0; c < 16; c++) cells.push(null);
+    cells[0] = { note: 36, len: 1, slide: true }; cells[4] = { note: 36, len: 1, slide: true }; cells[5] = { note: 43, len: 1 }; cells[15] = { note: 40, len: 1, slide: true };
+    var spy = { trigger: function (tt, ev) { seen.push(ev); t4.trigger(tt, ev); }, out: null, set: function () {}, params: {} };
+    var seq = sw.Sequencer.create(null);
+    seq.bpm = 120; seq.addTrack('acid', { inst: spy, kind: 'melody', variants: { A: { bars: 1, cells: cells } } });
+    seq.setArrangement([{ name: 'a', bars: 1, play: { acid: 'A' } }]);
+    seq.scheduleAll(0, 1, 10);
+    var s4 = seq.stepSec(), nx = seen.map(function (e) { return e.next; });
+    ok(seen.length === 4 && nx[0] === null && nx[1] === 43 && nx[3] === null, 'B3 end to end: the sequencer writes ev.next (rest null, next pitch 43, null at the end of a render) [' + JSON.stringify(nx) + ']');
+    ok(W4.gate.at(10 + G * s4 + 1e-4) === 0 && W4.slide.at(10 + 4 * s4) === 0 && W4.gate.at(10 + 4 * s4 + G * s4 + 1e-3) === 1 && W4.slide.at(10 + 5 * s4) === 1,
+       'B3 end to end: a slide into a rest releases at 58.3 % of its step; a slide into a note holds and the next note is legato');
+  })();
   // scheduled knob writes, locks
   t.set('cutoff', 900, { at: 5 });
   ok(W.cutoff.calls.some(function (c) { return c[0] === 'set' && c[1] === 900 && c[2] === 5; }), 'set(name, v, {at}) is a setValueAtTime at that time');

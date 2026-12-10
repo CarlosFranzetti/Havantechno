@@ -1,0 +1,9 @@
+* tools/spice/808/models.lib - parts shared by the 808 decks (A2, Studio Crew, 2026-12-10).
+* OPA: a behavioural op-amp chosen by A2 (open-loop gain 1e5, one pole, gain-bandwidth GBW, ideal output). The TR-808's op-amp types were not read by A2 (the service notes were not available to A2): this is no
+* datasheet fit. Pins: non-inverting, inverting, output.
+.subckt OPA inp inm out params: GBW=100meg
+GIN 0 n1 inp inm 1m
+RP n1 0 1e8
+CP n1 0 {1m/(6.2831853*GBW)}
+EOUT out 0 n1 0 1
+.ends OPA

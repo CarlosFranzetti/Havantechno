@@ -2,6 +2,8 @@
 
 Written by F1 (Operator Crew), 8 December 2026 ET. Vercel's documentation was read through the documentation search tool (vercel.com/docs, "vercel.json", "vercel-ignore", "git-configuration"); nothing here was run on Vercel.
 
+**State on 10 December 2026: nothing is deployed.** The owner's Vercel account has one team and no project for this repository. The coordinator's attempt on 8 December to create one linked to the repository was refused (403) and no other route was tried. To start: in Vercel, Add New, Project, import this repository, framework preset "Other", production branch `main`. Until then every statement below is a plan, read against `vercel.json` and `.vercelignore`, and not something that has happened. K4 (Studio Crew) read this file against those two files on 10 December and corrected the points marked below.
+
 ## What gets deployed
 
 A static site, no build step. The repository root is the site root.
@@ -12,7 +14,7 @@ A static site, no build step. The repository root is the site root.
 - `THIRD_PARTY.md`, `LICENSE`, `app/package.json`: the Settings page of the app reads `../THIRD_PARTY.md` and `package.json`.
 - `hosted/separate.json`: the answer the hosted site gives to the app's question "is there a separator?" (see "Not on the hosted site").
 
-`.vercelignore` keeps out: `docs/`, `tools/`, `local/`, `.claude/`, `.github/`, the working notes at the root, the archived studio, `app/node_modules`, `app/dist`, `app/shell`, `app/build`, the electron-builder files and `app/README.md`, `app/CONTRACT.md`. The archived studio is left out because it is frozen, superseded by the app, linked from nowhere, and a path with spaces is one more thing to keep working; to publish it, delete its line from `.vercelignore` (it needs no other change).
+`.vercelignore` keeps out: `docs/`, `tools/`, `local/`, `.claude/`, `.github/`, the working notes at the root (as of 10 December it names `memory.md`, `context.md`, `context history.md`, `future.md`, `prd.md`, `CLAUDE.md` and `README.md`; the root's `ROADMAP.md`, `HISTORY.md` and `RESEARCH.md`, new that day, are **not** named, so they would be served as plain text until a line is added for each; and `context.md`, `context history.md` and `future.md` have since moved into `docs/archive/`, which `/docs` already covers), the archived studio, `app/node_modules`, `app/dist`, `app/shell`, `app/build`, the electron-builder files and `app/README.md`, `app/CONTRACT.md`. The archived studio is left out because it is frozen, superseded by the app, linked from nowhere, and a path with spaces is one more thing to keep working; to publish it, delete its line from `.vercelignore` (it needs no other change).
 
 ## Vercel project settings (set once, in the dashboard or by the coordinator's tool)
 
@@ -50,7 +52,7 @@ Verified on this machine (headless Chromium through Playwright, against a stand-
 
 - Ignored paths answer 404: `/docs/...`, `/tools/serve.js`, `/local/...`, `/memory.md`, `/CLAUDE.md`, `/app/shell/main.js`, `/app/node_modules/...`, the archived studio. Kept paths answer 200: `/`, `/app/`, all five instrument pages, `/THIRD_PARTY.md`, `/app/package.json`, the sample files, `/api/separate` (the hosted answer).
 - Headers as written: WAV served as `audio/wav`, `.TXT` and `.md` as plain text, the cache rules above.
-- Root page, app and the five instrument pages, at 1280x800 and 390x844: no console errors, no failed requests, no HTTP status of 400 or more. After the start click and Play, an analyser on the output measured a peak of 0.47 to 0.53 (full scale 1) on the app and on each instrument page. The 909 page fetched 152 of the 160 WAV files, all 200. At phone size the root page and the instrument pages have no horizontal overflow; the app page overflows by 336 px (its toolbar; known and listed in `memory.md`).
+- Root page, app and the five instrument pages, at 1280x800 and 390x844: no console errors, no failed requests, no HTTP status of 400 or more. After the start click and Play, an analyser on the output measured a peak of 0.47 to 0.53 (full scale 1) on the app and on each instrument page. The 909 page fetched 152 of the 160 WAV files, all 200. At phone size the root page and the instrument pages have no horizontal overflow; the app page overflowed by 336 px (its toolbar). That measurement predates the Operator Crew's fix, after which the coordinator measured the app at 390 px wide at the iPhone 13 profile; the hosted copy has not been measured again.
 - The same run with COOP and COEP added gave the same result.
 - Import dialog in the app: after choosing a 4 s WAV, it shows the hosted-site reason above, "Use these stems" disabled until stems are added, and "Skip: analyse the mix" placed the file as an audio track with no error.
 
