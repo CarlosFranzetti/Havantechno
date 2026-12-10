@@ -1617,7 +1617,38 @@ function section17() {
   return Promise.resolve();
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(function () {
+// ------------------------------------------------------------------ 18. Studio Crew (D1): the blank project. The app
+// starts on SongDoc.blank() (no tracks, one empty section, 120 BPM); Host.create() with no doc still builds the demo
+function section18() {
+  console.log('18. the blank project');
+  var sb = sandbox(); load(sb); loadHost(sb);
+  var SD = sb.SongDoc, H = sb.Host, P = sb.Project, b = SD.blank();
+  ok(b.tracks.length === 0 && b.sections.length === 1 && b.sections[0].bars === 8 && Object.keys(b.sections[0].play).length === 0 && b.bpm === 120 && b.swing === 0 && b.sends.delay && b.sends.reverb,
+    'SongDoc.blank(): no tracks, one empty 8-bar section, 120 BPM, no swing, a delay and a reverb return');
+  ok(SD.blank() !== b && SD.blank().sections !== b.sections, 'each call gives a fresh document');
+  var h = H.create({ doc: b }), d = h.document();
+  ok(d.tracks.length === 0 && d.sections.length === 1 && d.bpm === 120 && h.devices().every(function (x) { return x.kind === 'send' || x.kind === 'master'; }), 'a Host on the blank project has no track devices, only the returns and the master chain');
+  ok(H.create().document().tracks.length === 13, 'Host.create() with no doc still builds the demo song (13 tracks)');
+  var txt = P.serialize(d), back = P.parse(txt), bd = back.doc || back;
+  ok(/"tracks":\[\]/.test(txt) && bd.tracks.length === 0 && bd.sections.length === 1 && bd.bpm === 120, 'the blank project saves and parses back (' + txt.length + ' bytes)');
+  var h2 = H.create(); h2.loadDocument(bd);
+  ok(h2.document().tracks.length === 0 && h2.devices().filter(function (x) { return x.kind === 'instrument'; }).length === 0, 'and loads into a Host that held the demo');
+  var ed = h.editor(), sec = d.sections[0].name;
+  ed.group(function (e) { e.addTrack({ name: 'kick', inst: 'kick', kind: 'drum', family: 'drums', variants: { A: '................' } }); e.setPlay(sec, 'kick', 'A'); });
+  ed.setStepInSection(sec, 'kick', 0, { vel: 0.9 }); h.commit();
+  ok(h.document().tracks.length === 1 && h.document().tracks[0].variants.A.cells[0] && h.devices().some(function (x) { return x.id === 'track:kick'; }), 'a machine added to the blank project plays in its section and has its device');
+  // the live engine on the fake context: the empty song schedules its 8 bars without a trigger or an error
+  var ctx = new FakeContext(44100), seq = sb.Sequencer.create(ctx, {}), threw = null, n = 0;
+  try { sb.Song.build(seq, SD.blank()); n = seq.scheduleAll(0, null, 0); } catch (e) { threw = e; }
+  ok(!threw && seq.order.length === 0 && seq.totalBars === 8 && n === 128, 'the sequencer builds and schedules the empty project (' + (threw ? threw.message : n + ' steps') + ')');
+  threw = null;
+  try { seq.play(); ctx.currentTime = 0.5; seq.pause(); seq.play(); seq.stop(); } catch (e) { threw = e; }
+  ok(!threw, 'play, pause, play and stop on the empty project do not throw' + (threw ? ': ' + threw.message : ''));
+  seq.dispose();
+  return Promise.resolve();
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(section18).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

@@ -80,7 +80,7 @@ const MEASURE = () => {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = serve();
   await new Promise((r) => srv.listen(0, r));
-  const base = 'http://localhost:' + srv.address().port + '/app/index.html';
+  const base = 'http://localhost:' + srv.address().port + '/app/index.html?demo=1';
   let browser;
   try { browser = await chromium.launch({ executablePath: CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required'] }); }
   catch (e) { console.log('harness: could not start Chromium: ' + String(e.message).split('\n')[0]); srv.close(); process.exit(2); }
@@ -295,6 +295,15 @@ const MEASURE = () => {
   {
     const p = await open({ seed: { 'view.theme': 'graphite', 'view.fontUi': 'humanist', 'view.textSize': 'large' } });
     await show(p, 'system'); await p.screenshot({ path: path.join(OUT, 'graphite-humanist-large-system.png') });
+    await p.context().close();
+  }
+  {   // the About tab shows the logo, recoloured by the theme
+    const p = await open({ seed: { 'view.theme': 'light' } });
+    await p.evaluate(() => Settings.open('about')); await p.waitForTimeout(200);
+    const lg = await p.evaluate(() => { const l = document.querySelector('.hvs-logo'); const pa = l && l.querySelector('path'); return l && { name: l.getAttribute('aria-label'), role: l.getAttribute('role'), fill: getComputedStyle(pa).fill, h: l.getBoundingClientRect().height }; });
+    ok(lg && lg.name === 'Recut' && lg.role === 'img' && lg.h > 20, 'About shows the Recut logo with the name "Recut"');
+    ok(lg && lg.fill === 'rgb(176, 18, 92)', 'the logo mark takes --brand of the theme (' + (lg && lg.fill) + ')');
+    await p.screenshot({ path: path.join(OUT, 'settings-about-light.png') });
     await p.context().close();
   }
   ok(THEMES.every((t) => fs.existsSync(path.join(OUT, t + '-system.png')) && fs.existsSync(path.join(OUT, t + '-mixer.png'))), 'screenshots written to tools/out/themes/ for every theme');

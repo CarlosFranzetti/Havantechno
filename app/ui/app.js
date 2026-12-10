@@ -66,7 +66,8 @@
     '.ap-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;min-height:40px;box-sizing:border-box;font-size:12px}',
     '.ap-grp{display:inline-flex;align-items:center;gap:4px}',
     '.ap-sep{width:1px;align-self:stretch;background:var(--line,#2a2a3a);margin:2px 2px}',
-    '.ap-mark{font-weight:800;letter-spacing:.1em;color:var(--brand,#ff5fa2);font-size:13px;margin-right:2px;user-select:none}',
+    '.ap-mark{display:inline-flex;align-items:center;color:var(--brand,#ff5fa2);margin-right:4px;user-select:none;line-height:0}',
+    '.ap-mark svg{height:18px;width:auto;display:block}',
     '.ap-btn{font:inherit;color:var(--fg,#d8d8e6);background:var(--panel-raised,#1b1b26);border:1px solid var(--line,#2a2a3a);border-radius:4px;min-height:28px;min-width:28px;padding:3px 8px;cursor:pointer;white-space:nowrap}',
     '.ap-btn:hover:not(:disabled){border-color:var(--dim,#8a8aa0)}',
     '.ap-btn:focus-visible,.ap-in:focus-visible,.ap-mi:focus-visible{outline:2px solid var(--fg,#d8d8e6);outline-offset:1px}',
@@ -99,7 +100,8 @@
     '.ap-toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:950;background:var(--panel-raised,#1b1b26);border:1px solid var(--line,#2a2a3a);border-radius:6px;padding:8px 14px;color:var(--fg,#d8d8e6);max-width:80vw;box-shadow:0 8px 24px rgba(0,0,0,.6)}',
     '.ap-toast[hidden]{display:none}',
     '.hv-start-card{background:var(--panel,#15151e);border:1px solid var(--line,#2a2a3a);border-radius:10px;padding:32px 40px;text-align:center;max-width:90vw}',
-    '.hv-start-mark{font-weight:800;letter-spacing:.2em;color:var(--brand,#ff5fa2);font-size:20px}',
+    '.hv-start-mark{color:var(--brand,#ff5fa2);line-height:0}',
+    '.hv-start-mark svg{height:44px;width:auto;display:block;margin:0 auto}',
     '.hv-start-note{color:var(--dim,#8a8aa0);margin:12px 0 20px}',
     '.hv-start-btn{font:inherit;font-size:16px;font-weight:700;color:#16060d;background:var(--brand,#ff5fa2);border:0;border-radius:6px;padding:12px 28px;min-height:44px;cursor:pointer}',
     '.hv-start-btn:disabled{opacity:.6;cursor:default}',
@@ -172,6 +174,7 @@
     boot: boot
   };
 
+  var LOGO_SVG = '<svg viewBox="0 0 377 100" role="img" aria-label="Recut" focusable="false"><title>Recut</title><path style="fill:currentColor" d="M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z"/><g transform="translate(118 25)" fill="none" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter" style="stroke:var(--fg,#d8d8e6)"><path d="M5 0V50M5 26C5 11 14 4.5 30 4.5"/><path transform="translate(41 0)" d="M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37"/><path transform="translate(102 0)" d="M45 14C41 8 34 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C34 45.5 41 42 45 36"/><path transform="translate(163 0)" d="M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50"/><path transform="translate(224 0)" d="M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31"/></g></svg>';
   var RELEASE_TIP = 'Held knobs: a control you moved by hand keeps your value, and the arrangement\u2019s changes to it are ignored. ' +
                     'Click to hand them all back to the arrangement.';
   function RELEASE_LABEL(n) { return 'Release held knobs (' + n + ')'; }
@@ -668,7 +671,10 @@
     var bar = el('div', 'ap-bar');
     var B = S.bar = {};
 
-    bar.appendChild(el('span', 'ap-mark', 'RECUT'));
+    // the logo (app/assets/brand/recut-logo.svg) drawn inline: the mark in the theme's brand colour (currentColor), the
+    // lowercase wordmark in the theme's text colour, so the themes recolour both and no file is fetched
+    var mark = el('span', 'ap-mark'); mark.innerHTML = LOGO_SVG;
+    bar.appendChild(mark);
 
     var seg = el('div', 'ap-seg ap-views');
     seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'View');

@@ -1,6 +1,7 @@
 /* Recut app - ui/facedefs.js
  * The 23 face definitions for Faces.define: 13 instruments, 10 processor types (filter, saturator, delay, reverb, eq3,
- * compressor, limiter, sidechain, widener, chorus) and the channel strip. Data plus one hero-graph function each.
+ * compressor, limiter, sidechain, widener, chorus) and the channel strip. (Later additions: fm, sampler, decorrelate, the drum
+ * voices, and the effect units comp, truepeak, plate and room, E1, 10 December 2026.) Data plus one hero-graph function each.
  * A definition names parameters only; min, max, unit and default come from device.spec at render time.
  * Hero graphs are pure canvas drawing from parameter values (RBJ-style responses are computed here, no AudioContext),
  * in the family colours that Faces.palette supplies. compressor, limiter, sidechain, widener and channel also read
@@ -368,6 +369,43 @@
   }
   function heroComp(c, w, hh, d, host) { dynPlot(c, w, hh, d, host, 'comp'); }
   function heroLimiter(c, w, hh, d, host) { dynPlot(c, w, hh, d, host, 'lim'); }
+  // ---- effect units on AudioWorklet (E1, engine/worklets/fx-processor.js): comp, truepeak, plate, room
+  function heroFxComp(c, w, hh, d, host) { dynPlot(c, w, hh, d, host, 'comp'); }
+  // true-peak limiter: output level against input level (input gain, then the ceiling), the gain-reduction bar from the meter
+  function heroTruePeak(c, w, hh, d, host) {
+    var p = pal(), g = plot(w, hh, hh < 64), lo = -36, side = Math.min(g.h, g.w), sq = { x0: g.x0 + 2, y0: g.y0, w: side, h: side };
+    var ceil = P(d, host, 'ceiling'), gain = P(d, host, 'gain') || 0;
+    function X(v) { return sq.x0 + (clamp(v, lo, 0) - lo) / -lo * sq.w; } function Y(v) { return sq.y0 + sq.h - (clamp(v, lo, 0) - lo) / -lo * sq.h; }
+    c.strokeStyle = p.line; c.lineWidth = 1; dash(c, false); c.strokeRect(sq.x0 + 0.5, sq.y0 + 0.5, sq.w, sq.h);
+    line(c, X(lo), Y(lo), X(0), Y(0), p.dim, 1, true);
+    line(c, sq.x0, Y(ceil), sq.x0 + sq.w, Y(ceil), p.fg, 1, true);
+    path(c, sample(80, function (u) { var x = lo + u * -lo; return [X(x), Y(Math.min(x + gain, ceil))]; }), p.ink, 2);
+    var m = meterOf(d, host), gr = (typeof m.reduction === 'number') ? m.reduction : null, bx = sq.x0 + sq.w + 10;
+    grBar(c, bx, sq.y0, sq.y0 + sq.h, gr, p.ink, 8);
+    if (!g.small) {
+      txt(c, 'GR', bx + 4, sq.y0 + sq.h + 10, 'center');
+      var tx = bx + 22;
+      if (g.x1 - tx > 50) {
+        txt(c, 'ceiling ' + Math.round(ceil * 100) / 100 + ' dBTP', tx, sq.y0 + 10);
+        txt(c, 'gain +' + Math.round(gain * 10) / 10 + ' dB   look ' + Math.round(P(d, host, 'lookahead') * 10000) / 10 + ' ms', tx, sq.y0 + 22);
+        if (gr !== null) txt(c, 'GR ' + (Math.round(gr * 10) / 10) + ' dB', tx, sq.y0 + 34, 'left', p.fg);
+      }
+    }
+  }
+  // plate / room: the decay in dB against time (straight lines: the low band falls 60 dB in `decay`, the band at `damping`
+  // twice as fast, as the units are designed), pre-delay marked, the mix as a bar
+  function heroFxVerb(c, w, hh, d, host) {
+    var p = pal(), g = plot(w, hh, hh < 64), pre = P(d, host, 'predelay') || 0, dec = P(d, host, 'decay'), damp = P(d, host, 'damping'), mix = P(d, host, 'mix');
+    var T = pre + dec * 1.15;
+    function X(t) { return g.x0 + clamp(t / T, 0, 1) * g.w; } function Y(db) { return g.y0 + clamp(-db / 66, 0, 1) * g.h; }
+    var lo = sample(60, function (u) { var t = u * T; return [X(t), t < pre ? g.y1 : Y(-60 * (t - pre) / dec)]; });
+    var hi = sample(60, function (u) { var t = u * T; return [X(t), t < pre ? g.y1 : Y(-120 * (t - pre) / dec)]; });
+    area(c, lo, g.y1, p.ink, 0.15); path(c, lo, p.ink, 2); path(c, hi, p.dim, 1, true);
+    line(c, X(pre), g.y0, X(pre), g.y1, p.dim, 1, true);
+    line(c, g.x0, Y(-60), g.x1, Y(-60), p.line, 1, true);
+    c.globalAlpha = 0.12 + mix * 0.5; c.fillStyle = p.fg; c.fillRect(g.x1 - 6, g.y1 - mix * g.h, 4, mix * g.h); c.globalAlpha = 1;
+    if (!g.small) { txt(c, 'RT60 ' + (Math.round(dec * 100) / 100) + ' s', g.x1 - 10, g.y0 + 9, 'right'); txt(c, 'pre ' + Math.round(pre * 1000) + ' ms   half RT at ' + fhz(damp) + ' Hz', g.x0 + 2, g.y1 + 10); }
+  }
   function heroDuck(c, w, hh, d, host) {
     var p = pal(), g = plot(w, hh, hh < 64), depth = P(d, host, 'depth'), att = P(d, host, 'attack'), hold = P(d, host, 'hold'), rel = P(d, host, 'release');
     var len = att + hold + rel, T = len * 1.5, t0 = len * 0.15, barW = 10;
@@ -886,6 +924,16 @@
     sections: [sec('duck', ['depth']), sec('envelope', ['attack', 'hold', 'release', 'curve'])], strip: ['depth', 'release'] });
   Faces.define('widener', { glyph: G.widener, hero: heroWidener, live: true, width: W(176, 260, 360),
     sections: [sec('width', ['width', 'monoBelow'])], strip: ['width'] });
+  Faces.define('comp', { glyph: G.compressor, hero: heroFxComp, live: true, width: W(176, 460, 600), heroH: { strip: 44, face: 100, window: 200 },
+    options: { detector: ['peak', 'rms'] },
+    sections: [sec('threshold', ['threshold', 'ratio', 'knee']), sec('timing', ['attack', 'release', 'autoRelease', 'lookahead']),
+      sec('detector', ['detector', 'scHp', 'extKey']), sec('out', ['makeup', 'autoMakeup', 'mix'])], strip: ['threshold', 'ratio', 'makeup'] });
+  Faces.define('truepeak', { glyph: G.limiter, hero: heroTruePeak, live: true, width: W(176, 360, 480), heroH: { strip: 44, face: 100, window: 200 },
+    sections: [sec('level', ['gain', 'ceiling']), sec('timing', ['release', 'lookahead'])], strip: ['gain', 'ceiling', 'release'] });
+  Faces.define('plate', { glyph: G.reverb, hero: heroFxVerb, width: W(176, 460, 600),
+    sections: [sec('space', ['predelay', 'size', 'decay', 'diffusion', 'mod']), sec('tone', ['damping', 'lowCut', 'highCut']), sec('mix', ['mix'])], strip: ['decay', 'damping', 'mix'] });
+  Faces.define('room', { glyph: G.reverb, hero: heroFxVerb, width: W(176, 460, 600),
+    sections: [sec('space', ['predelay', 'size', 'decay', 'diffusion', 'mod']), sec('tone', ['damping', 'lowCut', 'highCut']), sec('mix', ['mix'])], strip: ['decay', 'size', 'mix'] });
   Faces.define('chorus', { glyph: G.chorus, hero: heroChorus, width: W(176, 340, 460),
     sections: [sec('modulation', ['rate', 'depth']), sec('voices', ['base', 'invert']), sec('mix', ['mix'])], strip: ['rate', 'depth', 'mix'] });
   Faces.define('sampler', { glyph: G.sampler, hero: heroSampler, heroPointer: samplerPointer, panels: PROGRAM_PANELS,

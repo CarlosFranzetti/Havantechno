@@ -30,6 +30,8 @@ var bad = [];                                   // non-finite times or values ha
 // the fake only flags _stopped; keep every stop time
 var origStop = F.Src.prototype.stop;
 F.Src.prototype.stop = function (t) { (this._stops || (this._stops = [])).push(t); return origStop.apply(this, arguments); };
+var origStart = F.Src.prototype.start;
+F.Src.prototype.start = function (t) { this._t0 = t; return origStart.apply(this, arguments); };
 function lastStop(s) { return s._stops && s._stops.length ? s._stops[s._stops.length - 1] : Infinity; }
 
 // recording context: remembers every node, optional PeriodicWave support
@@ -254,7 +256,9 @@ console.log('7. kick pitch tracks, hold and step levels');
   // bd808
   var c8 = new RecCtx(), b8 = D.create(c8, 'bd808'); b8.trigger(1, { vel: 1 });
   var f8 = osc0(c8).frequency.calls, s8 = f8.filter(function (x) { return x[0] === 'setValueAtTime'; })[0], t8 = f8.filter(function (x) { return x[0] === 'setTargetAtTime'; });
-  ok(near(s8[1], 56 * 2.8, 1e-9) && near(t8[0][2], 1.006, 1e-9) && t8[0][1] === 56 && t8[1][1] < 56 && t8[1][1] > 50 && D.spec('bd808').tune.value === 56, 'bd808: 56 Hz default; starts 2.8x up for 6 ms on every hit, returns to 56 Hz, then a slow droop');
+  // W1, 10 Dec 2026: 2.34x, the stem-shortened ratio with the load that gives the table's 56 Hz (A2 transcript section 2,
+  // SPICE 56.8 -> 132.8 Hz); was 2.8x, the bare network's ratio
+  ok(near(s8[1], 56 * 2.34, 1e-9) && near(t8[0][2], 1.006, 1e-9) && t8[0][1] === 56 && t8[1][1] < 56 && t8[1][1] > 50 && D.spec('bd808').tune.value === 56, 'bd808: 56 Hz default; starts 2.34x up for 6 ms on every hit, returns to 56 Hz, then a slow droop');
   ok(near(1 / 56, 0.018, 0.0005), 'the 56 Hz default has the manual\'s 18 ms period');
   function peakAny(cx) { var m = 0; cx.nodes.forEach(function (n) { if (n.type_ === 'gain') n.gain.calls.forEach(function (c) { if ((c[0] === 'linearRampToValueAtTime' || c[0] === 'setValueAtTime') && c[1] > m && c[2] > 0) m = c[1]; }); }); return m; }
   function accRatio(type) { var r = [false, true].map(function (acc) { var cx = new RecCtx(), q = D.create(cx, type, { click: 0 }); q.trigger(0, { vel: 0.5, accent: acc }); return peakAny(cx); }); return r[1] / r[0]; }
@@ -263,14 +267,16 @@ console.log('7. kick pitch tracks, hold and step levels');
   ok(allAcc && tbl.bd808 === 2.86 && tbl.ma808 === 1.67 && tbl.mt808 === 3.67 && Object.keys(tbl).length === 16, 'accent peak ratios follow the service notes table (1.67 to 3.67) on all 16 808 voices');
   var cq = new RecCtx(), bq = D.create(cq, 'bd808'); bq.trigger(0, { vel: 1, accent: true });
   var fq8 = osc0(cq).frequency.calls, dbl = fq8.filter(function (x) { return x[0] === 'setValueAtTime'; })[1], tq = fq8.filter(function (x) { return x[0] === 'setTargetAtTime'; });
-  ok(dbl && near(dbl[1], 112, 1e-9) && near(dbl[2], 0.006, 1e-9) && near(tq[0][2], 0.010, 1e-9) && tq[0][1] === 56, 'bd808 accent: frequency doubled (112 Hz) for 4 ms after the 6 ms shift, then 56 Hz');
+  // W1, 10 Dec 2026: the manual's ACCENT doubling (Q43, p. 5) and Werner's shift on every trigger are the same switch on the
+  // same stem, so an accented hit has the same single 6 ms window (was: a second 2x window for 4 ms after the shift)
+  ok(!dbl && near(fq8[0][1], 56 * 2.34, 1e-9) && near(tq[0][2], 0.006, 1e-9) && tq[0][1] === 56, 'bd808 accent: the same single 6 ms shift window as an unaccented hit, then 56 Hz');
   var cn = new RecCtx(), bn = D.create(cn, 'bd808'); bn.trigger(0, { vel: 1 });
   ok(osc0(cn).frequency.calls.filter(function (x) { return x[0] === 'setValueAtTime'; }).length === 1, 'bd808 unaccented: no doubling window');
   function bodyTau(type, dec) { var cx = new RecCtx(), q = D.create(cx, type, { decay: dec }); q.trigger(0, { vel: 1, accent: true }); var best = 0; cx.nodes.forEach(function (n) { if (n.type_ === 'gain') n.gain.calls.forEach(function (c) { if (c[0] === 'setTargetAtTime' && c[3] > best) best = c[3]; }); }); return best; }
   var LN10 = Math.LN10;
   ok(near(bodyTau('bd808', 0.05) * LN10, 0.05, 1e-6) && near(bodyTau('bd808', 0.8) * LN10, 0.8, 1e-6) && D.spec('bd808').decay.min === 0.05 && D.spec('bd808').decay.max === 0.8 && D.spec('bd808').decay.value === 0.3, 'bd808 decay 50 ms to 800 ms, 300 ms at mid (to 1/10)');
   ok(D.spec('cy808').decay.min === 0.35 && D.spec('cy808').decay.max === 1.2 && D.spec('cy808').decay.value === 0.8 && near(bodyTau('cy808', 1.2) * LN10, 1.2 * 1.36, 1e-6), 'cy808 decay 350 / 800 / 1200 ms');
-  ok(D.spec('oh808').decay.min === 0.09 && D.spec('oh808').decay.max === 0.6 && D.spec('oh808').decay.value === 0.45 && near(bodyTau('oh808', 0.09) * LN10, 0.09 * 1.48, 1e-6) && D.spec('ch808').decay.value === 0.05, 'oh808 decay 90 / 450 / 600 ms, ch808 50 ms');
+  ok(D.spec('oh808').decay.min === 0.09 && D.spec('oh808').decay.max === 0.6 && D.spec('oh808').decay.value === 0.45 && near(bodyTau('oh808', 0.09) * LN10, 0.09 * 1.47, 1e-6) && D.spec('ch808').decay.value === 0.05, 'oh808 decay 90 / 450 / 600 ms, ch808 50 ms');
   function clapPulses(opts) { var cx = new RecCtx(), q = D.create(cx, 'cp808', opts); q.trigger(0, { vel: 1, accent: true }); var best = null; cx.nodes.forEach(function (n) { if (n.type_ === 'gain') { var sv = n.gain.calls.filter(function (c) { return c[0] === 'setValueAtTime' && c[1] > 0; }); var tg = n.gain.calls.filter(function (c) { return c[0] === 'setTargetAtTime'; }); if (sv.length > 1 && tg.length === sv.length) best = sv; } }); return best; }
   var pu = clapPulses({}), pu2 = clapPulses({ bursts: 6, spacing: 0.03 }), pu3 = clapPulses({ bursts: 6, spacing: 0.01 });
   ok(pu && pu.length === 3 && near(pu[1][2] - pu[0][2], 0.01, 1e-9) && near(pu[1][1] / pu[0][1], Math.exp(-0.01 / 0.0385), 1e-6), 'cp808 plays three pulses 10 ms apart with the 38.5 ms envelope');
@@ -279,10 +285,13 @@ console.log('7. kick pitch tracks, hold and step levels');
   function freqsOfType(type, o) { var cx = new RecCtx(), q = D.create(cx, type, o); q.trigger(0, { vel: 1 }); return cx.nodes.filter(function (n) { return n.type_ === 'osc'; }).map(function (n) { return n.frequency.calls[0][1]; }).sort(function (x, y) { return x - y; }); }
   function filtersOfType(type, o) { var cx = new RecCtx(), q = D.create(cx, type, o); q.trigger(0, { vel: 1 }); return cx.nodes.filter(function (n) { return n.type_ === 'biquad'; }).map(function (n) { return n.type + ':' + n.frequency.value; }); }
   ok(JSON.stringify(freqsOfType('sd808')) === '[238,476]' && filtersOfType('sd808', { tone: 0 }).join() === filtersOfType('sd808', { tone: 1 }).join(), 'sd808: resonators at 238 and 476 Hz, TONE does not touch the noise filter (it is a balance)');
-  ok(JSON.stringify(freqsOfType('cl808')) === '[2526]' && freqsOfType('rs808').join() === '452.5,1667' && filtersOfType('ma808')[0] === 'highpass:2340', 'cl808 2526 Hz, rs808 452.5 and 1667 Hz, ma808 high-pass 2340 Hz');
+  // W1, 10 Dec 2026: rs808's 455 Hz part is a band-pass struck by the 1 ms trigger pulse (the table's 455 Hz), not an oscillator
+  ok(JSON.stringify(freqsOfType('cl808')) === '[2526]' && freqsOfType('rs808').join() === '1667' && filtersOfType('rs808').indexOf('bandpass:455') >= 0 && filtersOfType('ma808')[0] === 'highpass:2340', 'cl808 2526 Hz, rs808 a 455 Hz resonator and a 1667 Hz element, ma808 high-pass 2340 Hz');
   ok(D.spec('cl808').decay.value === 0.025 && D.spec('rs808').decay.value === 0.01 && D.spec('ma808').decay.value === 0.025 && D.spec('cb808').decay.value === 0.05, 'claves 25 ms, rim 10 ms, maracas 25 ms, cowbell 50 ms');
   ok(['lt808', 'mt808', 'ht808', 'lc808', 'mc808', 'hc808'].map(function (k) { return D.spec(k).decay.value; }).join() === '0.2,0.13,0.1,0.18,0.1,0.08', 'tom and conga decays 200 / 130 / 100 and 180 / 100 / 80 ms');
-  ok(oscHz('mt808', 0) === 120 && oscHz('mt808', 100) === 160 && oscHz('ht808', 0) === 165 && oscHz('ht808', 100) === 220 && oscHz('lc808', 0) === 165 && oscHz('mc808', 100) === 310 && oscHz('hc808', 0) === 370, 'tom and conga tuning ends match the check table');
+  // W1, 10 Dec 2026: the table gives periods (p. 14); its Hz figures are those periods rounded, so the check is on the period
+  function per(type, tune) { return 1000 / oscHz(type, tune); }
+  ok(near(per('mt808', 0), 8.3, 1e-9) && near(per('mt808', 100), 6.3, 1e-9) && near(per('ht808', 0), 6.1, 1e-9) && near(per('ht808', 100), 4.5, 1e-9) && near(per('lc808', 0), 6.1, 1e-9) && near(per('mc808', 100), 3.2, 1e-9) && near(per('hc808', 0), 2.7, 1e-9), 'tom and conga tuning ends match the check table\'s periods');
   // 909 manual values
   var fs9 = freqsOfType('sd909', { glide: 0 });
   ok(near(fs9[1] / fs9[0], 1.47, 1e-9) && D.spec('sd909').ratio.value === 1.47 && D.spec('sd909').glideTime.value === 0.02, 'sd909: second oscillator at 1.47x, pitch bend about 20 ms');
@@ -297,7 +306,9 @@ console.log('7. kick pitch tracks, hold and step levels');
   ok(tg9 && near(tg9[2], 0.0003 + 0.03, 1e-9), 'lt909 holds 30 ms then decays with the 150 ms time constant');
   // 808 tom tune end points
   function oscHz(type, tune) { var cx = new RecCtx(), q = D.create(cx, type, { tune: tune, sweep: 0 }); q.trigger(0, {}); return osc0(cx).frequency.calls[0][1]; }
-  ok(oscHz('lt808', 100) === 100 && oscHz('lt808', 0) === 80 && oscHz('hc808', 100) === 455 && oscHz('hc808', 0) === 370 && oscHz('mt808', 50) === 140, '808 tom and conga tuning runs between the io-808 end points (priors)');
+  // W1, 10 Dec 2026: TUNING runs through all three of the table's periods (p. 14), so 12 o'clock is the table's mid period
+  // (was linear in Hz between the ends: MT 140 Hz at 50 against the table's 7.4 ms, 135 Hz)
+  ok(near(per('lt808', 100), 10, 1e-9) && near(per('lt808', 0), 12.5, 1e-9) && near(per('hc808', 100), 2.2, 1e-9) && near(per('hc808', 0), 2.7, 1e-9) && near(per('mt808', 50), 7.4, 1e-9) && near(per('ht808', 50), 5.4, 1e-9) && near(per('lc808', 50), 5.4, 1e-9) && near(per('hc808', 50), 2.5, 1e-9) && per('ht808', 25) > 5.4 && per('ht808', 25) < 6.1, '808 tom and conga tuning passes through the table\'s low / mid / high periods, monotonic between');
 })();
 
 // ------------------------------------------------------------------ 7b. seeded noise: the same hit renders the same
@@ -452,6 +463,44 @@ console.log('10. 909 accent through the Sequencer (not a direct trigger)');
   ok(near(r5, 9, 1e-6) && near(r9, 9, 1e-6), 'cell.acc on steps 5 and 9 raises them by the accent step (' + r5.toFixed(2) + ' and ' + r9.toFixed(2) + ' dB)');
   ok(near(r1, 0, 1e-9) && near(acc[1].amp, plain[1].amp, 1e-12), 'unaccented hits are level whatever their absolute step number (step 1 against step 13: ' + r1.toFixed(2) + ' dB)');
   })());
+})();
+
+// ------------------------------------------------------------------ 11. 808 structure (W1, Studio Crew, 10 December 2026)
+console.log('11. 808 structure from the service notes and A2\'s simulation');
+(function () {
+  function oscs(cx) { return cx.nodes.filter(function (n) { return n.type_ === 'osc'; }); }
+  function biq(cx, type) { return cx.nodes.filter(function (n) { return n.type_ === 'biquad' && n.type === type; }); }
+  // free-running metal bank: each oscillator starts where one running since time 0 would pass phase 0 (cymbal paper s. 3)
+  var cx = new RecCtx(44100, true), h = D.create(cx, 'oh808'), T = 1.2345; h.trigger(T, { vel: 1 });
+  var good = oscs(cx).every(function (o) { var f = o.frequency.calls[0][1], ph = (T - o._t0) * f; return o._t0 <= T && T - o._t0 < 1 / f + 1e-12 && near(ph, Math.round(ph * 1e6) / 1e6, 1e-6) && near((f * T) % 1, ph % 1, 1e-6); });
+  ok(oscs(cx).length === 6 && good, 'metal bank: each hit\'s oscillators carry the phase of oscillators running since time 0');
+  var cy = new RecCtx(44100, true); D.create(cy, 'oh808', { spread: 1 }).trigger(0.5, {}); var cz = new RecCtx(44100, true); D.create(cz, 'oh808', { spread: 1 }).trigger(0.5, {});
+  ok(JSON.stringify(oscs(cy).map(function (o) { return o.frequency.calls[0][1]; })) === JSON.stringify(oscs(cz).map(function (o) { return o.frequency.calls[0][1]; })), 'spread is a fixed tolerance pattern, the same on every hit');
+  // filter Qs: band-pass 4.6 / 6.1 (MFB, B2 values), high-pass Q 2.51 hats and 0.81 cymbal, in Chromium's dB form
+  var bp = biq(cx, 'bandpass').map(function (b) { return b.Q.value; }).sort(), hp = biq(cx, 'highpass')[0].Q.value;
+  ok(near(bp[0], 4.6, 1e-9) && near(bp[1], 6.1, 1e-9) && near(hp, 20 * Math.log10(2.51), 1e-9), 'hat filters: band-pass Q 4.6 and 6.1, high-pass Q 2.51 given as ' + hp.toFixed(2) + ' dB');
+  var c5 = new RecCtx(); D.create(c5, 'cy808').trigger(0, {});
+  ok(near(biq(c5, 'highpass')[0].Q.value, 20 * Math.log10(0.81), 1e-9), 'cymbal high-pass Q 0.81 in dB');
+  // one VCA per hat (Q27 / Q30): exactly one gain node with a decaying envelope
+  function envs(cx2) { return cx2.nodes.filter(function (n) { return n.type_ === 'gain' && n.gain.calls.some(function (c) { return c[0] === 'setTargetAtTime' && c[1] === 0; }); }); }
+  var c6 = new RecCtx(); D.create(c6, 'ch808').trigger(0, {});
+  ok(envs(cx).length === 1 && envs(c6).length === 1, 'one envelope per hat (OH Q27, CH Q30)');
+  // snare: two resonator envelopes, the 476 Hz one at 16.7 / 52.7 of the 238 Hz one (A2's simulated cores)
+  var c7 = new RecCtx(); D.create(c7, 'sd808').trigger(0, { vel: 1 });
+  var tcs7 = envs(c7).map(function (g) { return g.gain.calls.filter(function (c) { return c[0] === 'setTargetAtTime'; })[0][3]; }).sort(function (a, b) { return b - a; });
+  ok(D.spec('sd808').decay.value === 0.053 && tcs7.some(function (t) { return near(t, 0.053 / Math.LN10, 1e-9); }) && tcs7.some(function (t) { return near(t, 0.053 * 16.7 / 52.7 / Math.LN10, 1e-9); }), 'sd808: the 238 Hz resonator rings 53 ms to 1/10, the 476 Hz one 16.7 / 52.7 of that');
+  ok(biq(c7, 'highpass')[0].frequency.value === 2750 && near(biq(c7, 'highpass')[0].Q.value, 20 * Math.log10(0.73), 1e-9), 'sd808 noise high-pass 2750 Hz, Q 0.73 (C66 C67 R201 R202)');
+  // cowbell: 0.68 of the peak falls with tau 10.55 ms (C9 into R82 + C34), times the long stage
+  var c8 = new RecCtx(); D.create(c8, 'cb808').trigger(0, { vel: 1, accent: true });
+  var e8 = envs(c8).map(function (g) { var cl = g.gain.calls; return { amp: cl.filter(function (c) { return c[0] === 'linearRampToValueAtTime'; })[0][1], tc: cl.filter(function (c) { return c[0] === 'setTargetAtTime'; })[0][3] }; }).sort(function (a, b) { return a.tc - b.tc; });
+  var tl = 0.05 * 1.9 / Math.LN10;
+  ok(e8.length === 2 && near(e8[0].amp / (e8[0].amp + e8[1].amp), 0.68, 1e-9) && near(e8[0].tc, 1 / (1 / 0.01055 + 1 / tl), 1e-6) && near(e8[1].tc, tl, 1e-6), 'cb808: fast stage 0.68 with tau 10.55 ms, long stage the rest');
+  // rim shot: the band-pass Q follows DECAY (Q = t10 pi f / ln 10)
+  var c9 = new RecCtx(); D.create(c9, 'rs808', { decay: 0.03 }).trigger(0, {});
+  ok(near(biq(c9, 'bandpass')[0].Q.value, (0.03 - 0.0028) * Math.PI * 455 / Math.LN10, 1e-6), 'rs808: the resonator\'s Q sets its ring from DECAY');
+  // Butterworth corners on the 808 low/high-passes that meant Q 0.707 (Chromium reads lowpass/highpass Q in dB)
+  var ca = new RecCtx(); D.create(ca, 'ma808').trigger(0, {});
+  ok(biq(ca, 'highpass').concat(biq(ca, 'lowpass')).every(function (b) { return near(b.Q.value, 20 * Math.log10(Math.SQRT1_2), 1e-9); }), 'ma808 filters are Butterworth (-3.01 dB)');
 })();
 
 Promise.all(pendingAsync).then(function () {

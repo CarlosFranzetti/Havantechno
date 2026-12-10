@@ -431,8 +431,8 @@ async function phoneChecks(browser, url) {
       const vis = (sel) => { const e = document.querySelector(sel); if (!e) return false; const b = e.getBoundingClientRect(); return b.width > 0 && b.left >= 0 && b.right <= innerWidth; };
       return { sw: document.documentElement.scrollWidth, iw: innerWidth, mark: vis('#frame .ap-mark'), play: vis('#frame .ap-play'), stop: vis('#frame button[aria-label="Stop"]'), more: vis('#frame .ap-more') };
     });
-    if (r.sw <= 390 && r.mark && r.play && r.stop) pass('phone 390 px: no sideways scroll; RECUT, Play, Stop visible', 'scrollWidth ' + r.sw + ', innerWidth ' + r.iw);
-    else fail('phone 390 px: no sideways scroll; RECUT, Play, Stop visible', JSON.stringify(r) + ' (owner U3, app.js toolbar CSS)');
+    if (r.sw <= 390 && r.mark && r.play && r.stop) pass('phone 390 px: no sideways scroll; the logo, Play, Stop visible', 'scrollWidth ' + r.sw + ', innerWidth ' + r.iw);
+    else fail('phone 390 px: no sideways scroll; the logo, Play, Stop visible', JSON.stringify(r) + ' (owner U3, app.js toolbar CSS)');
     await page.locator('#frame .ap-more').click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(300);
     const r2 = await page.evaluate(() => {

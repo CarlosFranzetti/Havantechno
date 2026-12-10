@@ -364,7 +364,7 @@
     var heading = opts.heading || m.heading;
     var w = wins[m.file];
     if (w) {
-      w.show(heading);
+      w.show(heading, m.title);
       return w.api;
     }
     w = build(m, heading);
@@ -412,8 +412,9 @@
       delete wins[rec.file];
       if (rec.opener && rec.opener.focus) { try { rec.opener.focus(); } catch (e) { /* gone */ } }
     }
-    rec.show = function (h) {
+    rec.show = function (h, title) {
       bringFront();
+      if (title && rec.file === PROC_FILE) { tt.textContent = 'Info: ' + title; win.setAttribute('aria-label', 'Info: ' + title); }
       var f = null;
       if (h && rec.md) f = rec.md.find(h);
       else if (!h && rec.md) scroller.scrollTop = 0;
@@ -442,7 +443,7 @@
       });
       nav.hidden = !navList.children.length;
       var h1 = rec.md.headings.filter(function (h) { return h.level === 1; })[0];
-      if (h1) tt.textContent = 'Info: ' + h1.text;
+      if (h1 && rec.file !== PROC_FILE) tt.textContent = 'Info: ' + h1.text;      // processors.md holds every unit: the title names the one asked for
       if (rec.pending) { var f = rec.md.find(rec.pending); if (f) focusHeading(f.el); }
       rec.pending = null;
     }

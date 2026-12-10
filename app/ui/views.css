@@ -163,3 +163,5 @@ html[data-density="large"] .hvs-row { margin: 10px 0; }
 /* ---------- Settings: Appearance tab (T1) ---------- */
 .hvs-preview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 12px 0 4px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-mod); color: var(--fg); font-family: var(--font-ui); }
 .hvs-pv-num { color: var(--dim); }
+.hvs-logo { margin: 12px 0 4px; line-height: 0; }
+.hvs-logo svg { display: block; height: 40px; width: auto; max-width: 100%; }
