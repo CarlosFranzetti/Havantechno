@@ -35,6 +35,7 @@ module.exports = {
   artifactName: 'Recut-${version}-${os}-${arch}.${ext}',
   mac: {
     category: 'public.app-category.music',
+    icon: 'build/icon.icns',
     target: [{ target: 'dmg', arch: ['arm64', 'x64'] }, { target: 'zip', arch: ['arm64', 'x64'] }],
     identity: hasCert ? undefined : '-',
     hardenedRuntime: hasCert,
@@ -44,10 +45,11 @@ module.exports = {
     entitlementsInherit: 'build/entitlements.mac.plist',
     extendInfo: { NSMicrophoneUsageDescription: 'Recut asks for audio access only so that it can list your audio output devices by name. It does not record.' }
   },
-  win: { target: [{ target: 'nsis', arch: ['x64'] }] },
+  win: { icon: 'build/icon.ico', target: [{ target: 'nsis', arch: ['x64'] }] },
   nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true },
   linux: {
     category: 'AudioVideo;Audio;Midi',
+    icon: 'build/icons',
     maintainer: 'Havantechno contributors <noreply@example.invalid>',
     synopsis: 'A remix DAW',
     target: [{ target: 'AppImage', arch: ['x64'] }, { target: 'deb', arch: ['x64'] }]

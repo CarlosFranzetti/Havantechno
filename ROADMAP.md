@@ -17,7 +17,7 @@ Standing items, in force through every phase:
 | Item | Done means | Status | Source |
 |---|---|---|---|
 | Documents | `README.md`, `ROADMAP.md`, `HISTORY.md`, `RESEARCH.md`, `memory.md` (Now only), `CLAUDE.md`, `prd.md`, `THIRD_PARTY.md` brought to the layout of the brief; every path and link in them exists. | In progress: K1 (HISTORY.md, archive), K2 (RESEARCH.md), K3 (this file), K4 (README.md and the build and deploy documents), K5 audit after them; the coordinator owns `memory.md`, `CLAUDE.md`, `prd.md`, `THIRD_PARTY.md`. | `docs/research/2026-12-10-studio-crew/BRIEF.md` |
-| `docs/archive/` | `context.md`, `context history.md`, `future.md` and the old part of `memory.md` moved there word for word. | Done on 10 December by K1 and K3 (the copy of `memory.md`'s old part is identical by diff). | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` |
+| `docs/archive/` | `context.md`, `context history.md` (now `context-history.md`), `future.md` and the old part of `memory.md` moved there word for word. | Done on 10 December by K1 and K3 (the copy of `memory.md`'s old part is identical by diff). | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` |
 | Spec folder | `docs/superpowers/specs/` moved to `docs/specs/`. | Done by K4 on 10 December. | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` |
 | Archived studio's folder | `olde Havantechno dub studio/` moved to `legacy/dub-studio/` in one commit with every path that names it, after the code agents are idle. | Blocked on the code agents being idle (D1, B3, A7, P2, G1 are running). | same; `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` ruling 4 |
 | Stale statements | The statements the repository no longer bears out are corrected: `CLAUDE.md` selfcheck count and crew list, the check list missing `tools/separate-check.js`, `README.md`'s Roundtable table, `app/README.md`'s THIRD_PARTY statements, `core.js` called byte-identical, dated check tables. | In progress with the documents above (H1's list). | `docs/research/2026-12-08-operator-crew/transcripts/log-coordinator.md` (entry of 19:37 EST, 8 December) |
@@ -209,10 +209,10 @@ Circuit engineer: A2 (resumed 10 December, building `tools/spice/808/`); the eng
 
 ## Older open items
 
-From `future.md`, `memory.md` and the plans, not placed above. Obsolete only where a source says so.
+From `docs/archive/future.md`, `memory.md` and the plans, not placed above. Obsolete only where a source says so.
 
 - Studio mix, 300 Hz to 1 kHz hot by several dB: in phase 7.
-- Item 3 of `future.md` Open items, an unidentified 404 in the studio page's console, probably the favicon: not confirmed. Source: `docs/archive/future.md`. The archived studio is frozen (fix only if asked, `CLAUDE.md`).
+- Item 3 of the Open items of `docs/archive/future.md`, an unidentified 404 in the studio page's console, probably the favicon: not confirmed. Source: `docs/archive/future.md`. The archived studio is frozen (fix only if asked, `CLAUDE.md`).
 - Item 4, attribution on commit `546a2c6` names a model; fixing it needs a rewrite of a pushed branch and the owner's go-ahead. Source: `docs/archive/future.md`.
 - Item 5, automatic context dumps: not set up. The brief assigns the dump rule to the coordinator (`CLAUDE.md`: a dump every 7 to 8 user updates).
 - The studio UI skips non-numeric spec entries; live tweaks overwritten by section ramps: both closed by the Build Crew (the `held` set, select and toggle widgets). Source: `docs/plans/2026-10-23-desktop-build-plan.md`. These two entries in `future.md` are obsolete by that source.

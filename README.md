@@ -156,7 +156,7 @@ Counts measured by the coordinator on 10 December 2026, all exit 0:
 | `analysis-check` | 26 | `classics-check` | 174 |
 | `drums-check` | 372 | `export-check` | 66 |
 | `faces-check` | 2499 | `import-view-check` | 126 |
-| `importer-check` | 20 | `panels-check` | 272 |
+| `importer-check` | 20 | `panels-check` | 273 |
 | `presets-check` | 1908 | `processors-check` | 92 |
 | `rom909-check` | 12 | `sampled909-check` | 116 |
 | `separate-check` | 25 | `shell-files-check` | 227 |

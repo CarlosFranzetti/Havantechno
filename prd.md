@@ -1,6 +1,6 @@
 # Product requirements: Havantechno studio
 
-Status: written from the code as it stands on `claude/song-synths-sequencer-processors-e79zyb`, 2026-10-23. Where a requirement describes what the code already does, it says so. Anything not built yet lives in `future.md`.
+Status: written from the code as it stands on `claude/song-synths-sequencer-processors-e79zyb`, 2026-10-23. Where a requirement describes what the code already does, it says so. Anything not built yet is in `ROADMAP.md` (the earlier list is `docs/archive/future.md`).
 
 ## 1. Purpose
 
@@ -79,7 +79,7 @@ Raised by the research and waiting on the owner:
 
 - **Desktop shell.** Decided: Electron (6b). Kept here for the record of the options: Electron or Tauri around the existing JavaScript and Web Audio engine (keeps all current code; plugin hosting needs a native bridge), or a native app (JUCE in C++, or Swift on Mac) with the engine rewritten. This decides almost everything else about plugin hosting.
 
-- **Licence.** The repo has no LICENSE file. Several candidate engines are GPL or AGPL (webOBXD, junox, Dexed, Mz101, Dragonfly Reverb, openDAW). Without a decision, only MIT/BSD/Apache code and reimplementation from published algorithms are safe.
+- **Licence.** (Settled on 23 October 2026, section 6b: AGPL-3.0-or-later, `LICENSE`, `THIRD_PARTY.md`. The question as first written follows.) The repo has no LICENSE file. Several candidate engines are GPL or AGPL (webOBXD, junox, Dexed, Mz101, Dragonfly Reverb, openDAW). Without a decision, only MIT/BSD/Apache code and reimplementation from published algorithms are safe.
 - **Offline or in-browser analysis.** Stem separation and transcription tools mostly run in Python. May the pipeline run offline and export a bundle (stems, MIDI, tempo/key/sections JSON) that the page imports?
 - **Audio files.** The studio has none by design. A stems workflow needs them, at least for the source.
 - **Hosting headers.** Browser-side separation and SharedArrayBuffer need COOP/COEP headers, which `python3 -m http.server` does not send.

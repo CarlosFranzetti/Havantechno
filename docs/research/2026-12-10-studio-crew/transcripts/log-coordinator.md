@@ -32,3 +32,9 @@
 - **T1 (Sonnet), themes and fonts:** every chrome colour from tokens, the present theme unchanged to the pixel, light, high-contrast and two or three more themes with computed contrast, system font stacks only, text size, in Settings, applied before first paint.
 - **K6 (Sonnet), Desk:** a manual written here for each machine and the processors under `docs/manual/`, for the Info button; links only to addresses a transcript records as seen.
 - Ten agents at work: D1, B3, G1, A2, M1, E1, K5, N1, T1, K6.
+
+## 2026-12-10 02:44 EST (07:44 UTC) — K5's audit; housekeeping documents closed
+
+- **K5 (Haiku):** 1,154 path references in 16 documents resolved by script; none broken. Its findings fixed by me: `prd.md` line 3 and its licence question (settled 23 October), three old-path mentions in `ROADMAP.md`, the `.vercelignore` sentence in `docs/DEPLOY.md`, README's panels-check count (273 since P2's correction; HISTORY.md's 272 is the morning's run and stays as dated).
+- Housekeeping left: the archived studio's folder (renamed when no code agent is running), the Operator Crew's report (when D1 and B3 hand back), the manual, tutorial and design PDF (phase 8).
+- The owner was sent `ROADMAP.md`, `HISTORY.md` and `RESEARCH.md` with a summary of what has been done and what comes next, and four asks (the 808 service notes and other manuals, the Guidance recording, the Vercel project, native code for plug-in hosting).
