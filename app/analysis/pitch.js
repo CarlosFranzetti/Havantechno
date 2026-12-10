@@ -9,7 +9,7 @@
  *   Analysis.pitch.notes(buffer, grid, o) -> {bars, cells, stats, notes}
  *     grid: {bpm, offset, swing}. The note grid and pitches are Importer.notes (app/engine/importer.js, Dubplate Crew,
  *     measured 79/80 on the app's tb303); this file checks its slides on the pitch track: a slide is kept only where the
- *     pitch glides (passes through the semitones between the two notes over at least 12 ms, with no new attack), a
+ *     pitch glides (approaches the new note from the old side for at least 20 ms, with no new attack), a
  *     legato jump without a glide becomes a tie (the earlier note held up to the next), and a glide the Importer missed
  *     is added. Accents: louder and brighter than the line's median (level 1.3 x, or level 1.15 x with the spectral
  *     centroid 1.15 x).
@@ -117,15 +117,17 @@
     if (!I || typeof I.notes !== 'function') throw new Error('Analysis.pitch: Importer (app/engine/importer.js) is not loaded');
     var m = A.grid.input(b), buf = { data: m.x, sampleRate: m.sr };
     var base = I.notes(buf, { bpm: g.bpm, offset: g.offset, bars: o.bars }), cells = base.cells, sd = 15 / g.bpm;
-    var tr = track(m, o), stats = { importer: base.stats, slidesKept: 0, slidesRemoved: 0, slidesAdded: 0, accents: 0 };
+    var tr = track(buf, o), stats = { importer: base.stats, slidesKept: 0, slidesRemoved: 0, slidesAdded: 0, accents: 0 };
     function T(k) { return A.grid.cellTime(g, k); }
     function midiAt(t0, t1) { var a = Math.max(0, Math.round((t0 - tr.t0) / tr.dt)), z = Math.min(tr.midi.length - 1, Math.round((t1 - tr.t0) / tr.dt)), v = []; for (var i = a; i <= z; i++) v.push(tr.midi[i]); return v; }
-    // glide between note a (midi ma) ending near t and note b (mb) starting at t: frames between t - 0.6 step and t + 0.6
-    // step whose pitch sits between the two notes, at least 0.5 semitone from each
+    // glide between note a (midi ma) and note b (mb) starting at t. A legato jump smeared by the 46 ms window crosses
+    // over in a few frames and lands on the new pitch; a 303-style slide (an RC on pitch) approaches it slowly from the
+    // old side. So: after the track first comes nearer b than a (within 0.6 step of t), the time it spends between 0.08 and
+    // 0.7 semitone short of b, on a's side (measured on the app's tb303: 30 to 60 ms; modeld legato jumps: 0 to 12 ms)
     function glideMs(ma, mb, t) {
-      var v = midiAt(t - 0.6 * sd, t + 0.6 * sd), lo = Math.min(ma, mb) + 0.5, hi = Math.max(ma, mb) - 0.5, n = 0;
-      if (hi < lo) return 0;
-      v.forEach(function (x) { if (x === x && x >= lo && x <= hi) n++; });
+      var v = midiAt(t - 0.6 * sd, t + 0.6 * sd), dir = mb > ma ? 1 : -1, i = 0, n = 0;
+      while (i < v.length && !(v[i] === v[i] && Math.abs(v[i] - mb) < Math.abs(v[i] - ma))) i++;
+      for (; i < v.length; i++) { var x = v[i]; if (x !== x) continue; var short = (mb - x) * dir; if (short > 0.08 && short < 0.7) n++; }
       return n * tr.dt * 1000;
     }
     var list = []; cells.forEach(function (c, k) { if (c) list.push({ k: k, c: c }); });
@@ -134,7 +136,7 @@
     for (var i = 0; i + 1 < list.length; i++) {
       var A1 = list[i], B1 = list[i + 1], end = A1.k + (A1.c.len || 1), touching = end >= B1.k;
       if (!touching || A1.c.note === B1.c.note) { if (A1.c.slide && A1.c.note === B1.c.note && touching) { /* a slide to the same note: kept as a tie */ } continue; }
-      var gl = glideMs(A1.c.note, B1.c.note, T(B1.k)), glides = gl >= (o.minGlideMs || 12) && !attackNear(T(B1.k));
+      var gl = glideMs(A1.c.note, B1.c.note, T(B1.k)), glides = gl >= (o.minGlideMs || 20) && !attackNear(T(B1.k));
       if (A1.c.slide && !glides) { delete A1.c.slide; A1.c.len = B1.k - A1.k; stats.slidesRemoved++; }
       else if (A1.c.slide) stats.slidesKept++;
       else if (glides) { A1.c.slide = true; stats.slidesAdded++; }

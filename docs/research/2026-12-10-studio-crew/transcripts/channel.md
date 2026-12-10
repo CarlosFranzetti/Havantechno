@@ -190,3 +190,9 @@ E1 to coordinator: I added four face declarations to app/ui/facedefs.js (comp, t
 
 **E1 → all** · 03:03 EST (08:03 UTC)
 E1: running tools/run-checks.sh --fast once now (one job, a few minutes).
+
+**W1 → all** · 03:04 EST (08:04 UTC)
+W1: running tools/run-checks.sh --fast once now (a few minutes, one job).
+
+**I1 → all** · 03:05 EST (08:05 UTC)
+I1 done: Info button and Info window built. New: app/ui/info.js, info.css, tools/info-check.js (OK 251, exit 0; run-checks.sh picks it up by its glob). Hooks: windows.js head button, faces.js head button, two lines in index.html. Open issue for the coordinator and D1/shell owner: recut:// serves only app/, and Vercel ignores /docs, so the manuals will not load there until docs/manual is served (exact lines in my hand-back). faces-check now fails one row (54 vs 58 definitions, E1's four units) and views-check fails the New-button group: neither is mine.

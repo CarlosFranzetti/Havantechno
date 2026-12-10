@@ -452,9 +452,37 @@
     if (S.bar && hasPatch) menu('patch');
     if (S.bar && hasPat) menu('pattern');
 
+    // ---- the engine (Studio Crew G1, 10 December). A classic synth page (303, D, 106) can run its instrument on the
+    // AudioWorklet voice (the accurate one) or on plain Web Audio nodes, the kind of engine the 909 page uses (classics.js's
+    // plain-node path, an approximation). The page picks with: #webaudio or #worklet in the address, else the visitor's last
+    // choice (localStorage, a convenience), else o.engine, else 'worklet'. 'webaudio' wraps Worklets.load so the next
+    // context resolves false without trying addModule: classics.js then builds its plain-node voice, as on a failed load.
+    var W = root.Worklets, classic = !!(W && typeof W.load === 'function');
+    var plain = false, origLoad = classic ? W.load : null;
+    function storeGet(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; } }
+    function storeSet(k, v) { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+    var ENGINE_KEY = 'hv.solo.engine.' + (o.global || o.title || 'page');
+    if (classic) {
+      var hash = String((root.location && root.location.hash) || '').replace(/^#/, '').toLowerCase();
+      var want = hash === 'webaudio' || hash === 'plain' ? 'webaudio' : hash === 'worklet' ? 'worklet' : (storeGet(ENGINE_KEY) || o.engine || 'worklet');
+      plain = want === 'webaudio';
+      W.load = function (c) { return plain ? Promise.resolve(false) : origLoad.call(W, c); };
+    }
+    api.plain = function () { return plain; };
+
     // ---- start on a tap
     function engineKind() {
       try { var t = host.engine().tracks[dev]; if (!t || !t.inst) return 'none'; return t.inst.engine || 'webaudio'; } catch (e) { return 'none'; }
+    }
+    function sayEngine() {
+      var kind = engineKind();
+      if (kind === 'worklet') status('AudioWorklet engine', 'worklet');
+      else if (kind === 'webaudio') status('Web Audio engine', 'worklet');
+      else if (plain) status('Plain Web Audio engine (as the 909 page): an approximation of the ' + o.title + ' voice', 'plain');
+      else status('Approximate fallback engine: the AudioWorklet did not load, so this is not the accurate ' + o.title + ' sound', 'fallback');
+      api.engine = kind;
+      if (S.engine) S.engine.value = plain ? 'webaudio' : 'worklet';
+      return kind;
     }
     function start() {
       if (started) return;
@@ -464,19 +492,170 @@
         started = true;
         if (S.gate) S.gate.hidden = true;
         if (S.play) S.play.disabled = false;
-        var kind = engineKind();
-        if (kind === 'worklet') status('AudioWorklet engine', 'worklet');
-        else if (kind === 'webaudio') status('Web Audio engine', 'worklet');
-        else status('Approximate fallback engine: the AudioWorklet did not load, so this is not the accurate ' + o.title + ' sound', 'fallback');
-        api.engine = kind;
+        sayEngine();
         mount();
         host.transport.loop(loopRef());
         host.transport.play();
         paintBar();
+        watch.begin();
         if (o.onStart) { try { o.onStart(api); } catch (e) { if (root.console) console.error(e); } }
       });
     }
     if (S.start) S.start.addEventListener('click', start);
+
+    // ---- a fresh audio context, on the engine `plain` names, keeping the document and the position (Host.setAudioOptions
+    // builds a new context when the latency hint changes; the hint alternates between 'interactive' and 'balanced'). The
+    // transport is started again if it was playing. Resolves true when the new context is in place.
+    var rebuilding = false;
+    function freshContext(why) {
+      if (!started || rebuilding || typeof host.setAudioOptions !== 'function') return Promise.resolve(false);
+      rebuilding = true;
+      var was = host.transport.playing, cur = host.audioOptions ? host.audioOptions().latencyHint : 'interactive';
+      return Promise.resolve(host.setAudioOptions({ latencyHint: cur === 'balanced' ? 'interactive' : 'balanced' })).then(function (ok) {
+        rebuilding = false;
+        sayEngine(); mount();
+        if (was) { host.transport.loop(loopRef()); host.transport.play(); }
+        paintBar(); watch.rewrap(); watch.note(why);
+        if (o.onToggle) { try { o.onToggle(api); } catch (e) { /* ignore */ } }
+        return !!ok;
+      }, function () { rebuilding = false; watch.note(why + ' (failed)'); return false; });
+    }
+    function setEngine(kind) {                       // 'worklet' | 'webaudio', from the bar's select (a tap: a user gesture)
+      if (!classic) return Promise.resolve(false);
+      var p = kind === 'webaudio';
+      storeSet(ENGINE_KEY, p ? 'webaudio' : 'worklet');
+      if (p === plain) return Promise.resolve(true);
+      plain = p;
+      if (!started) { sayEngine(); return Promise.resolve(true); }
+      return freshContext(p ? 'switched to the plain Web Audio engine' : 'switched to the AudioWorklet engine');
+    }
+    api.setEngine = setEngine;
+    if (classic && S.bar && o.engineChoice !== false) {
+      var eg = h('label', { className: 'so-field so-engine', title: 'AudioWorklet: the accurate voice. Plain Web Audio: native nodes, as the 909 page uses; an approximation.' }, S.bar);
+      h('span', null, eg, 'Engine');
+      S.engine = h('select', { id: 'so-engine', className: 'so-select', 'aria-label': 'Audio engine' }, eg);
+      h('option', { value: 'worklet' }, S.engine, 'AudioWorklet (accurate)');
+      h('option', { value: 'webaudio' }, S.engine, 'Plain Web Audio (as the 909)');
+      S.engine.value = plain ? 'webaudio' : 'worklet';
+      S.engine.addEventListener('change', function () { setEngine(S.engine.value); });
+    }
+
+    // ---- the watchdog and the state line (G1). Every 250 ms while started: the context's state, the engine, the time of the
+    // last note the sequencer handed the instrument, the output level and any non-finite sample. A page that goes quiet says
+    // why on the line, and recovers where it can:
+    //   context suspended or interrupted while playing -> resume() now, and again on the next tap or key, or when visible;
+    //   non-finite samples at the output, or silence for longer than the pattern can rest (notes were handed to the
+    //   instrument during the window, the track is not muted, its level is above 0) -> a fresh context on the same
+    //   engine; a second fault within 60 s on the AudioWorklet engine -> the plain Web Audio engine.
+    S.state = doc.getElementById('so-state');
+    if (!S.state && S.bar && S.bar.parentNode) {
+      S.state = h('p', { id: 'so-state', className: 'so-state', role: 'status', 'aria-live': 'polite' });
+      S.bar.parentNode.insertBefore(S.state, S.bar.nextSibling);
+    }
+    var watch = (function () {
+      var timer = 0, an = null, anCtx = null, buf = null, wrapped = null, last = { t: -1, n: 0 }, hist = [], fault = null;
+      var faults = [], recoveries = 0, quietSince = -1, lastMsg = '', armed = false;
+      function ctx() { try { return host.context(); } catch (e) { return null; } }
+      function rewrap() {                                         // count the notes handed to the page's instrument
+        var inst = null;
+        try { var t = host.engine().tracks[dev]; inst = t && t.inst; } catch (e) { inst = null; }
+        if (!inst || inst === wrapped || typeof inst.trigger !== 'function') return;
+        var orig = inst.trigger;
+        inst.trigger = function (t, ev) { last.t = t; last.n++; hist.push(t); if (hist.length > 64) hist.shift(); return orig.apply(this, arguments); };
+        wrapped = inst;
+      }
+      function analyser(c) {
+        if (an && anCtx === c) return an;
+        an = null; anCtx = c;
+        try {
+          var src = host.analyser();
+          if (src && c) { an = c.createAnalyser(); an.fftSize = 16384; src.connect(an); buf = new Float32Array(an.fftSize); }
+        } catch (e) { an = null; }
+        return an;
+      }
+      function level(c) {                                         // peak of the last 16384 samples (over 250 ms: the reads overlap), and non-finite samples in it
+        var a = analyser(c); if (!a) return { peak: -1, bad: 0 };
+        var pk = 0, bad = 0;
+        try { a.getFloatTimeDomainData(buf); } catch (e) { return { peak: -1, bad: 0 }; }
+        for (var i = 0; i < buf.length; i++) { var x = buf[i]; if (x !== x || x === Infinity || x === -Infinity) bad++; else if (x > pk) pk = x; else if (-x > pk) pk = -x; }
+        return { peak: pk, bad: bad };
+      }
+      function longestRest() {                                    // seconds the playing pattern of the device may be silent
+        var sd = 60 / Math.max(40, host.bpm()) / 4, worst = 4;
+        try {
+          var d = host.document(), sec = d.sections[0], L = sec.play && sec.play[dev], t = null;
+          d.tracks.forEach(function (x) { if (x.name === dev) t = x; });
+          if (L === true) L = 'A';
+          var v = t && L && t.variants[L], cells = v && v.cells;
+          if (cells && cells.length) {
+            var run = 0, best = 0, n = cells.length;
+            for (var i = 0; i < 2 * n; i++) { var c = cells[i % n]; if (c) { run = 0; i += Math.max(1, c.len || 1) - 1; } else { run++; if (run > best) best = run; } }
+            worst = Math.min(best, n) + 1;
+          }
+        } catch (e) { worst = 4; }
+        return Math.max(1.5, worst * sd + 0.8);                   // the rest, one step, and 0.8 s for a release or a scheduling slip
+      }
+      function note(msg) { lastMsg = msg + ' at ' + new Date().toLocaleTimeString(); paint(); }
+      function resumeNow() { var c = ctx(); if (c && c.state !== 'running' && c.state !== 'closed' && c.resume) { try { var r = c.resume(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* ignore */ } } }
+      function arm() {                                            // resume on the next gesture (iOS and Safari need one)
+        if (armed) return; armed = true;
+        var on = function () { resumeNow(); armed = false; ['pointerdown', 'keydown', 'touchend'].forEach(function (k) { doc.removeEventListener(k, on, true); }); };
+        ['pointerdown', 'keydown', 'touchend'].forEach(function (k) { doc.addEventListener(k, on, true); });
+      }
+      function recover(why) {
+        var now = Date.now();
+        faults = faults.filter(function (t) { return now - t < 60000; }); faults.push(now);
+        recoveries++;
+        if (faults.length >= 2 && classic && !plain) { plain = true; storeSet(ENGINE_KEY, 'webaudio'); return freshContext(why + '; again within a minute: moved to the plain Web Audio engine'); }
+        return freshContext(why + ': rebuilt the audio');
+      }
+      function tick() {
+        if (!started || rebuilding) return;
+        var c = ctx(); if (!c) return;
+        rewrap();
+        var playing = host.transport.playing, st = c.state, now = c.currentTime, lv = level(c);
+        hist = hist.filter(function (t) { return t > now - 8; });
+        fault = null;
+        if (playing && st !== 'running') {
+          fault = 'The browser ' + (st === 'interrupted' ? 'interrupted' : st === 'closed' ? 'closed' : 'suspended') + ' audio (context ' + st + '): tap anywhere to resume';
+          resumeNow(); arm();
+        } else if (playing && lv.bad) {
+          fault = 'Non-finite samples at the output'; quietSince = -1; recover(fault + ' (' + lv.bad + ' of ' + buf.length + ')');
+        } else if (playing && lv.peak >= 0) {
+          if (lv.peak > 1e-4) quietSince = -1;
+          else if (quietSince < 0) quietSince = now;
+          var muted = false, lvl = 1;
+          try { muted = !!host.getParam(dev + '.mute'); lvl = +host.getParam(dev + '.level'); } catch (e) { /* ignore */ }
+          var win = longestRest(), handed = hist.filter(function (t) { return t >= quietSince && t <= now - 0.3; }).length;
+          if (quietSince >= 0 && now - quietSince > win && handed >= 2 && !muted && !(lvl === 0)) {
+            fault = 'Silent for ' + (now - quietSince).toFixed(1) + ' s while ' + handed + ' notes were played';
+            quietSince = -1; recover(fault);
+          }
+        } else quietSince = -1;
+        api.audioState = { context: st, engine: engineKind(), sampleRate: c.sampleRate, time: now, lastNote: last.t, notes: last.n, peak: lv.peak, nonFinite: lv.bad, fault: fault, recoveries: recoveries, message: lastMsg };
+        paint();
+      }
+      function paint() {
+        if (!S.state || !api.audioState) return;
+        var a = api.audioState, db = a.peak > 0 ? (20 * Math.log10(a.peak)).toFixed(0) + ' dB' : (a.peak === 0 ? 'silent' : 'no meter');
+        var lag = a.lastNote >= 0 ? (a.lastNote - a.time >= 0 ? 'next note in ' + (a.lastNote - a.time).toFixed(2) + ' s' : 'last note ' + (a.time - a.lastNote).toFixed(1) + ' s ago') : 'no note yet';
+        var line = 'Audio: context ' + a.context + ' · ' + (a.engine === 'worklet' ? 'AudioWorklet' : a.engine === 'fallback' ? 'plain nodes' : 'Web Audio') + ' · ' + Math.round(a.sampleRate / 100) / 10 + ' kHz · ' + lag + ' · ' + db;
+        if (a.fault) line = a.fault + '. ' + line;
+        else if (a.message) line += ' · ' + a.message;
+        S.state.textContent = line;
+        S.state.setAttribute('data-kind', a.fault ? 'fault' : (a.message ? 'note' : ''));
+      }
+      function begin() {
+        if (timer) return;
+        var si = root.setInterval || (typeof setInterval === 'function' ? setInterval : null);
+        if (!si) return;
+        timer = si(tick, 250);
+        if (doc.addEventListener) doc.addEventListener('visibilitychange', function () { if (!doc.hidden) resumeNow(); });
+        rewrap(); tick();
+      }
+      return { begin: begin, rewrap: rewrap, note: note, tick: tick };
+    })();
+    api.watchdog = watch;
 
     // ---- frame loop
     var lastBar = 0;

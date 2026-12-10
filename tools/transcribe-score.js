@@ -150,7 +150,10 @@ function cellsToNotes(cells, g) {
 }
 function scoreNotes(res, g, truth, track) {
   var bar1 = truth.bar1Sample / truth.sampleRate, sd = 15 / truth.bpm;
-  var T = (truth.events[track] || []).map(function (e) { return { t: bar1 + e.t, midi: e.midi, slide: !!e.slide, acc: !!e.accent, dur: e.dur }; });
+  // modeld takes no accent (classics.js BUILD.modeld reads only pitch, gate, legato and velocity, and the truth renders send
+  // accented notes at the same velocity), so its accents are not in the audio and are not scored
+  var silentAcc = truth.tracks && truth.tracks[track] && truth.tracks[track].inst === 'modeld';
+  var T = (truth.events[track] || []).map(function (e) { return { t: bar1 + e.t, midi: e.midi, slide: !!e.slide, acc: !!e.accent && !silentAcc, dur: e.dur }; });
   var G = cellsToNotes(res.cells, g);
   var pairs = matchTimes(T, G, sd / 2), tp = 0, slide = { tt: 0, tf: 0, ft: 0, ff: 0 }, acc = { tt: 0, tf: 0, ft: 0, ff: 0 }, octave = 0, wrong = 0;
   pairs.forEach(function (p) {

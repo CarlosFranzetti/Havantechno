@@ -1648,7 +1648,21 @@ function section18() {
   return Promise.resolve();
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(section18).then(function () {
+// ------------------------------------------------------------------ 19. Studio Crew (D1): the separator's progress shows
+// only the lines our own script and HT-Demucs' bar print; on 8 December a hub's rate-limit notice reached the dialog
+function section19() {
+  console.log('19. separation progress lines');
+  var S = require(path.join(__dirname, '..', 'shell', 'separation.js')), st = {}, got = [];
+  ['Your IP address has downloaded a large amount without being logged in', 'UserWarning: something in torch', 'drums: 45.4 s',
+   ' 45%|\u2588\u2588\u2588', 'separate.py: falling back to MDX-Net', 'stems written to /x', 'downloading htdemucs.th'].forEach(function (l) {
+    var e = S.parseLine(l, st); got.push(e ? (e.quiet ? 'quiet' : e.note) : null);
+  });
+  ok(got[0] === 'quiet' && got[1] === 'quiet', 'a third-party line is kept quiet, not shown as progress (' + got.slice(0, 2).join(', ') + ')');
+  ok(got[2] === 'drums done in 45.4 s' && got[3] === 'HT-Demucs 45%' && got[4] === 'falling back to MDX-Net' && got[5] === 'stems written' && /^downloading htdemucs/.test(got[6]), 'our own lines and the progress bar still are (' + got.slice(2).join(' | ') + ')');
+  return Promise.resolve();
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(section18).then(section19).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

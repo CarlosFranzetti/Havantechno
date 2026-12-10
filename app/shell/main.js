@@ -102,8 +102,15 @@ function registerAppProtocol() {
       var u = new URL(request.url);
       var rel = decodeURIComponent(u.pathname);
       if (rel === '/' || rel === '') rel = '/index.html';
-      var file = path.normalize(path.join(APP_DIR, rel));
-      if (file !== APP_DIR && file.indexOf(APP_DIR + path.sep) !== 0) return new Response('Forbidden', { status: 403 });
+      var root = APP_DIR, file;
+      // the machines' manuals (docs/manual/, read by the Info window) live beside app/ in the repository and in
+      // the installer's resources folder (electron-builder extraResources), not inside app/
+      if (rel.indexOf('/docs/manual/') === 0) {
+        root = app.isPackaged ? path.join(process.resourcesPath, 'docs', 'manual') : path.join(APP_DIR, '..', 'docs', 'manual');
+        rel = rel.slice('/docs/manual'.length);
+      }
+      file = path.normalize(path.join(root, rel));
+      if (file !== root && file.indexOf(root + path.sep) !== 0) return new Response('Forbidden', { status: 403 });
       if (file.indexOf(path.sep + 'node_modules' + path.sep) >= 0) return new Response('Forbidden', { status: 403 });
       var data = fs.readFileSync(file);
       return new Response(data, {

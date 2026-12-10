@@ -89,3 +89,15 @@
 **V1 (plug-in hosting design).** `docs/plans/2026-12-10-plugin-hosting-design.md` written; not yet read by the coordinator beyond V1's report. V1's recommendation: a separate native program beside the app (C++, probably JUCE under its AGPL option), effects first, first proof on Linux; guessed at 13 to 18 agent-rounds. V1 could not read Apple's entitlement pages, juce.com or electronjs.org (proxy), and marks those parts not verified. Nothing is built until the owner answers V1's questions.
 
 **D1** was given its next piece (blank project start, the two import faults, the seed's render difference, the Mac steps). **I1** (Info button and window in the app, Sonnet) was started.
+
+## 2026-12-10 03:08 EST (08:08 UTC): I1 (Info button) and F2 (features review) handed back; the repository rename is refused to this session
+
+**I1.** Rerun by the coordinator: `node tools/info-check.js` 251, exit 0; `node tools/browser-check.js` 56, exit 0 (the count grows as D1 adds rows for the blank start). One screenshot looked at: the HVT-303 manual open in the Info window with its contents list. Not checked by the coordinator: Esc and focus return, the processor faces' buttons, phone width. The 14 built-in voices (kick, sub, bass and so on) have no manual and so no Info button.
+- Coordinator's edits so the manuals load in the desktop app: `app/shell/main.js` serves `recut://app/docs/manual/` from `docs/manual` beside `app/` (from the installer's resources folder when packaged), with the same containment test as the rest; `app/electron-builder.config.js` copies `docs/manual/*.md` into the resources. `node tools/shell-files-check.js` 227, exit 0. Not run under Electron; no build has run.
+- Failing in the tree and not I1's: `faces-check` one row (54 definitions wanted, 58 found: E1's four new units, E1's to update), `views-check` eight rows (the check still expects New to make a song with kick and bass; D1's blank start changed that; D1 was told by I1 on the channel and owns the fix with T1, who owns `views-check`'s Settings rows).
+
+**F2.** `docs/plans/2026-12-10-features-review.md` (395 lines) written; the coordinator has read F2's report, not yet the document. Its finding on a zero-section document (the System Editor fails to mount) went to D1 on the channel for the blank start. Its ranked lists feed the next rounds: section editing, a persistent audio store in the browser, insert and send editing, a clip editing interface, transport (seek, loop range, metronome), then the pad sampler and audio recording.
+
+**Repository rename.** The owner asked for it. `PATCH /repos/.../Havantechno` with the name Recut was refused by this session's proxy ("Repository settings writes are not permitted through this proxy"). Not worked around: the owner was told how to rename it in GitHub's settings. The addresses in README, `index.html`, `site/*.html` and `app/package.json` change after the rename (old addresses redirect in the meantime).
+
+**Logo, from the owner's "incorporate the logo globally".** D1 was asked to put the mark and wordmark in the app's toolbar and start screen; T1 in the Settings About tab. The instrument pages wait for G1.

@@ -508,6 +508,12 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
     ok(mdl.proc.ovSent === 0, 'modeld: the default patch does not light the overload lamp (the mixer at its circuit level)');
     ok(CW.spec('modeld').filterModel.value === 'delayfree' && PROCS['hvt-modeld'].parameterDescriptors.filter(function (dd) { return dd.name === 'filterModel'; })[0].defaultValue === 1,
        'modeld: the ladder tier defaults to delayfree in the spec and in the processor (a page that hides the row gets the same)');
+    sw.Panels = { a3: true, b3: true };
+    var hid = !('filterModel' in CW.spec('modeld')) && ('filterModel' in CW.spec('tb303')) && ('pitchWheel' in CW.spec('modeld'));
+    sw.Panels.b3d = true;
+    var shown = 'filterModel' in CW.spec('modeld');
+    delete sw.Panels;
+    ok(hid && shown, 'modeld filterModel is hidden on a page with panels until Panels.b3d is true (Panels.b3 alone shows only the 303\'s); P2\'s rows are not gated');
     var one = { mixOsc2: 0, mixOsc3: 0, cutoff: 8000, contour: 0, emphasis: 0, sustain: 1 }, ev1 = { trig: [[0.02, 1]], gate: [[0.02, 1]], pitch: [[0, 45]] };
     var b0 = run('hvt-modeld', 0.3, ev1, one), b7 = run('hvt-modeld', 0.3, ev1, Object.assign({ bend: 7 }, one));
     ok(near(b7.proc.dt1 / b0.proc.dt1, Math.pow(2, 7 / 12), 1e-6) && b7.proc.g === b0.proc.g, 'pitchWheel: bend 7 raises oscillator 1 by 7 st (' + (12 * Math.log2(b7.proc.dt1 / b0.proc.dt1)).toFixed(4) + ') and leaves the filter alone');

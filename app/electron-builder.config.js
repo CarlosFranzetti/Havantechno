@@ -30,7 +30,8 @@ module.exports = {
   extraResources: [
     { from: '../tools/separate.py', to: 'tools/separate.py' },
     { from: '../LICENSE', to: 'LICENSE.txt' },
-    { from: '../THIRD_PARTY.md', to: 'THIRD_PARTY.md' }
+    { from: '../THIRD_PARTY.md', to: 'THIRD_PARTY.md' },
+    { from: '../docs/manual', to: 'docs/manual', filter: ['**/*.md'] }
   ],
   artifactName: 'Recut-${version}-${os}-${arch}.${ext}',
   mac: {

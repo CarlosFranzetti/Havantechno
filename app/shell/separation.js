@@ -165,7 +165,9 @@ function parseLine(line, state) {
   }
   if (/^stems written to/.test(line)) return { stage: 'separate', note: 'stems written', line: line };
   if (/^separate\.py:/.test(line)) return { stage: 'separate', note: line.slice(12), line: line };
-  return { stage: 'separate', note: line.slice(0, 160), line: line };
+  // any other line (a library's warning, a hub's rate-limit notice) is kept for the error report but is not shown as
+  // progress: the dialog showed a third-party line as a progress note on 8 December (Studio Crew D1)
+  return { quiet: true, line: line };
 }
 function splitChunks(buf, chunk) {   // line splitting over \n and \r, keeping the unfinished tail
   var s = buf + chunk, parts = s.split(/[\r\n]+/);
@@ -241,7 +243,7 @@ function createRunner(deps) {
           var ev = parseLine(l, state);
           if (!ev) return;
           tail.push(ev.line); if (tail.length > 60) tail.shift();
-          emit(onProgress, ev);
+          if (!ev.quiet) emit(onProgress, ev);
         });
       }
       child.stdout.on('data', function (d) { var t = String(d); collected.out = (collected.out + t).slice(-8000); feed('out', t); });

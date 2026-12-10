@@ -606,7 +606,10 @@
       var bufs = o.buffers || {}, any = null;
       for (var k in bufs) if (has(bufs, k) && bufs[k]) { try { any = input(bufs[k]); } catch (e) { any = null; } if (any) break; }
       var d = dur || (any ? any.duration : 16 * 240 / bpm);
-      bars = barsFor(d, off, bpm);
+      // the section covers the reference for its whole length, from the first downbeat to the file's end (Studio Crew
+      // D1: it used to end at the last bar a read pattern played in, so 'Analyse the mix' put 17 bars of an 18-bar file
+      // on the timeline)
+      bars = Math.max(1, Math.ceil((d - off) / (240 / bpm) - 1e-6));
     }
     var used = {}; (o.existing || []).forEach(function (n) { used[n] = true; });
     var tracks = [], play = {};
@@ -614,12 +617,6 @@
       var t = trackFor(el, { buffer: (o.buffers || {})[el.id] || null, bpm: bpm, offset: off, bars: bars, tempoConf: bpmO.confidence, used: used });
       tracks.push(t); play[t.name] = 'A';
     });
-    // the section ends with the last bar any read pattern plays in (a reverb tail or a fade adds no bar)
-    if (!(o.bars > 0)) {
-      var last = -1;
-      tracks.forEach(function (t) { var pa = t.analysis.pattern; if ((pa.method === 'steps' || pa.method === 'notes') && pa.lastBar > last) last = pa.lastBar; });
-      if (last >= 0 && last + 1 < bars) bars = last + 1;
-    }
     return { tracks: tracks, sections: [{ name: o.section || 'import', bars: bars, play: play }], bars: bars };
   }
 
