@@ -63,3 +63,32 @@ HT-Demucs weights cached, ffmpeg /usr/bin/ffmpeg.
 - **Guidance whole, started 03:24 EST (08:24 UTC)**: `RECUT_PYTHON=/root/.recut/venv/bin/python nice -n 15 node
   tools/import-run.js --file <Guidance mp3> --mode stems --out <outside>/guidance/import --root <outside>/guidance/serve-root
   --export 32:48 --play 5` (the whole run niced, so serve.js's separate.py child is niced too).
+
+## 03:37 EST (08:37 UTC): the harness crash, the fix, the two mix imports, phase checks
+
+- **Harness crash (03:24 EST run).** Seconds after "Separate into stems" the Node driver died: `ERR_STRING_TOO_LONG`
+  ("Cannot create a string longer than 0x1fffffe8 characters") in Playwright's pipe transport. The page uploads the
+  decoded track as a 32-bit float WAV (137,724,338 bytes for Guidance, stored by serve.js); Playwright receives request
+  bodies inside its protocol messages and cannot hold that one. Not a fault of the app. The orphaned serve.js kept the
+  separation job the dialog had started; I left it running (one job, niced, as it would have been) and will import its
+  stems through the dialog's drop path.
+- **Fix in tools/import-run.js:** the import page is a Chromium the tool starts itself (`--headless=new`,
+  `--remote-debugging-port`), driven with `chromium.connectOverCDP`; after the button press the driver disconnects, waits
+  until the server has stored the expected uploads (sizes steady 6 s), attaches again, sets the download folder with
+  `Browser.setDownloadBehavior` and waits for the project file. Children are killed on exit. Retested on the 10 s
+  excerpt with supplied stems: exit 0, 14 of 14. Page errors during the detached seconds are not seen (said in the header).
+- **Null test** (my scratch script: the "audio lanes only" export against the same bars of the recording, best lag within
+  50 ms): 10 s excerpt, stems supplied: lag **0 samples**, residual **-45.21 dB**, level difference 0.0 dB. The audio
+  lanes sit sample-exact on the recording.
+- **Modus, Analyse the mix, whole file:** exit 0, 14 of 14; import 73.8 s; **125.277 BPM**, offset 0.4997 s, **242
+  bars**, tracks mix, kick (bd808), snare (cp808), hats (ma808). Meters over the first 5 s: kick 0 and hats 0.
+- **Guidance, Analyse the mix, whole file:** exit 0, 14 of 14; import 50.8 s; **127.972 BPM**, offset 0.0285 s, **209
+  bars**, tracks mix, kick (bd909), snare (cp808), hats (ma808).
+- **My tempo, two methods:** Fourier tempogram (above) Guidance 127.969, Modus 125.256; kick-grid fit (onsets of the mix
+  low-passed at 120 Hz; the BPM whose circular mean of onset phases has the largest resultant, 0.001 BPM steps)
+  Guidance **127.989** (R 0.45), Modus **125.280** (R 0.33). So the engine's tempo is within 0.02 BPM of both methods on
+  both tracks. My tempogram's beat phase was wrong (its kick-onset check put 19 % of kicks within 0.1 beat on Modus
+  against 49 % with the engine's offset); I no longer use that phase. Beat phase from the kick grid: Modus 0.0014 s mod the
+  beat (engine 0.4997 = 0.0208 mod the beat: 19 ms apart); Guidance 0.4451 mod the beat, engine 0.0285: 52 ms apart, and
+  on the mix neither grid puts more than 40 % of low-band onsets within 0.1 beat (bass notes are in that band). To be
+  settled on the drums stem.

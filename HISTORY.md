@@ -27,6 +27,7 @@ Three facts hold for every entry below, and are repeated where they matter. Nobo
 | 8 Dec | Operator Crew | The 303's documents, circuit reference and second filter tier; the HVT-D's reference; the UX review and its fixes; a logo; hosting files; branches `main` and `preview` | `docs/research/2026-12-08-operator-crew/transcripts/log-coordinator.md` (no report yet) |
 | 8 Dec 20:30 | Usage limit | Three agents stopped mid-work; resumed on 10 Dec | same log, entry of 10 Dec 02:32 |
 | 10 Dec | Studio Crew opens | Housekeeping first: this file, `ROADMAP.md`, `RESEARCH.md`, `README.md` | `docs/research/2026-12-10-studio-crew/BRIEF.md` |
+| 10 Dec 03:40 | Studio Crew, first milestone on `main` | The app opens blank (import audio or add machines); themes and fonts; the Info window and our own manuals; four effect units (keyed compressor, true-peak limiter, plate, room); the 808 at 100 of 103 manual rows; the 303's accent sweep and the HVT-D's delay-free ladder; note extraction as tools (not yet in the app); icons, front page and site; five instrument pages republished | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` |
 
 ## The story
 
@@ -223,3 +224,20 @@ Each line is stated by the source named.
 - No hand check of the 303's part values against the drawing was made by the coordinator (Operator Crew log, A2 entry), and the cost and aliasing figures of the circuit filter tier were measured on a loaded machine.
 - A full 200-bar render has not been timed since 48 bars took 13 s (`CLAUDE.md`).
 - Touch input, Safari, real phones and the app at phone width beyond the toolbar fix are untried (`REPORT.md` of the Showroom Crew; Operator Crew log, U3 entry).
+
+## 10 December 2026, 03:40 EST (08:40 UTC): the Studio Crew's first milestone moves to `main`
+
+Source: `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` (rulings 1 to 8 and each hand-back, with what the coordinator reran and what it did not).
+
+- The whole suite passed on the tree that went to `main` (`tools/run-checks.sh`, exit 0): thirty checks, among them selfcheck 537, browser 56, faces 2663, presets 1908, themes-browser 409, views 188; `tools/drums-score.js` 100 pass, 3 fail (the three are 909 rows; exit 1 is its baseline).
+- The app opens on a blank project at 120 BPM with three choices (import audio, add a machine, open the demo song). The demo song is at `/app/?demo=1`.
+- Settings has an Appearance tab (seven themes, fonts, text size). Device windows and processor strips have an Info button that shows our own manual for the machine (`docs/manual/`), with links only to makers' own hosts.
+- New effect units: `comp` (compressor with an external key and lookahead), `truepeak`, `plate`, `room`. They cannot yet be added as keyed inserts from the interface.
+- The HVT-808's voices were refitted to the service manual's tables (86 pass and 19 fail became 100 and 3, with three changes to the scorer that the coordinator accepted and recorded as ruling 8).
+- The HVT-303's accent sweep follows the circuit's parts; the HVT-D has a delay-free ladder filter. The coordinator did not rerun the two benches behind the lead's figures.
+- The 303, D and 106 pages default to the plain Web Audio engine, as the 909 page does, by the owner's words (ruling 7). The cause of their going silent was not found; each page now reports its audio state and rebuilds on silence.
+- Note extraction (`app/analysis/grid.js`, `drumsteps.js`, `pitch.js`, `chords.js`, `patterns.js`; `tools/transcribe*.js`) exists as tools and is not loaded by the app. Its lead reports it is not usable on real separated stems yet.
+- Icons for the web and the desktop builds, a front page and `site/` were made from the logo. The repository's rename to Recut was refused from this machine and is the owner's to do.
+- The owner uploaded two recordings for deconstruction; they are kept outside the repository. The work on them was still running at this entry.
+
+Nobody has listened to any of it. Nothing was compared with a real unit. Nothing was run under Electron, and no desktop build has run.

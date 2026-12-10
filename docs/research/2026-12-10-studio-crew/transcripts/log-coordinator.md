@@ -123,3 +123,21 @@
 **D1 (blank start, import faults, logo).** Rerun by the coordinator in the suite below; `tools/views-check.js` patched by the coordinator with D1's tested patch (188, exit 0). Looked at: the app at 1280 wide after Start: the logo in the toolbar, an empty project at 120 BPM with one 8-bar section and a panel offering Import audio, Add a machine, Open the demo song; no page errors. `app/CONTRACT.md` gained the blank-start paragraph. Not verified by the coordinator: the "Analyse the mix" bar count on a real file (18 by D1's run).
 
 **Still running:** M1 (grid and note extraction), S1 (the owner's two recordings).
+
+## 2026-12-10 03:39 EST (08:39 UTC): M1 hands back (grid and note extraction)
+
+M1's files are all new: `app/analysis/{grid,drumsteps,pitch,chords,patterns}.js`, `tools/transcribe{,-check,-render,-score,-io}.js`, `transcripts/log-M1.md`. Nothing is loaded by the app yet: wiring them into the import dialog is D1's piece (M1 posted the calls on the channel).
+
+Run by the coordinator: `node tools/transcribe-check.js` OK 48, exit 0. A grep of the new files for `local/` and for the reference-audio scratch folder finds nothing.
+
+Not rerun by the coordinator (M1's figures, from its report): the scorer's tables (`tools/transcribe-render.js` takes about four minutes and `transcribe-score.js` longer). M1 reports, on the app's own renders: tempo wrong in 0 of 60 readings against 17 for the importer; tb303 notes at 174 BPM F 0.99 against 0.53; juno chords read at all (the importer reads them as one line). M1 states the chord figures are not held out (three parameters were set on the same renders), that drums by piece are a draft (kick F 0.72, snare 0.63, cymbal 0), and that on real separated stems the grid is half right and the patterns are not usable (swing reads 0.56 and 0.87 falsely; beat phase 174 ms off on a Guidance excerpt). That last finding stands as the state of import on real records: it is not solved.
+
+Nobody has listened; nothing compared with a real unit.
+
+## 2026-12-10 03:41 EST (08:41 UTC): the whole suite passes; the tree moves to `main`
+
+`RECUT_PYTHON=/root/.recut/venv/bin/python tools/run-checks.sh` run by the coordinator, suite exit 0. Each line exit 0: selfcheck 537, analysis 26, browser 56, classics 198, drums 382, export 66, faces 2663, fx 85, import-view 126, importer 21, info 251, pages-audio 39, panels 275, presets 1908, processors 92, rom909 12, sampled909 116, separate 25, shell-files 227, shell-separate 97, site 113, solo 245, step-view 102, synths 169, system-editor 123, themes-browser 409, themes 46, transcribe 48, views 188, widgets 157. `tools/drums-score.js`: PASS 100, FAIL 3, INFO 14, ERR 0 (exit 1, its baseline). `fit-check.js` not run, by rule.
+
+The bundles of the five published pages hold the tree's `drums.js` and `solo.js` (hashes compared), so no page is republished.
+
+`CLAUDE.md` (counts, the check list, the blank start), `memory.md` (Now) and `HISTORY.md` (a dated entry) updated by the coordinator. `main` is fast-forwarded to this commit. Not verified by anyone: the app under Electron on this tree, a desktop build, a Mac or Windows machine, listening.
