@@ -92,3 +92,20 @@ HT-Demucs weights cached, ffmpeg /usr/bin/ffmpeg.
   beat (engine 0.4997 = 0.0208 mod the beat: 19 ms apart); Guidance 0.4451 mod the beat, engine 0.0285: 52 ms apart, and
   on the mix neither grid puts more than 40 % of low-band onsets within 0.1 beat (bass notes are in that band). To be
   settled on the drums stem.
+
+## 03:43 EST (08:43 UTC): Guidance separated (the orphaned job), downbeat evidence, the end-to-end rerun
+
+- The job the dialog started at 03:24 finished at 03:41 EST: sidecar **1038.6 s** for 390 s of audio, residual
+  **-39.24 dB** re the mix (rms -49.82 dBFS, peak 0.137), sumCheck 3.7e-9; stem peaks drums 1.08, bass 0.74, other
+  0.78, vocals 0.13. My estimate (80 min) was wrong by a factor of 4.6: the load average fell from 15-19 to 2-6. Told the
+  channel; both tracks now go through "Separate into stems" end to end, no 96-bar cut.
+- On that drums stem, my kick-grid fit: **127.974 BPM** (R 0.75, 70 % of low-band onsets within 0.1 beat), against the
+  engine's 127.972 (mix import). Beat phase 32 ms from the engine's; with the engine's grid my kick onsets sit a median
+  11.6 ms early, the same in each quarter of the file (so no drift over 6.5 min).
+- **Downbeat** (my scratch script on the stems, the engine's grid): bass pitch changes by beat index mod 4 from the
+  engine's bar 1 = **4, 2, 27, 69**; drum-level jumps over 3 dB = 1, 1, 0, 6. Both put bar 1 on the engine's beat 4:
+  first downbeat about **1.435 s**, where the engine says 0.0285 s (and says itself "downbeat confidence 0"). So the
+  timeline's bar lines fall one beat before the true bar lines (on the last beat of each bar). Snare band level by beat
+  is flat (no backbeat to tell beats apart).
+- 03:43 EST: Guidance end to end again, fixed harness, new shadow root (serve-root2): upload 137,724,338 bytes stored
+  in 10.1 s, then separation.
