@@ -36,7 +36,7 @@
  *      aliases more than 4 Hz from one (juno-bench's method, 65536-point Blackman-Harris from 0.3 s).
  * (12) cpu: offline render time of 20 s of the two-bar pattern, best of three, per tier.
  * (13) live: n instances (1, 8) on a LIVE AudioContext playing the pattern for 6 s, per tier: Date.now() around every
- *      process() call (the served processor's hvt-tb303 is wrapped, as juno-bench does), playbackStats underruns, the
+ *      process() call (the served processor's rc-tb303 is wrapped, as juno-bench does), playbackStats underruns, the
  *      context clock against the wall clock. Best (lowest) of three runs.
  * Added by Operator Crew B3 (2026-12-09), section a2v: the voice against A2's other 303 tables (tools/spice/303/ref/), rules
  * fixed before the first comparison (log-B3.md, 20:17 EST):
@@ -111,13 +111,13 @@ function serve() {
 }
 // (13) the timing wrapper: the same processor class, registered under the same name, with Date.now() around process()
 function timed(src) {
-  var reg = "registerProcessor('hvt-tb303', Tb303Processor);";
+  var reg = "registerProcessor('rc-tb303', Tb303Processor);";
   if (src.indexOf(reg) < 0) return src;
   return src.replace(reg, "class TimedTb303 extends Tb303Processor {\n" +
     "  constructor(o) { super(o); this.__ms = 0; this.__n = 0; var h = this.port.onmessage, self = this;\n" +
     "    this.port.onmessage = function (e) { if (e.data === '__stats') self.port.postMessage({ ms: self.__ms, n: self.__n }); else if (h) h(e); }; }\n" +
     "  process(i, o, p) { var t = Date.now(), r = super.process(i, o, p); this.__ms += Date.now() - t; this.__n++; return r; }\n" +
-    "}\nregisterProcessor('hvt-tb303', TimedTb303);");
+    "}\nregisterProcessor('rc-tb303', TimedTb303);");
 }
 
 // in the page: render one tb303 with notes and scheduled sets; returns base64 Float32 arrays (out, fc, freq, amp)

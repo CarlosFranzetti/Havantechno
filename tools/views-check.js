@@ -659,7 +659,7 @@ function partShell() {
   sb.Windows = { init: function () {}, update: function () {}, count: function () { return 0; }, isHidden: function () { return false; }, closeAll: function () {},
     toggleAll: function () {}, onSelect: function () {}, selectedTrack: function () { return null; }, ids: function () { return []; },
     open: function (id, h, o) { opened.push([id, o && o.view]); return { id: id }; } };
-  sb.Panels = { for: function (d) { return d && d.kind === 'instrument' ? (d.type === 'tb303' ? 'hvt303' : /909$/.test(d.type || '') ? 'hvt909' : null) : null; } };
+  sb.Panels = { for: function (d) { return d && d.kind === 'instrument' ? (d.type === 'tb303' ? 'rc303' : /909$/.test(d.type || '') ? 'rc909' : null) : null; } };
   var saves = [], nextSave = { name: 'New song.recut.json', path: '/home/u/New song.recut.json' };
   sb.Project = { save: function (d) { saves.push(d); return Promise.resolve(nextSave); }, restore: function () { return null; } };
   var mounted = 0;
@@ -758,9 +758,9 @@ function partShell() {
     // a new instrument track with a panel opens its window once, on the panel; a track without a panel opens none
     opened.length = 0;
     h.editor().addTrack({ name: 'tb303', type: 'tb303', inst: 'tb303', family: 'bass', variants: { A: '................' } }); h.commit();
-    ok(opened.length === 1 && opened[0][0] === 'track:tb303' && opened[0][1] === 'panel', 'a new HVT-303 track: Windows.open(track:tb303, host, {view: panel}) once');
+    ok(opened.length === 1 && opened[0][0] === 'track:tb303' && opened[0][1] === 'panel', 'a new RC-303 track: Windows.open(track:tb303, host, {view: panel}) once');
     var t = body.find(function (n) { return hasClass(n, 'ap-toast'); })[0];
-    ok(/^HVT-303 panel opened for track tb303\. To open it again/.test(t.textContent), 'and the toast says how to open it again');
+    ok(/^RC-303 panel opened for track tb303\. To open it again/.test(t.textContent), 'and the toast says how to open it again');
     h.commit();
     ok(opened.length === 1, 'a commit that adds nothing opens nothing');
     h.editor().addTrack({ name: 'kick2', inst: 'kick', kind: 'drum', variants: { A: '................' } }); h.commit();
@@ -806,7 +806,7 @@ function partShell() {
 // ------------------------------------------------------------------ 7. windows.js titles by model (Operator Crew U3)
 function partWindowTitles() {
   var h = sb.RecutApp.host;
-  sb.Panels = { for: function (d) { return d && d.kind === 'instrument' && d.type === 'tb303' ? 'hvt303' : null; },
+  sb.Panels = { for: function (d) { return d && d.kind === 'instrument' && d.type === 'tb303' ? 'rc303' : null; },
                 render: function () { return { el: new FakeNode('div') }; } };
   sb.Faces = { render: function () { return { el: new FakeNode('div') }; }, fallback: function () { return { el: new FakeNode('div') }; } };
   var shell_ = sb.RecutShell; sb.RecutShell = undefined;      // the web panels (the shell's child windows need Electron)
@@ -819,7 +819,7 @@ function partWindowTitles() {
   W.open('track:tb303', h, { view: 'panel' });
   var win = layer.children[layer.children.length - 1];
   var t = win && byClass(win, 'wn-wt')[0];
-  ok(t && t.textContent === 'HVT-303 · bass linetrack tb303' && win.getAttribute('aria-label') === 'HVT-303 bass line, track tb303', 'a window on an HVT-303 track is titled by the model (' + (t && t.textContent) + ')');
+  ok(t && t.textContent === 'RC-303 · bass linetrack tb303' && win.getAttribute('aria-label') === 'RC-303 bass line, track tb303', 'a window on an RC-303 track is titled by the model (' + (t && t.textContent) + ')');
   W.open('track:kick', h);
   win = layer.children[layer.children.length - 1];
   t = byClass(win, 'wn-wt')[0];

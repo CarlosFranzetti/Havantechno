@@ -596,22 +596,22 @@ function classicTests() {
   function item(re) { return mountEl.find(function (x) { return hasClass(x, 'se-menuitem') && re.test(x.textContent); })[0]; }
   var keepP = sb.Panels, keepOpen = sb.Windows.open, keepSel = sb.Windows.onSelect, opened = [];
   sb.Windows.onSelect = function () {};           // the real windows.js would draw a panel through the stub below
-  sb.Panels = { for: function (dev) { return dev && dev.type === 'tb303' ? 'hvt303' : null; } };
+  sb.Panels = { for: function (dev) { return dev && dev.type === 'tb303' ? 'rc303' : null; } };
   sb.Windows.open = function (id, h, o) { opened.push([id, h === host, o && o.view]); };
   plus().fire('click');
-  var it = item(/HVT-303/);
-  ok(!!it, 'the + track menu offers the HVT-303');
+  var it = item(/RC-303/);
+  ok(!!it, 'the + track menu offers the RC-303');
   it.fire('click');
   var names = host.document().tracks.map(function (t) { return t.name; });
-  ok(names.indexOf('HVT-303') >= 0 && names.indexOf('tb303') < 0, 'a new 303 track is named by the model: HVT-303');
+  ok(names.indexOf('RC-303') >= 0 && names.indexOf('tb303') < 0, 'a new 303 track is named by the model: RC-303');
   var st = mountEl.find(function (x) { return hasClass(x, 'se-status'); })[0];
-  ok(/^Added track HVT-303 \(bass line synth\)/.test(st.textContent), 'the status names the track and what it is (' + st.textContent + ')');
+  ok(/^Added track RC-303 \(bass line synth\)/.test(st.textContent), 'the status names the track and what it is (' + st.textContent + ')');
   var btn = mountEl.find(function (x) { return hasClass(x, 'se-openpanel'); });
   ok(btn.length === 1 && btn[0].textContent === 'Open panel', 'its device shows one Open panel button');
   btn[0].fire('click');
-  ok(opened.length === 1 && opened[0][0] === 'track:HVT-303' && opened[0][1] && opened[0][2] === 'panel', 'Open panel opens the window on the panel view (' + JSON.stringify(opened) + ')');
-  plus().fire('click'); item(/HVT-303/).fire('click');
-  ok(host.document().tracks.some(function (t) { return t.name === 'HVT-303_2'; }), 'a second one is HVT-303_2');
+  ok(opened.length === 1 && opened[0][0] === 'track:RC-303' && opened[0][1] && opened[0][2] === 'panel', 'Open panel opens the window on the panel view (' + JSON.stringify(opened) + ')');
+  plus().fire('click'); item(/RC-303/).fire('click');
+  ok(host.document().tracks.some(function (t) { return t.name === 'RC-303_2'; }), 'a second one is RC-303_2');
   view.select('kick');
   ok(mountEl.find(function (x) { return hasClass(x, 'se-openpanel'); }).length === 0, 'a device with no panel has no Open panel button');
   sb.Panels = keepP; sb.Windows.open = keepOpen; sb.Windows.onSelect = keepSel;

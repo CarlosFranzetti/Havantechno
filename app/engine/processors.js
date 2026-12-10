@@ -526,7 +526,7 @@
   };
 
   // ------------------------------------------------------------ effect units on AudioWorklet (Effects team, E1)
-  // comp, truepeak, plate, room: the DSP is app/engine/worklets/fx-processor.js (processors hvt-fx-*), which the context must have
+  // comp, truepeak, plate, room: the DSP is app/engine/worklets/fx-processor.js (processors rc-fx-*), which the context must have
   // loaded (Worklets.load, once the module is in its list). Every control is a k-rate AudioParam of the same name, so set() with
   // {at, ramp} automates it like the native units. Choices and switches are 0/1 on the node (detector 'peak' 0, 'rms' 1).
   // When the node cannot be built (no AudioWorklet, module not loaded, the Node checks' fake context) the unit wraps the nearest
@@ -553,7 +553,7 @@
             damping: { min: 500, max: 20000, value: 6000, unit: 'Hz' }, diffusion: { min: 0, max: 1, value: 1 }, mod: { min: 0, max: 2, value: 1 },
             lowCut: { min: 20, max: 1000, value: 80, unit: 'Hz' }, highCut: { min: 1000, max: 20000, value: 14000, unit: 'Hz' }, mix: { min: 0, max: 1, value: 0.25 } }
   };
-  var FX_NODE = { comp: 'hvt-fx-comp', truepeak: 'hvt-fx-truepeak', plate: 'hvt-fx-plate', room: 'hvt-fx-room' };
+  var FX_NODE = { comp: 'rc-fx-comp', truepeak: 'rc-fx-truepeak', plate: 'rc-fx-plate', room: 'rc-fx-room' };
   var fxWarned = false;
   function fxNum(name, v) { return name === 'detector' ? (v === 'rms' ? 1 : 0) : (typeof v === 'boolean' ? (v ? 1 : 0) : v); }
   function fxNode(ctx, type, P) {

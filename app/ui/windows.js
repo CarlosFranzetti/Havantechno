@@ -29,9 +29,9 @@
   var MIN_W = 240, MIN_H = 160;
   var GLYPH = { drums: '●', bass: '▼', keys: '◆', fx: '✦', dynamics: '▬', time: '◔', tone: '∿', utility: '▣' };
   // Operator Crew U3 (C1 finding 8): an instrument window whose device has a hardware-style panel is titled by the model
-  // ("HVT-303 · bass line", the track's name after it), not by the engine type and family ("tb303 · bass")
-  var MODEL = { hvt303: ['HVT-303', 'bass line'], hvtd: ['HVT-D', 'mono synth'], hvt106: ['HVT-106', 'poly synth'],
-                hvt808: ['HVT-808', 'drum machine'], hvt909: ['HVT-909', 'drum machine'] };
+  // ("RC-303 · bass line", the track's name after it), not by the engine type and family ("tb303 · bass")
+  var MODEL = { rc303: ['RC-303', 'bass line'], rcd: ['RC-D', 'mono synth'], rc106: ['RC-106', 'poly synth'],
+                rc808: ['RC-808', 'drum machine'], rc909: ['RC-909', 'drum machine'] };
 
   var host = null;
   var layer = null;

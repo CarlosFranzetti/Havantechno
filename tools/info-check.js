@@ -108,11 +108,11 @@ sb.Drums.types().forEach(function (t) { mapped(t, 'drum voice'); total.drum++; }
 sb.Classics.types().forEach(function (t) { mapped(t, 'classic synth'); total.classic++; });
 sb.Processors.types().forEach(function (t) { mapped(t, 'processor'); total.proc++; });
 mapped('sampler', 'instrument');
-sb.Panels.keys().forEach(function (k) { if (/^hvt/.test(k)) { mapped(k, 'panel key'); total.panel++; } });
-ok(total.drum === 27 && total.classic === 3 && total.proc >= 11 && total.panel >= 5, 'the engine lists 27 drum voices, 3 classics, at least 11 processors and 5 HVT panel keys (' + JSON.stringify(total) + ')');
+sb.Panels.keys().forEach(function (k) { if (/^rc/.test(k)) { mapped(k, 'panel key'); total.panel++; } });
+ok(total.drum === 27 && total.classic === 3 && total.proc >= 11 && total.panel >= 5, 'the engine lists 27 drum voices, 3 classics, at least 11 processors and 5 RC panel keys (' + JSON.stringify(total) + ')');
 sb.Synths.types().forEach(function (t) { ok(!I.has(t) && I.manualFor(t) === null, 'built-in voice ' + t + ' has no manual: no button'); });
-ok(I.manualFor('bd808').file === 'machines/hvt-808.md' && I.manualFor('rd909').file === 'machines/hvt-909.md', 'the 808 voices map to hvt-808.md and the 909 voices to hvt-909.md');
-ok(I.manualFor('tb303').file === 'machines/hvt-303.md' && I.manualFor('modeld').file === 'machines/hvt-d.md' && I.manualFor('juno').file === 'machines/hvt-106.md', 'tb303, modeld and juno map to their machine files');
+ok(I.manualFor('bd808').file === 'machines/rc-808.md' && I.manualFor('rd909').file === 'machines/rc-909.md', 'the 808 voices map to rc-808.md and the 909 voices to rc-909.md');
+ok(I.manualFor('tb303').file === 'machines/rc-303.md' && I.manualFor('modeld').file === 'machines/rc-d.md' && I.manualFor('juno').file === 'machines/rc-106.md', 'tb303, modeld and juno map to their machine files');
 ok(!I.has('') && !I.has(null) && !I.has('nonsense') && !I.has('bd707') && !I.has('__proto__') && !I.has('constructor'), 'unknown keys have no manual');
 ok(I.open('nonsense') === null, 'open of an unknown key returns null and opens nothing');
 
@@ -137,7 +137,7 @@ ok(text(c).indexOf('<script>alert(1)</script>') >= 0 && text(c).indexOf('<img sr
 ok(c.find(function (n) { return n.attrs && Object.keys(n.attrs).some(function (k) { return /^on/i.test(k); }); }).length === 0, 'no element carries an on* attribute');
 
 // links
-c = box(); I.render('[ext](https://example.org/a?b=1) [js](javascript:alert(1)) [data](data:text/html,x) [rel](../x.html) [mail](mailto:a@b.c) [man](hvt-303.md#panel-tour) [proto](//evil.example/x) [file](file:///etc/passwd)', c);
+c = box(); I.render('[ext](https://example.org/a?b=1) [js](javascript:alert(1)) [data](data:text/html,x) [rel](../x.html) [mail](mailto:a@b.c) [man](rc-303.md#panel-tour) [proto](//evil.example/x) [file](file:///etc/passwd)', c);
 var as = c.find(function (n) { return n.tagName === 'A'; });
 function link(t) { return as.filter(function (a) { return text(a) === t; })[0]; }
 ok(link('ext') && link('ext').attrs.href === 'https://example.org/a?b=1' && link('ext').attrs.target === '_blank' && link('ext').attrs.rel === 'noopener noreferrer', 'an https link opens in a new tab with rel="noopener noreferrer"');
@@ -146,9 +146,9 @@ ok(!link('js') && !link('data') && !link('rel') && !link('proto') && !link('file
 ok(text(c).indexOf('js') >= 0 && text(c).indexOf('data') >= 0, 'a refused link keeps its words');
 ok(link('man') && link('man').attrs.target == null, 'a link to a manual file stays in the window');
 var seen = null;
-c = box(); I.render('[man](hvt-303.md#panel-tour)', c, { onLink: function (f, h) { seen = [f, h]; } });
+c = box(); I.render('[man](rc-303.md#panel-tour)', c, { onLink: function (f, h) { seen = [f, h]; } });
 c.find(function (n) { return n.tagName === 'A'; })[0].fire('click', {});
-ok(seen && seen[0] === 'hvt-303.md' && seen[1] === 'panel-tour', 'a manual link calls onLink with its file and hash');
+ok(seen && seen[0] === 'rc-303.md' && seen[1] === 'panel-tour', 'a manual link calls onLink with its file and hash');
 
 // tables
 c = box(); I.render('| Parameter | Range |\n|---|:-:|\n| cutoff | 20 to 20000 Hz |\n| `a\\|b` | x |\n\nafter', c);
@@ -172,14 +172,14 @@ files.forEach(function (f) {
   ok(!/\*\*|\]\(|^\|/m.test(plain) && !/\|---/.test(plain), f + ': no raw bold, link or table marks left in the text');
   ok(el.find(function (n) { return n.tagName === 'SCRIPT'; }).length === 0, f + ': no script element');
 });
-['hvt-303', 'hvt-808', 'hvt-909', 'hvt-d', 'hvt-106', 'sampler'].forEach(function (n) {
+['rc-303', 'rc-808', 'rc-909', 'rc-d', 'rc-106', 'sampler'].forEach(function (n) {
   var h2 = I.parse(manualText('machines/' + n + '.md')).filter(function (b) { return b.t === 'h' && b.level === 2; }).map(function (b) { return b.text; });
   ok(h2[0] === 'What it is' && h2[1] === 'Panel tour' && h2.indexOf('Quick start') > 0, n + ': the contents list will show What it is, Panel tour ... Quick start');
 });
 
 // ------------------------------------------------------------------ the window
 var winLayer = sb.document.getElementById('windows');
-I.register('machines/hvt-303.md', manualText('machines/hvt-303.md'));
+I.register('machines/rc-303.md', manualText('machines/rc-303.md'));
 I.register('processors/processors.md', manualText('processors/processors.md'));
 function tick() { return new Promise(function (res) { setTimeout(res, 5); }); }
 function winsNow() { return winLayer.find(function (n) { return n.className === 'info-win'; }); }
@@ -188,7 +188,7 @@ function winsNow() { return winLayer.find(function (n) { return n.className === 
   ok(a && winsNow().length === 1, 'Info.open(tb303) opens one window');
   await tick();
   var w = winsNow()[0];
-  ok(w.attrs.role === 'dialog' && /HVT-303/.test(w.attrs['aria-label']) && w.tabIndex === -1, 'the window is a labelled dialog and focusable');
+  ok(w.attrs.role === 'dialog' && /RC-303/.test(w.attrs['aria-label']) && w.tabIndex === -1, 'the window is a labelled dialog and focusable');
   ok(sb.document.activeElement === w, 'the window has the focus on opening');
   ok(w.find(function (n) { return n.tagName === 'H1'; }).length === 1 && w.find(function (n) { return n.tagName === 'H2'; }).length === 9, 'the manual is drawn: one h1 and the nine h2 headings');
   var nav = w.find(function (n) { return n.tagName === 'NAV'; })[0];
@@ -214,20 +214,20 @@ function winsNow() { return winLayer.find(function (n) { return n.className === 
   I.config({ bases: ['http://elsewhere/docs/manual/', 'http://served/docs/manual/'] });
   fetchLog.length = 0;
   I.open('bd808'); await tick(); await tick();
-  ok(fetchLog.length === 2 && /elsewhere/.test(fetchLog[0]) && /served.*hvt-808\.md$/.test(fetchLog[1]), 'a manual that is not at the first base is fetched from the second');
+  ok(fetchLog.length === 2 && /elsewhere/.test(fetchLog[0]) && /served.*rc-808\.md$/.test(fetchLog[1]), 'a manual that is not at the first base is fetched from the second');
   var w808 = winsNow()[0];
-  ok(w808 && /HVT-808/.test(text(w808)) && sb.document.activeElement.textContent === 'Panel tour', 'a drum voice opens the HVT-808 manual at Panel tour');
+  ok(w808 && /RC-808/.test(text(w808)) && sb.document.activeElement.textContent === 'Panel tour', 'a drum voice opens the RC-808 manual at Panel tour');
   I.closeAll();
   // failure
   I.config({ bases: ['http://elsewhere/docs/manual/', 'http://nowhere/docs/manual/'] });
-  I.open('hvt909'); await tick(); await tick();
+  I.open('rc909'); await tick(); await tick();
   var wf = winsNow()[0];
   ok(wf && /could not be loaded/.test(text(wf)) && /elsewhere/.test(text(wf)) && /nowhere/.test(text(wf)), 'a failed fetch says which addresses it tried');
   ok(wf.find(function (n) { return n.attrs.role === 'alert'; }).length === 1, 'and is announced as an alert');
   I.closeAll();
   I.config({ bases: ['http://served/docs/manual/'] });
-  I.open('hvt909'); await tick(); await tick();
-  ok(winsNow().length === 1 && /HVT-909/.test(text(winsNow()[0])), 'a failure is not remembered: opening again after the base is right shows the manual');
+  I.open('rc909'); await tick(); await tick();
+  ok(winsNow().length === 1 && /RC-909/.test(text(winsNow()[0])), 'a failure is not remembered: opening again after the base is right shows the manual');
   I.closeAll();
 
   // ---------------------------------------------------------------- the hooks
@@ -265,7 +265,7 @@ function winsNow() { return winLayer.find(function (n) { return n.className === 
   sb.Windows.open('track:bd808', host);
   dw = winLayer.find(function (n) { return /(^| )wn-win( |$)/.test(n.className); })[0];
   wb = dw.find(function (n) { return n.tagName === 'BUTTON' && /wn-info/.test(n.className); })[0];
-  ok(wb && !wb.hidden && wb.attrs['aria-label'] === 'Info: HVT-808', 'an HVT-808 voice window shows Info: HVT-808');
+  ok(wb && !wb.hidden && wb.attrs['aria-label'] === 'Info: RC-808', 'an RC-808 voice window shows Info: RC-808');
   sb.Windows.close('track:bd808');
 
   console.log('OK: ' + passed + ' checks passed');

@@ -13,8 +13,8 @@ it separates the song into stems, reads the tempo and the first downbeat, and pu
 own drum machines, synths and sampler, where you edit, mix and export. It runs in a web browser and as an Electron
 desktop app, in plain JavaScript with no build step, and it is written for the owner and a few friends, not for sale.
 
-The code is in `app/`. Recut was called Havantechno until 27 November 2026. Havantechno stays as the maker's mark on the
-instrument panels and pages and as the repository's name. Projects and presets saved under the old name still open; new
+The code is in `app/`. Recut was called Havantechno until 27 November 2026; since 10 December 2026 the name, the
+logo and the repository are all Recut, and the instruments are the RC machines. Projects and presets saved under the old name still open; new
 files are written as `<name>.recut.json`.
 
 ![The System Editor playing the intro: section ruler, track rows, the kick's device chain](docs/screenshots/app-system-editor.png)
@@ -53,7 +53,7 @@ You need **Git** and **Node.js** (the steps were run on Node 22). Nothing else i
 
 ```bash
 git clone -b main https://github.com/CarlosFranzetti/Recut.git
-cd havantechno
+cd Recut
 node tools/serve.js
 ```
 
@@ -63,7 +63,7 @@ Chrome or Edge (only Chromium has been tested). Click **Start audio** (browsers 
 Ctrl+C.
 
 In the System Editor press **+ track** to add a TR-808 or TR-909 kit (the 909 also as "sampled"), "Bass line synth
-(HVT-303)", "Mono synth (HVT-D)", "Poly synth (HVT-106)" or a sampler track. Double-click a track's device to open its
+(RC-303)", "Mono synth (RC-D)", "Poly synth (RC-106)" or a sampler track. Double-click a track's device to open its
 panel in a window. Space plays and pauses; Tab switches within a pair of views; Ctrl or Cmd with 1 to 4 picks a view;
 Ctrl or Cmd with Z undoes; Ctrl or Cmd with comma opens Settings.
 
@@ -81,8 +81,8 @@ to start the sound:
 
 | | |
 |---|---|
-| ![HVT-303 page](docs/screenshots/solo-303-desktop.png) | ![HVT-D page](docs/screenshots/solo-d-desktop.png) |
-| ![HVT-106 page](docs/screenshots/solo-106-desktop.png) | ![HVT-909 page on a phone](docs/screenshots/solo-909-phone.png) |
+| ![RC-303 page](docs/screenshots/solo-303-desktop.png) | ![RC-D page](docs/screenshots/solo-d-desktop.png) |
+| ![RC-106 page](docs/screenshots/solo-106-desktop.png) | ![RC-909 page on a phone](docs/screenshots/solo-909-phone.png) |
 
 ## Import a track and separate stems
 
@@ -122,11 +122,11 @@ import through the real dialog, seen on screen to the end, is still to be done.
 
 | Instrument | Modelled on | One honest line |
 |---|---|---|
-| HVT-303 | the TB-303 | An AudioWorklet synth whose voice is ported from Open303, with a second filter tier ("circuit", a port of JC303's diode ladder) behind a panel switch; the default tier is the older one. Panel and sequencer follow the owner's manual's operations, with 8 of its 64 pattern slots. Compared with a circuit simulation, never with a real unit. |
-| HVT-D | the Minimoog Model D | An AudioWorklet mono synth with three oscillators, a ladder filter and a LOW or LAST note-priority switch. Its knob laws follow CA-72, a modern recreation, not an original unit; the service manual could not be read. |
-| HVT-106 | the Juno-106 | An AudioWorklet poly synth with six voices and a bucket-brigade chorus. Several envelope, LFO and chorus figures come from Juno-60 measurements, not from the 106; whether they are right for the 106 is unresolved. |
-| HVT-808 | the TR-808 | Sixteen synthesized voices, scored against the service notes' tables as part of 27 drum voices (`app/engine/drums.js`). |
-| HVT-909 | the TR-909 | Eleven synthesized voices, and the same voices played from recordings of a real 909 (the Rob Roy set) or, for the hats and cymbals, from images of its sample chips. Scored against the service notes' tables. |
+| RC-303 | the TB-303 | An AudioWorklet synth whose voice is ported from Open303, with a second filter tier ("circuit", a port of JC303's diode ladder) behind a panel switch; the default tier is the older one. Panel and sequencer follow the owner's manual's operations, with 8 of its 64 pattern slots. Compared with a circuit simulation, never with a real unit. |
+| RC-D | the Minimoog Model D | An AudioWorklet mono synth with three oscillators, a ladder filter and a LOW or LAST note-priority switch. Its knob laws follow CA-72, a modern recreation, not an original unit; the service manual could not be read. |
+| RC-106 | the Juno-106 | An AudioWorklet poly synth with six voices and a bucket-brigade chorus. Several envelope, LFO and chorus figures come from Juno-60 measurements, not from the 106; whether they are right for the 106 is unresolved. |
+| RC-808 | the TR-808 | Sixteen synthesized voices, scored against the service notes' tables as part of 27 drum voices (`app/engine/drums.js`). |
+| RC-909 | the TR-909 | Eleven synthesized voices, and the same voices played from recordings of a real 909 (the Rob Roy set) or, for the hats and cymbals, from images of its sample chips. Scored against the service notes' tables. |
 
 Together the drum voices pass 86 and fail 19 rows of `node tools/drums-score.js`; that is the baseline and the command
 exits 1 while any row fails.
@@ -137,7 +137,7 @@ from the three chip images, which are not in this repository; **LOAD ROM…** op
 by checksum and read inside the page, never uploaded). Each switch is one step of undo. Against the Rob Roy recordings the
 ROM hats measure about 0.4 octave darker. A kit and pattern menu does nothing on a sampled 909 kit yet.
 
-Panels carry HAVANTECHNO and the model name, never a maker's logo. Patterns and presets are original.
+Panels carry the Recut logo and the model name (RC-303, RC-808, RC-909, RC-D, RC-106), never another maker's logo. Patterns and presets are original.
 
 ![A sampled 909 kit in the app, its panel open](docs/screenshots/app-909-sampled.png)
 
@@ -166,8 +166,8 @@ Counts measured by the coordinator on 10 December 2026, all exit 0:
 | `widgets-check` | 157 | | |
 
 `rom909-check` runs only where the owner's chip images are in the git-ignored `local/` folder. `tools/drums-score.js`
-is not a check: 86 pass and 19 fail is its baseline. The archived studio has its own: `node "olde Havantechno dub
-studio/selfcheck.js"` (161 checks). `tools/README.md` describes the render and scoring tools, and `app/README.md` the code.
+is not a check: 100 pass and 3 fail is its baseline. The archived studio has its own: `node legacy/dub-studio/selfcheck.js`
+(161 checks). `tools/README.md` describes the render and scoring tools, and `app/README.md` the code.
 
 ## Repository layout
 
@@ -191,13 +191,13 @@ docs/research/                 Roundtable research: briefs, transcripts, discuss
 docs/archive/                  earlier context dumps and notes, word for word
 docs/screenshots/              screenshots used in this README
 docs/manual/                   the instruction manual and tutorial (to come)
-olde Havantechno dub studio/   the first studio, archived and frozen
+legacy/dub-studio/   the first studio, archived and frozen
 index.html, vercel.json, hosted/   the hosting files (see docs/DEPLOY.md)
 local/                         not in the repository (git-ignored): the owner's own files, such as the 909 chip images
 ```
 
 The archived first studio is a separate page: with the server running, open
-<http://localhost:8000/olde%20Havantechno%20dub%20studio/>. It recreates one electro track with Web Audio and no audio
+<http://localhost:8000/legacy/dub-studio/>. It recreates one electro track with Web Audio and no audio
 files; its design notes are in [`docs/specs/2026-10-21-guidance-studio-design.md`](docs/specs/2026-10-21-guidance-studio-design.md).
 
 ## Branches
@@ -225,7 +225,7 @@ Recut is licensed under the GNU Affero General Public License, version 3 or late
 that licence or came from elsewhere; `THIRD_PARTY.md` lists each piece. In short:
 
 - **The Rob Roy TR-909 sample set** (`app/assets/tr909-robroy/`): its own terms (free to copy, not to be changed, not for profit). Leave it out of any commercial release.
-- **Ported code**: the HVT-303's voice from Open303 (MIT) and its second filter tier from JC303 (AGPL-3.0-or-later), the HVT-D's filter from ImprovedMoog (ISC), the HVT-106's chorus constants from BBDDelay (BSD-3-Clause). Notices are in the source files.
+- **Ported code**: the RC-303's voice from Open303 (MIT) and its second filter tier from JC303 (AGPL-3.0-or-later), the RC-D's filter from ImprovedMoog (ISC), the RC-106's chorus constants from BBDDelay (BSD-3-Clause). Notices are in the source files.
 - **Values read from other projects and papers**: andremichelle/tr-909 (AGPL), CA-72 and Junox (GPL-3.0), Juno60 (MIT), the TR-808 papers by Werner and others (CC BY).
 - **Separation models** that `tools/separate.py` downloads when it runs (Demucs code MIT, MDX-Net weights CC BY 4.0); models with non-commercial terms are optional downloads.
 - **Roland's documents and chip images** are not in this repository.

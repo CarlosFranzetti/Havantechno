@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* tools/site-video.js (N1, Brand team): records the short usage video of the demo site.
  * Playwright's recordVideo on headless Chromium, 1280x720, driving app/index.html through its real buttons: start audio,
- * play, add a HVT-303 track, open its panel, turn a knob, Step View, Mixer, Export dialog. Captions are burned into the
+ * play, add a RC-303 track, open its panel, turn a knob, Step View, Mixer, Export dialog. Captions are burned into the
  * picture (a DOM bar added to the page) and written as WebVTT. The recording is SILENT (headless Chromium records no
  * audio): nobody has listened to the app, and the video does not present a sound.
  *
@@ -59,11 +59,11 @@ function serve() { // a plain static server on a free port (no COOP/COEP needed)
   await cap('Play: the built-in demo arrangement runs on the timeline.');
   await page.click('button[aria-label="Play"]'); await wait(5000);
 
-  await cap('+ track: add a bass line synth, the HVT-303.');
+  await cap('+ track: add a bass line synth, the RC-303.');
   await page.click('button:has-text("+ track")'); await wait(1600);
-  await page.click('button:has-text("Bass line synth (HVT-303)")'); await wait(2500);
+  await page.click('button:has-text("Bass line synth (RC-303)")'); await wait(2500);
 
-  await cap('Double-click the new track to open the HVT-303\'s panel.');
+  await cap('Double-click the new track to open the RC-303\'s panel.');
   var opened = false;
   try { await page.locator('text=/303/i').nth(5).dblclick({ timeout: 4000 }); opened = true; } catch (e) { errors.push('dblclick: ' + e.message); }
   await wait(2500);

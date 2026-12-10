@@ -1,6 +1,6 @@
 # TB-303 circuit decks (ngspice)
 
-A simulated reference for the HVT-303: the TB-303's circuits as ngspice netlists, with part values read from the service notes' MAIN BOARD drawing, and reference tables made from them. Written by A2 of the Operator Crew on 8 December 2026 (ET). The full account (every value with its certainty, the hand checks, how far to trust the tables) is in `docs/research/2026-12-08-operator-crew/transcripts/A2-303-circuit.md`.
+A simulated reference for the RC-303: the TB-303's circuits as ngspice netlists, with part values read from the service notes' MAIN BOARD drawing, and reference tables made from them. Written by A2 of the Operator Crew on 8 December 2026 (ET). The full account (every value with its certainty, the hand checks, how far to trust the tables) is in `docs/research/2026-12-08-operator-crew/transcripts/A2-303-circuit.md`.
 
 A simulation with generic transistor models is not a measurement of a unit. Nobody has compared these tables with a real TB-303.
 

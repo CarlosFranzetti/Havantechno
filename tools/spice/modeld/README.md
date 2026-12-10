@@ -1,8 +1,8 @@
 # Minimoog Model D circuit decks (ngspice)
 
-A simulated reference for the HVT-D: the Model D's filter, its cutoff converter, an oscillator's waveshapers and (with second-hand values) the mixer, as ngspice netlists, with part values read from two drawings, and reference tables made from them. Written by A6 of the Operator Crew on 9 December 2026 (ET), in the layout A2 used for the 303 (`tools/spice/303/`). The full account (every value with its certainty, what the tables say, what an engine must reproduce) is `docs/research/2026-12-08-operator-crew/transcripts/A6-D-circuit.md`.
+A simulated reference for the RC-D: the Model D's filter, its cutoff converter, an oscillator's waveshapers and (with second-hand values) the mixer, as ngspice netlists, with part values read from two drawings, and reference tables made from them. Written by A6 of the Operator Crew on 9 December 2026 (ET), in the layout A2 used for the 303 (`tools/spice/303/`). The full account (every value with its certainty, what the tables say, what an engine must reproduce) is `docs/research/2026-12-08-operator-crew/transcripts/A6-D-circuit.md`.
 
-A simulation with generic transistor models is not a measurement of a unit. Nobody has compared these tables with a real Model D, and nobody has listened to the HVT-D against them.
+A simulation with generic transistor models is not a measurement of a unit. Nobody has compared these tables with a real Model D, and nobody has listened to the RC-D against them.
 
 ## Run
 

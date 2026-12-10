@@ -1,8 +1,8 @@
-# HVT-D monophonic synthesizer
+# RC-D monophonic synthesizer
 
 ## What it is
 
-The HVT-D is a monophonic analogue-style synthesizer with three oscillators, a mixer, a four-pole low-pass filter with its own contour, a loudness contour, a keyboard and a built-in step sequencer. It is modelled on the Moog Minimoog Model D. The project's main document for it is the "Minimoog Model D User's Manual Version 2" (2022, 84 pages), which describes the 2022 reissue and not the instrument of the 1970s. Its numbers for the oscillators, filter and contours come from CA-72, an open recreation project that measured a modern recreation of a Model D. Nobody has listened to this machine, and it has not been compared with a real Model D.
+The RC-D is a monophonic analogue-style synthesizer with three oscillators, a mixer, a four-pole low-pass filter with its own contour, a loudness contour, a keyboard and a built-in step sequencer. It is modelled on the Moog Minimoog Model D. The project's main document for it is the "Minimoog Model D User's Manual Version 2" (2022, 84 pages), which describes the 2022 reissue and not the instrument of the 1970s. Its numbers for the oscillators, filter and contours come from CA-72, an open recreation project that measured a modern recreation of a Model D. Nobody has listened to this machine, and it has not been compared with a real Model D.
 
 ## Panel tour
 
@@ -57,7 +57,7 @@ Three rows, one per oscillator.
 | VOLUME | `level` | Output gain, 0 to 1.5 (default 1). |
 | MAIN OUT (rocker) | `mainOn` | Output on or off, with a 5 ms ramp. Drawn when the engine has the row. |
 | A-440 (rocker) | `a440` | A reference tone into the output, before the main switch. Drawn when the engine has the row. Its level is a prior. |
-| Model strip | | "HVT-D". |
+| Model strip | | "RC-D". |
 
 ### Keyboard bed
 
@@ -96,7 +96,7 @@ Under each step key the flags A (accent), G (glide) and a multiplication sign wi
 
 ## Quick start
 
-1. Open the HVT-D page and tap the start button (browsers start sound only after a tap). Press Play to hear the first pattern.
+1. Open the RC-D page and tap the start button (browsers start sound only after a tap). Press Play to hear the first pattern.
 2. Press CLEAR. Check that REC is lit.
 3. Press a keyboard key for each of steps 1, 3, 5 and 7 and use NEXT or REST to move over the others. Press BACK to return to step 3 and press ACCENT.
 4. Press RUN / STOP. While it plays, move CUTOFF, EMPHASIS and AMOUNT OF CONTOUR, then the filter contour's DECAY.
@@ -106,7 +106,7 @@ Under each step key the flags A (accent), G (glide) and a multiplication sign wi
 
 What follows is from the project's research (`docs/research/2026-12-08-operator-crew/transcripts/A4-D-documents.md`, `A6-D-circuit.md`, the studio crew's channel of 10 December 2026, and `RESEARCH.md`). Nobody has listened to this machine, and nothing has been compared with a real unit.
 
-- **The document is for the reissue.** The 2022 manual describes features that exist only on the reissue (for example the CCW and CW source switches, an LFO from 0.05 to 200 Hz and an external trigger). The HVT-D does not have them.
+- **The document is for the reissue.** The 2022 manual describes features that exist only on the reissue (for example the CCW and CW source switches, an LFO from 0.05 to 200 Hz and an external trigger). The RC-D does not have them.
 - **Panel scale.** The cutoff dial runs -5 to +5 (the coordinator's correction of 10 December 2026; the research note had -4 to +4, where -4 and +4 are only the outermost printed numbers).
 - **Differences in the numbers.** The engine's filter contour spans 9.7 octaves (a figure derived from CA-72's measurements); the manual's text says 4 octaves. Keyboard tracking with both rockers on is 0.967 against 1.0. Glide is a constant rate in octaves per second, as measured on a modern recreation.
 - **Not in the engine.** A real external input (the EXT INPUT knob feeds the output back), the reissue-only switches above, an external trigger, high-note priority and a multi-trigger switch (the engine is single-triggered).
@@ -117,7 +117,7 @@ What follows is from the project's research (`docs/research/2026-12-08-operator-
 
 ## How it is made
 
-The voice is one AudioWorklet (`hvt-modeld`, `app/engine/worklets/classics-processor.js`) driven by `app/engine/classics.js`. Notes are written as parameter automation at their event times, so an offline render is deterministic. The oscillators, the mixer law, the contours, glide and the keyboard constants follow CA-72 (GPL-3.0-or-later; data only, listed in `THIRD_PARTY.md`). The filter is a four-pole transistor-ladder model, the ImprovedMoog structure (ISC licence). When the worklet cannot load, the instrument is built from ordinary Web Audio nodes: an approximation. The panel is `app/ui/panels.js` (`Panels.define('hvtd')`). It was tested by `tools/classics-check.js` and measured against the project's own simulations; none of that is a comparison with a real unit.
+The voice is one AudioWorklet (`rc-modeld`, `app/engine/worklets/classics-processor.js`) driven by `app/engine/classics.js`. Notes are written as parameter automation at their event times, so an offline render is deterministic. The oscillators, the mixer law, the contours, glide and the keyboard constants follow CA-72 (GPL-3.0-or-later; data only, listed in `THIRD_PARTY.md`). The filter is a four-pole transistor-ladder model, the ImprovedMoog structure (ISC licence). When the worklet cannot load, the instrument is built from ordinary Web Audio nodes: an approximation. The panel is `app/ui/panels.js` (`Panels.define('rcd')`). It was tested by `tools/classics-check.js` and measured against the project's own simulations; none of that is a comparison with a real unit.
 
 ## The original's documents
 
@@ -135,7 +135,7 @@ A host can move or refuse a connection.
 
 ## Sources
 
-Repository files used: `app/engine/classics.js` (the `modeld` spec), `app/engine/worklets/classics-processor.js`, `app/ui/panels.js` (the `hvtd` panel), `app/solo/d.js` and `app/solo/d.html`, `app/engine/presets.js`, `THIRD_PARTY.md`, `RESEARCH.md`, `docs/research/2026-12-08-operator-crew/transcripts/A4-D-documents.md`, `A6-D-circuit.md` (the Model D circuit decks), and the channel (`channel.md`) of 10 December 2026, including B3's post of 02:48 EST on the new rows.
+Repository files used: `app/engine/classics.js` (the `modeld` spec), `app/engine/worklets/classics-processor.js`, `app/ui/panels.js` (the `rcd` panel), `app/solo/d.js` and `app/solo/d.html`, `app/engine/presets.js`, `THIRD_PARTY.md`, `RESEARCH.md`, `docs/research/2026-12-08-operator-crew/transcripts/A4-D-documents.md`, `A6-D-circuit.md` (the Model D circuit decks), and the channel (`channel.md`) of 10 December 2026, including B3's post of 02:48 EST on the new rows.
 
 ## Not explained from the code
 

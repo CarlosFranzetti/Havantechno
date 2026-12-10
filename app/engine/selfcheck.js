@@ -70,7 +70,7 @@ function load(sandbox) {
   });
 }
 // the archived engine, the regression baseline for schedule equivalence
-var ARCHIVE = path.join(__dirname, '..', '..', 'olde Havantechno dub studio');
+var ARCHIVE = path.join(__dirname, '..', '..', 'legacy/dub-studio');
 function loadArchive(sandbox) {
   ['core', 'synths', 'processors', 'sequencer', 'song'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(ARCHIVE, f + '.js'), 'utf8'), sandbox, { filename: 'archive/' + f + '.js' });

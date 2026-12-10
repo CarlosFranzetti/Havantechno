@@ -153,7 +153,7 @@ A stereo chorus in the style of the Juno's. Two delay lines, one on each side, s
 | base | The left line's delay; the right line sits at 1.5 times it (14 ms and 21 ms at the default). | 2 to 30 ms (14) |
 | invert | Flips the right channel's wet signal. | off (default) |
 
-The Juno-60 analysis figures (base 3.5 ms and depth 1.85 ms) can be dialled in, but the right line is 1.5 times base, not equal to it. The HVT-106's own chorus is a different, built-in model (see the HVT-106 manual).
+The Juno-60 analysis figures (base 3.5 ms and depth 1.85 ms) can be dialled in, but the right line is 1.5 times base, not equal to it. The RC-106's own chorus is a different, built-in model (see the RC-106 manual).
 
 ## Decorrelate
 

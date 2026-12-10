@@ -1,6 +1,6 @@
 ---
 name: publish-pages
-description: Rebuild, test and republish the five instrument pages (HVT-303, HVT-D, HVT-106, HVT-808, HVT-909) as artifacts. Use when the engine, panels or solo pages changed and the owner's published pages should follow.
+description: Rebuild, test and republish the five instrument pages (RC-303, RC-D, RC-106, RC-808, RC-909) as artifacts. Use when the engine, panels or solo pages changed and the owner's published pages should follow.
 disable-model-invocation: true
 ---
 

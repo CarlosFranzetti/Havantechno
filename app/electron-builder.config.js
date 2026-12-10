@@ -17,7 +17,7 @@ var hasCert = !!(process.env.CSC_LINK || process.env.CSC_NAME);
 module.exports = {
   appId: 'io.github.carlosfranzetti.recut',
   productName: 'Recut',
-  copyright: 'Copyright (c) Havantechno contributors. AGPL-3.0-or-later.',
+  copyright: 'Copyright (c) Recut contributors. AGPL-3.0-or-later.',
   asar: true,
   publish: null,
   directories: { buildResources: 'build', output: 'dist' },
@@ -51,7 +51,7 @@ module.exports = {
   linux: {
     category: 'AudioVideo;Audio;Midi',
     icon: 'build/icons',
-    maintainer: 'Havantechno contributors <noreply@example.invalid>',
+    maintainer: 'Recut contributors <noreply@example.invalid>',
     synopsis: 'A remix DAW',
     target: [{ target: 'AppImage', arch: ['x64'] }, { target: 'deb', arch: ['x64'] }]
   }

@@ -538,7 +538,7 @@
   }
 
   // ---- a new instrument track with a hardware-style panel opens its device window once, on the panel (C1 finding 8)
-  var PANEL_MODEL = { hvt303: 'HVT-303', hvtd: 'HVT-D', hvt106: 'HVT-106', hvt808: 'HVT-808', hvt909: 'HVT-909' };
+  var PANEL_MODEL = { rc303: 'RC-303', rcd: 'RC-D', rc106: 'RC-106', rc808: 'RC-808', rc909: 'RC-909' };
   function trackNames() {
     try { var d = S.host.document(); return (d && d.tracks ? d.tracks : []).map(function (t) { return t.name; }); } catch (e) { return []; }
   }

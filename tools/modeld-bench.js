@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* tools/modeld-bench.js - the HVT-D's ladder and mixer on the worklet path in headless Chromium, against A6's SPICE tables
+/* tools/modeld-bench.js - the RC-D's ladder and mixer on the worklet path in headless Chromium, against A6's SPICE tables
  * (tools/spice/modeld/ref/). B3, Studio Crew, 2026-12-10, on the pattern of tools/tb303-bench.js.
  *
  * Usage:   node tools/modeld-bench.js [--only ac,osc,dist,drive,track,cpu,live] [--tiers 0,1] [--out tools/out/modeld-bench.json]
@@ -29,7 +29,7 @@
  *  track (7) the voice with oscillators off, both keyboard switches, contour 0, emphasis marks 8 and 10, notes 24 to 96:
  *            singing frequency against the cutoff parameter x 2^(0.967 (n - 36) / 12), within 10 cents up to 8 kHz.
  *  cpu   (8) offline render time of 20 s of the default bass line per tier, best of 3.
- *  live  (8) microseconds per process() call, 1 and 8 instances, 6 s, best of 3 (the served processor's hvt-modeld is
+ *  live  (8) microseconds per process() call, 1 and 8 instances, 6 s, best of 3 (the served processor's rc-modeld is
  *            wrapped with Date.now() as tb303-bench does), underruns, the context clock against the wall clock.
  * Nothing here was listened to, and nothing is compared with a real instrument: A6's tables are a SPICE model with generic
  * transistor models.
@@ -102,13 +102,13 @@ function serve() {
   });
 }
 function timed(src) {
-  var reg = "registerProcessor('hvt-modeld', ModelDProcessor);";
+  var reg = "registerProcessor('rc-modeld', ModelDProcessor);";
   if (src.indexOf(reg) < 0) return src;
   return src.replace(reg, "class TimedModelD extends ModelDProcessor {\n" +
     "  constructor(o) { super(o); this.__ms = 0; this.__n = 0; var h = this.port.onmessage, self = this;\n" +
     "    this.port.onmessage = function (e) { if (e.data === '__stats') self.port.postMessage({ ms: self.__ms, n: self.__n }); else if (h) h(e); }; }\n" +
     "  process(i, o, p) { var t = Date.now(), r = super.process(i, o, p); this.__ms += Date.now() - t; this.__n++; return r; }\n" +
-    "}\nregisterProcessor('hvt-modeld', TimedModelD);");
+    "}\nregisterProcessor('rc-modeld', TimedModelD);");
 }
 
 // ------------------------------------------------------------------ in the page

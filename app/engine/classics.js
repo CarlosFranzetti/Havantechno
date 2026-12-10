@@ -248,7 +248,7 @@
               noiseType: ['white', 'pink'], priority: ['low', 'last'], filterModel: ['delayed', 'delayfree'] },
     juno: { voiceMode: ['poly', 'unison'], pwmMode: ['lfo', 'manual', 'env'], vcaMode: ['env', 'gate'] }
   };
-  var PROC = { tb303: 'hvt-tb303', modeld: 'hvt-modeld', juno: 'hvt-juno' };
+  var PROC = { tb303: 'rc-tb303', modeld: 'rc-modeld', juno: 'rc-juno' };
   var TYPES = ['tb303', 'modeld', 'juno'];
 
   // a parameter value as the processor reads it (enumerations by index; an unknown string falls back to the default)
@@ -723,7 +723,7 @@
   var A3ROWS = { tb303: ['tuneError'], juno: ['voiceTune', 'voiceCutoff', 'voiceEnv', 'driftTune', 'driftCutoff'] };
   // the same for the B3 row (Operator Crew B1, 2026-12-09): filterModel waits for `Panels.b3 === true`
   var B3ROWS = { tb303: ['filterModel'] };
-  // and the HVT-D's ladder tier (Studio Crew, 2026-12-10): filterModel on modeld waits for `Panels.b3d === true`
+  // and the RC-D's ladder tier (Studio Crew, 2026-12-10): filterModel on modeld waits for `Panels.b3d === true`
   var B3DROWS = { modeld: ['filterModel'] };
   function hidden(type, name) {
     var Pn = root.Panels;

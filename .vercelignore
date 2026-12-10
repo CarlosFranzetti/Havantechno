@@ -27,7 +27,7 @@
 /.github
 
 # the archived first studio (frozen, superseded, linked from nowhere)
-/olde Havantechno dub studio
+/legacy/dub-studio
 
 # the desktop shell and its build output (a separate matter: docs/BUILD.md)
 /app/node_modules

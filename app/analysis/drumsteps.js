@@ -4,7 +4,7 @@
  *   Analysis.drumSteps.read(buffer, grid, o) -> {pieces: {kick, snare, chh, ohh, tom, cym, other: cells}, bars, lead, offset, hits, stats}
  *     grid: {bpm, offset, swing} (Analysis.grid.read, or known); cells: bars*16 entries, null or {vel}; vel 0.1..1
  *     hits: [{step, t, piece, vel, why}] one per piece and step, for display and for checks
- *   Analysis.drumSteps.PIECES: the piece names; Analysis.drumSteps.VOICES: the HVT-909 / HVT-808 voice for each piece
+ *   Analysis.drumSteps.PIECES: the piece names; Analysis.drumSteps.VOICES: the RC-909 / RC-808 voice for each piece
  *
  * Method: each sixteenth of the grid is looked at around its time (swing included). Its attack spectrum (the rise in
  * 24 log-spaced bands, 30 Hz to 11 kHz) is split by a small NMF into five templates started from kick, tom, snare, hat and

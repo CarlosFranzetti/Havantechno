@@ -108,7 +108,7 @@ async function nodeChecks() {
   // the knobs the 909 panel shows (panels.js GRP909) are all present on the sampled voices
   var PANEL = { bd909s: ['tune', 'level', 'attack', 'decay'], sd909s: ['tune', 'level', 'tone', 'snappy'], lt909s: ['tune', 'level', 'decay'], mt909s: ['tune', 'level', 'decay'],
                 ht909s: ['tune', 'level', 'decay'], rs909s: ['level'], cp909s: ['level'], ch909s: ['level', 'decay'], oh909s: ['level', 'decay'], cr909s: ['level', 'tune'], rd909s: ['level', 'tune'] };
-  ok(TYPES.every(function (t) { return PANEL[t].every(function (k) { return !!S.spec(t)[k]; }); }), 'every HVT-909 panel knob exists on the sampled voice');
+  ok(TYPES.every(function (t) { return PANEL[t].every(function (k) { return !!S.spec(t)[k]; }); }), 'every RC-909 panel knob exists on the sampled voice');
   ok(S.GAIN_BASIS === 'prior' && TYPES.every(function (t) { return S.GAIN[t] > 0; }), 'per-voice gain table, marked prior');
 
   // ---------------------------------------------------------------- 3. nearest recording across the knob ranges

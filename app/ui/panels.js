@@ -1,7 +1,7 @@
 /* Recut app - ui/panels.js
  * Global `Panels`: hardware-style instrument panels for the floating device windows (Patch Crew, P4).
- * A panel is one SVG drawn after the original machine (looks, not marks: no maker's logo or model badge; Havantechno's
- * wordmark and a plain HVT model name), whose controls are live: they write the same parameters as the faces.
+ * A panel is one SVG drawn after the original machine (looks, not marks: no maker's logo or model badge; the Recut
+ * logo and a plain RC model name), whose controls are live: they write the same parameters as the faces.
  *
  *   Panels.define(key, def)                 def: {label, size: {w, h} (viewBox units), win: {w} (default window width, px),
  *                                                 match(device, host) -> bool, build(P) -> {update?(), dispose?()}?}
@@ -14,7 +14,7 @@
  * single-device panel uses P.voice(null) = the window's own device), P.knob(parent, o), P.button(parent, o), P.slide(parent, o),
  * P.onUpdate(fn), P.onDispose(fn), P.listen(node, type, fn), P.addVoice(type), P.steps (see machine panels), P.frame.
  * P.place(g, dx, dy, s) moves a group of controls drawn in another arrangement's coordinates (readouts follow it).
- * Layouts: hvt303, hvtd and hvt106 have opts.layout 'landscape' (the default size) and 'portrait'; the HVT-D and HVT-106 carry a
+ * Layouts: rc303, rcd and rc106 have opts.layout 'landscape' (the default size) and 'portrait'; the RC-D and RC-106 carry a
  * step sequencer (synthSeq below); opts.rec starts its REC on (the solo pages), so the keyboard writes the selected step.
  * So a single-device panel (303, Model D, Juno) is a define() whose build draws its face and calls P.knob(g, {param: 'cutoff', ...}).
  *
@@ -45,6 +45,17 @@
   function isFn(f) { return typeof f === 'function'; }
   function doc() { return root.document; }
   function attrs(e, a) { if (a) for (var k in a) if (has(a, k) && a[k] != null) e.setAttribute(k, String(a[k])); return e; }
+  // The Recut logo's path data, the same as app/assets/brand/recut-logo.svg (viewBox 377 x 100): the mark, then the five
+  // letters of the wordmark as monoline paths, each [x offset, d] inside translate(118 25).
+  var BRAND = {
+    w: 377,
+    mark: 'M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z',
+    word: [[0, 'M5 0V50M5 26C5 11 14 4.5 30 4.5'],
+           [41, 'M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37'],
+           [102, 'M45 14C41 8 34 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C34 45.5 41 42 45 36'],
+           [163, 'M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50'],
+           [224, 'M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31']]
+  };
   function sv(tag, a, parent) { var e = attrs(doc().createElementNS(NS, tag), a); if (parent) parent.appendChild(e); return e; }
   function pt(cx, cy, r, deg) { var a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
   function f2(x) { return Math.round(x * 100) / 100; }
@@ -691,6 +702,19 @@
         var t = sv('text', { x: f2(x), y: f2(y), 'text-anchor': 'middle' }, parent || svg);
         attrs(t, a); t.textContent = str; return t;
       },
+      // the Recut logo (mark in o.fill, wordmark in o.ink), drawn from the path data of app/assets/brand/recut-logo.svg.
+      // x, y: where a line of text of font-size o.size would sit (y is its baseline); o.anchor 'start' | 'end'.
+      brand: function (parent, x, y, o) {
+        o = o || {};
+        var fs = o.size || 18, hh = fs * 1.5, k = hh / 100, w = BRAND.w * k;
+        var x0 = o.anchor === 'end' ? x - w : (o.anchor === 'middle' ? x - w / 2 : x), y0 = y - fs * 0.36 - hh / 2;
+        var g = sv('g', { 'class': 'pn-brand', role: 'img', 'aria-label': 'Recut', transform: 'translate(' + f2(x0) + ' ' + f2(y0) + ') scale(' + (Math.round(k * 10000) / 10000) + ')' }, parent || svg);
+        sv('title', null, g).textContent = 'Recut';
+        sv('path', { d: BRAND.mark, fill: o.fill || '#ff5fa2' }, g);
+        var wg = sv('g', { transform: 'translate(118 25)', fill: 'none', stroke: o.ink || o.fill || '#d8d8e6', 'stroke-width': 9, 'stroke-linecap': 'butt', 'stroke-linejoin': 'miter' }, g);
+        BRAND.word.forEach(function (l) { sv('path', { transform: 'translate(' + l[0] + ' 0)', d: l[1] }, wg); });
+        return g;
+      },
       voice: voice, knob: knob, control: control, button: button, slide: slide, addVoice: addVoice,
       choice: choice, toggle: toggle, radio: radio, fader: fader, pval: pval, pwrite: pwrite, options: optionsOf,
       tempoValue: tempoValue, transportToggle: transportToggle, canTransport: canTransport, playStep: playStep,
@@ -752,7 +776,7 @@
     util: { findTrack: findTrack, variantName: variantName, curIndex: curIndex, fmt: fmt, scale: scaleOf, A0: A0, SWEEP: SWEEP, pt: pt }
   };
 
-  // ==================================================================== drum machine panels (HVT-808, HVT-909)
+  // ==================================================================== drum machine panels (RC-808, RC-909)
   var V808 = ['bd808', 'sd808', 'cp808', 'ch808', 'oh808', 'cy808', 'cb808', 'lt808', 'mt808', 'ht808', 'lc808', 'mc808', 'hc808', 'rs808', 'cl808', 'ma808'];
   var V909 = ['bd909', 'sd909', 'lt909', 'mt909', 'ht909', 'rs909', 'cp909', 'ch909', 'oh909', 'cr909', 'rd909'];
   var VNAME = { bd: 'Bass Drum', sd: 'Snare Drum', lt: 'Low Tom', mt: 'Mid Tom', ht: 'Hi Tom', lc: 'Low Conga', mc: 'Mid Conga', hc: 'Hi Conga',
@@ -1162,7 +1186,7 @@
     var svg = P.svg, C = o.C, W = 560, X0 = 24, IW = 512;
     P.el('rect', { x: 0, y: 0, width: W, height: P.H, rx: 14, fill: C.bg }, svg);
     P.text(svg, X0, 42, o.model, { 'text-anchor': 'start', fill: C.ink, 'font-size': 28, 'font-weight': 800, 'font-style': 'italic' });
-    P.text(svg, X0 + IW, 40, 'HAVANTECHNO', { 'text-anchor': 'end', fill: C.brand, 'font-size': 18, 'font-weight': 800, 'letter-spacing': 3 });
+    P.brand(svg, X0 + IW, 40, { anchor: 'end', fill: C.brand, ink: C.ink, size: 18 });
     // instrument grid: tap selects; a red lamp = muted; dim = no track
     var cols = 6, cw = (IW - (cols - 1) * 4) / cols, ch = 42, gy = 62 + (o.headH || 0), cells = [];
     if (o.head) o.head(svg, X0, 62, IW);
@@ -1260,7 +1284,7 @@
   // the portrait's heights: grid rows of 48, then 6 + 56 + 252 + 92 + 42 + two key rows (90 + 78) + 34 + 58 + 46 + 70
   function portraitH(n) { return 62 + Math.ceil(n / 6) * 48 + 6 + 56 + 252 + 92 + 42 + 90 + 78 + 34 + 58 + 46 + 70 + 12; }
 
-  // ------------------------------------------------------------------ HVT-808
+  // ------------------------------------------------------------------ RC-808
   var COL808 = [
     { id: 'AC', voices: [], knobs: [] },
     { id: 'BD', voices: ['bd808'], knobs: [['LEVEL', 'level'], ['TONE', 'tone'], ['DECAY', 'decay']] },
@@ -1283,8 +1307,8 @@
     mute: '#b8281c', led: '#ff3b22', ledOff: '#3a1712', accLed: '#ffd23a', knob: '#141414', knobTop: '#e6672f', pointer: '#111', info: '#efece4', infoInk: '#1e1e1e',
     key0: '#e8e5dc', cursor: '#ffffff', tool: '#c9c7bf', toolInk: '#1e1e1e', keyFill: function (i) { return C808.keys[Math.floor(i / 4)]; } };
 
-  Panels.define('hvt808', {
-    label: 'HVT-808 rhythm machine', size: { w: 1200, h: 760 }, win: { w: 1080 },
+  Panels.define('rc808', {
+    label: 'RC-808 rhythm machine', size: { w: 1200, h: 760 }, win: { w: 1080 },
     page: { tempo: true },                          // its TEMPO knob: the solo page's bar has no second tempo field
     layouts: { landscape: { w: 1200, h: 760 }, portrait: { w: 560, h: portraitH(GRID808.length) } },
     match: function (d) { return d.kind === 'instrument' && V808.indexOf(d.type) >= 0; },
@@ -1293,7 +1317,7 @@
       if (P.layout === 'portrait') {
         var Mp = machine(P, { voices: V808, tempo: [40, 300], trimInk: P808.ink, columnParams: function () { return []; }, trimTitle: 'VOICE', trimLayer: null,
           trimBox: portraitTrims(62 + Math.ceil(GRID808.length / 6) * 48 + 6 + 56, P808) });
-        return portraitMachine(P, Mp, { model: 'HVT-808', grid: GRID808, C: P808, swing: false });
+        return portraitMachine(P, Mp, { model: 'RC-808', grid: GRID808, C: P808, swing: false });
       }
       var colX0 = 236, colW = 78, ROW = [112, 200, 288];
       var colOf = { AC: 0 }, pairSel = {};
@@ -1316,8 +1340,8 @@
       P.el('rect', { x: 8, y: 6, width: 1184, height: 16, rx: 6, fill: '#3a3a3c' }, svg);                 // top rail
       for (var sx = 60; sx < 1200; sx += 270) P.el('circle', { cx: sx, cy: 14, r: 3.2, fill: '#8a8a8a' }, svg);
       P.el('rect', { x: 18, y: 30, width: 1164, height: 446, rx: 4, fill: C.face, stroke: '#000', 'stroke-width': 1 }, svg);
-      // wordmark (Havantechno's own) top left over the select; model name in the strip below the voices
-      P.text(svg, 30, 62, 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#ff5fa2', 'font-size': 19, 'font-weight': 800, 'letter-spacing': 3 });
+      // the Recut logo top left over the select; model name in the strip below the voices
+      P.brand(svg, 30, 62, { anchor: 'start', fill: '#ff5fa2', ink: '#ece8dc', size: 19 });
 
       // ---- left block: instrument select, tempo
       var lb = P.g(svg, { 'class': 'pn-left' });
@@ -1417,7 +1441,7 @@
 
       // ---- model strip and trims
       P.el('line', { x1: colX0, y1: 400, x2: colX0 + colW * 12, y2: 400, stroke: C.line, 'stroke-width': 1.2 }, svg);
-      P.text(svg, 1166, 462, 'HVT-808', { 'text-anchor': 'end', fill: C.legend, 'font-size': 30, 'font-style': 'italic', 'font-weight': 300, 'letter-spacing': 1 });
+      P.text(svg, 1166, 462, 'RC-808', { 'text-anchor': 'end', fill: C.legend, 'font-size': 30, 'font-style': 'italic', 'font-weight': 300, 'letter-spacing': 1 });
       var trimLayer = P.g(svg, { 'class': 'pn-trimrow' });
       M.trimTitle(trimLayer, 236, 418, { 'text-anchor': 'start', fill: '#bdb9ae', 'font-size': 10.5, 'font-weight': 700, 'letter-spacing': 1 });
 
@@ -1502,7 +1526,7 @@
   });
 
 
-  // ------------------------------------------------------------------ HVT-909 voice source (G2): SYNTH / SAMPLE / ROM
+  // ------------------------------------------------------------------ RC-909 voice source (G2): SYNTH / SAMPLE / ROM
   // SYNTH: every voice synthesized (drums.js; the four ROM voices with their rom row off when a chip is loaded).
   // SAMPLE: every 909 track switched to its sampled twin (engine/sampled909.js, Rob Roy's recordings of a 909; Sampled909.
   //   sampledOf / synthOf; the parameters carry over because names and ranges match). Needs the sample files.
@@ -1761,7 +1785,7 @@
     return { buttons: btn, load: load, lines: tx, paint: paint };
   }
 
-  // ------------------------------------------------------------------ HVT-909
+  // ------------------------------------------------------------------ RC-909
   // groups of knob columns, as on the hardware: [col, row, legend, voice, param]
   var GRP909 = [
     { title: 'ACCENT', cols: 1, voices: [], knobs: [] },
@@ -1780,8 +1804,8 @@
     mute: '#b8281c', led: '#ff3b22', ledOff: '#4a1d16', accLed: '#ffd23a', knob: '#1b1b1c', knobTop: '#3a3a3c', pointer: '#f2efe6', info: '#2e2e30', infoInk: '#ece6d4',
     key0: '#ece6d4', cursor: '#e8641e', tool: '#47474a', toolInk: '#ece6d4', keyFill: function (i) { return i % 4 === 0 ? C909.keyIvory : C909.key; } };
 
-  Panels.define('hvt909', {
-    label: 'HVT-909 rhythm machine', size: { w: 1200, h: 720 }, win: { w: 1080 },
+  Panels.define('rc909', {
+    label: 'RC-909 rhythm machine', size: { w: 1200, h: 720 }, win: { w: 1080 },
     page: { tempo: true },
     layouts: { landscape: { w: 1200, h: 720 }, portrait: { w: 560, h: portraitH(GRID909.length) + SRC_HEAD_H } },
     match: function (d) { return d.kind === 'instrument' && V909.indexOf(voiceType(d.type)) >= 0; },
@@ -1790,7 +1814,7 @@
         var Mp = machine(P, { voices: V909, tempo: [37, 290], trimInk: P909.ink, columnParams: function () { return []; }, trimTitle: 'VOICE', trimLayer: null,
           trimBox: portraitTrims(62 + SRC_HEAD_H + Math.ceil(GRID909.length / 6) * 48 + 6 + 56, P909) });
         var Sp = source909(P);
-        return portraitMachine(P, Mp, { model: 'HVT-909', grid: GRID909, C: P909, swing: true, headH: SRC_HEAD_H,
+        return portraitMachine(P, Mp, { model: 'RC-909', grid: GRID909, C: P909, swing: true, headH: SRC_HEAD_H,
           head: function (svg, x, y, w) { sourceBlock(P, Sp, svg, { portrait: true, x: x, y: y, w: w, C: P909 }); } });
       }
       var svg = P.svg, C = C909, colW = 64, x0 = 52, ROWY = [150, 238];
@@ -1802,11 +1826,11 @@
       P.el('rect', { x: 0, y: 0, width: 1200, height: 720, rx: 12, fill: '#2a2a2b' }, svg);
       P.el('rect', { x: 10, y: 10, width: 1180, height: 410, rx: 6, fill: C.face, stroke: C.faceEdge, 'stroke-width': 2 }, svg);
       // model name top left (plain), wordmark top right
-      P.text(svg, 40, 56, 'HVT-909', { 'text-anchor': 'start', fill: C.ink, 'font-size': 34, 'font-weight': 800, 'letter-spacing': 1, 'font-style': 'italic' });
+      P.text(svg, 40, 56, 'RC-909', { 'text-anchor': 'start', fill: C.ink, 'font-size': 34, 'font-weight': 800, 'letter-spacing': 1, 'font-style': 'italic' });
       P.el('rect', { x: 210, y: 36, width: 180, height: 6, fill: C.orange }, svg);
       P.el('rect', { x: 210, y: 46, width: 180, height: 2, fill: C.orange }, svg);
       sourceBlock(P, source909(P), svg, { portrait: false, x: 410, y: 14, w: 540, C: P909 });
-      P.text(svg, 1160, 54, 'HAVANTECHNO', { 'text-anchor': 'end', fill: '#d9407e', 'font-size': 22, 'font-weight': 800, 'letter-spacing': 4 });
+      P.brand(svg, 1160, 54, { anchor: 'end', fill: '#d9407e', ink: '#1c1c1c', size: 22 });
 
       var gx = x0, grpState = [];
       var knobStyle = { skirt: C.knob, cap: C.knobTop, capR: 0.78, pointer: '#f2efe6', pointerW: 2.6, ticks: 11, tick: '#3a3a3a', label: C.ink, edge: '#000' };
@@ -1934,7 +1958,7 @@
     }
   });
 
-  // ==================================================================== synth panels (HVT-303, HVT-D, HVT-106)
+  // ==================================================================== synth panels (RC-303, RC-D, RC-106)
   var NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   function noteName(m) { return isNum(m) ? NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1) : '—'; }
   function rocker(colour) {          // a two-position rocker in a black opening; the pressed half is darker
@@ -2012,7 +2036,7 @@
     };
   }
 
-  // ------------------------------------------------------------------ HVT-303
+  // ------------------------------------------------------------------ RC-303
   var LETTERS303 = 'ABCDEFGH';
   var C303 = { cheek: '#121212', panel: '#c7cace', panelLo: '#b4b7bc', ink: '#161616', orange: '#e8671a', led: '#ff4a1a', ledOff: '#55301c',
     key: '#2a2a2c', keyInk: '#ecebe6', white: '#e9e9e4', black: '#1c1c1e', btn: '#3a3a3d' };
@@ -2077,8 +2101,8 @@
     }
     return cont;
   }
-  Panels.define('hvt303', {
-    label: 'HVT-303 bass line synthesizer', size: { w: 1200, h: 710 }, win: { w: 1040 },
+  Panels.define('rc303', {
+    label: 'RC-303 bass line synthesizer', size: { w: 1200, h: 710 }, win: { w: 1040 },
     page: { tempo: true, patterns: true },          // the solo page's bar leaves out what this panel already has (solo.js)
     layouts: { landscape: { w: 1200, h: 710 }, portrait: { w: 560, h: 1338 } },
     match: function (d) { return d.kind === 'instrument' && d.type === 'tb303'; },
@@ -2094,8 +2118,8 @@
       P.el('line', { x1: px, x2: W - px, y1: L.band2[0], y2: L.band2[0], stroke: '#8d9095', 'stroke-width': 1.2 }, svg);
       P.el('line', { x1: px, x2: W - px, y1: L.band3, y2: L.band3, stroke: '#8d9095', 'stroke-width': 1.2 }, svg);
       P.el('rect', { x: L.bar[0], y: L.bar[1], width: L.bar[2], height: L.bar[3], rx: 4, fill: '#161618' }, svg);   // the black bar behind the keys
-      P.text(svg, L.word[0], L.word[1], 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#c8336f', 'font-size': L.word[2], 'font-weight': 800, 'letter-spacing': 4 });
-      P.text(svg, L.model[0], L.model[1], 'HVT-303', { 'text-anchor': wide ? 'middle' : 'end', fill: C.ink, 'font-size': L.model[2], 'font-weight': 800, 'font-style': 'italic' });
+      P.brand(svg, L.word[0], L.word[1], { anchor: 'start', fill: '#c8336f', ink: C.ink, size: L.word[2] });
+      P.text(svg, L.model[0], L.model[1], 'RC-303', { 'text-anchor': wide ? 'middle' : 'end', fill: C.ink, 'font-size': L.model[2], 'font-weight': 800, 'font-style': 'italic' });
       if (L.sep1) { P.el('line', { x1: L.sep1, x2: L.sep1, y1: 60, y2: 196, stroke: C.ink, 'stroke-width': 1 }, svg); P.el('line', { x1: L.sep2, x2: L.sep2, y1: 60, y2: 196, stroke: C.ink, 'stroke-width': 1 }, svg); }
 
       // band 1: waveform switch, the six knobs; the engine's slide time as a trimmer (the original has no such knob)
@@ -2579,9 +2603,9 @@
     }
   });
 
-  Panels.b3 = true;                     // the HVT-303 draws B1's filterModel row (FILTER DRAFT / CIRCUIT on the sequencer row)
+  Panels.b3 = true;                     // the RC-303 draws B1's filterModel row (FILTER DRAFT / CIRCUIT on the sequencer row)
 
-  // ------------------------------------------------------------------ step sequencer for the HVT-D (mono) and HVT-106 (poly)
+  // ------------------------------------------------------------------ step sequencer for the RC-D (mono) and RC-106 (poly)
   // On the panel in the manner of current analogue monos: up to 32 steps (the variant's bars, 1 or 2) shown 16 at a time with a
   // PAGE key; per step a note (mono) or a chord of up to six notes (poly: cell.notes, cell.note = the lowest), rest, tie (the note
   // before gets a longer len), accent (vel 1), glide (cell.slide) and ratchet (cell.rep 2..4) on the mono, COPY (chord memory:
@@ -2832,7 +2856,7 @@
   }
 
 
-  // ------------------------------------------------------------------ HVT-D
+  // ------------------------------------------------------------------ RC-D
   var CD = { wood: '#5a3520', woodHi: '#7a4a2c', woodLo: '#3e2414', face: '#141414', ink: '#ecebe4', line: '#bdbbb2', blue: '#3a6fc4', orange: '#e2742a', ivory: '#e9e1c8' };
   var SEQCOL = { bed: '#121110', info: '#2b2b2d', infoInk: '#f0efe9', ink: '#ecebe4', dim: '#77756e', key: '#2a2a2c', key4: '#3b3b40', keyInk: '#ecebe6', hot: '#e2742a',
     led: '#ff4a1a', ledOff: '#40261a', ledTie: '#a8471a', flag: '#f0a060', btn: '#2e2e31', btnHi: '#4a4a4f' };
@@ -2847,8 +2871,8 @@
       place: { osc: [-228, -4], ctrl: [314, -4], mod: [-842, 452], out: [-838, 452], mix: [-592, 908], wheels: [222, 452] },
       seq: { x: 4, y: 1380, w: 552, h: 490, per: 8, keyH: 56, btnCols: 4, btnH: 44, btnSize: 11 }, bedY: 1876, oct: [290, 1240, 240, 50] }
   };
-  Panels.define('hvtd', {
-    label: 'HVT-D mono synthesizer', size: { w: 1400, h: 908 }, win: { w: 1120 },
+  Panels.define('rcd', {
+    label: 'RC-D mono synthesizer', size: { w: 1400, h: 908 }, win: { w: 1120 },
     layouts: { landscape: { w: 1400, h: 908 }, portrait: { w: 560, h: 2082 } },
     match: function (d) { return d.kind === 'instrument' && d.type === 'modeld'; },
     build: function (P) {
@@ -2968,7 +2992,7 @@
       // MAIN OUTPUT and A-440 (RM p.33): drawn when the engine has the rows (mainOn, a440); the manual's PHONES jack, its own volume and the
       // POWER switch have no engine behind them (one output, no jacks in a browser) and are not drawn
       R(1250, 200, 'mainOn', 'MAIN OUT', C.ivory, null, 'main output on/off'); R(1302, 200, 'a440', 'A-440', C.ivory, null, 'A-440 reference tone');
-      P.text(G, 1276, 300, 'HVT-D', { fill: C.ink, 'font-size': 30, 'font-weight': 300, 'letter-spacing': 2 });
+      P.text(G, 1276, 300, 'RC-D', { fill: C.ink, 'font-size': 30, 'font-weight': 300, 'letter-spacing': 2 });
 
       // the step sequencer
       var SQ = synthSeq(P, { poly: false, box: L.seq, colours: SEQCOL, oct: 48 });
@@ -2979,12 +3003,12 @@
         G = bed;
         P.el('rect', { x: 56, y: 476, width: 1288, height: 224, fill: '#0f0d0c' }, G);
         P.el('rect', { x: 62, y: 478, width: 1276, height: 26, fill: '#1a1715' }, G);
-        P.text(G, 80, 497, 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#ff5fa2', 'font-size': 15, 'font-weight': 800, 'letter-spacing': 3 });
+        P.brand(G, 80, 497, { anchor: 'start', fill: '#ff5fa2', ink: CD.ink, size: 15 });
       } else group('wheels');
       R(98, 548, 'decaySwitch', 'DECAY', C.ivory); R(150, 548, 'glideOn', 'GLIDE', C.ivory);
       // the two wheels. A wheel is one drawing (ridges that roll with the position, a white mark on the rim); the pitch wheel also
       // has a centre mark. The pitch wheel is live when the engine has the row (pitchWheel); until then it is drawn dim, marked
-      // inactive and says so, as the HVT-106's bend fader does.
+      // inactive and says so, as the RC-106's bend fader does.
       function wheelArt(centre) {
         return function (art, pos, c) {
           if (!c.built) {
@@ -3014,8 +3038,8 @@
       else {
         var by = L.bedY;
         P.el('rect', { x: 4, y: by, width: 552, height: 200, rx: 4, fill: '#0f0d0c' }, svg);
-        P.text(svg, 16, by + 20, 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#ff5fa2', 'font-size': 14, 'font-weight': 800, 'letter-spacing': 3 });
-        P.text(svg, 544, by + 20, 'HVT-D', { 'text-anchor': 'end', fill: C.ink, 'font-size': 14, 'font-weight': 300, 'letter-spacing': 2 });
+        P.brand(svg, 16, by + 20, { anchor: 'start', fill: '#ff5fa2', ink: CD.ink, size: 14 });
+        P.text(svg, 544, by + 20, 'RC-D', { 'text-anchor': 'end', fill: C.ink, 'font-size': 14, 'font-weight': 300, 'letter-spacing': 2 });
         kb = keyboard(P, svg, { x: 8, y: by + 32, w: 544, h: 160, lo: 48, hi: 67, dur: 0.4, onNotes: onNotes });
         octaveKeys(P, svg, L.oct[0], L.oct[1], L.oct[2], L.oct[3], kb, C, 48, 67);
       }
@@ -3024,7 +3048,7 @@
     }
   });
 
-  // ------------------------------------------------------------------ HVT-106
+  // ------------------------------------------------------------------ RC-106
   var CJ = { body: '#29292b', strip: '#d9d6cc', ink: '#ecebe6', dark: '#151515', blue: '#3b7bd6', orange: '#e8781e', yellow: '#e2c21c', red: '#d63a2c', green: '#3aa35b',
     teal: '#2aa7a0', purple: '#8f62c8', btn: '#c9c7c0' };
   var SEQ106 = { bed: '#1c1c1e', info: '#111113', infoInk: '#ecebe6', ink: '#ecebe6', dim: '#7a7a7e', key: '#c9c7c0', key4: '#dedbd2', keyInk: '#151515', hot: '#e8781e',
@@ -3038,8 +3062,8 @@
       place: { control: [-2, 0], lfo: [-2, 0], chorus: [-1062, 0], dco: [-349.2, 376.6, 0.94], hpf: [-349.2, 376.6, 0.94], vca: [-603, 376.6, 0.94], vcf: [-842, 732], env: [-952, 732] },
       strip: [4, 1118, 552, 54], seq: { x: 4, y: 1178, w: 552, h: 436, per: 8, keyH: 56, btnCols: 5, btnH: 44, btnSize: 10.5 }, bed: [4, 1620, 552, 198], oct: [196, 1123, 200, 44] }
   };
-  Panels.define('hvt106', {
-    label: 'HVT-106 polyphonic synthesizer', size: { w: 1600, h: 800 }, win: { w: 1200 },
+  Panels.define('rc106', {
+    label: 'RC-106 polyphonic synthesizer', size: { w: 1600, h: 800 }, win: { w: 1200 },
     layouts: { landscape: { w: 1600, h: 800 }, portrait: { w: 560, h: 1824 } },
     match: function (d) { return d.kind === 'instrument' && d.type === 'juno'; },
     build: function (P) {
@@ -3048,8 +3072,8 @@
       L.rows.forEach(function (r) { P.el('rect', { x: r[0], y: r[1], width: r[2], height: r[3], rx: 4, fill: C.body }, svg); });
       var S = L.strip;
       P.el('rect', { x: S[0], y: S[1], width: S[2], height: S[3], rx: 4, fill: '#1c1c1e' }, svg);
-      P.text(svg, S[0] + (port ? 12 : 30), S[1] + S[3] / 2 + (port ? 6 : 10), 'HAVANTECHNO', { 'text-anchor': 'start', fill: '#ff5fa2', 'font-size': port ? 16 : 22, 'font-weight': 800, 'letter-spacing': 4 });
-      P.text(svg, S[0] + S[2] - (port ? 12 : 30), S[1] + S[3] / 2 + (port ? 8 : 12), 'HVT-106', { 'text-anchor': 'end', fill: C.ink, 'font-size': port ? 22 : 30, 'font-weight': 300, 'letter-spacing': 2 });
+      P.brand(svg, S[0] + (port ? 12 : 30), S[1] + S[3] / 2 + (port ? 6 : 10), { anchor: 'start', fill: '#ff5fa2', ink: C.ink, size: port ? 16 : 22 });
+      P.text(svg, S[0] + S[2] - (port ? 12 : 30), S[1] + S[3] / 2 + (port ? 8 : 12), 'RC-106', { 'text-anchor': 'end', fill: C.ink, 'font-size': port ? 22 : 30, 'font-weight': 300, 'letter-spacing': 2 });
       if (!port) P.text(svg, 800, S[1] + 46, 'POLYPHONIC SYNTHESIZER', { fill: '#8a8a8a', 'font-size': 11, 'letter-spacing': 6 });
       function section(x0, x1, title, colour, name) {
         var pl = L.place[name] || [0, 0];

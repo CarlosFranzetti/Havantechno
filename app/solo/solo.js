@@ -11,7 +11,7 @@
  *   one looping section named `section` that plays the stored patterns. A machine page passes its two sections A and B)}
  * api: {host(), panel(), engine, started(), layout(), pattern(i), patterns, letters, el}
  *
- * Behaviour (as the first HVT-303 page): audio starts on a tap (host.start makes and resumes the context in the gesture and
+ * Behaviour (as the first RC-303 page): audio starts on a tap (host.start makes and resumes the context in the gesture and
  * awaits the worklet module); the status line names the engine and warns in amber on the approximate fallback; the panel is
  * the real one from ui/panels.js in its portrait arrangement under 720 px wide, else landscape, fitted to the width (and on a
  * desk to the height left under the bar); play and stop, pattern slots, tempo, the optional kick and drive, undo and redo, and
@@ -70,11 +70,14 @@
     if (parent) parent.appendChild(e);
     return e;
   }
+  // the Recut logo, inline (the same path data as app/assets/brand/recut-logo.svg): mark in currentColor, wordmark in --fg
+  var LOGO_SVG = '<svg viewBox="0 0 377 100" role="img" aria-label="Recut" focusable="false"><title>Recut</title><path style="fill:currentColor" d="M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z"/><g transform="translate(118 25)" fill="none" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter" style="stroke:var(--fg,#d8d8e6)"><path d="M5 0V50M5 26C5 11 14 4.5 30 4.5"/><path transform="translate(41 0)" d="M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37"/><path transform="translate(102 0)" d="M45 14C41 8 34 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C34 45.5 41 42 45 36"/><path transform="translate(163 0)" d="M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50"/><path transform="translate(224 0)" d="M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31"/></g></svg>';
+  function logoInto(span) { try { span.innerHTML = LOGO_SVG; } catch (e) { span.textContent = 'Recut'; } return span; }
   function chrome(o) {
     var body = doc.body, el = function (id) { return doc.getElementById(id); };
     if (!el('so-panel')) {
       var head = h('header', { className: 'so-head' }, body);
-      h('span', { className: 'so-mark' }, head, 'HAVANTECHNO');
+      logoInto(h('span', { className: 'so-mark' }, head));
       h('span', { className: 'so-model' }, head, o.title);
       if (o.label) h('span', { className: 'so-label' }, head, o.label);
       h('span', { className: 'so-status', id: 'so-status', role: 'status', 'aria-live': 'polite' }, head, 'not started');
@@ -92,7 +95,7 @@
       if (o.help) h('p', { className: 'so-help' }, body, o.help);
       var gate = h('div', { id: 'so-gate', className: 'so-gate', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Start audio' }, body);
       var sb = h('button', { type: 'button', id: 'so-start', className: 'so-start' }, gate);
-      h('span', { className: 'so-start-mark' }, sb, 'HAVANTECHNO');
+      logoInto(h('span', { className: 'so-start-mark' }, sb));
       h('span', { className: 'so-start-model' }, sb, o.title);
       h('span', { className: 'so-start-tap' }, sb, 'Tap to start');
       h('p', { className: 'so-gate-note', id: 'so-gate-note' }, gate, 'Browsers start audio only after a tap.');

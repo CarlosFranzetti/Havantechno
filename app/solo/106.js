@@ -1,4 +1,4 @@
-/* HVT-106 solo page (106.html): one juno through the real Host and Classics engine and the real HVT-106 panel with its
+/* RC-106 solo page (106.html): one juno through the real Host and Classics engine and the real RC-106 panel with its
  * polyphonic step sequencer, booted by the shared framework (solo.js). Five original chord patterns written for this page (no
  * record's part): a step holds a chord as cell.notes (cell.note = the lowest), which the sequencer passes to the juno as ev.notes. */
 (function () {
@@ -18,7 +18,7 @@
     ['Rise',    'Fm7 . . Fm7 . . Db . . Db . . Ebsus2 . Ebsus2 . Cm7 . . Cm7 . . Abmaj7 . . Abmaj7 . . Bbsus4 - - -']
   ];
   Solo.boot({
-    title: 'HVT-106', label: 'polyphonic synthesizer', device: 'juno', key: 'C', bpm: 122, bars: 2, kick: 'bd909', drive: false, global: 'HVT106', engine: 'webaudio',
+    title: 'RC-106', label: 'polyphonic synthesizer', device: 'juno', key: 'C', bpm: 122, bars: 2, kick: 'bd909', drive: false, global: 'RC106', engine: 'webaudio',
     tracks: [{ name: 'juno', type: 'juno', inst: 'juno', kind: 'melody', family: 'keys', gain: 0.8, params: {} }],
     patterns: PATTERNS.map(function (p) { return { name: p[0], variant: line(p[1]) }; }),
     presets: { patch: 'juno', pattern: 'juno' },

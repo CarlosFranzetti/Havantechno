@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* tools/juno-bench.js - the HVT-106 (`juno`) chorus on the worklet path in headless Chromium (E1, Pressing Crew).
+/* tools/juno-bench.js - the RC-106 (`juno`) chorus on the worklet path in headless Chromium (E1, Pressing Crew).
  *
  * Usage:   node tools/juno-bench.js [--proc <classics-processor.js>] [--out tools/out/juno-bench.json] [--compare <older.json>]
  *          node tools/juno-bench.js --demos [--proc <file>] [--suffix -before]
@@ -26,7 +26,7 @@
  *     72 / 84 / 96 / 103 / 108, a narrow fixed pulse (duty 0.05) at 96, and bright PWM (pulse, LFO mode, depth 1: duty
  *     0.05 to 0.5) at 84 and 96 with the LFO near 21.8 Hz.
  * (7) CPU on a LIVE AudioContext (Chromium with --autoplay-policy=no-user-gesture-required): the served processor's
- *     registerProcessor('hvt-juno', ...) is wrapped by a subclass that adds Date.now() around every process() call (whole
+ *     registerProcessor('rc-juno', ...) is wrapped by a subclass that adds Date.now() around every process() call (whole
  *     milliseconds; summed over thousands of blocks whose start phase against the millisecond tick is spread, the mean is
  *     the time per block); n instances play the PAD progression with chorus I for 6 s; also the context's
  *     playbackStats underrun events and the context clock against the wall clock. Best (lowest) of three runs per n.
@@ -111,13 +111,13 @@ function serve() {
 
 // (7) the timing wrapper: the same processor class, registered under the same name, with Date.now() around process()
 function timed(src) {
-  var reg = "registerProcessor('hvt-juno', JunoProcessor);";
+  var reg = "registerProcessor('rc-juno', JunoProcessor);";
   if (src.indexOf(reg) < 0) return src;
   return src.replace(reg, "class TimedJuno extends JunoProcessor {\n" +
     "  constructor(o) { super(o); this.__ms = 0; this.__n = 0; var h = this.port.onmessage, self = this;\n" +
     "    this.port.onmessage = function (e) { if (e.data === '__stats') self.port.postMessage({ ms: self.__ms, n: self.__n }); else if (h) h(e); }; }\n" +
     "  process(i, o, p) { var t = Date.now(), r = super.process(i, o, p); this.__ms += Date.now() - t; this.__n++; return r; }\n" +
-    "}\nregisterProcessor('hvt-juno', TimedJuno);");
+    "}\nregisterProcessor('rc-juno', TimedJuno);");
 }
 
 // in the page: one juno, notes, an optional input signal; returns base64 Float32 L and R and the render time

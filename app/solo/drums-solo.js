@@ -1,4 +1,4 @@
-/* HVT-808 and HVT-909 solo pages (808.html, 909.html; Showroom Crew W3): the whole kit as tracks through the real Host and
+/* RC-808 and RC-909 solo pages (808.html, 909.html; Showroom Crew W3): the whole kit as tracks through the real Host and
  * Drums engine and the real machine panel (ui/panels.js), booted by the shared framework (solo.js). <body data-machine="808">
  * picks the machine.
  *
@@ -48,7 +48,7 @@
     ['Toms in the dark', { bd: 'X...X...X...X...', lt: '..x.....x.....x.', mt: '.....x.......x..', ht: '.......x........', ch: 'x.x.x.x.x.x.x.x.', cp: '....x.......x...' },
                          { bd: 'X...X...X...X...', lt: '..x.....x.......', mt: '.....x.......x..', ht: '.......x.....xx.', ch: 'x.x.x.x.x.x.x...', oh: '..............x.', cr: 'X...............' }]
   ];
-  var KIT = M808 ? KIT808 : KIT909, GROOVES = M808 ? G808 : G909, SUF = M808 ? '808' : '909', MODEL = 'HVT-' + SUF;
+  var KIT = M808 ? KIT808 : KIT909, GROOVES = M808 ? G808 : G909, SUF = M808 ? '808' : '909', MODEL = 'RC-' + SUF;
 
   // ---- the document: the kit, the bank, sections A and B. typeOf(voice) -> the track type (the 909's voice source)
   function kitTracks(typeOf) {
@@ -74,7 +74,7 @@
       'The page starts on the most real source it has for each voice; the panel says which source the drums and the hats and cymbals are using.');
 
   var api = Solo.boot({
-    title: MODEL, label: 'rhythm machine', device: KIT[0], key: 'C', bpm: M808 ? 118 : 128, swing: 0, section: 'A', global: 'HVT' + SUF,
+    title: MODEL, label: 'rhythm machine', device: KIT[0], key: 'C', bpm: M808 ? 118 : 128, swing: 0, section: 'A', global: 'RC' + SUF,
     tracks: kitTracks(), sections: SECTIONS,           // the bank song: two one-bar sections A and B (Solo.boot's sections option)
     patterns: [], presets: false, help: help,
     onStart: function () { var m = machine(); if (m) m.setMode(m.mode()); preload(); },   // the framework loops 'A' at start: back to the panel's mode
@@ -83,7 +83,7 @@
   var host = api.host && api.host();
   if (!host) return;
 
-  // ---- the HVT-909's voice source at start (Pressing Crew G2). The asset manifest (engine/assets.js, assets/manifest.json)
+  // ---- the RC-909's voice source at start (Pressing Crew G2). The asset manifest (engine/assets.js, assets/manifest.json)
   // says which sets this copy of the page carries. Each voice starts on the most real source present: the ROM chip for the
   // closed and open hat, crash and ride when that chip's image is loaded (the synthesized voice with its rom row on, the
   // default), else the Rob Roy recording when the set is present, else the synthesized voice. The ROM images are loaded

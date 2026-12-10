@@ -1,4 +1,4 @@
-/* HVT-D solo page (d.html): one modeld through the real Host and Classics engine and the real HVT-D panel with its step
+/* RC-D solo page (d.html): one modeld through the real Host and Classics engine and the real RC-D panel with its step
  * sequencer, booted by the shared framework (solo.js). Six original lines written for this page (no record's line):
  * '!' accent, '~' glide into the next note, '*n' ratchet, '-' tie, '.' rest. */
 (function () {
@@ -14,7 +14,7 @@
                 'F1 F1 F2! F1 F1 G#1 F1 C2~ A#1 A#1 A#2*3 A#1 G#2! G2~ F2 D#2']
   ];
   Solo.boot({
-    title: 'HVT-D', label: 'mono synthesizer', device: 'modeld', key: 'C', bpm: 124, bars: 2, kick: 'bd909', drive: true, global: 'HVTD', engine: 'webaudio',
+    title: 'RC-D', label: 'mono synthesizer', device: 'modeld', key: 'C', bpm: 124, bars: 2, kick: 'bd909', drive: true, global: 'RCD', engine: 'webaudio',
     tracks: [{ name: 'modeld', type: 'modeld', inst: 'modeld', kind: 'melody', family: 'bass', gain: 0.85, params: {} }],
     patterns: PATTERNS.map(function (p) {        // the modeld reads velocity, not the accent flag: an accent is vel 1, as the panel writes it
       var cells = Solo.parse(p[1]).map(function (c) { if (c && c.acc) c.vel = 1; return c; });

@@ -8,7 +8,7 @@
  * the context's destination (an init script). Rows per page: it starts; the output never stays below -80 dBFS for longer
  * than 1.5 s (the watchdog's own floor: the stored patterns rest at most a few sixteenths); no non-finite sample; the
  * context stays running; the watchdog made no recovery (no false alarm); the state line under the bar is there and names
- * the context and the engine. Then, on the HVT-303 page, three faults are made and the page must notice and recover:
+ * the context and the engine. Then, on the RC-303 page, three faults are made and the page must notice and recover:
  * the instrument's output disconnected (sound back within 4 s, the line says why), the context suspended (running again
  * within 1 s), and the engine switched to plain Web Audio (the instrument says 'fallback' and sounds).
  * Prints one line per row and `OK: N checks passed` / `FAIL: n of N`; exits 0 or 1. About 2 minutes with the defaults.
@@ -20,7 +20,7 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; };
 const SECS = +arg('secs', 20), CPU = +arg('cpu', 4), PAGES = String(arg('pages', '303,106,d,808,909')).split(',');
 const FAULTS = argv.indexOf('--no-faults') < 0;
-const GLOBAL = { '303': 'HVT303', '106': 'HVT106', d: 'HVTD', '808': 'HVT808', '909': 'HVT909' };
+const GLOBAL = { '303': 'RC303', '106': 'RC106', d: 'RCD', '808': 'RC808', '909': 'RC909' };
 const FLOOR = 1e-4, MAX_QUIET = 1.5;
 
 function loadPlaywright() {

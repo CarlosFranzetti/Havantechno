@@ -3,7 +3,7 @@
  *
  *   Worklets.load(ctx).then(function (ok) {});   // adds the processor module(s) once per context; ok false = fallback
  *   Worklets.ready(ctx)                          // true once the modules resolved on that context (synchronous)
- *   Worklets.node(ctx, 'hvt-tb303', opts)        // an AudioWorkletNode, or null when not ready / it fails
+ *   Worklets.node(ctx, 'rc-tb303', opts)        // an AudioWorkletNode, or null when not ready / it fails
  *   Worklets.modules                             // the module URLs (resolved next to this file: engine/worklets/)
  *
  * Load order: after core.js, before classics.js. The Host awaits load(ctx) before building on a live context and

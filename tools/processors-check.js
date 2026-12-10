@@ -4,7 +4,7 @@
  *
  * The fake context is not copied: the section "fake Web Audio" of app/engine/selfcheck.js is read and run here.
  * Regression: for every processor, the automation calls of the parameters that existed before (the spec of the archived
- * olde Havantechno dub studio/processors.js, which is byte-identical to the first app file) must match the new file.
+ * legacy/dub-studio/processors.js, which is byte-identical to the first app file) must match the new file.
  * Only connected nodes are compared, so helper nodes that a default build leaves unused do not count.
  * Checks of the new parameters: loop and modulation topology, the Freeverb network (node count, lengths at 44.1 and 48 kHz,
  * comb gains from size), seeded impulse, chorus base and invert, widener monoBelow, sidechain curve and retrigger.
@@ -15,7 +15,7 @@ var fs = require('fs'), path = require('path'), vm = require('vm');
 
 var ROOT = path.join(__dirname, '..');
 var ENGINE = path.join(ROOT, 'app', 'engine');
-var ARCHIVE = path.join(ROOT, 'olde Havantechno dub studio');
+var ARCHIVE = path.join(ROOT, 'legacy/dub-studio');
 
 var fails = 0, checks = 0;
 function ok(cond, msg) { checks++; if (!cond) { fails++; console.log('  FAIL ' + msg); } else console.log('  ok   ' + msg); }

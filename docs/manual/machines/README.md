@@ -8,11 +8,11 @@ Where a manual describes sound, nobody has listened and nothing has been compare
 
 | File | Machine | Modelled on |
 |---|---|---|
-| `hvt-303.md` | HVT-303 bass line synthesizer | Roland TB-303 |
-| `hvt-808.md` | HVT-808 rhythm composer | Roland TR-808 |
-| `hvt-909.md` | HVT-909 rhythm composer | Roland TR-909 |
-| `hvt-d.md` | HVT-D monophonic synthesizer | Moog Minimoog Model D |
-| `hvt-106.md` | HVT-106 polyphonic synthesizer | Roland Juno-106 |
+| `rc-303.md` | RC-303 bass line synthesizer | Roland TB-303 |
+| `rc-808.md` | RC-808 rhythm composer | Roland TR-808 |
+| `rc-909.md` | RC-909 rhythm composer | Roland TR-909 |
+| `rc-d.md` | RC-D monophonic synthesizer | Moog Minimoog Model D |
+| `rc-106.md` | RC-106 polyphonic synthesizer | Roland Juno-106 |
 | `sampler.md` | Sampler | none (SFZ is its interchange format) |
 
 The effect units are in one file, `../processors/processors.md`, with a section for each processor.
@@ -36,4 +36,4 @@ The files are plain Markdown: headings, paragraphs, lists, simple tables and lin
 
 ## Keeping them true
 
-When a panel control, an engine row or a range changes, change the manual in the same piece of work. The tables of ranges are read from the engine's spec rows (`Classics.spec('tb303')`, `Classics.spec('modeld')`, `Classics.spec('juno')`, `Drums.spec(type)`, `Processors.create(null, type).spec`), so a range that differs from the engine is a mistake in the manual. Controls that are drawn but not connected are marked as such (the HVT-106's BEND fader is one).
+When a panel control, an engine row or a range changes, change the manual in the same piece of work. The tables of ranges are read from the engine's spec rows (`Classics.spec('tb303')`, `Classics.spec('modeld')`, `Classics.spec('juno')`, `Drums.spec(type)`, `Processors.create(null, type).spec`), so a range that differs from the engine is a mistake in the manual. Controls that are drawn but not connected are marked as such (the RC-106's BEND fader is one).

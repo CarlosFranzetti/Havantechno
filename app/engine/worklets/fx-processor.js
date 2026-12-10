@@ -1,15 +1,15 @@
 /* Recut app engine - worklets/fx-processor.js (Effects team, E1)
  * AudioWorklet processors for the effect units, and the same DSP as plain kernels that Node can require (tools/fx-check.js).
  *
- *   hvt-fx-comp      Compressor: feed-forward, peak or RMS detector, soft knee, attack / release (optional program-dependent
+ *   rc-fx-comp      Compressor: feed-forward, peak or RMS detector, soft knee, attack / release (optional program-dependent
  *                    release), lookahead, make-up and auto make-up, dry/wet, a high-pass on the detector, and an external key on
  *                    the node's second input. Stereo-linked (the louder channel drives both).
- *   hvt-fx-truepeak  True-peak limiter: input gain, 4x oversampled peak detection, lookahead (hold + moving average, so the
+ *   rc-fx-truepeak  True-peak limiter: input gain, 4x oversampled peak detection, lookahead (hold + moving average, so the
  *                    gain reaches its value before the peak arrives), release, ceiling in dBTP.
- *   hvt-fx-plate     Plate: the figure-eight tank of J. Dattorro, "Effect Design Part 1: Reverberator and Other Filters",
+ *   rc-fx-plate     Plate: the figure-eight tank of J. Dattorro, "Effect Design Part 1: Reverberator and Other Filters",
  *                    J. Audio Eng. Soc. 45(9), 1997. The delay lengths, coefficients and output taps below are FROM MEMORY:
  *                    the paper could not be read from this machine (the host was refused), so they are unverified against it.
- *   hvt-fx-room      Room: an 8-line feedback delay network, Hadamard mixing, an absorption filter per line that sets the decay
+ *   rc-fx-room      Room: an 8-line feedback delay network, Hadamard mixing, an absorption filter per line that sets the decay
  *                    time at low frequencies and half of it at the damping frequency (two-band per-line decay, Jot's method).
  *
  * All controls are k-rate AudioParams (read once per 128-frame block). Nothing here draws random numbers, so an offline render
@@ -494,10 +494,10 @@ if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 
       }
     };
   };
-  registerProcessor('hvt-fx-comp', makeProcessor('comp'));
-  registerProcessor('hvt-fx-truepeak', makeProcessor('truepeak'));
-  registerProcessor('hvt-fx-plate', makeProcessor('plate'));
-  registerProcessor('hvt-fx-room', makeProcessor('room'));
+  registerProcessor('rc-fx-comp', makeProcessor('comp'));
+  registerProcessor('rc-fx-truepeak', makeProcessor('truepeak'));
+  registerProcessor('rc-fx-plate', makeProcessor('plate'));
+  registerProcessor('rc-fx-room', makeProcessor('room'));
 }
 
 if (typeof module !== 'undefined' && module.exports) {

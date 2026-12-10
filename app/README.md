@@ -58,7 +58,7 @@ They compare numbers, not sound.
 | `engine/drums.js` | `Drums`: 27 TR-808 and TR-909 voices on the `Synths` API. The 909 hats, ride and crash are rendered once per context into buffers, or played from the owner's chip images (`loadRom`, `romStatus`, `unloadRom`, `loadRomsFrom`). |
 | `engine/sampled909.js` | `Sampled909`: the 909's eleven voices played from the Rob Roy set (`sampledOf`, `synthOf`, `load`, `available`, `loadFiles`). |
 | `engine/assets.js` | `Assets`: reads `assets/manifest.json` and loads only the sets it lists (`ready(ctx, doc)`); awaited by `Host.start` and `Sequencer.render`. |
-| `engine/worklets.js`, `engine/classics.js`, `engine/worklets/classics-processor.js` | `Worklets` and `Classics`: the HVT-303 (`tb303`, filter tiers `draft` and `circuit`), HVT-D (`modeld`) and HVT-106 (`juno`) as AudioWorklet instruments with a plain-node fallback. The worklet must be loaded on a real context: `await Worklets.load(ctx)`. |
+| `engine/worklets.js`, `engine/classics.js`, `engine/worklets/classics-processor.js` | `Worklets` and `Classics`: the RC-303 (`tb303`, filter tiers `draft` and `circuit`), RC-D (`modeld`) and RC-106 (`juno`) as AudioWorklet instruments with a plain-node fallback. The worklet must be loaded on a real context: `await Worklets.load(ctx)`. |
 | `engine/processors.js` | `Processors`: effect units and channel strips: filter, saturator, delay, reverb (generated impulse or Freeverb), eq3, compressor, limiter, sidechain, widener, chorus. |
 | `engine/audiotrack.js` | `AudioTrack`: audio tracks with clips on the grid, not time-stretched. |
 | `engine/importer.js` | `Importer`: import a track and its stems, analysis, loudness. |
@@ -71,7 +71,7 @@ They compare numbers, not sound.
 | `engine/selfcheck.js` | Node self-check of the engine and the Host. |
 | `ui/widgets.js`, `ui/theme.css` | `Widgets` (knob, slider, toggle, select, steps with gesture phases, meter, curve) and the colour tokens. |
 | `ui/faces.js`, `ui/facedefs.js` | `Faces`: the registry and definitions of device faces, `Faces.lint`, the fallback. |
-| `ui/panels.js`, `ui/panels.css` | `Panels`: the hardware-style panels (HVT-808, HVT-909 with its voice source, HVT-303, HVT-D, HVT-106) and the drum machines' pattern bank. |
+| `ui/panels.js`, `ui/panels.css` | `Panels`: the hardware-style panels (RC-808, RC-909 with its voice source, RC-303, RC-D, RC-106) and the drum machines' pattern bank. |
 | `ui/system-editor.js`, `ui/step-view.js`, `ui/mixer-view.js`, `ui/clip-view.js` | The four views. `clip-view.js` is the Sections view. |
 | `ui/windows.js` | `Windows`: device windows (in-page on the web, child windows in Electron), link modes, tile, cascade, the Preset menu; opens on the panel or the controls as `Settings.get('view.deviceOpen')` says. |
 | `ui/export-dialog.js`, `ui/settings.js`, `ui/import-view.js`, `ui/views.css`, `ui/import-view.css` | `ExportDialog`, `Settings` (tabs audio, view, about), `ImportView` (the import dialog, the report, the reference lane). |

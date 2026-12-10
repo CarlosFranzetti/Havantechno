@@ -22,7 +22,7 @@ python3 tools/score.py --ref <reference.mp3> --bars 40:72          # reference a
 python3 tools/score.py --selftest                                  # synthetic checks of the measures
 ```
 
-`render.js` options: `--page studio` (default, the archived `olde Havantechno dub studio/`), `app`, or a
+`render.js` options: `--page studio` (default, the archived `legacy/dub-studio/`), `app`, or a
 repo-relative path to another page. `--sections` takes names from the page's arrangement. `--bars a:b` is
 relative to each section start (absolute song bars without `--sections`); a single `N` means `0:N`.
 `--song baseline|v2` picks the preset (`Song.GUIDANCE_V2` on the archived page, `Song.documentV2()` in the
@@ -317,7 +317,7 @@ the page's own scripts, `files.json` (published path to absolute path in the bun
 host head). It fails on any absolute URL, `alert`/`confirm`/`prompt`, or CSS `url()`/`@import`; it only warns about code that can start a
 download or sets `style.display`. A static lint always runs on the written fragment. `--test` serves the bundle on a free port, loads
 `test.html` at 1280x800 and as an iPhone 13, taps the start control (`#so-start`, tried first, plus a list; `--start-selector` overrides),
-waits, then reports page errors, console errors, failed or off-host requests, the engine kind (`window.HVT303`, or any `window.HVT*`/`Solo*`
+waits, then reports page errors, console errors, failed or off-host requests, the engine kind (`window.RC303`, or any `window.RC*`/`Solo*`
 object with `host()`, such as the `global` a `Solo.boot` page names), sound (nine master-meter reads over two seconds; the first only attaches
 the analyser), horizontal overflow, and saves `shot-*.png` in the bundle. Exit code 1 on any failure. Not covered: audible quality,
 real iOS Safari, and the host's actual wrapper.

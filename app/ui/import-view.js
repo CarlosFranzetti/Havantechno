@@ -150,7 +150,7 @@
   }
 
   // ------------------------------------------------------------------ recreation choices
-  var CLASSIC_LABELS = { tb303: 'HVT-303 bass line', modeld: 'HVT-D mono synth', juno: 'HVT-106 poly synth' };
+  var CLASSIC_LABELS = { tb303: 'RC-303 bass line', modeld: 'RC-D mono synth', juno: 'RC-106 poly synth' };
   function typeList(G, skip) { var x = root[G]; return x && isFn(x.types) ? safe(function () { return x.types(); }, []).filter(function (t) { return !skip || skip.indexOf(t) < 0; }) : []; }
   function recreationGroups() {
     var drums = typeList('Drums'), classics = typeList('Classics');

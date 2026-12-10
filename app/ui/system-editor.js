@@ -182,7 +182,7 @@
     return p || null;
   }
   // the model names on the hardware-style panels, for the engine types that have one
-  var MODEL_NAME = { tb303: 'HVT-303', modeld: 'HVT-D', juno: 'HVT-106' };
+  var MODEL_NAME = { tb303: 'RC-303', modeld: 'RC-D', juno: 'RC-106' };
   function isSamplerTrack(t) { return !!t && (t.type === 'sampler' || t.inst === 'sampler'); }
   function stripExt(n) { return String(n || '').replace(/\.[A-Za-z0-9]{1,5}$/, ''); }
   function famOf(name) { return FAMILY[name] || 'keys'; }
@@ -1001,14 +1001,14 @@
       return added;
     }
     // ---- classic synths (Classics, engine/classics.js): one mono track with an empty pattern; the panel edits its steps
-    var CLASSIC_LABELS = { tb303: 'Bass line synth (HVT-303)', modeld: 'Mono synth (HVT-D)', juno: 'Poly synth (HVT-106)' };
+    var CLASSIC_LABELS = { tb303: 'Bass line synth (RC-303)', modeld: 'Mono synth (RC-D)', juno: 'Poly synth (RC-106)' };
     var CLASSIC_KIND = { tb303: 'bass line synth', modeld: 'mono synth', juno: 'poly synth' };
     function classicTypes() { var C = root.Classics; return C && isFn(C.types) ? C.types() : []; }
     function addClassicTrack(type) {
       var ed = host.editor();
       if (!ed || !isFn(ed.addTrack)) { setStatus('This host cannot add tracks.'); return null; }
       if (classicTypes().indexOf(type) < 0) { setStatus('That synth is not available.'); return null; }
-      // C1 finding 8: the track is named by the model (HVT-303, HVT-303_2), not by the engine type (tb303)
+      // C1 finding 8: the track is named by the model (RC-303, RC-303_2), not by the engine type (tb303)
       var base = MODEL_NAME[type] || type, name = base, n = 2, ok = false;
       var run = function (e) {
         while (e.track(name) || name === 'send' || name === 'master') name = base + '_' + (n++);

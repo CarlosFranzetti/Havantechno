@@ -122,9 +122,9 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
   ok(P.get('tb303', 'tb303/nope') === null && P.get('juno', l303[1].id) === null, 'get of an unknown id, or under another type, is null');
   ok(P.save('tb303', 'x', {}, { id: l303[0].id }) === null, 'save over a factory id is refused');
   ok(P.rename('tb303', l303[0].id, 'x') === false && P.remove('tb303', l303[0].id) === false, 'factory presets cannot be renamed or removed');
-  var kits = P.list('hvt808');
-  ok(kits.length >= 3 && kits.every(function (k) { return k.machine === true && k.kind === 'patch'; }) && P.list('hvt909').length >= 3, 'machine kits for hvt808 and hvt909');
-  var kit = P.get('hvt808', kits[0].id);
+  var kits = P.list('rc808');
+  ok(kits.length >= 3 && kits.every(function (k) { return k.machine === true && k.kind === 'patch'; }) && P.list('rc909').length >= 3, 'machine kits for rc808 and rc909');
+  var kit = P.get('rc808', kits[0].id);
   ok(kit.voices && kit.voices.bd808 && kit.params.bd808, 'a kit has voices: {type: params}');
 
   // ==================================================================== validation
@@ -134,7 +134,7 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
   ok(v.problems.some(function (p) { return /foo/.test(p) && /not a parameter/.test(p); }) && v.problems.some(function (p) { return /wave/.test(p); }) && v.problems.some(function (p) { return /cutoff.*clamped/.test(p); }), 'each is reported (' + v.problems.join(' | ') + ')');
   var vj = P.validate('juno', { range: 10, chorus: 1.6, saw: 0, pulse: 1, lfoAuto: 'yes', voiceMode: 'unison' });
   ok(vj.params.range === 8 && vj.params.chorus === 2 && vj.params.saw === false && vj.params.pulse === true && vj.params.voiceMode === 'unison' && !('lfoAuto' in vj.params), 'numeric options snap to the nearest, 0/1 become booleans, a bad boolean is dropped');
-  var vk = P.validate('hvt808', { bd808: { decay: 9 }, bd909: { decay: 0.1 } });
+  var vk = P.validate('rc808', { bd808: { decay: 9 }, bd909: { decay: 0.1 } });
   ok(vk.voices.bd808.decay === 0.8 && !vk.voices.bd909 && vk.problems.some(function (p) { return /bd909/.test(p); }), 'kits: each voice validated, a voice of the other machine reported');
   var vp = P.patterns.validate('tb303', { bars: 1, cells: [{ note: 300, vel: 2, acc: 1, zap: 3 }] });
   ok(vp.pattern.cells.length === 16 && vp.pattern.cells[0].note === 127 && vp.pattern.cells[0].vel === 1 && vp.pattern.cells[0].acc === true && !('zap' in vp.pattern.cells[0]) && vp.problems.length === 1, 'patterns: cells padded to bars x 16, fields clamped, unknown field reported');
@@ -172,7 +172,7 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
     ok(counts[t] >= 3 && counts[t] <= 5, t + ': 3 to 5 factory presets (' + counts[t] + ')');
   });
   var pcount = {};
-  ['tb303', 'modeld', 'juno', 'hvt808', 'hvt909'].forEach(function (t) {
+  ['tb303', 'modeld', 'juno', 'rc808', 'rc909'].forEach(function (t) {
     var list = P.patterns.list(t).filter(function (e) { return e.factory; });
     pcount[t] = list.length;
     ok(list.length === 6, t + ': six factory patterns (' + list.length + ')');
@@ -214,8 +214,8 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
   var im = P.importText(ex);
   ok(im.type === 'tb303' && /^tb303\/u-/.test(im.id) && im.id !== 'tb303/rubber-bass', 'importText: a new user preset');
   ok(JSON.stringify(P.get('tb303', im.id).params) === JSON.stringify(P.get('tb303', 'tb303/rubber-bass').params), 'round trip keeps every value');
-  var kex = P.exportText('hvt909', 'hvt909/techno-punch'), kim = P.importText(kex);
-  ok(kim.type === 'hvt909' && P.get('hvt909', kim.id).voices.bd909.decay === 0.06, 'a kit round-trips');
+  var kex = P.exportText('rc909', 'rc909/techno-punch'), kim = P.importText(kex);
+  ok(kim.type === 'rc909' && P.get('rc909', kim.id).voices.bd909.decay === 0.06, 'a kit round-trips');
   var pex = P.patterns.exportText('juno', 'juno/chord-push'), pim = P.patterns.importText(pex);
   ok(JSON.stringify(P.patterns.get('juno', pim.id).pattern) === JSON.stringify(P.patterns.get('juno', 'juno/chord-push').pattern), 'a pattern round-trips');
   function rejects(fn, re, label) { var msg = null; try { fn(); } catch (e) { msg = e.message; } ok(msg && re.test(msg), label + ' -> "' + msg + '"'); }
@@ -250,6 +250,11 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
   P3.on('change', h); P3.rename('juno', id3b, 'Renamed'); P3.remove('juno', id3b); P3.off('change', h); P3.save('juno', 'quiet', {});
   ok(evs.length === 2 && evs[0].action === 'rename' && evs[1].action === 'remove' && evs[0].what === 'preset', "on('change') fires on rename and remove; off stops it");
   ok((function () { try { P3.storage({ get: 1 }); return false; } catch (e) { return /adapter/.test(e.message); } })(), 'a malformed adapter is refused');
+  // a bank stored before 10 December 2026 keys the machines 'hvt808' and 'hvt909': it is read under 'rc808' and 'rc909'
+  var memOld = P3.adapters.memory();
+  memOld.set('hv.presets.v1', JSON.stringify({ app: 'recut', version: 1, presets: { hvt808: [{ id: 'u-old-kit', name: 'Old kit', voices: { bd808: { decay: 0.5 } } }] }, patterns: {} }));
+  P3.storage(memOld);
+  ok(P3.get('rc808', 'u-old-kit') && P3.get('rc808', 'u-old-kit').name === 'Old kit' && P3.list('rc808').some(function (e) { return e.id === 'u-old-kit' && !e.factory; }), "a kit stored under the old machine key 'hvt808' is listed under 'rc808'");
   // corrupt storage is ignored, not fatal
   var lsBad = lsFake(); lsBad.setItem('hv.presets.v1', '{not json');
   var sb4 = realm({ localStorage: lsBad }, false);
@@ -314,9 +319,9 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
   ok(host.getParam('poly.voiceMode') === 'unison' && host.getParam('poly.range') === 16 && host.getParam('poly.pulse') === false, 'juno: enumerations, numeric options and booleans apply');
   // kits on a partial 808 kit
   var u1 = host.editor()._undo.length;
-  ok(P.apply(host, 'bd808', 'hvt808/deep-and-long') === true && host.editor()._undo.length === u1 + 1, 'a kit = one undo step');
+  ok(P.apply(host, 'bd808', 'rc808/deep-and-long') === true && host.editor()._undo.length === u1 + 1, 'a kit = one undo step');
   ok(host.getParam('bd808.decay') === 0.8 && host.getParam('lt808.decay') === 0.6 && host.getParam('lt808.tune') === 30, 'the kit sets each voice that has a track');
-  ok(P.current(host, 'sd808', 'hvt808') === 'hvt808/deep-and-long', 'current(machine) names the kit');
+  ok(P.current(host, 'sd808', 'rc808') === 'rc808/deep-and-long', 'current(machine) names the kit');
   P.apply(host, 'bd808', 'bd808/hard-click');
   ok(host.getParam('bd808.decay') === 0.28 && P.current(host, 'bd808') === 'bd808/hard-click', 'a voice preset on one drum track');
   // patterns
@@ -334,18 +339,18 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
   ed = host.editor(); ed.undo(); host.commit();
   ok(!host.document().sections[0].play.poly || host.document().tracks.filter(function (t) { return t.name === 'poly'; })[0].variants.A.cells.every(function (c) { return !c; }), 'undo removes the pattern');
   var bpm0 = host.bpm(), u3 = host.editor()._undo.length;
-  ok(P.patterns.apply(host, 'sd808', 'hvt808/electro-roll', { tempo: true }) === true && host.editor()._undo.length === u3 + 1, 'a machine pattern = one undo step');
+  ok(P.patterns.apply(host, 'sd808', 'rc808/electro-roll', { tempo: true }) === true && host.editor()._undo.length === u3 + 1, 'a machine pattern = one undo step');
   var d2 = host.document(), s0 = d2.sections[0];
   function cellsOf(n) { var t = d2.tracks.filter(function (x) { return x.name === n; })[0]; return t.variants[s0.play[n] === true ? 'A' : s0.play[n]]; }
   ok(cellsOf('bd808').bars === 2 && cellsOf('bd808').cells[0].acc === true && cellsOf('ch808').cells[1].vel === 0.5 && cellsOf('lt808').cells[30].vel === 0.85, 'each voice track gets its line (2 bars)');
   ok(host.bpm() === 124, 'tempo: true sets the pattern bpm (' + bpm0 + ' -> ' + host.bpm() + ')');
-  ok(P.patterns.current(host, 'bd808') === 'hvt808/electro-roll', 'patterns.current(drum voice) names the machine pattern');
-  P.patterns.apply(host, 'bd808', 'hvt808/conga-groove');
+  ok(P.patterns.current(host, 'bd808') === 'rc808/electro-roll', 'patterns.current(drum voice) names the machine pattern');
+  P.patterns.apply(host, 'bd808', 'rc808/conga-groove');
   ok(cellsOf('sd808').cells.every(function (c) { return !c; }) && cellsOf('lt808').cells.every(function (c) { return !c; }), 'voices the machine pattern leaves out are cleared');
   var mp = P.patterns.capture(host, 'bd808');
   ok(mp.voices && mp.voices.bd808 && mp.voices.sd808 && mp.bpm === 124, 'patterns.capture on a drum voice -> the machine pattern');
-  var mid = P.patterns.save('hvt808', 'Mine', mp);
-  ok(/^hvt808\/u-/.test(mid) && P.patterns.current(host, 'ch808') === null || P.patterns.current(host, 'ch808') === mid || P.patterns.current(host, 'ch808') === 'hvt808/conga-groove', 'a captured machine pattern saves');
+  var mid = P.patterns.save('rc808', 'Mine', mp);
+  ok(/^rc808\/u-/.test(mid) && P.patterns.current(host, 'ch808') === null || P.patterns.current(host, 'ch808') === mid || P.patterns.current(host, 'ch808') === 'rc808/conga-groove', 'a captured machine pattern saves');
 
   // ==================================================================== the menu in a device window
   sb.Windows.init({ host: host, layer: sb.document.layer });
@@ -426,8 +431,8 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
   btn = win.find(function (n) { return n.className.indexOf('wn-preset') >= 0; })[0];
   btn.fire('click', {});
   pop = sb.document.body.children.filter(function (n) { return n.className === 'pm-pop'; }).pop();
-  ok(itemNamed(/^Crisp$/) && itemNamed(/^Electro boom/) && itemNamed(/^Electro break/), 'a drum voice lists its presets, the HVT-808 kits and the machine patterns');
-  ok(pop.find(function (n) { return n.className === 'pm-h' && /HVT-808 kit/.test(n.textContent); }).length === 1, 'kits under an HVT-808 kit heading');
+  ok(itemNamed(/^Crisp$/) && itemNamed(/^Electro boom/) && itemNamed(/^Electro break/), 'a drum voice lists its presets, the RC-808 kits and the machine patterns');
+  ok(pop.find(function (n) { return n.className === 'pm-h' && /RC-808 kit/.test(n.textContent); }).length === 1, 'kits under an RC-808 kit heading');
   var u6 = host.editor()._undo.length;
   itemNamed(/^Tight and dry/).fire('click', {});
   ok(host.getParam('sd808.decay') === 0.04 && host.getParam('bd808.decay') === 0.2 && host.editor()._undo.length === u6 + 1, 'loading a kit from a voice window: every voice, one undo entry');

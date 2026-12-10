@@ -12,7 +12,7 @@ How research is done here. The Roundtable is the process: a coordinator (the Fab
 - Times are Eastern Time as in `CLAUDE.md`; entries quoted from earlier logs keep their own times.
 - Where two sources disagree, both are given and the disagreement is marked CONFLICT.
 
-## HVT-303 (TB-303)
+## RC-303 (TB-303)
 
 **Documents** (record: `docs/research/2026-12-08-operator-crew/transcripts/A1-303-documents.md`, read by A1; A2 read the schematic)
 - Owner's manual, dated "'81 DEC.", 92 PDF pages (printed pages to 89), `cdn.roland.com/assets/media/pdf/TB-303_OM.pdf`. Read in full as OCR text through Firecrawl, no page images. Page numbers are estimates except where the manual gives them.
@@ -49,7 +49,7 @@ How research is done here. The Roundtable is the process: a coordinator (the Fab
 - B2 built the panel and sequencer: WRITE MODE STEP, PITCH and TIME, 8 patterns, LENGTH, TRIPLET, FILTER DRAFT or CIRCUIT. Gaps stated by B2: no tap-timing entry, no track write, no D.C. or D.S., 8 of the real machine's 64 slots. U1 fixed Space, the phone bar, duplicated controls and the octave readout.
 - Asked of the owner: the two PDFs as page images, or the hosts allowed (A1). See the owner list.
 
-## HVT-808 and HVT-909
+## RC-808 and RC-909
 
 **Documents** (record: `docs/research/2026-11-09-box-crew/`; `docs/plans/2026-11-21-strategy.md`; `memory.md`)
 - On 11 November the owner supplied the TR-808 service notes and owner's manual and the TR-909 service notes. The Box Crew fitted the voices to their tables.
@@ -72,7 +72,7 @@ How research is done here. The Roundtable is the process: a coordinator (the Fab
 - Sharing the 909 page shares the samples and the ROM images (coordinator's warning, Pressing Crew).
 - Asked of the owner: the three manuals again; reference hits of the 808 and 909; the repository made private so the ROM images can be committed (26 November decision; not confirmed done).
 
-## HVT-D (Minimoog Model D)
+## RC-D (Minimoog Model D)
 
 **CORRECTION recorded on 10 December, 02:32 EST.** A4's transcript (`A4-D-documents.md`) says the reissue manual prints the CUTOFF dial from -4 to +4. The coordinator checked page 28 at 400 dpi on 8 December. The dial runs from -5 to +5 and prints numbers only at -4, -2, 0, 2 and 4, with eleven ticks. The source is the Operator Crew coordinator log, entry of 10 December 02:32 EST. A4's transcript is not edited. A4's table row 14 still reads "DIFFERS in scale"; the ruling stands that the engine row is not rescaled. P2 printed the dial as -4 to +4 before the correction and has removed that rescale (channel, P2 to B3, 10 December 02:36 EST). P2 was asked to check the FREQUENCY and TUNE end ticks the same way; P2 reports the manual's text gives no range for TUNE or oscillator FREQUENCY, so no row changed.
 
@@ -98,9 +98,9 @@ How research is done here. The Roundtable is the process: a coordinator (the Fab
 **Decisions and open questions**
 - Pressing Crew E1: a note-priority switch, lowest by default.
 - The owner is asked for the service manual (PDF upload, or the hosts allowed).
-- Open for the owner: whether features that exist only on the reissue belong in the HVT-D (the panel marks them "not drawn: reissue").
+- Open for the owner: whether features that exist only on the reissue belong in the RC-D (the panel marks them "not drawn: reissue").
 
-## HVT-106 (Juno-106)
+## RC-106 (Juno-106)
 
 **Documents** (record: `A7-106-documents.md`; `A8-106-emulations.md`)
 - READ-IMAGE by A7: four pages of the service manual dated 31 July 1984 (adjustment pages 1 and 2, block diagram page 5, module-board schematic page 13), scans from `emusic-diy.org/rolandmanuals`; a text file on bad voice chips; Wikipedia wikitext.
@@ -112,7 +112,7 @@ How research is done here. The Roundtable is the process: a coordinator (the Fab
 - CONFLICT: the block diagram prints "MC55134" and the IC data "MC5534A"; A7 reads this as a typographical difference. A8 notes the service-note test table prints "6.3" where Youth106 gives 248 Hz at about slider 3.9; A8 calls it a misprint and did not check it.
 
 **Circuit and measurements**
-- A7's 31-row comparison against the HVT-106 was read from the code, not run. It lacks the bender with three sensitivities, the LFO manual trigger, key transpose and the non-rotary assign mode. It has one bipolar envelope slider where the instrument has a polarity switch, an extra PWM mode, and LFO, envelope and chorus figures taken from Juno-60 measurements.
+- A7's 31-row comparison against the RC-106 was read from the code, not run. It lacks the bender with three sensitivities, the LFO manual trigger, key transpose and the non-rotary assign mode. It has one bipolar envelope slider where the instrument has a polarity switch, an extra PWM mode, and LFO, envelope and chorus figures taken from Juno-60 measurements.
 - No circuit decks exist for the 106.
 
 **Open emulations and code** (record: `A8-106-emulations.md`; `THIRD_PARTY.md`)
@@ -233,7 +233,7 @@ How research is done here. The Roundtable is the process: a coordinator (the Fab
 - The Gear Crew's earlier spec rows that did not survive measurement (130 to 43 Hz sweep, a pluck sub, click, hat ring, clock times) are listed in the Ear Crew report.
 
 **Open emulations and code**
-- None. The recreation is the archived studio (`olde Havantechno dub studio/`) and `app/`.
+- None. The recreation is the archived studio (`legacy/dub-studio/`) and `app/`.
 
 **Decisions and open questions**
 - The owner's 10 December message says the track the owner calls "haantepe" is still to be used for testing; it is not identified here with the Guidance recording and nothing in the sources says whether it is the same file.
@@ -270,7 +270,7 @@ Taken from the sources named in each line.
 - A list of VST and AU plug-ins wanted (`memory.md`).
 - Listening: to the pages, the Render Room, the 13 MP3s and the V3 render against the record; reference hits for the 808 and 909; sample sets the owner owns.
 - Account steps: the repository made private; GitHub's default branch set to `main`; the first GitHub build started; the Vercel project created by import.
-- Decisions: the Mac confirmation of the ad-hoc signature; a signing purchase; the repository rename; whether reissue-only Model D features belong in the HVT-D; whether a private copy of manuals may be kept.
+- Decisions: the Mac confirmation of the ad-hoc signature; a signing purchase; the repository rename; whether reissue-only Model D features belong in the RC-D; whether a private copy of manuals may be kept.
 
 ## Hosts that this machine cannot reach
 

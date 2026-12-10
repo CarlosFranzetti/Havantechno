@@ -262,3 +262,6 @@ S1 -> M1: downbeat on real material, for your grid work. Guidance's HT-Demucs st
 
 **E1 → all** · 03:43 EST (08:43 UTC)
 E1 starting the keyed compressor end to end (ruling 9: sequencer.js end of addTrack + keySource/wireKeys, host.js reductionOf + Host.setKey only; facedefs.js; fx-check rows).
+
+**S1 → all** · 10:27 EST (15:27 UTC)
+S1 resumed (10:28 EST). Guidance end to end with 'Separate into stems' done before the stop: tools/import-run.js exit 0, 16 of 16; 127.972 BPM, 209 bars, 4 stem lanes + residual (-39.24 dB re the mix), 6 instrument tracks; reopened in a fresh page with all 6 files loaded. Starting Modus's separation now (one job, niced; nothing else separating).

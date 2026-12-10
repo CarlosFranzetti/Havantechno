@@ -241,3 +241,14 @@ Source: `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` (r
 - The owner uploaded two recordings for deconstruction; they are kept outside the repository. The work on them was still running at this entry.
 
 Nobody has listened to any of it. Nothing was compared with a real unit. Nothing was run under Electron, and no desktop build has run.
+
+## 10 December 2026, 10:27 EST (15:27 UTC): everything is Recut; the RC machines
+
+Source: `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` (ruling 10) and `prd.md` section 6e.
+
+- At about 03:47 EST the account's usage limit stopped five agents in mid-work. The owner then renamed the repository to `CarlosFranzetti/Recut`, made `main` its default branch and merged `preview` into it.
+- By the owner's word the Havantechno wordmark and the HVT model names were replaced everywhere outside dated records: the maker's mark is the Recut logo, and the instruments are RC-303, RC-808, RC-909, RC-D and RC-106. Entries above this one keep the names of their day.
+- The archived studio moved from `olde Havantechno dub studio/` to `legacy/dub-studio/`, files unchanged.
+- The working copy on the cloud machine is `/home/user/recut`; the other repository's clone was removed at the owner's request.
+
+Nobody has listened to anything, and nothing was compared with a real unit.

@@ -3,7 +3,7 @@
  * docs/research/2026-11-26-showroom-crew/BRIEF.md). Load after host.js (it uses only the Host's public calls) and before
  * ui/windows.js. Nothing throws without a DOM, an AudioContext or storage.
  *
- *   Presets.list(type) -> [{id, name, factory, kind: 'patch', machine?}]   type: an instrument ('tb303', 'bd808', ...) or a machine ('hvt808', 'hvt909')
+ *   Presets.list(type) -> [{id, name, factory, kind: 'patch', machine?}]   type: an instrument ('tb303', 'bd808', ...) or a machine ('rc808', 'rc909')
  *   Presets.get(type, id) -> {id, name, type, factory, params: {name: value}} | null   (a machine kit also has voices: {voiceType: params})
  *   Presets.save(type, name, params, {id}) -> id        user presets only; factory ids are read-only (save under one returns null)
  *   Presets.rename(type, id, name) -> bool;  Presets.remove(type, id) -> bool
@@ -47,12 +47,16 @@
   function typeOfId(id) { var s = String(id || ''), i = s.indexOf('/'); return i > 0 ? s.slice(0, i) : null; }
 
   // ------------------------------------------------------------------ machines and specs
-  var MACHINES = { hvt808: '808', hvt909: '909' };
-  var MACHINE_LABEL = { hvt808: 'HVT-808 kit', hvt909: 'HVT-909 kit' };
+  var MACHINES = { rc808: '808', rc909: '909' };
+  // until 10 December 2026 the machines were keyed 'hvt808' and 'hvt909': a stored bank or copied text that says so is read
+  // under the new key (and written back under it)
+  var OLD_TYPES = { hvt808: 'rc808', hvt909: 'rc909' };
+  function newType(t) { return has(OLD_TYPES, t) ? OLD_TYPES[t] : t; }
+  var MACHINE_LABEL = { rc808: 'RC-808 kit', rc909: 'RC-909 kit' };
   function machineOf(type) {
     if (has(MACHINES, type)) return type;
     var m = /^[a-z]{2}(808|909)$/.exec(String(type || ''));
-    return m ? 'hvt' + m[1] : null;
+    return m ? 'rc' + m[1] : null;
   }
   function isMachine(type) { return has(MACHINES, type); }
   function machineVoices(machine) {
@@ -293,14 +297,14 @@
   var TOMS909 = [['Short', { decay: 0.06, hold: 0.02 }], ['Deep and long', { tune: -0.3, decay: 0.3, depth: 1.5 }], ['Zap', { depth: 2.8, pitchDecay: 0.03, decay: 0.12 }]];
   F.lt909 = TOMS909; F.mt909 = TOMS909; F.ht909 = TOMS909;
   // kits: {voiceType: params}; a voice left out keeps its values, an empty object is the voice's defaults
-  F.hvt808 = [
+  F.rc808 = [
     ['Electro boom', { bd808: { decay: 0.7, tone: 1000, click: 0.25, tune: 52 }, sd808: { snappy: 0.75, tone: 0.65 }, ch808: { decay: 0.04 }, oh808: { decay: 0.3 }, cp808: { tail: 0.6 } }],
     ['Tight and dry', { bd808: { decay: 0.2, click: 0.5 }, sd808: { decay: 0.04, noiseDecay: 0.08 }, ch808: { decay: 0.03 }, oh808: { decay: 0.15 }, cy808: { decay: 0.5 },
       lt808: { decay: 0.12 }, mt808: { decay: 0.08 }, ht808: { decay: 0.06 } }],
     ['Deep and long', { bd808: { decay: 0.8, tune: 47, tone: 700 }, sd808: { noiseDecay: 0.3 }, lt808: { decay: 0.6, tune: 30 }, oh808: { decay: 0.5 }, cy808: { decay: 1.1 } }],
     ['Default kit', { bd808: {}, sd808: {}, cp808: {}, ch808: {}, oh808: {}, cy808: {}, cb808: {}, lt808: {}, mt808: {}, ht808: {}, lc808: {}, mc808: {}, hc808: {}, rs808: {}, cl808: {}, ma808: {} }]
   ];
-  F.hvt909 = [
+  F.rc909 = [
     ['Techno punch', { bd909: { decay: 0.06, attack: 3, drive: 0.4 }, sd909: { snappy: 2 }, ch909: { decay: 0.01 }, oh909: { decay: 0.08 }, cp909: { tail: 0.5 } }],
     ['House soft', { bd909: { decay: 0.1, attack: -4, clickLp: 2000 }, cp909: { decay: 0.3, tail: 0.7 }, oh909: { decay: 0.1 }, ch909: { decay: 0.02 } }],
     ['Hard and long', { bd909: { decay: 0.25, hold: 0.08, drive: 0.6 }, sd909: { bodyDecay: 0.2, snappy: 4 }, oh909: { decay: 0.15 }, rd909: { tune: 0.1 } }],
@@ -347,7 +351,7 @@
     return { bars: bars.length, cells: cells };
   }
   var FP = {};
-  // the six HVT-303 lines written for app/solo/solo.js (kept as the tb303 factory patterns)
+  // the six RC-303 lines written for app/solo/solo.js (kept as the tb303 factory patterns)
   FP.tb303 = [
     ['Pump', 'A1 . A1 A2! . A1 G1~ A1 A1 . C2 A1 . A2! E2~ D2'],
     ['Squelch', 'A1~ A1 A1! . C2~ D2 . A1 A1 A2! G2~ E2 . A1 C2! .'],
@@ -373,7 +377,7 @@
     ['Bass and chord', 'C2 - . C4+E4+G4 . . C2 . . . C4+E4+G4 - C2 . A#1 .']
   ];
   // machine patterns: [name, {voiceType: drum line}, bpm, swing]
-  FP.hvt808 = [
+  FP.rc808 = [
     ['Electro break', { bd808: 'X.....x...x..x..', sd808: '....X.......X...', ch808: 'x.x.x.x.x.x.x.x.', cp808: '............x...' }, 120, 0],
     ['Electro roll', { bd808: 'X..x..x...X.....|X..x..x...x..x..', sd808: '....X..x....X...|....X..x....X.xx', ch808: 'xoxoxoxoxoxoxoxo|xoxoxoxoxoxo....',
       ht808: '................|............x...', mt808: '................|.............x..', lt808: '................|..............x.' }, 124, 0],
@@ -382,7 +386,7 @@
     ['Techno on the 808', { bd808: 'X...X...X...X...', ch808: 'xoxXxoxXxoxXxoxX', cp808: '....x.......x...', lt808: '..........x..x..', cy808: 'x...............' }, 130, 0],
     ['Conga groove', { bd808: 'X.....x.X.......', lc808: '..x..x.....x.x..', mc808: 'x.....x...x....x', hc808: '...x.....x....x.', ch808: '..x...x...x...x.', ma808: 'x.x.x.x.x.x.x.x.' }, 116, 0.2]
   ];
-  FP.hvt909 = [
+  FP.rc909 = [
     ['Four to the floor', { bd909: 'X...x...X...x...', ch909: 'x...x...x...x...', oh909: '..x...x...x...x.', cp909: '....x.......x...' }, 124, 0],
     ['Pounding techno', { bd909: 'X...X...X...X...', ch909: 'x.xx.xXx.xx.xXxx', rd909: '..x...x...x...x.', cp909: '....x.......x...', sd909: '............x..x' }, 132, 0],
     ['Rolling techno', { bd909: 'X...X...X...X...|X...X...X...X...', ch909: '.xx..xx..xx..xx.|.xx..xx..xx.....', oh909: '..x...x...x...x.|..x...x...x.....',
@@ -506,8 +510,8 @@
     if (!isObj(o) || o.version > VERSION) { loadProblems.push('stored bank has an unknown version: ignored'); warn(loadProblems[0]); return; }
     ['presets', 'patterns'].forEach(function (what) {
       var m = isObj(o[what]) ? o[what] : {};
-      for (var t in m) if (has(m, t) && isArr(m[t])) {
-        m[t].forEach(function (e) {
+      for (var t0 in m) if (has(m, t0) && isArr(m[t0])) (function (t) {
+        m[t0].forEach(function (e) {
           if (!isObj(e) || typeof e.id !== 'string' || typeof e.name !== 'string') { loadProblems.push(what + '.' + t + ': an entry without id or name was dropped'); return; }
           var entry = { id: e.id, name: cleanName(e.name), type: t, factory: false };
           if (what === 'presets') {
@@ -522,7 +526,7 @@
           }
           (user[what][t] = user[what][t] || []).push(entry);
         });
-      }
+      })(newType(t0));
     });
     if (loadProblems.length) warn('stored bank: ' + loadProblems.join('; '));
   }
@@ -724,6 +728,7 @@
     if (!isNum(o.version) || o.version < 1) throw new Error('The ' + format + ' has no version number.');
     if (o.version > VERSION) throw new Error('The ' + format + ' was made by a newer version of Recut (format version ' + o.version + ').');
     if (typeof o.type !== 'string' || !o.type) throw new Error('The ' + format + ' does not say which instrument it is for.');
+    o.type = newType(o.type);
     if (!knownType(o.type)) throw new Error('Unknown instrument type "' + o.type + '".');
     return o;
   }

@@ -1,4 +1,4 @@
-# tools/spice/808: simulated reference for the HVT-808 voices
+# tools/spice/808: simulated reference for the RC-808 voices
 
 A2, Studio Crew, 10 December 2026. Built like `tools/spice/303/`: ngspice decks, a `run.js` with hand checks and exit codes, and tables in `ref/*.json` for the engine agent to fit to.
 

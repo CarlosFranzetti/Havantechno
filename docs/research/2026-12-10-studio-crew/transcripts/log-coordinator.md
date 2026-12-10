@@ -161,3 +161,22 @@ Next pieces, within ruling 6 (S1 is the only agent running):
 - The owner renamed the repository to `CarlosFranzetti/Recut`, made `main` the default branch, merged `preview` into `main` on GitHub (pull request 9, `71ae167`), and wrote: "Add the repository CarlosFranzetti/Recut to this session. Remove all the other repositories".
 - Done by the coordinator: Recut attached to the session; the working copy (full history, the git-ignored `local/` and `tools/out/`) moved to `/home/user/recut` with its remote set to the new address; a link left at `/home/user/havantechno` so the paths in logs, briefs and `snapshot.sh` still resolve; the local clone of the other repository deleted after checking it was clean and had nothing unpushed. The session's own list of attached repositories cannot be shortened from inside the session (no tool does it); the coordinator uses only Recut.
 - The old address replaced in `README.md`, `app/package.json`, `index.html` and `site/*.html`; `CLAUDE.md` and `memory.md` say where the repository and working copy are. Rerun: `node tools/site-check.js` exit 0, `node tools/shell-files-check.js` exit 0. Records under `docs/research/` and `docs/archive/` keep the old name, as records.
+
+## 2026-12-10 10:27 EST (15:27 UTC): the owner's rebrand; ruling 10
+
+The owner declined the resumption of the stopped agents, then wrote: "This is recut it used to by havantepe rebrand very thing with the new logo and update all references to recut then update the graphics on all the machines to RC-Machines", and then: "Then continue everything".
+
+**Ruling 10 (the coordinator's reading of the owner's words; recorded in `prd.md` section 6e).** The maker's mark is Recut with its logo, everywhere; the word HAVANTECHNO no longer appears on a panel or page. "RC-Machines" is read as a new prefix for the five model names: RC-303, RC-808, RC-909, RC-D, RC-106. The owner has not confirmed that reading; it is said to the owner in the report. Dated records keep the old names: `docs/research/`, `docs/archive/`, `docs/plans/`, `docs/specs/`, earlier entries of `HISTORY.md`. Code that opens files saved under the old name stays. Storage keys keep `hv.`. This replaces the standing rule "HAVANTECHNO wordmark + HVT model names".
+
+Done by the coordinator, with no agent running:
+- `olde Havantechno dub studio/` moved to `legacy/dub-studio/` with every living path that names it (ruling 4); its files are unchanged. The path-protection hook names the new folder.
+- HVT became RC and hvt became rc in 68 living text files: model names, panel keys (`rc303`, `rc808`, `rc909`, `rcd`, `rc106`), worklet processor names (`rc-tb303`, `rc-modeld`, `rc-juno`, `rc-fx-*`), page globals, checks. The five machine manuals are `docs/manual/machines/rc-*.md`. Track types did not change, so project files are unaffected. User presets stored under the old machine keys `hvt808` and `hvt909` are read under the new ones (`app/engine/presets.js`, one new check row).
+- Panels: `P.brand` in `app/ui/panels.js` draws the Recut logo (mark and wordmark from the path data of `app/assets/brand/recut-logo.svg`) at the seven places the wordmark stood, in the panel's pink and its ink. The instrument pages' header and start button carry the inline logo (`app/solo/solo.js`, `303.html`, `solo.css`).
+- The sentences that described Havantechno as the maker's mark rewritten in `README.md`, `CLAUDE.md`, `memory.md`, `ROADMAP.md`, `THIRD_PARTY.md`, `prd.md`, the brand README, two machine manuals, `index.html`, `site/*.html`; "Recut contributors" in the package and builder files.
+- The fifteen screenshots of the instrument pages and panels in `docs/screenshots/` retaken (scratch script, no page errors); the coordinator looked at the 303 page and the 909, D, 106 and 808 panels.
+
+Run by the coordinator after these changes, before the whole suite: presets-check 1909, panels-check 275, selfcheck 537, the archived studio's selfcheck 161 (from its new folder), synths-check 169, processors-check 92, all exit 0.
+
+One thing to say to the owner, from memory and not checked: "RC-808" is, as far as the coordinator recalls, also the name of a free software drum machine released around 2019 by former Roland engineers, and "RC-" is the prefix of Boss's loop pedals. Not verified.
+
+S1, K7 and K8 resumed after "Then continue everything"; D1 and E1 wait until the suite has passed on the renamed tree.

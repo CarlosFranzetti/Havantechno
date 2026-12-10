@@ -1,5 +1,5 @@
 /* Recut app engine - worklets/classics-processor.js (AudioWorkletGlobalScope)
- * Whole-voice processors for the classic monos (Patch Crew, P5): 'hvt-tb303' and 'hvt-modeld'.
+ * Whole-voice processors for the classic monos (Patch Crew, P5): 'rc-tb303' and 'rc-modeld'.
  * Loaded by app/engine/worklets.js with audioWorklet.addModule; never loaded as a page script.
  *
  * Every note reaches the DSP as AudioParam automation written by app/engine/classics.js at the event time:
@@ -541,7 +541,7 @@ class Tb303Processor extends AudioWorkletProcessor {
     return this.alive;
   }
 }
-registerProcessor('hvt-tb303', Tb303Processor);
+registerProcessor('rc-tb303', Tb303Processor);
 
 // ================================================================== Model D
 // Block list after P2 (transcripts/P2-modeld.md sections 10 and 14, the CA-72 measurements). The processor's params are
@@ -583,7 +583,7 @@ var MD = {
                                               // by B3 (2026-12-10) for drive 0.1578 and the delay-free tier (was 0.56 for drive 0.6, and 1 before that)
 };
 
-// The HVT-D's delay-free ladder (B3, Studio Crew, 2026-12-10; written from the method, no code ported). The same circuit
+// The RC-D's delay-free ladder (B3, Studio Crew, 2026-12-10; written from the method, no code ported). The same circuit
 // model as the ImprovedMoog tier, in units of VT2: four stages dv_i/dt = wc (tanh(v_(i-1)) - tanh(v_i)), the first driven
 // by -tanh(a + k v3) (the input pair, a = the mixer's signal / VT2), integrated with the trapezoidal rule and solved for
 // the new sample implicitly, so the feedback loop has no one-sample delay. The cutoff is prewarped: G = tan(pi fc / fo) is
@@ -854,7 +854,7 @@ class ModelDProcessor extends AudioWorkletProcessor {
     return lv;
   }
 }
-registerProcessor('hvt-modeld', ModelDProcessor);
+registerProcessor('rc-modeld', ModelDProcessor);
 
 // ================================================================== Juno (six voices, one processor)
 // After P3 (transcripts/P3-juno.md sections 1 to 11): Juno-60 measured tables (pendragon-andyh/Juno60, MIT) and Junox
@@ -1226,4 +1226,4 @@ class JunoProcessor extends AudioWorkletProcessor {
     return this.alive;
   }
 }
-registerProcessor('hvt-juno', JunoProcessor);
+registerProcessor('rc-juno', JunoProcessor);

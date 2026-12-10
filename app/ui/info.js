@@ -1,7 +1,7 @@
 /* Info: the manual of a machine or a processor, shown in a window (global Info). Owner: Studio Crew I1.
  *
  *   Info.has(key)                        true when a manual section exists for the key (an engine type such as 'tb303', 'bd808',
- *                                        'reverb', or a panel key such as 'hvt303'); the Info buttons use it to hide themselves
+ *                                        'reverb', or a panel key such as 'rc303'); the Info buttons use it to hide themselves
  *   Info.manualFor(key)                  -> { file, heading, title } or null (file is relative to docs/manual/)
  *   Info.open(key, opts)                 opens (or focuses) the manual window; opts.heading overrides the section;
  *                                        returns { el, close() } or null when the key has no manual
@@ -29,19 +29,19 @@
 
   // ------------------------------------------------------------------ the map: key -> manual file and section
   var MACHINES = {
-    tb303:  { file: 'machines/hvt-303.md', title: 'HVT-303' },
-    hvt303: { file: 'machines/hvt-303.md', title: 'HVT-303' },
-    modeld: { file: 'machines/hvt-d.md', title: 'HVT-D' },
-    hvtd:   { file: 'machines/hvt-d.md', title: 'HVT-D' },
-    juno:   { file: 'machines/hvt-106.md', title: 'HVT-106' },
-    hvt106: { file: 'machines/hvt-106.md', title: 'HVT-106' },
-    hvt808: { file: 'machines/hvt-808.md', title: 'HVT-808' },
-    hvt909: { file: 'machines/hvt-909.md', title: 'HVT-909' },
+    tb303:  { file: 'machines/rc-303.md', title: 'RC-303' },
+    rc303: { file: 'machines/rc-303.md', title: 'RC-303' },
+    modeld: { file: 'machines/rc-d.md', title: 'RC-D' },
+    rcd:   { file: 'machines/rc-d.md', title: 'RC-D' },
+    juno:   { file: 'machines/rc-106.md', title: 'RC-106' },
+    rc106: { file: 'machines/rc-106.md', title: 'RC-106' },
+    rc808: { file: 'machines/rc-808.md', title: 'RC-808' },
+    rc909: { file: 'machines/rc-909.md', title: 'RC-909' },
     sampler: { file: 'machines/sampler.md', title: 'Sampler' }
   };
   // the 27 drum voices are named <voice>808 and <voice>909 (Drums.types()); the voice knobs are in the machine's manual
-  var DRUMS = { '808': { file: 'machines/hvt-808.md', title: 'HVT-808', heading: 'Panel tour' },
-                '909': { file: 'machines/hvt-909.md', title: 'HVT-909', heading: 'Panel tour' } };
+  var DRUMS = { '808': { file: 'machines/rc-808.md', title: 'RC-808', heading: 'Panel tour' },
+                '909': { file: 'machines/rc-909.md', title: 'RC-909', heading: 'Panel tour' } };
   var PROC_FILE = 'processors/processors.md';
   var PROCESSORS = {
     filter: 'Filter', saturator: 'Saturator', delay: 'Delay', reverb: 'Reverb', eq3: 'EQ3', compressor: 'Compressor',

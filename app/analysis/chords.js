@@ -3,7 +3,7 @@
  *
  *   Analysis.chords.read(buffer, grid, o) -> {bars, lead, offset, cells, chords: [{step, t, notes, len, vel}], stats}
  *     grid: {bpm, offset, swing} (Analysis.grid.read, or known). cells: bars*16 entries, null or
- *     {note: lowest, notes: [midi..], len, vel}: the SongDoc chord cell a poly synth (HVT-106, juno) plays.
+ *     {note: lowest, notes: [midi..], len, vel}: the SongDoc chord cell a poly synth (RC-106, juno) plays.
  *   Method: onsets (Importer.onsets) snapped to the 16th grid are the chord changes; for each, one long FFT (zero padded to
  *   16384 points) over the stretch up to the next change (25 to 350 ms) gives spectral peaks; peaks near a semitone are
  *   note candidates; going up from the lowest, a candidate that sits on a harmonic (2nd to 16th) of a note already taken

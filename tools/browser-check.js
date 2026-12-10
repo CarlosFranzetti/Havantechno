@@ -295,7 +295,7 @@ async function shellChecks(page) {
   else fail('after an import: the System Editor, report one click away', 'question ' + mImp + ', ' + JSON.stringify(land));
   await ev(() => { window.ImportView.importTrack = window.__bcRealImport; });
 
-  // a new HVT-303 track opens its window once, on the panel, titled by the model
+  // a new RC-303 track opens its window once, on the panel, titled by the model
   await ev(() => { try { Windows.closeAll(); } catch (e) { /* ignore */ } });
   const w = await ev(() => {
     const h = RecutApp.host;
@@ -304,8 +304,8 @@ async function shellChecks(page) {
     return new Promise((r) => setTimeout(() => r({ ids: Windows.ids(), title: [...document.querySelectorAll('#windows .wn-wt')].map((e) => e.textContent),
       panel: document.querySelectorAll('#windows .pn-root').length, toast: document.querySelector('.ap-toast').textContent }), 700));
   });
-  if (w.ids && w.ids.join() === 'track:tb303' && w.panel === 1 && /^HVT-303 · bass line/.test(w.title[0] || '') && /open it again/.test(w.toast)) pass('a new HVT-303 track opens its panel window once', JSON.stringify(w.title[0]));
-  else fail('a new HVT-303 track opens its panel window once', JSON.stringify(w));
+  if (w.ids && w.ids.join() === 'track:tb303' && w.panel === 1 && /^RC-303 · bass line/.test(w.title[0] || '') && /open it again/.test(w.toast)) pass('a new RC-303 track opens its panel window once', JSON.stringify(w.title[0]));
+  else fail('a new RC-303 track opens its panel window once', JSON.stringify(w));
   const w2 = await ev(() => {
     const h = RecutApp.host;
     h.editor().addTrack({ name: 'kick2', inst: 'kick', kind: 'drum', variants: { A: '................' } });
@@ -365,7 +365,7 @@ async function blankChecks(browser, base) {
     else fail('blank: the empty timeline offers Import audio, Add a machine, Open the demo song', JSON.stringify(offers));
     // Add a machine opens the + track menu
     await page.click('.se-start [data-start="machine"]', { timeout: 2000 }).catch(() => {});
-    const menu = await ev(() => [...document.querySelectorAll('.se-menuitem')].map((x) => x.textContent).filter((t) => /HVT-303|TR-909|Sampler track/.test(t)).length);
+    const menu = await ev(() => [...document.querySelectorAll('.se-menuitem')].map((x) => x.textContent).filter((t) => /RC-303|TR-909|Sampler track/.test(t)).length);
     await page.keyboard.press('Escape'); await page.mouse.click(5, 790);
     if (menu >= 2) pass('blank: Add a machine opens the track menu', menu + ' machine items');
     else fail('blank: Add a machine opens the track menu', JSON.stringify(menu));

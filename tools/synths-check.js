@@ -11,7 +11,7 @@
 //   2. kick with hold: full level for `hold`, then the exponential decay.
 //   3. sub in drone mode: one sine per trigger that sustains for ev.dur, released after it; glide from the last note.
 //   4. hat metalHp: 0 keeps tone * 0.5; a value sets the metal-path highpass.
-//   5. defaults: every synth's trigger log equals the archived engine's (olde Havantechno dub studio/synths.js).
+//   5. defaults: every synth's trigger log equals the archived engine's (legacy/dub-studio/synths.js).
 //   6. Song.GUIDANCE_V2 builds and schedules on the fake context; GUIDANCE is unchanged; documentV2 round-trips.
 'use strict';
 
@@ -19,7 +19,7 @@ var fs = require('fs'), path = require('path'), vm = require('vm');
 
 var ROOT = path.join(__dirname, '..');
 var ENGINE = path.join(ROOT, 'app', 'engine');
-var ARCHIVE = path.join(ROOT, 'olde Havantechno dub studio');
+var ARCHIVE = path.join(ROOT, 'legacy/dub-studio');
 
 var fails = 0, checks = 0;
 function ok(cond, msg) {

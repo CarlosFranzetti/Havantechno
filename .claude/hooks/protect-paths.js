@@ -2,14 +2,14 @@
 /* PreToolUse hook (Edit|Write): refuse edits to paths this project keeps as they are.
  *   app/assets/tr909-robroy/      the Rob Roy sample set: its terms forbid changing, adding or deleting files
  *   local/                        the owner's ROM images and sample pack: never committed, never touched by tools
- *   olde Havantechno dub studio/  the archived first studio: frozen
+ *   legacy/dub-studio/  the archived first studio: frozen
  * It covers the Edit and Write tools only; a shell command is not seen by this hook. */
 'use strict';
 var path = require('path');
 var ROOT = path.resolve(__dirname, '..', '..');
 var KEEP = [['app/assets/tr909-robroy', 'the Rob Roy sample set must not be changed (its own terms)'],
             ['local', 'local/ holds the owner\'s ROM images and samples and is never edited by tools'],
-            ['olde Havantechno dub studio', 'the archived studio is frozen (CLAUDE.md)']];
+            ['legacy/dub-studio', 'the archived studio is frozen (CLAUDE.md)']];
 var input = '';
 process.stdin.on('data', function (c) { input += c; });
 process.stdin.on('end', function () {

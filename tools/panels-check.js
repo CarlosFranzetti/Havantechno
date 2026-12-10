@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /* Check for app/ui/panels.js (Patch Crew P4) in Node: a fake DOM, the real engine and Host (no audio), the real Windows.
  *   node tools/panels-check.js        prints "OK: N checks passed" and exits 0, else names the failing check and exits 1.
- * Covers: the registry; an HVT-808 with some voices present and some absent; a knob gesture = one host.hold and the right
+ * Covers: the registry; an RC-808 with some voices present and some absent; a knob gesture = one host.hold and the right
  * setParam path; keys, wheel, double-click home; step keys toggling the document with one undo entry each (accent too); the
- * add affordance adding a track; the HVT-909; a bridge-like host (no document/editor); the windows.js Panel view; dispose
- * leaving no listeners. Synth panels: HVT-303 and HVT-D against Classics.spec (every spec row has a control, every control a
+ * add affordance adding a track; the RC-909; a bridge-like host (no document/editor); the windows.js Panel view; dispose
+ * leaving no listeners. Synth panels: RC-303 and RC-D against Classics.spec (every spec row has a control, every control a
  * spec row; a renamed row is skipped, not left dead), the 303's step section (select, note keys, octave, accent, slide, rest,
- * one undo entry each), HVT-106 against a stub spec from P3's table (radios, lamp switches, a stepped fader). Step sequencers
- * (Showroom Crew W2): HVT-D (REC, note entry, ratchet, length, portrait with octave keys) and HVT-106 (chord notes, COPY).
+ * one undo entry each), RC-106 against a stub spec from P3's table (radios, lamp switches, a stepped fader). Step sequencers
+ * (Showroom Crew W2): RC-D (REC, note entry, ratchet, length, portrait with octave keys) and RC-106 (chord notes, COPY).
  */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
@@ -85,7 +85,7 @@ var passed = 0;
 function ok(cond, msg) { if (!cond) { console.log('FAIL: ' + msg); process.exit(1); } passed++; }
 var P = sb.Panels, host = sb.Host.create();
 ok(P && typeof P.define === 'function' && typeof P.for === 'function' && typeof P.render === 'function', 'Panels.define, Panels.for, Panels.render exist');
-ok(P.keys().indexOf('hvt808') >= 0 && P.keys().indexOf('hvt909') >= 0, 'hvt808 and hvt909 are registered (' + P.keys().join(',') + ')');
+ok(P.keys().indexOf('rc808') >= 0 && P.keys().indexOf('rc909') >= 0, 'rc808 and rc909 are registered (' + P.keys().join(',') + ')');
 
 // spy on the host's hold / setParam
 var calls = { hold: [], set: [] };
@@ -100,8 +100,8 @@ ed.group(function (e) { ['bd808', 'sd808', 'ch808', 'lt808'].forEach(function (t
 host.commit();
 var bd = host.device('track:bd808'), kick = host.device('track:kick');
 ok(bd && bd.type === 'bd808' && bd.spec && bd.spec.level, 'the Host lists the bd808 track as an instrument device with a spec');
-ok(P.for(bd, host) === 'hvt808', 'Panels.for(bd808) = hvt808');
-ok(P.for(host.device('track:ch808'), host) === 'hvt808', 'every 808 voice opens the HVT-808');
+ok(P.for(bd, host) === 'rc808', 'Panels.for(bd808) = rc808');
+ok(P.for(host.device('track:ch808'), host) === 'rc808', 'every 808 voice opens the RC-808');
 ok(P.for(kick, host) === null, 'a synth kick has no panel');
 ok(P.for(host.device('track:bd808:channel'), host) === null, 'a channel device has no panel');
 
@@ -115,12 +115,12 @@ var sk = single.el.find(function (n) { return n.attrs.role === 'slider'; })[0];
 ok(sk && sk.attrs['aria-label'] === 'decay' && sk.attrs['aria-disabled'] === 'false', 'single-device knob bound to its own device');
 single.dispose();
 
-// ---- render the HVT-808
+// ---- render the RC-808
 var r = P.render(bd, host);
 ok(r && r.el && typeof r.update === 'function' && typeof r.resize === 'function' && typeof r.dispose === 'function', 'render returns {el, update, resize, dispose}');
 var svg = r.el.children[0];
 ok(svg.tagName === 'SVG' && svg.attrs.viewBox === '0 0 1200 760' && svg.attrs.preserveAspectRatio === 'xMidYMid meet', 'one scalable SVG with a fixed aspect');
-ok(/HVT-808/.test(r.el.textContent) && /HAVANTECHNO/.test(r.el.textContent), 'model name HVT-808 and the Havantechno wordmark are drawn');
+ok(/RC-808/.test(r.el.textContent) && /Recut/.test(r.el.textContent) && !/HAVANTECHNO/.test(r.el.textContent), 'model name RC-808 and the Recut logo are drawn');
 ok(!/Roland|TR-808|Rhythm Composer/i.test(r.el.textContent), 'no maker logo, TR-808 badge or "Rhythm Composer"');
 function sliders() { return r.el.find(function (n) { return n.attrs.role === 'slider'; }); }
 function byLabel(re) { return sliders().filter(function (n) { return re.test(n.attrs['aria-label'] || ''); })[0]; }
@@ -236,11 +236,11 @@ r.dispose();
 ok(r.listenerCount() === 0 && listenersUnder(r.el) === 0, 'dispose removes every listener the panel added');
 ok(LIVE.n < L0, 'the global listener count dropped');
 
-// ---- HVT-909 with some voices absent
+// ---- RC-909 with some voices absent
 ed.group(function (e) { ['bd909', 'sd909', 'ch909'].forEach(function (t) { e.addTrack({ name: t, type: t, inst: t, family: 'drums', gain: 0.8, variants: { A: 'x...x...x...x...' } }); }); });
 host.commit();
 var r9 = P.render(host.device('track:ch909'), host);
-ok(/HVT-909/.test(r9.el.textContent) && !/Roland|TR-909/.test(r9.el.textContent), 'HVT-909 drawn, no maker marks');
+ok(/RC-909/.test(r9.el.textContent) && !/Roland|TR-909/.test(r9.el.textContent), 'RC-909 drawn, no maker marks');
 var s9 = r9.el.find(function (n) { return n.attrs.role === 'slider'; });
 function l9(re) { return s9.filter(function (n) { return re.test(n.attrs['aria-label'] || ''); })[0]; }
 ok(l9(/^CH decay \(ch909\)/).attrs['aria-disabled'] === 'false' && l9(/^OH decay \(oh909\)/).attrs['aria-disabled'] === 'true', 'CH live, OH (absent) disabled');
@@ -294,7 +294,7 @@ ok(pbtn && pbtn.hidden && win.find(function (n) { return n.className === 'pn-roo
 sb.Windows.close('track:kick');
 
 // ==================================================================== synth panels
-ok(['hvt303', 'hvtd', 'hvt106'].every(function (k) { return P.keys().indexOf(k) >= 0; }), 'hvt303, hvtd and hvt106 are registered');
+ok(['rc303', 'rcd', 'rc106'].every(function (k) { return P.keys().indexOf(k) >= 0; }), 'rc303, rcd and rc106 are registered');
 var CL = sb.Classics;
 ok(CL && CL.spec('tb303') && CL.spec('modeld'), 'Classics.spec(tb303) and (modeld) load');
 function controlsOf(r) {
@@ -314,14 +314,14 @@ ed.group(function (e) {
 });
 host.commit();
 var d303 = host.device('track:tb303'), dD = host.device('track:modeld');
-ok(d303 && dD && P.for(d303, host) === 'hvt303' && P.for(dD, host) === 'hvtd', 'tb303 opens HVT-303, modeld opens HVT-D');
+ok(d303 && dD && P.for(d303, host) === 'rc303' && P.for(dD, host) === 'rcd', 'tb303 opens RC-303, modeld opens RC-D');
 
-// ---- HVT-303
+// ---- RC-303
 var r3 = P.render(d303, host);
-ok(/HVT-303/.test(r3.el.textContent) && !/Roland|TB-303/.test(r3.el.textContent), 'HVT-303 drawn, no maker marks');
-everyRow(r3, d303.spec, 'HVT-303');
+ok(/RC-303/.test(r3.el.textContent) && !/Roland|TB-303/.test(r3.el.textContent), 'RC-303 drawn, no maker marks');
+everyRow(r3, d303.spec, 'RC-303');
 ok(!d303.spec.filterModel || (sb.Panels.b3 === true && q(r3, function (n) { return n.attrs['data-param'] === 'filterModel' && n.attrs.role === 'radiogroup'; }).length === 1),
-  'HVT-303: B1\'s filterModel row, when the engine has it, is a DRAFT / CIRCUIT switch and Panels.b3 says so (' + (d303.spec.filterModel ? 'row present' : 'row absent') + ')');
+  'RC-303: B1\'s filterModel row, when the engine has it, is a DRAFT / CIRCUIT switch and Panels.b3 says so (' + (d303.spec.filterModel ? 'row present' : 'row absent') + ')');
 if (d303.spec.filterModel) {
   var fCirc = q(r3, function (n) { return n.attrs['aria-label'] === 'Filter tier CIRCUIT'; })[0];
   fCirc.fire('click', {}); r3.update();
@@ -538,10 +538,10 @@ var e0b = pkeys()[eN - 1];
 ok(!/empty/.test(e0b.attrs['aria-label']) && face(e0b).attrs.fill === '#3a3a3d' && !face(e0b).attrs['stroke-dasharray'], 'once pattern ' + eN + ' has been started its key is drawn like the others');
 while (undoN() > uO) ed.undo();
 host.commit(); r3.update();
-ok(Panels_page_flags(), 'the panel definitions say what the solo page bar may leave out: the 303 has tempo and patterns, the 808 and 909 tempo, the HVT-D and HVT-106 neither');
+ok(Panels_page_flags(), 'the panel definitions say what the solo page bar may leave out: the 303 has tempo and patterns, the 808 and 909 tempo, the RC-D and RC-106 neither');
 function Panels_page_flags() {
   var pg = function (k) { return (sb.Panels.get(k) || {}).page || {}; };
-  return pg('hvt303').tempo === true && pg('hvt303').patterns === true && pg('hvt808').tempo === true && !pg('hvt808').patterns && pg('hvt909').tempo === true && !pg('hvtd').tempo && !pg('hvtd').patterns && !pg('hvt106').tempo && !pg('hvt106').patterns;
+  return pg('rc303').tempo === true && pg('rc303').patterns === true && pg('rc808').tempo === true && !pg('rc808').patterns && pg('rc909').tempo === true && !pg('rcd').tempo && !pg('rcd').patterns && !pg('rc106').tempo && !pg('rc106').patterns;
 }
 // length and triplet: the engine's variant timing, feature-tested (SongDoc.TIMING and ed.setVariantTiming)
 var lenK = m3(/^Pattern length one step shorter/)[0], triK = m3(/^Triplet/)[0], realTiming = !!(sb.SongDoc.TIMING && typeof host.editor().setVariantTiming === 'function');
@@ -586,20 +586,20 @@ if (!realTiming) { delete sb.SongDoc.TIMING; delete host.editor().setVariantTimi
 ed.undo(); host.commit(); ed.undo(); host.commit();
 // the portrait arrangement has the same controls
 var r3p = P.render(d303, host, { layout: 'portrait' });
-everyRow(r3p, d303.spec, 'HVT-303 portrait');
+everyRow(r3p, d303.spec, 'RC-303 portrait');
 ok(r3p.el.children[0].attrs.viewBox === '0 0 560 1338' && ['TIE', 'REST', 'CLEAR', 'NEXT', 'BACK'].every(function (t) { return r3p.el.find(function (n) { return n._text === t; }).length === 1; }), 'portrait: 560 x 1338 with TIE, REST, CLEAR, NEXT, BACK');
 r3p.dispose();
 var L3 = LIVE.n; r3.dispose();
-ok(r3.listenerCount() === 0 && listenersUnder(r3.el) === 0 && LIVE.n < L3, 'HVT-303 dispose removes its listeners');
+ok(r3.listenerCount() === 0 && listenersUnder(r3.el) === 0 && LIVE.n < L3, 'RC-303 dispose removes its listeners');
 // bridge-like host: knobs work, step editing disabled
 var rb3 = P.render(d303, bh); rb3.update();
 ok(q(rb3, function (n) { return /^Note C$/.test(n.attrs['aria-label'] || ''); })[0].attrs['aria-disabled'] === 'true', 'bridge host without editor: note keys disabled');
 rb3.dispose();
 
-// ---- HVT-D
+// ---- RC-D
 var rD = P.render(dD, host);
-ok(/HVT-D/.test(rD.el.textContent) && !/Moog|Minimoog/i.test(rD.el.textContent), 'HVT-D drawn, no maker marks');
-everyRow(rD, dD.spec, 'HVT-D');
+ok(/RC-D/.test(rD.el.textContent) && !/Moog|Minimoog/i.test(rD.el.textContent), 'RC-D drawn, no maker marks');
+everyRow(rD, dD.spec, 'RC-D');
 calls.hold = []; calls.set = [];
 var rng = ctl(rD, 'osc1Range'), r0 = host.getParam('modeld.osc1Range');
 rng.focus(); rng.fire('keydown', { key: 'ArrowUp' }); rng.fire('keyup', {});
@@ -616,18 +616,18 @@ ok(host.getParam('modeld.noiseType') !== n0t && dD.spec.noiseType.options.indexO
 var cutD = ctl(rD, 'cutoff');
 ok(cutD.attrs['aria-valuemin'] === String(dD.spec.cutoff.min) && cutD.attrs['aria-valuemax'] === String(dD.spec.cutoff.max), 'cutoff knob range from the spec (' + dD.spec.cutoff.min + '..' + dD.spec.cutoff.max + ')');
 var LD = LIVE.n; rD.dispose();
-ok(rD.listenerCount() === 0 && listenersUnder(rD.el) === 0 && LIVE.n < LD, 'HVT-D dispose removes its listeners');
+ok(rD.listenerCount() === 0 && listenersUnder(rD.el) === 0 && LIVE.n < LD, 'RC-D dispose removes its listeners');
 // a renamed row is skipped, not drawn dead
 var spec2 = JSON.parse(JSON.stringify(dD.spec)); spec2.freq = spec2.cutoff; delete spec2.cutoff;
 var rD2 = P.render(Object.assign({}, dD, { spec: spec2, id: 'track:renamed' }), host);
 var have2 = controlsOf(rD2);
 ok(!have2.cutoff && !have2.freq, 'a spec without cutoff draws no cutoff knob, and the new row has no control (so everyRow would fail)');
 rD2.dispose();
-// ---- HVT-D printed scales, mixer, output and wheels against the reissue manual (P2, operator crew wave 3)
+// ---- RC-D printed scales, mixer, output and wheels against the reissue manual (P2, operator crew wave 3)
 var rDx = P.render(dD, host); rDx.update();
 function txt(g) { return g.find(function (n) { return n.tagName === 'TEXT'; }).map(function (n) { return n.textContent; }); }
 var cutT = txt(ctl(rDx, 'cutoff')).filter(function (t) { return /^-?\d$/.test(t); });
-ok(['-4', '-2', '0', '2', '4'].every(function (t) { return cutT.indexOf(t) >= 0; }) && cutT.indexOf('5') < 0 && cutT.indexOf('-5') < 0, 'HVT-D cutoff dial prints -4 to +4 as the manual does (' + cutT.join(' ') + ')');
+ok(['-4', '-2', '0', '2', '4'].every(function (t) { return cutT.indexOf(t) >= 0; }) && cutT.indexOf('5') < 0 && cutT.indexOf('-5') < 0, 'RC-D cutoff dial prints -4 to +4 as the manual does (' + cutT.join(' ') + ')');
 var cutC = ctl(rDx, 'cutoff'); cutC.fire('keydown', { key: 'End' });
 ok(cutC.attrs['aria-valuetext'] === '+' + Number(dD.spec.cutoff.max).toFixed(1) && cutC.attrs['aria-valuemax'] === String(dD.spec.cutoff.max), 'cutoff at the end of its travel reads the row\'s own value, +5.0 (' + cutC.attrs['aria-valuetext'] + ')');
 function ticksOf(c) { var g = c.find(function (n) { return n.className === 'pn-ticks'; })[0]; return g ? g.children.length : -1; }
@@ -658,7 +658,7 @@ var spec3 = JSON.parse(JSON.stringify(dD.spec)), onRow = function (v) { return {
 spec3.a440 = onRow(0); spec3.pitchWheel = { min: -1, max: 1, value: 0, unit: '', basis: 'source' };
 var dD3 = Object.assign({}, dD, { spec: spec3, id: 'track:modeld3', ref: { overload: 0 } });
 var rD3 = P.render(dD3, host); rD3.update();
-everyRow(rD3, spec3, 'HVT-D with the rows asked of B3');
+everyRow(rD3, spec3, 'RC-D with the rows asked of B3');
 ok(['oscillator 1', 'oscillator 2', 'oscillator 3', 'noise', 'external input'].every(function (nm) { return q(rD3, function (n) { return n.attrs['aria-label'] === nm + ' on/off' && n.attrs.role === 'switch'; }).length === 1; }), 'five mixer on/off rockers, one per source');
 ok(ctl(rD3, 'mainOn').attrs['aria-label'] === 'main output on/off' && ctl(rD3, 'a440').attrs['aria-label'] === 'A-440 reference tone', 'MAIN OUTPUT and A-440 rockers');
 var pw3 = ctl(rD3, 'pitchWheel');
@@ -676,49 +676,49 @@ var dAud = [];
 var hostA = Object.create(host); hostA.audition = function (t, o) { dAud.push([t, o.midi]); return true; };
 var rDa = P.render(dD, hostA);
 var dk = rDa.el.find(function (n) { return n.attrs['data-midi'] != null; });
-ok(dk.length === 44 && dk.some(function (k) { return k.attrs['data-midi'] === '41'; }) && dk.some(function (k) { return k.attrs['data-midi'] === '84'; }), 'HVT-D keyboard: 44 keys from F (MIDI 41)');
+ok(dk.length === 44 && dk.some(function (k) { return k.attrs['data-midi'] === '41'; }) && dk.some(function (k) { return k.attrs['data-midi'] === '84'; }), 'RC-D keyboard: 44 keys from F (MIDI 41)');
 var k46 = dk.filter(function (k) { return k.attrs['data-midi'] === '46'; })[0];
 k46.fire('pointerdown', { shiftKey: true }); k46.fire('pointerup', {});
-ok(dAud.length === 1 && dAud[0][0] === 'modeld' && dAud[0][1] === 46, 'HVT-D key auditions one note on the modeld track (mono: no chord)');
+ok(dAud.length === 1 && dAud[0][0] === 'modeld' && dAud[0][1] === 46, 'RC-D key auditions one note on the modeld track (mono: no chord)');
 rDa.dispose();
 var rDn = P.render(dD, host);
 var kbN = rDn.el.find(function (n) { return n.className === 'pn-keys' || n.attrs['class'] === 'pn-keys'; })[0];
 ok(kbN && (typeof host.audition === 'function' ? kbN.attrs.role === 'group' : kbN.attrs['aria-hidden'] === 'true'), 'the keyboard is a live group only when the host can audition');
 rDn.dispose();
 
-// ---- HVT-D step sequencer (Showroom Crew W2): in a window REC starts off (keys only audition), REC on writes the step
+// ---- RC-D step sequencer (Showroom Crew W2): in a window REC starts off (keys only audition), REC on writes the step
 var rDs = P.render(dD, hostA); rDs.update();
 var dsk = rDs.el.find(function (n) { return /^Step \d+/.test(n.attrs['aria-label'] || ''); });
-ok(dsk.length === 16 && rDs.el.find(function (n) { return n.attrs['data-seq'] === 'mono'; }).length === 1, 'HVT-D: the step sequencer is on the panel (16 keys shown)');
+ok(dsk.length === 16 && rDs.el.find(function (n) { return n.attrs['data-seq'] === 'mono'; }).length === 1, 'RC-D: the step sequencer is on the panel (16 keys shown)');
 function cD() { var t = sb.Panels.util.findTrack(host.document(), 'modeld'), vn = sb.Panels.util.variantName(host.document().sections[host.transport.pos().section], 'modeld'); return vn ? t.variants[vn].cells : null; }
 function kDs(re) { return rDs.el.find(function (n) { return re.test(n.attrs['aria-label'] || ''); })[0]; }
 var dkey = function (m) { return rDs.el.find(function (n) { return n.attrs['data-midi'] === String(m); })[0]; };
 var ud = undoN(), cBefore = JSON.stringify(cD());
 dsk[2].fire('click', {}); dkey(60).fire('pointerdown', {}); dkey(60).fire('pointerup', {});
-ok(undoN() === ud && JSON.stringify(cD()) === cBefore, 'HVT-D in a window: REC off, a key only auditions (no document change)');
+ok(undoN() === ud && JSON.stringify(cD()) === cBefore, 'RC-D in a window: REC off, a key only auditions (no document change)');
 kDs(/^Record: the keyboard/).fire('click', {}); rDs.update();
 dsk[2].fire('click', {}); dkey(60).fire('pointerdown', {}); dkey(60).fire('pointerup', {});
 var cd = cD();
-ok(cd && cd[2] && cd[2].note === 60 && undoN() === ud + 1, 'HVT-D: REC on, the key writes C4 into step 3, one undo entry (and the section plays the track)');
+ok(cd && cd[2] && cd[2].note === 60 && undoN() === ud + 1, 'RC-D: REC on, the key writes C4 into step 3, one undo entry (and the section plays the track)');
 rDs.update();
-ok(/selected/.test(dsk[3].attrs['aria-label']), 'HVT-D: entry moves to the next step');
+ok(/selected/.test(dsk[3].attrs['aria-label']), 'RC-D: entry moves to the next step');
 dsk[2].fire('click', {}); kDs(/^Ratchet the selected/).fire('click', {});
-ok(cD()[2].rep === 2 && undoN() === ud + 2, 'HVT-D: RATCHET sets rep 2 (the sequencer plays rep as repeats)');
+ok(cD()[2].rep === 2 && undoN() === ud + 2, 'RC-D: RATCHET sets rep 2 (the sequencer plays rep as repeats)');
 kDs(/^Pattern length/).fire('click', {});
-ok(cD().length === (cd.length === 16 ? 32 : 16) && undoN() === ud + 3, 'HVT-D: LENGTH changes the variant\'s bars, one undo entry');
+ok(cD().length === (cd.length === 16 ? 32 : 16) && undoN() === ud + 3, 'RC-D: LENGTH changes the variant\'s bars, one undo entry');
 ed.undo(); host.commit();
 ok(cD().length === cd.length, 'undo restores the length');
 var rDp = P.render(dD, hostA, { layout: 'portrait' });
-everyRow(rDp, dD.spec, 'HVT-D portrait');
-ok(rDp.el.children[0].attrs.viewBox === '0 0 560 2082' && rDp.el.find(function (n) { return n.attrs['data-midi'] != null; }).length === 20, 'HVT-D portrait: 560 x 2082, a 20-key keyboard');
+everyRow(rDp, dD.spec, 'RC-D portrait');
+ok(rDp.el.children[0].attrs.viewBox === '0 0 560 2082' && rDp.el.find(function (n) { return n.attrs['data-midi'] != null; }).length === 20, 'RC-D portrait: 560 x 2082, a 20-key keyboard');
 var okUp = rDp.el.find(function (n) { return n.attrs['aria-label'] === 'Keyboard an octave up'; })[0];
 okUp.fire('click', {});
-ok(rDp.el.find(function (n) { return n.attrs['data-midi'] === '48'; }).length === 0 && rDp.el.find(function (n) { return n.attrs['data-midi'] === '79'; }).length === 1, 'HVT-D portrait: the octave key moves the keyboard up (48..67 -> 60..79)');
+ok(rDp.el.find(function (n) { return n.attrs['data-midi'] === '48'; }).length === 0 && rDp.el.find(function (n) { return n.attrs['data-midi'] === '79'; }).length === 1, 'RC-D portrait: the octave key moves the keyboard up (48..67 -> 60..79)');
 rDp.dispose();
 var LDs = LIVE.n; rDs.dispose();
-ok(rDs.listenerCount() === 0 && listenersUnder(rDs.el) === 0 && LIVE.n < LDs, 'HVT-D with sequencer: dispose removes its listeners');
+ok(rDs.listenerCount() === 0 && listenersUnder(rDs.el) === 0 && LIVE.n < LDs, 'RC-D with sequencer: dispose removes its listeners');
 
-// ---- HVT-106 on a stub spec (P3's table; names from BRIEF.md)
+// ---- RC-106 on a stub spec (P3's table; names from BRIEF.md)
 var JUNO = {
   tune: { min: -100, max: 100, value: 0, unit: 'ct' }, bend: { min: 0, max: 12, value: 2, unit: 'st' }, portamento: { min: 0, max: 1, value: 0 },
   voiceMode: { value: 'poly', options: ['poly', 'unison'] }, lfoRate: { min: 0, max: 1, value: 0.35 }, lfoDelay: { min: 0, max: 1, value: 0 }, lfoAuto: { value: true },
@@ -732,14 +732,14 @@ var jhost = { getParam: function (p) { return jv[p]; }, setParam: function (p, v
   devices: function () { return [jdev]; }, device: function () { return jdev; }, sections: function () { return []; }, transport: { pos: function () { return { step: 0 }; }, playing: false }, on: function () {}, off: function () {} };
 var realJuno = CL && CL.has && CL.has('juno') ? CL.spec('juno') : null;
 if (realJuno) JUNO = realJuno;                      // the engine's spec; the stub stays only for a context without the juno engine
-console.log('  (HVT-106 checked against ' + (realJuno ? 'Classics.spec(juno), ' + Object.keys(JUNO).length + ' rows' : 'the stub from P3') + ')');
+console.log('  (RC-106 checked against ' + (realJuno ? 'Classics.spec(juno), ' + Object.keys(JUNO).length + ' rows' : 'the stub from P3') + ')');
 var auditions = [];
 jhost.audition = function (t, o) { auditions.push([t, o.midi]); return true; };
 var jdev = { id: 'track:juno', type: 'juno', kind: 'instrument', track: 'juno', name: 'juno', family: 'keys', pathPrefix: 'juno', spec: JUNO };
-ok(P.for(jdev, jhost) === 'hvt106', 'juno opens HVT-106');
+ok(P.for(jdev, jhost) === 'rc106', 'juno opens RC-106');
 var rJ = P.render(jdev, jhost);
-ok(/HVT-106/.test(rJ.el.textContent) && !/Roland|Juno/i.test(rJ.el.textContent), 'HVT-106 drawn, no maker marks');
-everyRow(rJ, JUNO, 'HVT-106');
+ok(/RC-106/.test(rJ.el.textContent) && !/Roland|Juno/i.test(rJ.el.textContent), 'RC-106 drawn, no maker marks');
+everyRow(rJ, JUNO, 'RC-106');
 var chII = q(rJ, function (n) { return n.attrs.role === 'radio' && /^chorus II$/.test(n.attrs['aria-label']); })[0];
 chII.fire('click', {}); rJ.update();
 ok(jv['juno.chorus'] === 2 && jh.hold[jh.hold.length - 1] === 'juno.chorus' && chII.attrs['aria-checked'] === 'true', 'chorus II writes the number 2 with one hold and lights');
@@ -754,15 +754,15 @@ ok(jv['juno.hpf'] === Math.round(jv['juno.hpf']) && jv['juno.hpf'] > 1, 'the HPF
 var bendC = ctl(rJ, 'bend');
 ok(bendC && bendC.attrs['data-inactive'] === 'true' && bendC.attrs.opacity === '0.45' && bendC.find(function (n) { return n.tagName === 'TITLE' && /does not use it/.test(n.textContent); }).length === 1, 'bend is drawn dimmed with a title saying it is inactive');
 var jkeys = rJ.el.find(function (n) { return n.attrs['data-midi'] != null; });
-ok(jkeys.length === 49 && jkeys.every(function (k) { return k.attrs.role === 'button'; }), 'HVT-106 audition strip: 49 keys (C2..C6), buttons when the host has audition');
+ok(jkeys.length === 49 && jkeys.every(function (k) { return k.attrs.role === 'button'; }), 'RC-106 audition strip: 49 keys (C2..C6), buttons when the host has audition');
 var c3 = jkeys.filter(function (k) { return k.attrs['data-midi'] === '48'; })[0];
 c3.fire('pointerdown', { shiftKey: true }); c3.fire('pointerup', {});
 ok(auditions.length === 3 && auditions.map(function (a) { return a[1]; }).join() === '48,52,55' && auditions[0][0] === 'juno' && rJ.kit.state.lastAudition.ok, 'Shift-click on C3 auditions a C major triad on the juno track');
-ok(rJ.el.find(function (n) { return n.attrs['data-seq'] === 'poly'; }).length === 1 && rJ.el.find(function (n) { return /^Copy the selected chord/.test(n.attrs['aria-label'] || ''); })[0].attrs['aria-disabled'] === 'true', 'HVT-106: the poly sequencer is drawn, its edit keys disabled on a host without an editor');
+ok(rJ.el.find(function (n) { return n.attrs['data-seq'] === 'poly'; }).length === 1 && rJ.el.find(function (n) { return /^Copy the selected chord/.test(n.attrs['aria-label'] || ''); })[0].attrs['aria-disabled'] === 'true', 'RC-106: the poly sequencer is drawn, its edit keys disabled on a host without an editor');
 var LJ = LIVE.n; rJ.dispose();
-ok(rJ.listenerCount() === 0 && listenersUnder(rJ.el) === 0 && LIVE.n < LJ, 'HVT-106 dispose removes its listeners');
+ok(rJ.listenerCount() === 0 && listenersUnder(rJ.el) === 0 && LIVE.n < LJ, 'RC-106 dispose removes its listeners');
 
-// ---- HVT-106 polyphonic sequencer on the real Host (Showroom Crew W2)
+// ---- RC-106 polyphonic sequencer on the real Host (Showroom Crew W2)
 ed.group(function (e) { e.addTrack({ name: 'juno', type: 'juno', inst: 'juno', kind: 'melody', family: 'keys', gain: 0.8, variants: { A: { bars: 1, cells: [] } } }); });
 host.commit();
 var dJ = host.device('track:juno');
@@ -774,12 +774,12 @@ if (dJ) {
   psk[4].fire('click', {});
   var up0 = undoN();
   [62, 65, 69, 72].forEach(function (m) { pk(m).fire('pointerdown', {}); pk(m).fire('pointerup', {}); });
-  ok(cJ()[4] && cJ()[4].notes.join() === '62,65,69,72' && cJ()[4].note === 62 && undoN() === up0 + 4, 'HVT-106: with REC each key adds a chord note to step 5 (cell.notes, note = lowest), one undo entry each');
+  ok(cJ()[4] && cJ()[4].notes.join() === '62,65,69,72' && cJ()[4].note === 62 && undoN() === up0 + 4, 'RC-106: with REC each key adds a chord note to step 5 (cell.notes, note = lowest), one undo entry each');
   rP.update();
-  ok(/Step 5: Dm7/.test(psk[4].attrs['aria-label']), 'HVT-106: the step names the chord Dm7 (' + psk[4].attrs['aria-label'] + ')');
-  ok(pk(65).attrs.fill === '#e8781e' && pk(64).attrs.fill !== '#e8781e', 'HVT-106: the keyboard lights the selected step\'s chord');
+  ok(/Step 5: Dm7/.test(psk[4].attrs['aria-label']), 'RC-106: the step names the chord Dm7 (' + psk[4].attrs['aria-label'] + ')');
+  ok(pk(65).attrs.fill === '#e8781e' && pk(64).attrs.fill !== '#e8781e', 'RC-106: the keyboard lights the selected step\'s chord');
   rP.el.find(function (n) { return /^Copy the selected chord/.test(n.attrs['aria-label'] || ''); })[0].fire('click', {});
-  ok(cJ()[5] && cJ()[5].notes.join() === '62,65,69,72' && undoN() === up0 + 5, 'HVT-106: COPY (chord memory) copies to step 6, one undo entry');
+  ok(cJ()[5] && cJ()[5].notes.join() === '62,65,69,72' && undoN() === up0 + 5, 'RC-106: COPY (chord memory) copies to step 6, one undo entry');
   rP.dispose();
 }
 
@@ -865,7 +865,7 @@ if (dJ) {
   ok(rp8.el.find(function (n) { return /^Step \d+/.test(n.attrs['aria-label'] || ''); }).length === 16 && rp8.el.find(function (n) { return /pn-inst/.test(n.attrs['class'] || ''); }).length === 17, 'W3 808 portrait: sixteen keys and seventeen voice buttons (AC + 16)');
   var have8 = {}; rp8.el.walk(function (n) { if (n.attrs['data-param'] && /^SD /.test(n.attrs['aria-label'] || '')) have8[n.attrs['data-param']] = 1; });
   ok(Object.keys(hb.device('track:sd808').spec).filter(function (k) { return typeof hb.device('track:sd808').spec[k].min === 'number'; }).every(function (k) { return have8[k]; }), 'W3 808 portrait: every sd808 param has a knob');
-  ok(!/Roland|TR-808|Rhythm Composer/i.test(rp8.el.textContent) && /HVT-808/.test(rp8.el.textContent), 'W3 808 portrait: HVT-808, no maker marks');
+  ok(!/Roland|TR-808|Rhythm Composer/i.test(rp8.el.textContent) && /RC-808/.test(rp8.el.textContent), 'W3 808 portrait: RC-808, no maker marks');
   rp8.el.find(function (n) { return n.attrs['aria-label'] === 'Select Cow Bell'; })[0].fire('click', {}); rp8.update();
   ok(/^CB/.test(rp8.el.find(function (n) { return n.attrs['class'] === 'pn-info'; })[0].textContent), 'W3 808 portrait: a voice button selects the voice');
   var Lp = LIVE.n; rp8.dispose();
@@ -900,7 +900,7 @@ if (dJ) {
   rs.dispose();
 })();
 
-// ---- HVT-909 voice source (Pressing Crew G2): SYNTH / SAMPLE / ROM, sampled tracks in their synthesized column
+// ---- RC-909 voice source (Pressing Crew G2): SYNTH / SAMPLE / ROM, sampled tracks in their synthesized column
 (function () {
   var S9 = sb.Sampled909, D = sb.Drums;
   ok(S9 && typeof S9.sampledOf === 'function' && D && typeof D.loadRom === 'function', 'G2 source: Sampled909 and Drums.loadRom loaded');
@@ -926,7 +926,7 @@ if (dJ) {
   var d = h.document();
   ok(d.tracks.every(function (t) { return t.type === t.name + 's' && t.inst === t.type; }) && h.editor()._undo.length === u0 + 1, 'G2 source: SAMPLE switches every 909 track to its sampled twin, one undo entry');
   ok(d.tracks[0].params.decay === 0.2 && d.tracks[0].variants.A.cells.filter(Boolean).length === 4, 'G2 source: params and patterns carry over');
-  ok(S.value() === 'SAMPLE' && P.for(h.device('track:bd909'), h) === 'hvt909' && r.kit.machine.kit().length === 11 && r.kit.machine.present('bd909'), 'G2 source: the panel still matches and draws the sampled kit in its columns');
+  ok(S.value() === 'SAMPLE' && P.for(h.device('track:bd909'), h) === 'rc909' && r.kit.machine.kit().length === 11 && r.kit.machine.present('bd909'), 'G2 source: the panel still matches and draws the sampled kit in its columns');
   r.update();
   r.el.find(function (n) { return n.attrs['data-source'] === 'SYNTH'; })[0].fire('click', {});
   ok(h.document().tracks.every(function (t) { return t.type === t.name; }) && h.editor()._undo.length === u0 + 2, 'G2 source: SYNTH switches back, one undo entry');

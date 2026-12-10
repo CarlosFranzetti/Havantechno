@@ -5,7 +5,7 @@
 //   node tools/render.js [--page studio|app|/path/index.html] [--sections a,b,...] [--bars a:b | --bars N]
 //                        [--sr 44100] [--tail 2.5] [--out tools/out]
 //
-//   --page      studio (default): the archived page "olde Havantechno dub studio/index.html", which
+//   --page      studio (default): the archived page "legacy/dub-studio/index.html", which
 //               renders with Sequencer.render(function (s) { Song.build(s); }, opts).
 //               app: app/index.html, which renders with Host.create().render({from, to}) (CONTRACT A1).
 //               Any other value is a repo-relative path to a page that exposes one of the two.
@@ -39,7 +39,7 @@ var REPO = path.resolve(__dirname, '..');
 var DEFAULT_OUT = path.join(__dirname, 'out');
 var CHROMIUM = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium';
 var PAGES = {
-  studio: '/olde Havantechno dub studio/index.html',
+  studio: '/legacy/dub-studio/index.html',
   app: '/app/index.html'
 };
 // The archived engine starts scheduling at t0 = 0.05 s (sequencer.js, render()).

@@ -480,9 +480,9 @@ function serve(dir) {
 function pageProbe() {
   const w = window;
   function handle() {
-    const names = ['Solo', 'HVTSolo', 'SoloPage', 'HVT303'];
+    const names = ['Solo', 'RCSolo', 'SoloPage', 'RC303'];
     for (const n of names) if (w[n] && typeof w[n].host === 'function') return { name: n, h: w[n] };
-    for (const k of Object.keys(w)) { try { const v = w[k]; if (/^HVT|^Solo/i.test(k) && v && typeof v.host === 'function') return { name: k, h: v }; } catch (e) { /* ignore */ } }
+    for (const k of Object.keys(w)) { try { const v = w[k]; if (/^RC|^Solo/i.test(k) && v && typeof v.host === 'function') return { name: k, h: v }; } catch (e) { /* ignore */ } }
     return null;
   }
   const hh = handle();
@@ -504,7 +504,7 @@ function pageProbe() {
 }
 function readLevel() {
   const w = window;
-  for (const k of ['Solo', 'HVTSolo', 'SoloPage', 'HVT303'].concat(Object.keys(w).filter(x => /^HVT|^Solo/i.test(x)))) {
+  for (const k of ['Solo', 'RCSolo', 'SoloPage', 'RC303'].concat(Object.keys(w).filter(x => /^RC|^Solo/i.test(x)))) {
     try { if (w[k] && typeof w[k].host === 'function') { const m = w[k].host().meter('master'); return Math.max(m.peak || 0, m.level || 0); } } catch (e) { /* next */ }
   }
   return -1;
@@ -544,7 +544,7 @@ async function testBundle(b, opts) {
         await page.waitForTimeout(2500);
         const pr = await page.evaluate(pageProbe);
         r.info.handle = pr.handle; r.info.engine = pr.engine;
-        if (!pr.handle) r.problems.push('no framework global with host() found on window (HVT303 today)');
+        if (!pr.handle) r.problems.push('no framework global with host() found on window (RC303 today)');
         else if (pr.engine === 'worklet' || pr.engine === 'webaudio') { /* good: 'webaudio' is a page whose instruments are plain nodes by design (the drum machines) */ }
         else if ((pr.engine === 'fallback' || pr.engine === 'approx') && pr.plain) { r.info.engine = pr.engine + ', the plain Web Audio engine by the page\'s own choice'; }
         else if (pr.engine === 'fallback' || pr.engine === 'approx') r.problems.push('engine is the approximate fallback (' + pr.engine + ') and the page did not choose it');

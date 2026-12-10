@@ -19,7 +19,7 @@ Standing items, in force through every phase:
 | Documents | `README.md`, `ROADMAP.md`, `HISTORY.md`, `RESEARCH.md`, `memory.md` (Now only), `CLAUDE.md`, `prd.md`, `THIRD_PARTY.md` brought to the layout of the brief; every path and link in them exists. | In progress: K1 (HISTORY.md, archive), K2 (RESEARCH.md), K3 (this file), K4 (README.md and the build and deploy documents), K5 audit after them; the coordinator owns `memory.md`, `CLAUDE.md`, `prd.md`, `THIRD_PARTY.md`. | `docs/research/2026-12-10-studio-crew/BRIEF.md` |
 | `docs/archive/` | `context.md`, `context history.md` (now `context-history.md`), `future.md` and the old part of `memory.md` moved there word for word. | Done on 10 December by K1 and K3 (the copy of `memory.md`'s old part is identical by diff). | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` |
 | Spec folder | `docs/superpowers/specs/` moved to `docs/specs/`. | Done by K4 on 10 December. | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` |
-| Archived studio's folder | `olde Havantechno dub studio/` moved to `legacy/dub-studio/` in one commit with every path that names it, after the code agents are idle. | Blocked on the code agents being idle (D1, B3, A7, P2, G1 are running). | same; `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` ruling 4 |
+| Archived studio's folder | `olde Havantechno dub studio/` moved to `legacy/dub-studio/` in one commit with every path that names it, after the code agents are idle. | Done by the coordinator on 10 December, with the rebrand (no agent was running); both selfchecks rerun. | same; `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` ruling 4 |
 | Stale statements | The statements the repository no longer bears out are corrected: `CLAUDE.md` selfcheck count and crew list, the check list missing `tools/separate-check.js`, `README.md`'s Roundtable table, `app/README.md`'s THIRD_PARTY statements, `core.js` called byte-identical, dated check tables. | In progress with the documents above (H1's list). | `docs/research/2026-12-08-operator-crew/transcripts/log-coordinator.md` (entry of 19:37 EST, 8 December) |
 
 ---
@@ -66,7 +66,7 @@ Lead: not yet named (Import team). Until then the first-wave work is D1's.
 | Item | Done means | Status | Source |
 |---|---|---|---|
 | Empty project | The app opens to, or offers, an empty project into which the owner imports audio or adds machines. | In progress, partly: U3 built a New button that makes a kick and a bass track, one 8-bar section, 126 BPM; the app still opens on a demo song. A truly empty project and the choice at start-up are not recorded as built. No way yet to remove the 11 tracks of a kit at once. | `docs/research/2026-12-08-operator-crew/transcripts/log-coordinator.md` (U3 entry); C1 section 3 |
-| Naming new instrument tracks by model; "Open panel" button | A new 303 track is named HVT-303 and its panel is one click away. | Window title and panel opening done by U3 (the track is still called `tb303`); naming and the button left for D1. | same (U3 entry) |
+| Naming new instrument tracks by model; "Open panel" button | A new 303 track is named RC-303 and its panel is one click away. | Window title and panel opening done by U3 (the track is still called `tb303`); naming and the button left for D1. | same (U3 entry) |
 
 ### 1d. A review of features we may want
 
@@ -87,7 +87,7 @@ Lead: not yet named (Import team). Until then the first-wave work is D1's.
 | The site's icons | Favicon and touch icons on the app, the root page and the instrument pages. | Partly done: favicon link added to `app/index.html`. Not recorded: the root `index.html`, the five instrument pages, a touch icon, a web manifest. | same |
 | Vercel | Project created; production from `main`, preview from `preview`. | Blocked on the owner: the coordinator's attempt to create the project was refused (403). Hosting files exist (`vercel.json`, `.vercelignore`, root `index.html`, `docs/DEPLOY.md`), tested by F1 on a stand-in server, never run on Vercel. | `docs/research/2026-12-08-operator-crew/transcripts/log-coordinator.md` (F1 entry) |
 | The binaries' icons | Installer and app icons from the mark. | Partly done: `app/build/make-icon.js` draws `app/build/icon.png` (1024 px) from the mark's path data. Not verified in a packaged build; no per-platform formats (`.icns`, `.ico`) recorded. | `app/assets/brand/README.md`; log-coordinator.md (L1 entry) |
-| Rename leftovers | Globals and files say Recut; Havantechno stays the maker's mark. | Done on 27 November (`RecutShell`, `<name>.recut.json`, `recut://app/`, application id). The repository keeps its name until the owner renames it; storage keys keep `hv.`. | `prd.md` 6d; `CLAUDE.md` |
+| Rename leftovers | Globals and files say Recut; from 10 December the panels and pages carry the Recut logo and the instruments are the RC machines. | Done on 27 November (`RecutShell`, `<name>.recut.json`, `recut://app/`, application id) and on 10 December (the owner renamed the repository to Recut; the coordinator replaced the Havantechno wordmark with the Recut logo and HVT with RC everywhere outside dated records). Storage keys keep `hv.`. | `prd.md` 6d; `CLAUDE.md` |
 
 ---
 
@@ -107,7 +107,7 @@ Lead: not yet named (Import team). Until then the first-wave work is D1's.
 
 Standing facts: nobody has listened and nothing has been compared with a real unit. Reference tables are simulations. Nothing is taken from Roland firmware. Manuals are read in a scratch folder, never copied in.
 
-### 4a. HVT-303 (first)
+### 4a. RC-303 (first)
 
 Lead: B3 (Opus), with A2 (circuit) and B2/U1 (panel). Source for all rows: `docs/research/2026-12-08-operator-crew/transcripts/log-coordinator.md` unless named.
 
@@ -121,7 +121,7 @@ Lead: B3 (Opus), with A2 (circuit) and B2/U1 (panel). Source for all rows: `docs
 | Detune and level | A 303 with resonance at zero is not much louder than the others. | Open: "the 303 is much louder with resonance at zero". Source: `docs/archive/future.md` (Known gaps). |
 | Reverse-engineering loop (strategy stage B) | B1 read values, B2 reference tables, B3 port with bench tolerances (0.5 dB passband, 1 dB peak, 2 percent frequency), B4 Juno chorus, B5 Model D. | B1 (part values read from the drawings), B2 (tables) and B3 (port) done as above in part; the drawings were read through the text layer by A1 and as images by A2. Source: `docs/plans/2026-11-21-strategy.md` stage B; log-coordinator.md. |
 
-### 4b. HVT-808 (second)
+### 4b. RC-808 (second)
 
 Circuit engineer: A2 (resumed 10 December, building `tools/spice/808/`); the engine lead is named when A2's first tables exist. Source for all rows: `docs/plans/2026-11-09-roadmap.md`, `memory.md`, `docs/plans/2026-11-21-strategy.md`, the Studio Crew's channel.
 
@@ -129,22 +129,22 @@ Circuit engineer: A2 (resumed 10 December, building `tools/spice/808/`); the eng
 |---|---|---|
 | Voices fitted to the manual's tables | 808 voices match the service manual's tables. | Done in two passes by the Box Crew (`docs/research/2026-11-09-box-crew/REPORT.md`); `node tools/drums-score.js` reads 86 pass, 19 fail (exit 1 is the baseline; several rows are the scorer's expectations). The Roland manuals were lost when the cloud machine was replaced; they must be uploaded again for further work on the 808 and 909. |
 | Circuit models | A simulated reference for each 808 voice (decks, tables, hand checks), then the engine fitted to it. | In progress: A2, from 10 December. The TR-808 service notes cannot be fetched from this machine (the one reachable host has none; the others are refused), so the first decks rest on part values recorded second-hand in earlier transcripts and are marked so. Blocked on the owner for the drawings: the service notes' voice circuits, the trigger and accent circuit, the mixer sheet and the parts list. C2 found no open circuit-level 808 voice set and no public simulator netlist. |
-| Page and panel | HVT-808 page and panel. | Built (page published, panel, step sequencer; 909 page shares the drum page code). Not compared with a real machine. |
+| Page and panel | RC-808 page and panel. | Built (page published, panel, step sequencer; 909 page shares the drum page code). Not compared with a real machine. |
 | Chips | The actual ICs and transistors identified from the parts list. | Not started for the 808: it waits on the service notes' parts list (A2's ask of 10 December). |
 
-### 4c. HVT-D (Model D), HVT-106, HVT-909 and the others
+### 4c. RC-D (Model D), RC-106, RC-909 and the others
 
 | Item | Done means | Status | Source |
 |---|---|---|---|
-| HVT-D: documents | The service manual and the 1970s operation manual read. | Blocked on the owner: not read (every host that carries them is refused from the environment). Read: the 2022 reissue's owner's manual (84 pages) and two early drawings (the oscillator board, the filter "circuit no. 6"). The owner is asked for the service manual. | log-coordinator.md (A4 entry) |
-| HVT-D: circuit reference | Simulated reference. | Built by A6: `tools/spice/modeld/` (five decks, eight tables; `run.js` exit 0). Missing: VCA, contours, decay switch, glide, noise (no drawing read). The 1970 oscillator does not oscillate in simulation (cause unknown). Taper of the emphasis control is not on the drawing. | log-coordinator.md (A6 entry) |
-| HVT-D: engine | Delay-free ladder loop, drive from the circuit's ratios, 4x oversampling kept. | In progress: B3 resumed (engine). Differences A4 read against the code, not yet verified by a second reader: contour width 4 octaves against 9.7; keyboard tracking 1.0 against 0.967; glide 1 ms to 10 s per octave against 0.6 s at most. Missing: pitch wheel, mixer on/off switches, A-440 tone, overload lamp, external input. The cutoff dial's -4 to +4 reading by A4 was a misreading; travel is -5 to +5. Knob laws follow a modern recreation, not an original. | log-coordinator.md (A4, A5, 10 December correction); `memory.md` |
-| HVT-D: panel | Panel and page follow A4's 41-row table. | In progress: P2 resumed (CUTOFF dial printing done; check FREQUENCY and TUNE end ticks). | log-coordinator.md (10 December entry) |
-| HVT-106: documents | The owner's manual and the full service notes read. | In progress: A7 resumed on the 21-page service notes found by A8. The owner's manual is unread; the owner is asked for it. | log-coordinator.md (A7, A8 entries) |
-| HVT-106: engine | Cutoff law and specification limits, then envelope shape, VCA table, chorus mix and centre delay, then topology. | Not started. The engine's filter sits about 1.7 octaves above the law at mid slider (arithmetic on read figures). Missing: the bender and its three sensitivities, LFO manual trigger, key transpose, the non-rotary assign mode. Pitch bend, Poly 2, filter oversampling and chorus character: open. Seeded per-voice variance and 4x oversampling done (T2). Nothing is taken from Roland firmware or tables derived from it. | log-coordinator.md (A7, A8 entries); `docs/plans/2026-11-09-roadmap.md` |
-| HVT-909: hats and cymbals | Real hats and cymbals from the owner's ROM images, verified by checksum. | Built: `Drums.loadRom`, images in `local/` (git-ignored); `rom909-check` 12 where the images are present. Blocked on the owner for committing the images: the repository must be made private first; `app/assets/tr909-rom/` is the target. | `memory.md`; `prd.md` 6d |
-| HVT-909: sampled set | The Rob Roy set as an option. | Done (`app/engine/sampled909.js`, `app/assets/tr909-robroy/`, never modified). | `memory.md` |
-| HVT-909: voices | Voices to the manual's tables. | As HVT-808 (same score). | `memory.md` |
+| RC-D: documents | The service manual and the 1970s operation manual read. | Blocked on the owner: not read (every host that carries them is refused from the environment). Read: the 2022 reissue's owner's manual (84 pages) and two early drawings (the oscillator board, the filter "circuit no. 6"). The owner is asked for the service manual. | log-coordinator.md (A4 entry) |
+| RC-D: circuit reference | Simulated reference. | Built by A6: `tools/spice/modeld/` (five decks, eight tables; `run.js` exit 0). Missing: VCA, contours, decay switch, glide, noise (no drawing read). The 1970 oscillator does not oscillate in simulation (cause unknown). Taper of the emphasis control is not on the drawing. | log-coordinator.md (A6 entry) |
+| RC-D: engine | Delay-free ladder loop, drive from the circuit's ratios, 4x oversampling kept. | In progress: B3 resumed (engine). Differences A4 read against the code, not yet verified by a second reader: contour width 4 octaves against 9.7; keyboard tracking 1.0 against 0.967; glide 1 ms to 10 s per octave against 0.6 s at most. Missing: pitch wheel, mixer on/off switches, A-440 tone, overload lamp, external input. The cutoff dial's -4 to +4 reading by A4 was a misreading; travel is -5 to +5. Knob laws follow a modern recreation, not an original. | log-coordinator.md (A4, A5, 10 December correction); `memory.md` |
+| RC-D: panel | Panel and page follow A4's 41-row table. | In progress: P2 resumed (CUTOFF dial printing done; check FREQUENCY and TUNE end ticks). | log-coordinator.md (10 December entry) |
+| RC-106: documents | The owner's manual and the full service notes read. | In progress: A7 resumed on the 21-page service notes found by A8. The owner's manual is unread; the owner is asked for it. | log-coordinator.md (A7, A8 entries) |
+| RC-106: engine | Cutoff law and specification limits, then envelope shape, VCA table, chorus mix and centre delay, then topology. | Not started. The engine's filter sits about 1.7 octaves above the law at mid slider (arithmetic on read figures). Missing: the bender and its three sensitivities, LFO manual trigger, key transpose, the non-rotary assign mode. Pitch bend, Poly 2, filter oversampling and chorus character: open. Seeded per-voice variance and 4x oversampling done (T2). Nothing is taken from Roland firmware or tables derived from it. | log-coordinator.md (A7, A8 entries); `docs/plans/2026-11-09-roadmap.md` |
+| RC-909: hats and cymbals | Real hats and cymbals from the owner's ROM images, verified by checksum. | Built: `Drums.loadRom`, images in `local/` (git-ignored); `rom909-check` 12 where the images are present. Blocked on the owner for committing the images: the repository must be made private first; `app/assets/tr909-rom/` is the target. | `memory.md`; `prd.md` 6d |
+| RC-909: sampled set | The Rob Roy set as an option. | Done (`app/engine/sampled909.js`, `app/assets/tr909-robroy/`, never modified). | `memory.md` |
+| RC-909: voices | Voices to the manual's tables. | As RC-808 (same score). | `memory.md` |
 | Per-voice variance on the Juno, tuning error on the 303 | Seeded variance and drift. | Juno done (T2). 303 tuning error: not recorded as done. | `docs/plans/2026-11-21-strategy.md` (A3); `memory.md` |
 | Juno chorus | Bucket-brigade model with Juno-60 values; delay sweep 1.66 to 5.35 ms. | Built (bucket-brigade chorus, switchable). Which figures are right for the 106 is unresolved until the manual is read. | `memory.md`; log-coordinator.md (A7 entry) |
 | Listening and comparison | One real unit recorded with knob positions, compared with the app. | Blocked on the owner: no recording of a real unit is in hand. | `docs/plans/2026-11-21-strategy.md` section 6, point 5 |
@@ -165,7 +165,7 @@ Circuit engineer: A2 (resumed 10 December, building `tools/spice/808/`); the eng
 | Item | Done means | Status | Source |
 |---|---|---|---|
 | Info button in the app and on each page | Each device window and page has an Info button opening a manual written here, naming its sources and linking to where the makers' documents can be read. | Not started. Ruling: the makers' manuals and brochures are not copied (other people's copyright; the repository and pages are public); the owner can rule otherwise for a private copy. A help page per device is in the old "well-rounded app" list. | `docs/research/2026-12-10-studio-crew/transcripts/log-coordinator.md` ruling 2; `docs/plans/2026-11-09-roadmap.md` |
-| Manuals of our own | One written manual per instrument and processor. | Partly available as inputs: A1 (303), A4 (HVT-D), A7 (106) transcripts; 808 and 909 service manuals were read by earlier crews and are lost; nothing is written as an in-app manual. | `docs/research/2026-12-08-operator-crew/transcripts/` |
+| Manuals of our own | One written manual per instrument and processor. | Partly available as inputs: A1 (303), A4 (RC-D), A7 (106) transcripts; 808 and 909 service manuals were read by earlier crews and are lost; nothing is written as an in-app manual. | `docs/research/2026-12-08-operator-crew/transcripts/` |
 | Instrument pages go silent after a few seconds | The 303, D and 106 pages keep playing as the 909 page does. | In progress: G1 reproducing in headless Chromium; owns `app/solo/solo.js` and the page files; engine files stay with B3. The owner's request: use the 909 page's audio engine in the others. | `docs/research/2026-12-10-studio-crew/transcripts/log-G1.md`; BRIEF.md |
 | Pages carry their own audio fixes | Space plays and stops, the page bar no longer repeats the panel's controls, phone widths. | Done by U1 (243 checks exit 0; transport goes Stop, Play, Stop on two presses of Space; page 390 px wide on the iPhone 13 profile). Not checked: Space with a button focused, other browsers. | `docs/research/2026-12-08-operator-crew/transcripts/log-coordinator.md` (U1 entry); C1 findings 5 to 7 |
 
@@ -245,7 +245,7 @@ Each of these is an ask recorded in a source; none can be done by the agents.
 9. **A run on a Mac**: the packaged app, the Open Anyway steps, the separator, Electron's native dialogs. Sources: `memory.md`; the plan's milestone 3 status.
 10. **Listening**: to the five pages, the Render Room, the thirteen renders, and the app end to end. Source: `memory.md`.
 11. **A list of VST and AU plug-ins wanted.** Source: `memory.md`.
-12. **Renaming the repository** from Havantechno, if wanted (the repository keeps its name until the owner renames it). Source: `prd.md` 6d.
+12. **Renaming the repository**: done by the owner on 10 December 2026 (`CarlosFranzetti/Recut`).
 13. **A ruling on the unsaved Mixer state** (mute and solo saved in the document or not) and on the 303 manual's conflicting values, when the sources come. Source: log-coordinator.md (U4 entry); A1 entry.
 
 ---
@@ -261,7 +261,7 @@ Short, each answerable in a line.
 5. **Themes.** Which themes: dark and light only, or a list (for example one per instrument family)? Which fonts: system fonts only, or a few bundled open-licence fonts?
 6. **Info panels.** Confirm that the makers' manuals are linked and not copied into the public pages, with a private-copy option left to you. Source: Studio Crew's coordinator log, ruling 2.
 7. **Starting blank.** Should the app open on an empty project, or on a start screen with three choices (Import audio, Add machines, Open a project)?
-8. **Order inside phase 4.** After the HVT-303 and HVT-808, which comes next: HVT-909, HVT-D or HVT-106?
+8. **Order inside phase 4.** After the RC-303 and RC-808, which comes next: RC-909, RC-D or RC-106?
 9. **Guidance.** For the closer export: is the target the mix as it is, or the 300 Hz to 1 kHz balance matched to the reference by an EQ match (the owner's call per the Ear Crew)? Source: `docs/plans/2026-10-23-desktop-build-plan.md` (milestone 5 status).
 10. **Separation models.** Which optional models with non-commercial or missing licences should be listed as downloads? Source: `prd.md` 6d row 4; `docs/plans/2026-11-21-strategy.md` section 6.
 11. **The demo.** Which pages go on the public site, and may the 909 page carry the Rob Roy samples there (its terms are in `app/assets/tr909-robroy/`)?

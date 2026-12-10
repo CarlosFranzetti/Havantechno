@@ -8,8 +8,8 @@ var fs = require('fs'), path = require('path'), cp = require('child_process'), h
 var ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'site', 'img'), TMP = path.join(ROOT, 'tools', 'out', 'site-shots');
 var FFMPEG = process.env.FFMPEG || '/usr/bin/ffmpeg';
 var PAGES = [
-  ['app', '/app/', true], ['hvt-303', '/app/solo/303.html'], ['hvt-d', '/app/solo/d.html'], ['hvt-106', '/app/solo/106.html'],
-  ['hvt-808', '/app/solo/808.html'], ['hvt-909', '/app/solo/909.html']
+  ['app', '/app/', true], ['rc-303', '/app/solo/303.html'], ['rc-d', '/app/solo/d.html'], ['rc-106', '/app/solo/106.html'],
+  ['rc-808', '/app/solo/808.html'], ['rc-909', '/app/solo/909.html']
 ];
 function serve() {
   var types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wav': 'audio/wav', '.WAV': 'audio/wav', '.md': 'text/plain', '.ico': 'image/x-icon' };
