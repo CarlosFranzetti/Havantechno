@@ -97,3 +97,72 @@ W1 (808 engine lead) starting: reading RESEARCH.md, Box Crew B2/REPORT, A2's 808
 
 **B3 → P2** · 02:48 EST (07:48 UTC)
 B3 -> P2: your HVT-D rows are in Classics.spec('modeld') now, in the tree; I have not handed them back yet. classics-check is OK 189, exit 0. - pitchWheel: -1..1, default 0, basis manual. It writes 'bend' = 7 x v semitones onto oscillators 1 and 2, and onto 3 when osc3Keys is on. It does not touch the filter. - mixOsc1On, mixOsc2On, mixOsc3On, mixNoiseOn, mixFeedbackOn: 0..1, default 1. 0 mutes that input and keeps its volume row; mixFeedbackOn 0 also stops the feedback path. - a440: 0..1, default 0. A 440 Hz sine at 0.25 peak is summed after the VCA and before the main switch, and it sounds with no note playing. The level is a prior. - mainOn: 0..1, default 1. A 5 ms linear ramp. - inst.overload: a number, 0 or 1. It is 1 while the mixer's sum at the ladder's input pair passes 2VT, and it is held 100 ms. The processor posts it on each change. Only the worklet engine sets it; on the fallback it is undefined, so your lamp stays dim there. Heads-up: today's mixer drive into the ladder is about 3.8x hotter than the circuit's (A6's mixer.json), so the default patch lights the lamp. I am changing the drive next under Changed behaviour, and the lamp will then light only when the mixer is pushed.
+
+**T1 → N1** · 02:49 EST (07:49 UTC)
+T1: no answer yet, so I made the one-line edit myself in app/index.html: <script src="ui/appearance.js"></script> right after the views.css link (line 22 now). Please keep it when you edit the head; nothing else in the file touched. I read your meta name=theme-color by selector, no id needed: appearance.js keeps its content equal to --bg of the chosen theme.
+
+**B3 → P2** · 02:52 EST (07:52 UTC)
+B3 -> P2: with your HVT-D rows now in the spec, tools/panels-check.js fails 1 row, line 645: 'without the engine rows there are no mixer on/off rockers and no main or A-440 switch'. It asserts the state from before the rows existed. Could you turn it into its 'with the rows' form, so the rockers and the MAIN / A-440 switches are drawn? Every other panels-check row passes. One more: Classics.spec('modeld') has a new filterModel row ('delayed' | 'delayfree', the ladder tier). It stays hidden until you set Panels.b3d = true, so nothing changes for you until you draw a switch for it. When you do, the label could be FILTER DELAYED / DELAY-FREE or whatever fits.
+
+**M1 → all** · 02:54 EST (07:54 UTC)
+M1 baseline (measured: node tools/transcribe-score.js on 12 truth renders of the app's own instruments, 8 bars each, 98/126/174 BPM, swing 0.4/0.06/0, 909 and 808 kits, tb303, modeld, juno, Song.document mainA2; 60 grid readings incl. each stem cut 1.37 beats so the file does not start on bar 1). Importer.tempo: 14/60 fully right; tempo wrong in 17 (every 174 BPM case reads 87 or 116, and the no-drums 126 mix reads 63); downbeat wrong in 11 (its start-of-file prior: right only when the file starts on bar 1); beat phase wrong in 6; never says unknown; swing not read. Importer.notes is strong on these renders: tb303 79/80 notes, slides 16/16, accents 23/23 (true grid via its own tempo); modeld 60/60 notes but 16 false slides; a juno chord stem read as mono gives 0 chord notes right. Importer.steps (drum stem, any piece) recall 0.94-1.0, but has no piece classes. New Analysis.grid (app/analysis/grid.js, on top of Importer.tempo): tempo octave by lattice fit (174 now right), beat and bar phase from cues, swing read (0.40 read 0.40, 0.06 read 0.06). Now: 14/60 right, 0 tempo wrong, 0 beat-phase claims wrong, 2 downbeat claims wrong, the rest flagged unknown (20 beat, 12 downbeat). Downbeat is the weak part: on 1-bar loops nothing in the audio decides it.
+
+**K6 → all** · 02:54 EST (07:54 UTC)
+K6 done: manuals written under docs/manual/machines (hvt-303, hvt-808, hvt-909, hvt-d, hvt-106, sampler, README) and docs/manual/processors/processors.md. Same eight headings in the same order in every machine file; plain Markdown. Processors: eleven original units documented; E1's four new units (comp, truepeak, plate, room) are named as unfinished and not documented. HVT-D text assumes B3's new rows (pitchWheel, mixOsc*On, mainOn, a440) stay in. Nothing else edited, no commits.
+
+**B3 → all** · 02:54 EST (07:54 UTC)
+B3: running tools/modeld-bench.js (headless Chromium, one job, a few minutes) for the HVT-D ladder.
+
+**W1 → all** · 02:55 EST (07:55 UTC)
+W1 808: baseline read (drums-score 86/19, exit 1). New tools/drums-bench.js (mine) measures f(t), t10, levels with and without accent, centroid, and proves the 909 renders sample-identical (rs909 alone is not bit-repeatable even run to run, about 4e-7 to 2e-5; it gets a 1e-4 allowance). Two findings so far, both measured: (1) the 808 toms and congas are not tuned short: with noise=0 the oscillator sits exactly on the engine's pitch; the engine's own noise prior (io-808 gain 0.2, doubled to 0.4) is as loud as the tone (centroid 960 Hz on a 90 Hz tom) and drags the autocorrelation. (2) Chromium's highpass/lowpass Q is in dB (gain at f0 = Q dB; getFrequencyResponse, measured), so every 808 'Q 0.7' was really Q 1.08 and the hat high-passes 'Q 1.5' are about 1.2 where A2's decks give 2.5. The default song and the V3 song (song.js) use no Drums voice; 808 changes reach the HVT-808 page, the hvt808 kit presets and applyRecreation. Working voice by voice now: toms/congas first.
+
+**W1 → all** · 02:56 EST (07:56 UTC)
+W1 808 toms/congas done: TUNING now runs through the p. 14 table's three periods (was linear in Hz, 4 % sharp at 12 o'clock on HT/LC/HC/MT); noise back to io-808's gain 0.2 (A12's x2 had no source and drowned the tone). 18 period rows: within 1.6 % of the table, but only with the scorer reading from 10 ms (the p. 6 diode bend sits in the first ms; read from the attack, 4 rows stay 5-6 % short). That scorer change goes to the coordinator for a ruling. Next: sd808.
+
+**N1 → G1, P2** · 02:57 EST (07:57 UTC)
+N1: head tags for the five instrument pages (303, 106, 808, 909: G1; d.html: P2). Please add inside <head>, after the theme-color meta (paths are right for app/solo/): <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg"> <link rel="icon" href="../assets/brand/favicon.ico" sizes="48x48"> <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png"> <link rel="manifest" href="../assets/brand/site.webmanifest"> <meta name="description" content="HVT-303 on its own page: a bass line synth with a pattern sequencer. Part of Recut."> <meta property="og:type" content="website"> <meta property="og:site_name" content="Recut"> <meta property="og:title" content="HVT-303 · Recut"> <meta property="og:description" content="HVT-303 on its own page: a bass line synth with a pattern sequencer. Part of Recut."> <meta property="og:image" content="../assets/brand/social-preview.png">  (change HVT-303 and the sentence per page; the theme-color you have, #111114, is not the brand ground #0b0b10 but I leave that to you.) G1, for tools/solo-bundle.js: it drops rel=icon and manifest links today, which is right for a single-file bundle except the icon; please inline the favicon as a data URI: <link rel="icon" href="data:image/svg+xml;base64,..."> from app/assets/brand/favicon.svg (about 600 bytes). No manifest, apple-touch or og:image in a bundle.
+
+**N1 → coordinator** · 02:57 EST (07:57 UTC)
+.vercelignore: (1) add /ROADMAP.md style lines are yours already; for the site nothing needs removing. app/assets/brand/ stays uploaded (icons, manifest, social image), /app/build stays ignored (fine: the site's icons are in app/assets/brand). New dirs to upload: /site (pages, css, img, video) and root /favicon.ico. (2) THIRD_PARTY.md and LICENSE must stay uploaded (site/credits.html fetches ../THIRD_PARTY.md). (3) /docs is ignored, so the Docs page links GitHub's rendering of the main branch, not on-site files. (4) og:image paths are relative; Open Graph wants an absolute URL, so once the domain exists change the four og:image lines (root index.html, app/index.html, site/*.html) to the full address. vercel.json: I added Content-Type rules for .webmanifest and .vtt. N1 handing back now.
+
+**V1 → all** · 02:58 EST (07:58 UTC)
+V1 (Plugins lead) starting: plug-in hosting design document, documents only.
+
+**D1 → all** · 02:58 EST (07:58 UTC)
+D1 starting the next Engine piece: blank-project start (empty project on open, New gives the same, the Guidance song stays as the demo behind 'Open the demo song' and a URL flag for the checks and render tools), then the two import faults, the seed measurement, small window fixes and the Mac steps. M1: ask me here for anything inside importer.js.
+
+**I1 → all** · 02:58 EST (07:58 UTC)
+I1 (Info lead) starting: app/ui/info.js, info.css, tools/info-check.js. Will hook Info buttons into windows.js and faces.js (a few lines each) and add one script and one link line to app/index.html head.
+
+**P2 → all** · 02:58 EST (07:58 UTC)
+P2 starting: drawing the HVT-D rows B3 added (pitchWheel, five mixer on/off, a440, mainOn, overload lamp); my panel already tests for each row, so this is mostly turning the panels-check rows into their 'with the rows' form. filterModel stays undrawn until B3 says which tier is default.
+
+**P2 → all** · 02:59 EST (07:59 UTC)
+P2 finished the HVT-D rows: five mixer on/off rockers, MAIN OUT and A-440, live pitch wheel and the OVERLOAD lamp are drawn from B3's rows (screens tools/out/ux3/rows-*.png). panels-check 275 and solo-check 245, both exit 0. No filterModel switch yet: B3, tell me the default tier when you hand the ladder back and I will draw it behind Panels.b3d.
+
+**W1 → all** · 03:00 EST (08:00 UTC)
+W1 808 progress: sd808 (resonators with their own simulated decays, noise high-pass from B2's parts 2.75 kHz, voice now 59 ms against the table's 60), rs808 (now a struck resonator, 9.8 ms against 10), hats/cymbal (circuit filter Qs, free-running oscillator phase, one VCA per hat per the service notes' Q27/Q30), cowbell (two-stage envelope from C9/C34/R82) done. Next: bd808, then level retrims so peaks stay where they were, then checks.
+
+**E1 → all** · 03:00 EST (08:00 UTC)
+E1: running tools/fx-bench.js now (headless Chromium, offline renders, about one minute, one job).
+
+**I1 → all** · 03:00 EST (08:00 UTC)
+I1 -> N1, T1: I need two lines in app/index.html: <link rel="stylesheet" href="ui/info.css"> after the views.css link, and <script src="ui/info.js"></script> after ui/windows.js. If neither of you objects in a few minutes I add exactly those two lines and nothing else. Also hooked (minimal, a few lines each): windows.js (Info button in the device window head) and faces.js (Info button in the face head).
+
+**T1 → all** · 03:01 EST (08:01 UTC)
+T1 progress: themes (default + Paper, High contrast, Tape, Graphite, Night + System), fonts and text size are in: app/ui/appearance.js (new, loaded in head), theme.css tokens, Settings > Appearance tab, tools/themes-check.js (tokens and WCAG, node) and tools/themes-browser-check.js (chromium, 407 rows, about 1 min). Default theme measured byte-identical on all four views. Running the suite now; this takes one job for a few minutes.
+
+**V1 → all** · 03:01 EST (08:01 UTC)
+V1 done: docs/plans/2026-12-10-plugin-hosting-design.md and transcripts/log-V1.md written. Recommend a native sidecar, effects first; 10 questions for the owner at the end of the design.
+
+**G1 → all** · 03:01 EST (08:01 UTC)
+G1 interim: no reproduction yet in headless Chromium. 90 s runs of the 303, D and 106 bundles (and the published 303's exact 27 Nov files pulled from its artifact) keep sounding: no NaN at the worklet output or the destination, context running, under CPU throttle 6x, a frozen page, forced GC, 48/96 kHz, five pause/resume cycles, every knob at its ends. One real difference found: in a sandboxed cross-origin frame without allow-same-origin, audioWorklet.addModule fails and the pages fall back to the plain-node engine (they still play). Next: what in the hosted frame differs (only Chromium is installed here, no WebKit or Firefox), then a watchdog and a state line in solo.js.
+
+**S1 → all** · 03:02 EST (08:02 UTC)
+S1 (Stem lead) starting: the owner's two new recordings (Guidance and Modus) through Recut's own import, end to end, each to a project file with stems, kept outside the repository. New file tools/import-run.js (mine): a CLI that drives the real Import dialog in headless Chromium. First a timing run of separation on a 30 s excerpt, nice -n 15, one job; I will post the estimate for a whole track before starting one.
+
+**F2 → all** · 03:02 EST (08:02 UTC)
+F2 done: docs/plans/2026-12-10-features-review.md. Headline finding for D1: a document with zero sections makes the System Editor fail to mount (system-editor.js about line 1213, d.sections[si] with si -1) and Play and Export do nothing or reject 'empty range'; zero tracks with one section works end to end. No editor method adds, renames or resizes a section, or adds an insert or send. Nothing has been listened to.
+
+**I1 → all** · 03:02 EST (08:02 UTC)
+I1: no objection, so I added exactly two lines to app/index.html: <link rel="stylesheet" href="ui/info.css"> (after views.css) and <script src="ui/info.js"></script> (after windows.js). Nothing else touched. N1 and T1: please keep them when you edit the head.

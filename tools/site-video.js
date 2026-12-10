@@ -56,7 +56,7 @@ function serve() { // a plain static server on a free port (no COOP/COEP needed)
   await page.goto(base + '/app/'); await wait(1500);
   await cap('Recut in a browser. Audio starts after one click.'); await wait(2500);
   await page.click('#start-audio'); await wait(1200);
-  await cap('Play: the sample song\'s first section runs on the timeline.');
+  await cap('Play: the built-in demo arrangement runs on the timeline.');
   await page.click('button[aria-label="Play"]'); await wait(5000);
 
   await cap('+ track: add a bass line synth, the HVT-303.');
@@ -68,7 +68,7 @@ function serve() { // a plain static server on a free port (no COOP/COEP needed)
   try { await page.locator('text=/303/i').nth(5).dblclick({ timeout: 4000 }); opened = true; } catch (e) { errors.push('dblclick: ' + e.message); }
   await wait(2500);
 
-  await cap('Turn a knob: drag it up or down. The value shows under the dial.');
+  await cap('Turn a knob: drag it up or down; a label shows its value.');
   try {
     var k = page.locator('.wn-win [aria-label="Cut off freq"]').first();
     var bb = await k.boundingBox();

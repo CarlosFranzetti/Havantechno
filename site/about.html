@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About · Recut</title>
+<meta name="description" content="What Recut is, what it is not yet, and how it is made: by its owner with Claude, in rounds of agent crews checked by a coordinator.">
+<meta name="theme-color" content="#0b0b10">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="../app/assets/brand/favicon.svg">
+<link rel="icon" href="../app/assets/brand/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../app/assets/brand/apple-touch-icon.png">
+<link rel="manifest" href="../app/assets/brand/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Recut">
+<meta property="og:title" content="About · Recut">
+<meta property="og:description" content="What Recut is, what it is not yet, and how it is made: by its owner with Claude, in rounds of agent crews checked by a coordinator.">
+<meta property="og:image" content="../app/assets/brand/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../app/ui/theme.css">
+<link rel="stylesheet" href="../site/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brandlink" href="../index.html" aria-label="Recut, front page"><img src="../app/assets/brand/recut-logo.svg" alt="Recut" width="106" height="28"></a>
+  <nav aria-label="Site"><a href="../index.html#play">Play</a><a href="../site/about.html" aria-current="page">About</a><a href="../site/video.html">Video</a><a href="../site/docs.html">Docs</a><a href="../site/credits.html">Credits</a><a href="https://github.com/CarlosFranzetti/Havantechno">Source</a></nav>
+</div></header>
+<main><div class="wrap narrow">
+<div class="page-head"><p class="eyebrow">About</p><h1>What Recut is, and how it is made</h1>
+<p class="lede">Recut is a remix program: it takes a record apart into stems, reads its tempo, and builds it again on a timeline with its own drum machines, synths and sampler.</p></div>
+<section><h2>What it is</h2>
+<p>You give Recut a song. It reads the tempo and the first downbeat, separates the song into drums, bass, other and vocals, and lays the stems out as tracks. Beside them you add instruments of its own: two drum machines, three synths and a sampler, each with a hardware-style panel. You edit in four views (System Editor, Step View, Mixer, Sections), keep the original on a reference lane to switch against, and export a WAV of the mix or of single tracks.</p>
+<p>It is plain JavaScript with no build step. It runs in a browser and, with more abilities (stem separation, native file dialogs), as an Electron desktop app. It is written for its owner and a few friends, not for sale, and its code is open under the AGPL-3.0-or-later licence.</p>
+<p>The app was called Havantechno until 27 November 2026. Havantechno stays as the maker's mark on the instrument panels and as the repository's name.</p></section>
+<section><h2>The instruments</h2>
+<p>The five instruments are named HVT-303, HVT-D, HVT-106, HVT-808 and HVT-909. They are a bass synth, a monophonic synth, a six-voice polyphonic synth and two drum machines, with names and panels that are Havantechno's own; no maker's logo is used. The front page says what each is modelled on. Each runs alone on a page of its own as well as inside the app.</p></section>
+<section><h2>What is not true yet</h2>
+<div class="note"><p><b>Nobody has listened.</b> No one has listened to the instruments in a considered way, and no instrument has been compared with a real unit, by ear or with a recording. Every statement about sound in the repository is a measurement made by a program (schedules, levels, pitches, tables from service manuals) or is marked as unverified. This site shows what plays, not how well it sounds.</p></div>
+<ul class="list"><li>Clips are not time-stretched, so a clip whose tempo differs from the song's drifts against the grid.</li>
+<li>The pages of the 303, D and 106 were reported to go silent after a few seconds where the 909 page does not; that is being fixed.</li>
+<li>Stem separation runs on the owner's computer (or in the desktop app), not on this site.</li>
+<li>Nothing has been run on macOS or Windows; the desktop installers have never been built there.</li></ul></section>
+<section><h2>How it is made</h2>
+<p>Recut is made by its owner with Claude. Work is done in rounds: a question is put to a crew of agents, each crew researches and builds one part, and every agent writes a transcript of what it read, measured and decided. A coordinator checks the work (the checks are run and their exit codes read) before anything is committed. The owner sets the direction and answers the big questions.</p>
+<p>Because the transcripts are kept, every claim in the project can be traced to where it came from: a document read, a measurement made, or a stated guess. The crews, their reports and the transcripts are in the repository under <code>docs/research/</code>, and the <a href="https://github.com/CarlosFranzetti/Havantechno/blob/main/RESEARCH.md">research index</a> says what is known and what is missing. What has been done, by date, is in <a href="https://github.com/CarlosFranzetti/Havantechno/blob/main/HISTORY.md">HISTORY.md</a>.</p></section>
+<section><h2>Where it is going</h2>
+<p>See the "What it will be" part of the <a href="../index.html#what">front page</a> and the <a href="https://github.com/CarlosFranzetti/Havantechno/blob/main/ROADMAP.md">roadmap</a>. There are no dates.</p>
+<div class="btn-row"><a class="cta" href="../app/">Open the app</a><a class="ghost" href="docs.html">Docs</a><a class="ghost" href="credits.html">Credits and licences</a></div></section>
+
+</div></main>
+<footer><div class="wrap">
+  <p>Recut is made by its owner with Claude. Havantechno is the maker's mark on the instrument panels. Nothing here is for sale; the source is under the AGPL-3.0-or-later licence.</p>
+  <p><a href="https://github.com/CarlosFranzetti/Havantechno">Source on GitHub</a> · <a href="https://github.com/CarlosFranzetti/Havantechno/tree/main">main branch</a> · <a href="../site/credits.html">Credits and licences</a> · <a href="../site/about.html">About</a></p>
+  <p>Nobody has listened to Recut's instruments in a considered way, and none has been compared with a real unit.</p>
+</div></footer>
+</body>
+</html>

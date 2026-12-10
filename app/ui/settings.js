@@ -161,6 +161,7 @@
     safe(function () {
       if (root.Appearance) root.Appearance.apply({ theme: get('view.theme'), fontUi: get('view.fontUi'), fontMono: get('view.fontMono'), textSize: get('view.textSize') });
     });
+    safe(function () { if (root.Widgets && isFn(root.Widgets.refreshTheme)) root.Widgets.refreshTheme(); });   // canvases re-read the tokens on their next draw
   }
 
   // ------------------------------------------------------------------ attach and the host's audio calls

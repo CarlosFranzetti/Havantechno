@@ -39,6 +39,14 @@
       "headers": [{ "key": "Content-Type", "value": "audio/wav" }]
     },
     {
+      "source": "/(.*)\\.webmanifest",
+      "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }]
+    },
+    {
+      "source": "/(.*)\\.vtt",
+      "headers": [{ "key": "Content-Type", "value": "text/vtt; charset=utf-8" }]
+    },
+    {
       "source": "/(.*)\\.TXT",
       "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }]
     },

@@ -134,6 +134,11 @@
     '.se-roll>div{position:relative;background:var(--panel,#16181d)}',
     '.se-roll>div>i{position:absolute;left:0;right:0;height:4px;background:var(--fam-ink,var(--on,#e6e8ec))}',
     '.se-empty{color:var(--dim,#8a8f99);padding:6px}',
+    '.se-start{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:24px auto;padding:20px 24px;max-width:560px;border:1px dashed var(--line,#262a32);border-radius:6px;background:var(--panel,#16181d)}',
+    '.se-start-t{font-size:14px;color:var(--fg,#e6e8ec)}',
+    '.se-start-s{color:var(--dim,#8a8f99)}',
+    '.se-start-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}',
+    '.se-start-btn{height:30px;padding:0 12px;font-size:12px}',
     '.se-thead{display:grid;grid-template-columns:var(--se-left) minmax(0,1fr);align-items:center;background:var(--panel,#16181d);border-top:1px solid var(--line,#262a32);min-height:28px}',
     '.se-thl{display:flex;align-items:center;gap:8px;padding:0 8px;min-width:0}',
     '.se-thl .lbl{color:var(--dim,#8a8f99);font-size:10px;letter-spacing:.1em}',
@@ -1102,6 +1107,34 @@
         { label: sel && isRemovable(sel) ? 'Remove track \u201c' + sel + '\u201d' : 'Remove track (select a sampler, drum or synth row)', disabled: !(sel && isRemovable(sel)), run: function () { removeSampler(sel); } }
       ]);
     }
+    // The blank project (Studio Crew D1): with no tracks the track list says plainly what can be done first
+    function emptyState() {
+      var box = make('div', 'se-start'); attr(box, 'role', 'group'); attr(box, 'aria-label', 'Start');
+      box.appendChild(make('div', 'se-start-t', 'An empty project'));
+      box.appendChild(make('div', 'se-start-s', 'Import a track to work from, add a machine and start fresh, or open the demo song.'));
+      var row = make('div', 'se-start-b');
+      function b(label, tip, act, run, off) {
+        var x = make('button', 'se-btn se-start-btn', label); attr(x, 'type', 'button'); attr(x, 'title', tip); attr(x, 'data-start', act);
+        if (off) { attr(x, 'disabled', ''); x.disabled = true; }
+        on(x, 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (!x.disabled) run(x); });
+        row.appendChild(x); return x;
+      }
+      var app = root.App;
+      b('Import audio\u2026', 'Pick an audio file: it becomes the reference, and its stems or the mix go on the timeline', 'import', function () {
+        if (app && isFn(app.importTrack)) app.importTrack();
+        else if (root.ImportView && isFn(root.ImportView.importTrack)) root.ImportView.importTrack(host, { toast: setStatus });
+      }, !((app && isFn(app.importTrack)) || (root.ImportView && isFn(root.ImportView.importTrack))));
+      b('Add a machine', 'Add a drum machine, a synth or a sampler track (the same menu as + track)', 'machine', function (x) {
+        if (S.menu) { closeMenu(); return; }
+        var rc = isFn(x.getBoundingClientRect) ? x.getBoundingClientRect() : { left: 0, bottom: 0 };
+        openMenu(trackMenuItems(), rc.left || 0, (rc.bottom || 0) + 2, x);
+      });
+      b('Open the demo song', 'The demo: a recreation of an electro track that the app is tested on', 'demo', function () {
+        if (app && isFn(app.openDemo)) app.openDemo();
+      }, !(app && isFn(app.openDemo)));
+      box.appendChild(row);
+      return box;
+    }
     function buildTrackHeader() {
       var band = make('div', 'se-thead'), l = make('div', 'se-thl'), r = make('div', 'se-thr', 'Drop audio files, a folder or an .sfz on the track list to add sampler tracks');
       l.appendChild(make('span', 'lbl', 'TRACKS'));
@@ -1166,6 +1199,7 @@
       S.refLane = (root.ImportView && isFn(root.ImportView.lane)) ? safe(function () { return root.ImportView.lane(host); }, null) : null;
       if (S.refLane && S.refLane.el) inner.appendChild(S.refLane.el);
       var bodyEl = buildBody(d); wireDrop(bodyEl); inner.appendChild(bodyEl);
+      if (!d.tracks.length) bodyEl.appendChild(emptyState());
       if (!S.sel || !findTrack(d, S.sel)) S.sel = S.rowOrder[0] || (d.tracks[0] && d.tracks[0].name) || null;
       markSel();
       syncLoop();

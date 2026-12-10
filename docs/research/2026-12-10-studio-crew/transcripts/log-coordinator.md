@@ -50,3 +50,42 @@
 - Nothing has been compared with a real unit, and nobody has listened.
 
 **Dispatched:** W1 (Opus), the 808's engine: the sixteen voices against A2's tables and B2's readings, the failing rows of drums-score classified and the engine's own errors fixed with sources, the 909's voices proven unchanged. F2 (Sonnet), documents only: `docs/plans/2026-12-10-features-review.md` (what Recut has, what it lacks for the blank-start, record and live workflows, which machines and processors to add, a proposal for the blank start).
+
+## 2026-12-10 02:57 EST (07:57 UTC): D1 (engine lead) handed back and verified; K6 (machine manuals) handed back; ruling 5 on links
+
+**D1.** Rerun by the coordinator, each exit code read:
+- `node app/engine/selfcheck.js`: 526, exit 0 (D1's report says 514; the file has grown since it wrote that line, and the count is the one measured now).
+- `node tools/system-editor-check.js` 123, `tools/import-view-check.js` 126, `tools/synths-check.js` 169, `tools/importer-check.js` 20, `tools/export-check.js` 66, `tools/step-view-check.js` 102: all exit 0. Archived studio selfcheck 161, exit 0.
+- `node tools/browser-check.js`: 47, exit 0 (D1 had not run it).
+- D1's Chromium script for C1's findings 1, 2, 4 and 8, run by the coordinator into a scratch folder: 15 of 15 pass, no page errors. The 1440x900 screenshot was looked at: the track list, the drag bar and the docked device row are three regions, and the bass row and its CUTOFF knob are on screen together.
+- D1's pause script (headless Chromium, seven Pause then Play at different bars and pause lengths): 7 of 7 resumes sound, first peak 73 to 217 ms after Play, no late triggers. The cause D1 gives (Chromium does not apply a panic's last `setValueAtTime` on a gain node that went idle) was not reproduced separately by the coordinator; the fix (`restoreOut` in `sequencer.js`) was read.
+- Not verified: the four import runs through the real dialog (about ten minutes each with separation; D1's figures stand as D1's); that selfcheck section 16 fails without the fix.
+- Accepted as open, given back to D1 as its next piece: the importer in "Analyse the mix" mode stops the timeline at the last bar a read pattern plays in (17 bars against 18 with stems); a third-party stderr line shown as a progress note in the separation dialog (`parseLine` in `app/shell/separation.js`); the measured render difference of the per-instrument seed; the Mac steps.
+- Failing in the tree and not D1's: `panels-check` one row (B3's new HVT-D rows; P2's check row asserts the state before them), `views-check` one row (T1 is rebuilding Settings).
+
+**K6.** Seven files under `docs/manual/machines/` and one under `docs/manual/processors/`, 992 lines. Checked by the coordinator: every machine file has the eight headings in the same order plus "Not explained from the code"; the 303 file was read in part and states that nobody has listened. The figures in the tables were not re-derived by the coordinator.
+
+**Ruling 5 (links in the Info manuals).** The Info manuals ship in the app and on the public demo. They link only to the makers' own hosts and to open standards. A document that the research found only as a scan on a third party's host is named, with its date and edition, and marked "not linked here"; the address stays in the research transcripts, which are records. Reason: ruling 2 keeps makers' documents out of what we publish, and a product that points its users at unlicensed scans is the same question by another door. The owner can rule otherwise. K6 is resumed to apply it.
+
+## 2026-12-10 03:02 EST (08:02 UTC): N1, P2, K6 and V1 handed back; the owner's three messages; pacing ruling
+
+**The owner, tonight, word for word.**
+1. "In attaching some tracks for you to try to analyze and convert into project files using the engine / New recordings for guidance and deconstruction / I want that logo from earlier please show me" (two recordings attached: the Guidance reference, 390 s, and a new one, 464 s).
+2. "Let's incorporate the logo globally and rename the repo"
+3. "Time to slow down usage I want more done before running out let's try to last till 6am"
+
+**Done on message 1.** The logo was shown to the owner (a sheet of the wordmark and mark on dark and light, the app icon, the SVG). The two recordings were copied to `/tmp/claude-0/ref/`, outside the repository; in the repository they are named only "Guidance" and "Modus". S1 (stem lead, Opus) was started: separation, then the app's own import, a project file and a report for each, all kept outside the repository. R1 (Guidance deconstruction, Opus) was started and then stopped by the coordinator five minutes in (see pacing).
+
+**Ruling 6 (pacing, from message 3).** The owner wants the usage to last until 06:00 Eastern. The coordinator cannot see the usage meter. From now: no new agent is started while more than four are running; agents that hand back are not given a next piece until the count is at four or below; Opus is kept for the machine leads and Sonnet or Haiku does the rest; R1 waits for S1's stems and E1's units, which it needs anyway, and is resumed then. Agents already at work finish their pieces.
+
+**N1 (brand and demo site).** Rerun by the coordinator: `node tools/site-check.js` 113, exit 0 (twice, the second after the coordinator's edit below); `node tools/shell-files-check.js` 227, exit 0. `file` recognises `app/build/icon.icns` (Mac OS X icon) and `icon.ico` (7 icons); nothing has opened them on a Mac or on Windows, and no desktop build has run. Looked at by the coordinator: the front page at 1280 wide, the 256-pixel app icon, three frames of the usage video (53.9 s, 1280x720, H.264, silent, captions burned in). Not looked at: the other four pages, the phone widths, the video from start to end.
+- Coordinator's edits: `index.html` said "Add a TR-808, TR-909, ..." in the app card; now "HVT-808, HVT-909". `.vercelignore` no longer ignores all of `/docs`: it lists each folder under it except `docs/manual/`, which the Info window reads at run time.
+- Open: the instrument pages' heads still lack the icon tags (G1 owns them); `og:image` needs an absolute address once a domain exists; `app/build/make-icon.js` (the older script) would overwrite `icon.png` with the old look if run.
+
+**P2 (HVT-D panel).** Rerun by the coordinator: `node tools/panels-check.js` 275, exit 0; `node tools/solo-check.js` 245, exit 0. The desk screenshot was looked at: five blue rockers in the mixer, MAIN OUT and A-440 rockers, a live pitch wheel, the OVERLOAD lamp (dark), HAVANTECHNO and HVT-D only. P2 did not see the lamp light. No switch for `filterModel` until B3 hands the ladder back.
+
+**K6 (ruling 5 applied).** `grep` over `docs/manual` for the eight third-party hosts: no match (run by the coordinator).
+
+**V1 (plug-in hosting design).** `docs/plans/2026-12-10-plugin-hosting-design.md` written; not yet read by the coordinator beyond V1's report. V1's recommendation: a separate native program beside the app (C++, probably JUCE under its AGPL option), effects first, first proof on Linux; guessed at 13 to 18 agent-rounds. V1 could not read Apple's entitlement pages, juce.com or electronjs.org (proxy), and marks those parts not verified. Nothing is built until the owner answers V1's questions.
+
+**D1** was given its next piece (blank project start, the two import faults, the seed's render difference, the Mac steps). **I1** (Info button and window in the app, Sonnet) was started.

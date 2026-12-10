@@ -33,7 +33,11 @@
 
   // Envelope stretch factors from A9's scoring (the measure is peak -> 1/10 of peak on the rendered sum of bands/stages):
   // the multi-band voices decay to 1/10 sooner than their slowest band's own constant, so the bands are lengthened to land on the table.
-  var STRETCH = { hat: 1.48, cy: 1.36, cb: 2.2, cp: 1.7 };
+  var STRETCH = { hatO: 1.47, hatC: 1.13, cy: 1.36, cb: 1.9, cp: 1.7 };
+  // W1, 10 Dec 2026: the hats now have one envelope each (Q27 / Q30) behind the circuit's narrow filters, which leave a few
+  // beating partials; the peak-to-1/10 reading on that sum comes early, by 0.68 on the open hat and 0.88 on the closed one
+  // (tools/drums-bench.js and drums-score), so each hat gets its own factor (was one 1.48 for both). The envelope's own time
+  // to 1/10 is decay x factor.
   var LN10 = 2.302585;                         // ln(10): seconds-to-1/10 (the manual's decay definition) -> exponential time constant
   function tcOf(t10) { return Math.max(t10, 0.0005) / LN10; }
 
@@ -50,14 +54,34 @@
     hp: 14400,                        // cymbal high-pass IC5a, manual (calculated natural frequency; the paper's measured corner is about 10500)
     hpPaper: 10500,
     hpOpen: 7800, hpClosed: 11700,    // hat Sallen-Key high-passes, manual (OH 7.8 kHz, CH 11.7 kHz)
-    cowbell: [800, 540]
+    cowbell: [800, 540],
+    // W1, 10 Dec 2026: the filter Qs, from B2's part values. Band-pass (multiple feedback), Q = 0.5 sqrt(Rf (R1 + R2) / (R1 R2)):
+    // stage a (R55 22k, R58 560, R59 82k) 6.1, stage b (R52 33k, R53 1k, R57 82k) 4.6; A2's simulation gives the same
+    // (tools/spice/808/ref/hat-filters.json). Order [stage b, stage a] as bp. They were Q 1 with no source. Stage b's
+    // centre stays the paper's 3440 Hz (B2's values give 2614 Hz, unreconciled), so its Q is as uncertain as its centre.
+    bpQ: [4.6, 6.1],
+    // unity-gain Sallen-Key high-passes, Q = sqrt(Ra Rb) / (2 Rfeedback) with the smaller resistor in the feedback:
+    // hats (2.7k, 68k) 2.51, cymbal IC5a (6.8k, 18k) 0.81 (A2: OH -3 dB 5.25 kHz and +8.2 dB at 8.2 kHz, CH 8.0 / 12.3 kHz,
+    // cymbal 13.0 kHz). The other order gives Q 0.10 and 0.31 and corners of 24 to 27 kHz for all three filters, above the
+    // audio band, which would make the 7.8 and 11.7 kHz values the circuit gives OH and CH pointless; so this order.
+    // They were Chromium Q 1.5 (dB), a Q of about 1.19.
+    hpQHat: 2.51, hpQCy: 0.81,
+    // per-unit tolerance pattern for `spread` (a design choice: one fixed unit, not a new tuning on every hit as before)
+    spread: [0.62, -0.41, 0.17, -0.88, 0.35, -0.09]
   };
   // Werner, "A Physically-Informed, Circuit-Bendable, Digital Model of the Roland TR-808 Bass Drum Circuit",
   // DAFx-14: 1 ms trigger pulse, centre frequency shift of more than an octave for about 6 ms, model centre
   // frequency 49.5 Hz (Roland's chart 56 Hz).
   // Service notes: 56 Hz typical at 12 o'clock (p. 14), stem 53.8k -> 6.8k gives a ratio of 2.81 (p. 9), accent doubling for the
   // 4 ms ON period of Q43 (p. 5).
-  var BD808 = { tune: 56, shift: 2.8, shiftTime: 0.006, pulseMs: 1, accentRatio: 2.0, accentTime: 0.004 };
+  // W1, 10 Dec 2026: the attack shift is 2.34x, not 2.8x. 2.8 is the bare network's ratio (45.7 -> 128.7 Hz). The engine's
+  // settled pitch is the table's 56 Hz, which the bare network does not give (45.6 Hz); A2's first SPICE run, with about 100k
+  // from the T node to ground, gave 56.8 Hz settled and 132.8 Hz with the stem shortened, a ratio of 2.34 (A2 transcript,
+  // section 2). With the load that gives the table's pitch, the shortened stem gives 2.34x; the manual says "twice". Which
+  // part forms that load is not known without the drawing. And one window only: the manual's ACCENT doubling (Q43 ON for
+  // 4 ms, p. 5) and Werner's shift on every trigger (5 to 6 ms) describe the same switch shortening the same stem, so the
+  // engine no longer adds a 2x window after the shift on accented hits.
+  var BD808 = { tune: 56, shift: 2.34, shiftTime: 0.006, pulseMs: 1 };
   // accent / normal peak ratios from the service notes' check table (CP is printed 6 / 2, a probable misprint: 2 is a prior)
   var ACC808 = { bd808: 2.86, sd808: 3.33, lc808: 3.43, lt808: 3.43, mc808: 3.33, mt808: 3.67, hc808: 3.43, ht808: 3.43, cl808: 3.2, rs808: 3.33,
                  ma808: 1.67, cp808: 2.0, cb808: 3.43, cy808: 2.0, oh808: 2.0, ch808: 2.0 };
@@ -73,8 +97,12 @@
   // 808: the accent hit is the full-scale hit; an unaccented hit is 1/ratio of it (ratios from the check table, ACC808)
   // OUT808: per-voice output scale so the accent peaks sit near the manual's proportions (the noisy hats, cymbal, cowbell and clap are lifted to about 0.8 because their crest factor is high and the RMS is what the ear balances) (check table accent Vpp 10..12 for
   // BD/SD/toms/congas/CB, 8 claves, 7 CY/OH, 6 CH, 5 maracas, scaled so the loudest accent is about 0.9 of full scale)
-  var OUT808 = { bd808: 0.75, sd808: 0.74, cp808: 2.75, cb808: 3.4, ch808: 4.5, oh808: 2.1, cy808: 1.25, lt808: 0.77, mt808: 0.8, ht808: 0.76,
-                 lc808: 0.75, mc808: 0.70, hc808: 0.76, rs808: 0.75, cl808: 0.6, ma808: 0.57 };
+  // W1, 10 Dec 2026: the voices whose structure changed are re-trimmed so their accented RMS over the first 300 ms is what it
+  // was (tools/drums-bench.js, before and after): sd808 +2.21 dB, ch808 +6.26, oh808 +0.37, cy808 +8.85, cb808 -1.38, toms and
+  // congas +0.52 to +0.71, ma808 +2.82 (its filters now Butterworth). Their peaks move instead (listed in the W1 hand-back);
+  // bd808, cp808, rs808, cl808 unchanged.
+  var OUT808 = { bd808: 0.75, sd808: 0.954, cp808: 2.75, cb808: 2.901, ch808: 9.252, oh808: 2.191, cy808: 3.463, lt808: 0.818, mt808: 0.853, ht808: 0.821,
+                 lc808: 0.809, mc808: 0.76, hc808: 0.808, rs808: 0.75, cl808: 0.6, ma808: 0.788 };
   function ampOf(ev, inst) {
     var r = (inst && ACC808[inst.type]) || 1, g = (inst && OUT808[inst.type]) || 1;
     return velOf(ev) * g * (ev && ev.accent ? 1 : 1 / r);
@@ -120,6 +148,13 @@
     for (i = 0; i < n; i++) { var x = i * 2 / (n - 1) - 1; c[i] = k < 0.01 ? x : Math.tanh(x * k) / d; }
     return c;
   }
+
+  // Chromium's BiquadFilterNode reads Q in dB for 'lowpass' and 'highpass' (the gain at the corner is Q dB; measured with
+  // getFrequencyResponse, W1 10 Dec 2026) and as a plain Q for 'bandpass'. qdb() turns a circuit Q into the dB value;
+  // Q_BW is a Butterworth corner (Q 0.707, -3 dB). The 808 voices used 0.7 meaning Butterworth, which Chromium read as
+  // +0.7 dB (Q 1.08); the 909 voices are left as they were.
+  function qdb(q) { return 20 * Math.log10(q); }
+  var Q_BW = qdb(Math.SQRT1_2);
 
   // ------------------------------------------------------------ per-context caches (WeakMap)
   var CACHE = (typeof WeakMap === 'function') ? new WeakMap() : null;
@@ -328,15 +363,15 @@
   // ================================================================ TR-808
   // Values: Roland TR-808 service notes (manual) unless the spec row's basis says otherwise.
   // ---- bd808: 1 ms pulse into a bridged-T ringing near `tune` (56 Hz typical, p. 14). The stem is shortened for ~6 ms
-  // after every trigger (centre-frequency ratio 2.81, Werner's "more than an octave"); on accent, Q43 doubles the
-  // frequency for its 4 ms ON period (p. 5), built here as a 2x window right after the shift. A slow "sigh" (droop)
-  // follows. Accent also raises the peak 2.86x over an unaccented hit (check table).
+  // after every trigger (centre-frequency ratio 2.34 with the loading that gives 56 Hz, see BD808; Werner's "more than an
+  // octave", the manual's "twice" for Q43's ON period, p. 5). A slow "sigh" (droop) follows. Accent raises the trigger, so
+  // the peak is 2.86x an unaccented hit (check table).
   BUILD.bd808 = {
     spec: base({
       tune: P(45, 70, BD808.tune, 'Hz', 'manual', 'p. 14: 18 ms period (56 Hz) at 12 o\'clock; bare RC 45.7 Hz, Werner model 49.5 Hz'),
       decay: P(0.05, 0.8, 0.3, 's', 'manual', 'p. 14: 50 / 300 / 800 ms, time to 1/10 of the peak'),
       tone: P(400, 5000, 1200, 'Hz', 'prior', 'low-pass after the resonator (TONE pot)'),
-      shift: P(1, 3, BD808.shift, 'x', 'paper', 'attack centre-frequency ratio on every hit; manual stem 53.8k -> 6.8k = 2.81'),
+      shift: P(1, 3, BD808.shift, 'x', 'manual', 'attack centre-frequency ratio on every hit: stem 53.8k -> 6.8k with the load that gives 56 Hz, 2.34 (A2 SPICE); bare network 2.81; manual "twice"'),
       shiftTime: P(0.003, 0.012, BD808.shiftTime, 's', 'paper', 'duration of the attack shift, 5 to 6 ms'),
       droop: P(0, 1, 0.1, '', 'prior', 'pitch sigh over the decay (x 0.3 = fraction)'),
       click: P(0, 1, 0.3, '', 'paper', 'level of the 1 ms trigger edge')
@@ -346,24 +381,20 @@
       inst.trigger = function (t, ev) {
         var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst);
         var tc = tcOf(p.decay), st = p.shiftTime, f0 = p.tune * p.shift;
-        var end = t + 0.002 + tc * 9 + 0.03 + (ev.accent ? BD808.accentTime : 0);
+        var end = t + 0.002 + tc * 9 + 0.03;
         var o = v.osc('sine', f0, t, end), tEnd = t + st;
-        if (ev.accent) {                                   // Q43 ON period: twice the frequency for 4 ms after the shift
-          setV(o.frequency, p.tune * BD808.accentRatio, t + st);
-          tEnd = t + st + BD808.accentTime;
-        }
         target(o.frequency, p.tune, tEnd, 0.0015);
         target(o.frequency, p.tune * (1 - 0.3 * p.droop), tEnd + 0.008, p.decay / 3);
         var g = v.gain(0);
         setV(g.gain, 0, t); lin(g.gain, a * 0.9, t + 0.001); target(g.gain, 0, t + 0.001, tc);
         con(o, g);
-        var lpC = v.filter('lowpass', 5000, 0.7), cg = v.gain(a * 0.8 * p.click);
+        var lpC = v.filter('lowpass', 5000, Q_BW), cg = v.gain(a * 0.8 * p.click);
         var s1 = v.buf(pulseBuf(ctx, BD808.pulseMs), t, t + 0.01);
         con(s1, cg); con(cg, lpC);
         // the retriggering pulse (C39, R161, D52) when the shift ends
         var cg2 = v.gain(a * 0.4 * p.click), s2 = v.buf(pulseBuf(ctx, BD808.pulseMs), t + st, t + st + 0.01);
         con(s2, cg2); con(cg2, lpC);
-        var lp = v.filter('lowpass', p.tone, 0.7);
+        var lp = v.filter('lowpass', p.tone, Q_BW);
         con(g, lp); con(lpC, lp);
         con(lp, outOf(v, inst, null, t));
       };
@@ -373,30 +404,43 @@
   // ---- sd808: two bridged-T oscillators at 238 and 476 Hz (table; schematic 249.6 / 499 before loading) plus
   // contour-gated high-passed noise. TONE (VR8) is the output balance between the two resonators (p. 6), not a
   // noise filter. SNAPPY (VR9) sets the snappy contour, which is added to the trigger so it also kicks the oscillators.
+  // W1, 10 Dec 2026:
+  // - each resonator rings with its own decay. A2's simulation of B2's part values (tools/spice/808/ref/resonators.json):
+  //   r1 (249.5 Hz) falls to 1/10 in 52.7 ms, r2 (498 Hz) in 16.7 ms, the bare cores; loading can only shorten them.
+  //   `decay` is now the 238 Hz resonator's time to 1/10 (53 ms), and the 476 Hz one follows at 16.7 / 52.7 of it. Before,
+  //   both shared one 60 ms envelope: the table's 60 ms is the whole voice, noise included (A2, section 4).
+  // - the noise high-pass is the Sallen-Key pair B2 read (C66 = C67 0.0018u, R201 22k, R202 47k): natural frequency
+  //   1/(2 pi sqrt(22k 47k) 1.8n) = 2750 Hz, Q 0.73 with the smaller resistor in the feedback (the order A2 takes for the hat
+  //   filters; Q 0.34 the other way). Hand formula, topology assumed. Was 1200 Hz with no source. B2's first-order corner
+  //   at 589 Hz (C69, R205) is left out: it takes 0.2 dB at 2.75 kHz.
+  // - the noise level against the tone (a factory trimmer, p. 6, value unread) is set so the whole voice falls to 1/10 in
+  //   the table's 60 ms at 12 o'clock, with the noise gate's own 48 ms time constant (Q48, C56 x R194) kept.
+  var SD808 = { r2ratio: 16.7 / 52.7, hp: 2750, hpQ: 0.73, noise: 0.53 };
   BUILD.sd808 = {
     spec: base({
       tune: P(120, 400, 238, 'Hz', 'manual', 'p. 14: 4.2 ms period; the second resonator is tune x ratio'),
       ratio: P(1.5, 3, 2.0, 'x', 'manual', 'p. 14: 2.1 ms (476 Hz) over 4.2 ms (238 Hz)'),
       tone: P(0, 1, 0.5, '', 'manual', 'balance 238 Hz (0) to 476 Hz (1) resonator, p. 6; centre = equal'),
       snappy: P(0, 1, 0.5, '', 'manual', 'noise and snappy contour amplitude (VR9)'),
-      decay: P(0.03, 0.5, 0.06, 's', 'manual', 'p. 14: 60 ms at mid, time to 1/10 of the peak'),
+      decay: P(0.03, 0.5, 0.053, 's', 'manual', '238 Hz resonator to 1/10: simulated core 52.7 ms (A2, B2 part values); the 476 Hz one rings 16.7 / 52.7 as long'),
       noiseDecay: P(0.03, 0.6, 0.11, 's', 'manual', 'noise gate tau 48 ms (Q48, C56 x R194) = 0.11 s to 1/10')
     }, 0.1),
     build: function (inst) {
       var ctx = inst.ctx;
       inst.trigger = function (t, ev) {
         var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), sn = p.snappy;
-        var tcB = tcOf(p.decay), tcN = tcOf(p.noiseDecay), end = t + Math.max(p.decay, p.noiseDecay, 0.06) * 4 + 0.05;
+        var tcN = tcOf(p.noiseDecay), end = t + Math.max(p.decay, p.noiseDecay, 0.06) * 4 + 0.05;
         var bus = v.gain(1), o1 = v.osc('sine', p.tune, t, end), o2 = v.osc('sine', p.tune * p.ratio, t, end);
         var g1 = v.gain(Math.min(1, 2 * (1 - p.tone))), g2 = v.gain(Math.min(1, 2 * p.tone));
-        var gA = v.gain(0), gB = v.gain(0);
-        expEnv(gA.gain, t, a * 0.3, 0, tcB);
+        var e1 = v.gain(0), e2 = v.gain(0), gB = v.gain(0);
+        expEnv(e1.gain, t, a * 0.3, 0, tcOf(p.decay));
+        expEnv(e2.gain, t, a * 0.3, 0, tcOf(p.decay * SD808.r2ratio));
         expEnv(gB.gain, t, a * 0.15 * sn, 0, tcOf(0.05));
-        con(o1, g1); con(o2, g2); con(g1, gA); con(g2, gA); con(g1, gB); con(g2, gB); con(gA, bus); con(gB, bus);
+        con(o1, g1); con(o2, g2); con(g1, e1); con(g2, e2); con(e1, bus); con(e2, bus); con(g1, gB); con(g2, gB); con(gB, bus);
         var n = v.noise(t, end);
         if (n) {
-          var hp = v.filter('highpass', 1200, 0.7), gN = v.gain(0);       // corner 589 Hz first-order in the schematic; 800 to 1800 Hz prior
-          expEnv(gN.gain, t, a * 0.7 * sn, 0, tcN);
+          var hp = v.filter('highpass', SD808.hp, qdb(SD808.hpQ)), gN = v.gain(0);
+          expEnv(gN.gain, t, a * SD808.noise * sn, 0, tcN);
           con(n, hp); con(hp, gN); con(gN, bus);
         }
         con(bus, outOf(v, inst, null, t));
@@ -440,11 +484,17 @@
 
   // ---- the metal bank voices: ch808, oh808, cy808, cb808
   // sum of the six pulse oscillators (frequencies x tune ratio, optional per-unit tolerance spread)
+  // The six Schmitt oscillators run all the time on the machine (cymbal paper section 3): a hit opens a VCA on oscillators
+  // that are already running, so each hit catches them at a different phase. Each hit's oscillator is started at the time the
+  // free-running one would have passed phase 0, t0 - frac(f t0) / f, so its phase at t0 is that of an oscillator running
+  // since time 0 (W1, 10 Dec 2026; before, every hit started all six at phase 0, so every hit was the same waveform).
+  // The VCAs sit after the band-passes, so the filters are already ringing on the running bank when the VCA opens.
   function metalSum(v, t0, t1, ratio, spread, freqs) {
     var bank = bankOf(v.ctx), sum = v.gain(0.16), list = freqs || bank.freqs;
     for (var i = 0; i < list.length; i++) {
-      var j = spread > 0 ? 1 + (Math.random() * 2 - 1) * 0.05 * spread : 1;
-      con(v.pulseOsc(bank, list[i] * ratio * j, t0, t1), sum);
+      var j = spread > 0 ? 1 + METAL.spread[i % METAL.spread.length] * 0.05 * spread : 1, f = list[i] * ratio * j;
+      var ts = t0 - (((f * t0) % 1) + 1) % 1 / f;
+      con(v.pulseOsc(bank, f, ts >= 0 ? ts : t0, t1), sum);
     }
     return sum;
   }
@@ -461,15 +511,16 @@
       build: function (inst) {
         var ctx = inst.ctx;
         inst.trigger = function (t, ev) {
-          var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), end = t + p.decay * STRETCH.hat * 4 + 0.1;
+          var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), st = open ? STRETCH.hatO : STRETCH.hatC, end = t + p.decay * st * 4 + 0.1;
           var sum = metalSum(v, t, end, p.tune, p.spread);
-          var bp1 = v.filter('bandpass', METAL.bp[0], 1), bp2 = v.filter('bandpass', METAL.bp[1], 1);
-          var gA = v.gain(0), gB = v.gain(0), hp = v.filter('highpass', p.hp, 1.5), mix = v.gain(1);
-          // two bands with separate decays (the cymbal paper's idea; 0.6 for the upper band is a prior)
-          expEnv(gA.gain, t, a * 1.6, 0, tcOf(p.decay * STRETCH.hat));
-          expEnv(gB.gain, t, a * 1.6, 0, tcOf(p.decay * 0.6 * STRETCH.hat));
-          con(sum, bp1); con(sum, bp2); con(bp1, gA); con(bp2, gB); con(gA, mix); con(gB, mix);
-          con(mix, hp);
+          var bp1 = v.filter('bandpass', METAL.bp[0], METAL.bpQ[0]), bp2 = v.filter('bandpass', METAL.bp[1], METAL.bpQ[1]);
+          var bands = v.gain(1), vca = v.gain(0), hp = v.filter('highpass', p.hp, qdb(METAL.hpQHat));
+          // one VCA per hat: the service notes gate CH with Q30 and OH with Q27 (p. 6, p. 13, B2 third pass). W1, 10 Dec 2026:
+          // was two bands with their own decays (0.6x on the upper band, a prior); with the circuit's filter Qs the high-pass
+          // passes almost only stage a, so the voice's decay was the prior's 0.6x and OH measured 32 to 40 % short.
+          expEnv(vca.gain, t, a * 1.6, 0, tcOf(p.decay * st));
+          con(sum, bp1); con(sum, bp2); con(bp1, bands); con(bp2, bands); con(bands, vca);
+          con(vca, hp);
           con(hp, outOf(v, inst, 'hat808', t));
         };
       }
@@ -491,8 +542,8 @@
       inst.trigger = function (t, ev) {
         var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), end = t + p.decay * STRETCH.cy * 4 + 0.1;
         var sum = metalSum(v, t, end, p.tune, p.spread), mix = v.gain(1);
-        var bands = [[v.filter('bandpass', METAL.bp[0], 1), 1, 1], [v.filter('bandpass', METAL.bp[1], 1), 0.57, 1],
-                     [v.filter('highpass', METAL.hp, 1.5), 0.21, 0.15 + 0.85 * p.tone]];
+        var bands = [[v.filter('bandpass', METAL.bp[0], METAL.bpQ[0]), 1, 1], [v.filter('bandpass', METAL.bp[1], METAL.bpQ[1]), 0.57, 1],
+                     [v.filter('highpass', METAL.hp, qdb(METAL.hpQCy)), 0.21, 0.15 + 0.85 * p.tone]];
         for (var i = 0; i < bands.length; i++) {
           var g = v.gain(0);
           expEnv(g.gain, t, a * 0.95 * bands[i][2], 0, tcOf(p.decay * bands[i][1] * STRETCH.cy));
@@ -504,12 +555,19 @@
   };
 
   // ---- cb808: only the 800 and 540 Hz oscillators, band-pass, two-stage envelope (one contour generator)
+  // W1, 10 Dec 2026: the two-stage envelope from the circuit B2 read. The manual (p. 6) says R82 and C34 in series, in
+  // parallel with C9, give "abrupt level decay at the initial trailing edge". With C9 charged and C34 empty at the trigger,
+  // C9 shares its charge into C34 through R82: tau = R82 x C9 C34 / (C9 + C34) = 33k x 0.32u = 10.55 ms, down to
+  // C9 / (C9 + C34) = 0.32 of the start; both then discharge together (the long stage, set by the table's 50 ms; its
+  // resistor was not read). So the fast part is 0.68 of the peak with tau 10.55 ms, times the long decay. Was 0.75 with a
+  // 15 ms time to 1/10 (io-808).
+  var CB808 = { w: 0.68, fastT10: 0.01055 * LN10 };
   BUILD.cb808 = {
     spec: base({
       tune: P(0.7, 1.4, 1, 'x', 'manual', 'ratio on 540 and 800 Hz (1.85 ms and 1.25 ms periods, p. 14)'),
       tone: P(1000, 5000, 2640, 'Hz', 'prior', 'band-pass centre; 2.64 kHz is Reid\'s CR8000 figure and io-808\'s, the manual\'s values give 1.0 kHz'),
       decay: P(0.02, 1, 0.05, 's', 'manual', 'p. 14: 50 ms, time to 1/10; long stage of the envelope'),
-      fast: P(0.005, 0.05, 0.015, 's', 'prior', 'short stage (R82 C34 in parallel with C9), io-808 15 ms')
+      fast: P(0.005, 0.05, CB808.fastT10, 's', 'manual', 'short stage to 1/10: C9 0.47u sharing its charge into R82 33k + C34 1u, tau 10.55 ms (p. 6 text, B2 values)')
     }, 0),
     build: function (inst) {
       var ctx = inst.ctx;
@@ -517,8 +575,9 @@
         var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), end = t + Math.max(p.decay * STRETCH.cb, p.fast) * 4 + 0.1;
         var sum = metalSum(v, t, end, p.tune, 0, bankOf(ctx).cowbell);
         var bp = v.filter('bandpass', p.tone, 1), gF = v.gain(0), gL = v.gain(0), mix = v.gain(1);
-        expEnv(gF.gain, t, a * 2.0 * 0.75, 0, tcOf(p.fast));
-        expEnv(gL.gain, t, a * 2.0 * 0.25, 0, tcOf(p.decay * STRETCH.cb));
+        var tl = tcOf(p.decay * STRETCH.cb), tf = 1 / (1 / tcOf(p.fast) + 1 / tl);     // [w e^-t/tf + (1-w)] e^-t/tl as two exponentials
+        expEnv(gF.gain, t, a * 2.0 * CB808.w, 0, tf);
+        expEnv(gL.gain, t, a * 2.0 * (1 - CB808.w), 0, tl);
         con(sum, bp); con(bp, gF); con(bp, gL); con(gF, mix); con(gL, mix);
         con(mix, outOf(v, inst, null, t));
       };
@@ -526,27 +585,43 @@
   };
 
   // ---- toms and congas: bridged-T resonator like the kick, higher pitch, short pitch drop, a little noise and a click
-  // hz = [pitch at tuning 100, at tuning 0] and dec = [osc decay, noise decay] seconds. Pitch ends and the oscillator
-  // decay are from the service notes' check table (p. 14); the noise decay is an io-808 prior.
+  // ms = the check table's periods (p. 14) at TUNING low / mid / high, hz = the same as frequencies (kept for callers),
+  // dec = [osc decay, noise decay] seconds. Periods and the oscillator decay are the check table's; the noise decay is an
+  // io-808 prior. The TUNING knob runs through all three table points (W1, 10 Dec 2026): the period is the quadratic
+  // through (0, low), (0.5, mid), (1, high) in knob position, so the mid setting lands on the table's mid period. Before,
+  // the pitch was linear in Hz between the ends, which put HT and LC at 192.5 Hz against the table's 185, MT at 140 against
+  // 135 and HC at 412.5 against 400 at 12 o'clock.
   var TOMS = {
-    lt808: { hz: [100, 80], dec: [0.2, 0.2] }, mt808: { hz: [160, 120], dec: [0.13, 0.155] }, ht808: { hz: [220, 165], dec: [0.1, 0.125] },
-    lc808: { hz: [220, 165], dec: [0.18, 0.2] }, mc808: { hz: [310, 250], dec: [0.1, 0.155] }, hc808: { hz: [455, 370], dec: [0.08, 0.125] }
+    lt808: { ms: [12.5, 11.1, 10.0], hz: [100, 80], dec: [0.2, 0.2] }, mt808: { ms: [8.3, 7.4, 6.3], hz: [160, 120], dec: [0.13, 0.155] },
+    ht808: { ms: [6.1, 5.4, 4.5], hz: [220, 165], dec: [0.1, 0.125] },
+    lc808: { ms: [6.1, 5.4, 4.5], hz: [220, 165], dec: [0.18, 0.2] }, mc808: { ms: [4.0, 3.6, 3.2], hz: [310, 250], dec: [0.1, 0.155] },
+    hc808: { ms: [2.7, 2.5, 2.2], hz: [455, 370], dec: [0.08, 0.125] }
   };
+  function tomHz(d, tune) {
+    var u = clamp(tune, 0, 100) / 100, a = d.ms[0], b = d.ms[1], c = d.ms[2];
+    var ms = a * (1 - u) * (1 - 2 * u) + 4 * b * u * (1 - u) + c * u * (2 * u - 1);   // Lagrange quadratic through the three table points
+    return 1000 / ms;
+  }
+  // noise: io-808's pink noise at gain 0.2 against its oscillator (tomConga.js 64, 74; B2 second pass), a prior. A12 had
+  // doubled it to 0.4 with no source; at 0.4 the noise was as loud as the tone (centroid 960 Hz on a 90 Hz tom) and the
+  // period could not be read from the render, where the service notes' table reads one clean period per voice (W1, measured
+  // with tools/drums-bench.js). Back to io-808's 0.2.
+  var TOM_NOISE = 0.2;
   function tom808(name) {
     var d = TOMS[name];
     return {
       spec: base({
-        tune: P(0, 100, 50, '%', 'manual', 'panel TUNING: pitch = low + tune/100 x (high - low), p. 14 end points'),
+        tune: P(0, 100, 50, '%', 'manual', 'panel TUNING through the p. 14 periods at low / mid / high (quadratic in the knob)'),
         decay: P(d.dec[0] * 0.4, d.dec[0] * 4, d.dec[0], 's', 'manual', 'p. 14 mid decay, time to 1/10 of the peak'),
         noiseDecay: P(0.03, 0.5, d.dec[1], 's', 'prior', 'noise decay (io-808)'),
         sweep: P(0, 1, 0.3, '', 'manual', 'germanium diodes: first few ms 1.2 to 1.4x higher in pitch (p. 6)'),
-        noise: P(0, 1, 1, '', 'prior', 'noise level (io-808 gain 0.2)'),
+        noise: P(0, 1, 1, '', 'prior', 'noise level; 1 = io-808 gain 0.2'),
         click: P(0, 1, 1, '', 'prior', 'trigger edge (io-808 1 ms, gain 0.3)')
       }, 0),
       build: function (inst) {
         var ctx = inst.ctx;
         inst.trigger = function (t, ev) {
-          var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), f = d.hz[1] + p.tune / 100 * (d.hz[0] - d.hz[1]);
+          var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), f = tomHz(d, p.tune);
           var end = t + Math.max(p.decay, p.noiseDecay) * 4 + 0.05, mix = v.gain(1);
           var o = v.osc('sine', f * (1 + p.sweep), t, end);
           target(o.frequency, f, t, 0.005);
@@ -555,8 +630,8 @@
           con(o, g); con(g, mix);
           var n = v.noise(t, end);
           if (n) {
-            var lp = v.filter('lowpass', 10000, 0.7), gN = v.gain(0);
-            expEnv(gN.gain, t, a * 0.2 * 2 * p.noise, 0, tcOf(p.noiseDecay));
+            var lp = v.filter('lowpass', 10000, Q_BW), gN = v.gain(0);
+            expEnv(gN.gain, t, a * TOM_NOISE * p.noise, 0, tcOf(p.noiseDecay));
             con(n, lp); con(lp, gN); con(gN, mix);
           }
           var cg = v.gain(a * 0.3 * p.click), s = v.buf(pulseBuf(ctx, 1), t, t + 0.01);
@@ -587,10 +662,25 @@
   };
 
   // ---- rs808: IC21 bridged-T at 452.5 Hz (table 455 Hz) and the table's 1667 Hz element, plus a click; decay 10 ms
+  // W1, 10 Dec 2026: the 455 Hz part is now what the circuit is, a resonator struck by the 1 ms trigger pulse (p. 4): the
+  // pulse into a band-pass whose Q sets the ring, Q = t10 x pi x f / ln 10 (6.2 for the table's 10 ms at 455 Hz; A2's bare
+  // core is Q 6.66, 11.8 ms, and loading damps it towards the table). Before, a sine at 452.5 Hz was switched on at full
+  // level under an envelope and then band-passed, which measured 12.4 ms against the table's 10. The level is scaled so the
+  // ring's peak is the old envelope's (1.4) at any TUNE or DECAY. The 1667 Hz element and the click are unchanged priors.
+  function ring808(v, t, f, t10, amp, pulseMs) {
+    var q = Math.max(0.5, t10 * Math.PI * f / LN10), tau = pulseMs / 1000;
+    var pf = Math.abs(Math.sin(Math.PI * f * tau)) / (Math.PI * f);             // |spectrum| of the pulse at f
+    var g = v.gain(amp / Math.max(1e-9, pf * 2 * Math.PI * f / q)), bp = v.filter('bandpass', f, q);
+    con(v.buf(pulseBuf(v.ctx, pulseMs), t, t + pulseMs / 1000 + 0.005), bp); con(bp, g);
+    return g;
+  }
+  // the whole voice (pulse onset, click and 1667 Hz element) reaches 1/10 about 2.8 ms later than the ring alone (measured,
+  // tools/drums-bench.js: ring 10 ms -> voice 12.8 ms; ring 30 ms -> 31.5 ms), and the table's 10 ms is the whole voice's
+  var RS808_ONSET = 0.0028;
   BUILD.rs808 = {
     spec: base({
       tune: P(0.5, 2, 1, 'x', 'prior', 'ratio on every frequency'),
-      decay: P(0.005, 0.08, 0.01, 's', 'manual', 'p. 14: 10 ms, time to 1/10'),
+      decay: P(0.005, 0.08, 0.01, 's', 'manual', 'p. 14: 10 ms, time to 1/10 (the ring of the 455 Hz resonator)'),
       click: P(0, 1, 0.5, '', 'prior', '2 ms trigger edge')
     }, 0.2),
     build: function (inst) {
@@ -598,10 +688,8 @@
       inst.trigger = function (t, ev) {
         var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), tc = tcOf(p.decay), end = t + p.decay * 4 + 0.03, r = p.tune;
         var mix = v.gain(1);
-        var o1 = v.osc('sine', 452.5 * r, t, end), bp = v.filter('bandpass', 452.5 * r, 2), g1 = v.gain(0);
-        expEnv(g1.gain, t, a * 1.4, 0, tc);
-        con(o1, bp); con(bp, g1); con(g1, mix);
-        var o2 = v.osc('triangle', 1667 * r, t, end), hp = v.filter('highpass', 1667 * r, 0.7), g2 = v.gain(0);
+        con(ring808(v, t, 455 * r, Math.max(0.002, p.decay - RS808_ONSET), a * 1.4, 1), mix);
+        var o2 = v.osc('triangle', 1667 * r, t, end), hp = v.filter('highpass', 1667 * r, Q_BW), g2 = v.gain(0);
         expEnv(g2.gain, t, a * 0.6, 0, tc);
         con(o2, hp); con(hp, g2); con(g2, mix);
         var cg = v.gain(a * 0.5 * p.click), s = v.buf(pulseBuf(ctx, 2), t, t + 0.02);
@@ -623,8 +711,8 @@
         var p = inst.params, a = ampOf(ev, inst), v = voice(ctx, inst), end = t + p.decay + 0.03;
         var n = v.noise(t, end);
         if (!n) return;
-        var hp = v.filter('highpass', p.tone, 0.7), lp = v.filter('lowpass', 10600, 0.7), g = v.gain(0);
-        setV(g.gain, 0, t); lin(g.gain, a * 0.5, t + 0.0002); lin(g.gain, 0, t + 0.0002 + p.decay);
+        var hp = v.filter('highpass', p.tone, Q_BW), lp = v.filter('lowpass', 10600, Q_BW), g = v.gain(0);
+        setV(g.gain, 0, t); lin(g.gain, a * 0.5, t + 0.0002); lin(g.gain, 0, t + 0.0002 + p.decay / 0.9);   // a linear fall reaches 1/10 at 0.9 of its length; `decay` is the time to 1/10 (W1)
         con(n, hp); con(hp, lp); con(lp, g); con(g, outOf(v, inst, null, t));
       };
     }

@@ -17,7 +17,13 @@ any font.
 | `recut-logo-light.svg` | For a light ground: deeper pink mark, near-black wordmark. |
 | `favicon.svg` | The mark on a rounded dark square, for browser tabs (works at 16 px). |
 
-`app/build/make-icon.js` draws the 1024 px app icon (`app/build/icon.png`) from the same path data as `recut-mark.svg`.
+| `favicon.ico` | 16, 32 and 48 px, PNG inside (a copy sits at the repository root, where browsers ask for it). |
+| `apple-touch-icon.png` | 180 px, full-bleed square (iOS rounds it). |
+| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Web app icons; the maskable one keeps the mark inside the 80 % safe circle. |
+| `site.webmanifest` | Name Recut, colours read from `app/ui/theme.css`, the three icons above. |
+| `social-preview.png` | 1280 by 640, the logo and one line, for the repository and the site's Open Graph image. |
+
+`app/build/make-brand-files.js` regenerates every raster and container file above, and for the desktop builds `app/build/icon.png` (1024), `icon.ico` (16 to 256), `icon.icns` (PNG entries icp4 to ic14) and `icons/<N>x<N>.png` (Linux), all from the same path data as `recut-mark.svg`: `node app/build/make-brand-files.js`. The older `make-icon.js` draws only `icon.png`, with a slightly different mark size.
 
 ## Colours
 

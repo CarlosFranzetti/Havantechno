@@ -213,12 +213,14 @@
     var bEditor = btn('', 'Editor', 'Editor view: the designed face');
     var bCtrl = btn('', 'Controls', 'Controls view: every parameter as a plain control');
     seg.appendChild(bPanel); seg.appendChild(bEditor); seg.appendChild(bCtrl);
+    var bInfo = btn('wn-info', 'Info', 'Info: the manual');      // ui/info.js (Studio Crew I1); hidden when Info is not loaded or has no manual for this device
+    bInfo.hidden = true;
     var bLink = btn('wn-link', 'Link', 'Link mode: click to cycle Off, Single, Multi');
     var bPin = btn('wn-pin', '⧉', 'Pin this window to its device');
     bPin.setAttribute('aria-pressed', 'false');
     var bClose = btn('wn-close', '×', 'Close window');
     head.appendChild(glyph); head.appendChild(title); head.appendChild(preset); head.appendChild(sp);
-    head.appendChild(bRelink); head.appendChild(toggle); head.appendChild(seg); head.appendChild(bLink); head.appendChild(bPin); head.appendChild(bClose);
+    head.appendChild(bRelink); head.appendChild(toggle); head.appendChild(seg); head.appendChild(bInfo); head.appendChild(bLink); head.appendChild(bPin); head.appendChild(bClose);
 
     var body = el('div', 'wn-wbody');
     var foot = el('div', 'wn-wf');
@@ -240,6 +242,7 @@
     bPanel.addEventListener('click', function () { setView('panel'); });
     bEditor.addEventListener('click', function () { setView('editor'); });
     bCtrl.addEventListener('click', function () { setView('controls'); });
+    bInfo.addEventListener('click', function () { if (root.Info && c.dev) root.Info.open(c.panelKey || c.dev.type); });
     bLink.addEventListener('click', function () { ctl.cycleLink(); c.refreshHead(true); });
     bPin.addEventListener('click', function () { ctl.pin(c.id, !ctl.isPinned(c.id)); c.refreshHead(true); });
     bClose.addEventListener('click', function () { ctl.close(c.id); });
@@ -284,6 +287,9 @@
         if (root.document && c.embedded) doc.title = tx + (mdl ? ' (' + tail + ')' : '') + ' — Recut';
       }
       bRelink.hidden = !missingBuffer(h, d);
+      var ik = c.panelKey || d.type, hasInfo = !!(root.Info && root.Info.has(ik));
+      bInfo.hidden = !hasInfo;
+      if (hasInfo) { var il = 'Info: ' + (mdl ? mdl[0] : nm); bInfo.title = il; bInfo.setAttribute('aria-label', il); }
       // bypass or mute
       var mode = (d.kind === 'instrument' || d.kind === 'channel') ? 'mute' : (canBypass(h, d) ? 'bypass' : '');
       toggle.hidden = !mode;

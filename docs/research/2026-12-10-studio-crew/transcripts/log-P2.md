@@ -1,0 +1,6 @@
+# P2 log (HVT-D panel, Studio Crew)
+
+- 2026-12-10 02:59 EST (07:59 UTC): B3's rows are in Classics.spec('modeld') (pitchWheel, mixOsc1On..mixFeedbackOn, a440, mainOn; inst.overload from the worklet; filterModel hidden behind Panels.b3d). The panel already tested for each row, so the controls appear with no code change: five blue mixer rockers, MAIN OUT and A-440 rockers in OUTPUT, a live pitch wheel with a centre mark, the OVERLOAD lamp (lit from device.ref.overload; dim and titled when the instrument does not report it, as on the fallback engine). filterModel: no switch drawn, Panels.b3d not set, until B3 names the default tier.
+- panels-check.js: the failing row (no rockers without rows) became its with-rows form (five rockers, MAIN and A-440, live pitch wheel, lamp live or dim by what the instrument reports) plus a kept without-rows case on a spec clone. 275 checks, exit 0. solo-check.js 245, exit 0.
+- Screenshots: tools/out/ux3/rows-panel-desk.png, rows-panel-phone.png, rows-page-desk.png, rows-page-phone.png, rows-zoom-left.png, rows-zoom-right.png, rows-zoom-wheels.png.
+- Not verified: the lamp lighting in a real run (the headless page shows it dark; B3 says it lights while the mixer sum passes 2VT); nobody has listened to anything.

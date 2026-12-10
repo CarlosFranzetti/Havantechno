@@ -563,7 +563,10 @@ var MD = {
   free3: 198.8, free3Wide: 68.8 / 16.7,       // osc 3 free-running: 198.8 Hz at 8' centred; knob span x4.12 (CA-72, source)
   pivot: 36,                                  // keyboard tracking pivot C2 (CA-72 change 11)
   trackBoth: 0.967,                           // both keyboard switches (CA-72, source)
-  drive: 0.6,                                 // ladder input scale: one osc at mark 4 linear within 0.5 dB, three at 10 saturate (P5)
+  // ladder input scale (B3, 2026-12-10; was 0.6, P5's prior): the circuit's ratio. One saw (1.0794 V peak, the early board) at
+  // mark 10 reaches Q29's base as 0.01211 x 1.0794 = 13.07 mV (A6, mixer.json, whose mixer values are CA-72's transcription);
+  // in model units (2VT = 0.0517 V is VT2 = 0.624): 0.013072 x 0.624 / 0.0517 = 0.1578. tools/modeld-bench.js (6) checks it
+  drive: 0.1578,
   outScale: 2.2,                              // output calibration (P5, measured)
   tuneFix: 5.1,                               // ladder tuning correction for the one-sample feedback delay (P5, measured)
   tuneGain: 1.025,                            // the ladder sings 2.5 % flat at emphasis 10 (k 4.5): raise the tuning (P5, measured)
@@ -572,10 +575,50 @@ var MD = {
   dump: 0.00243,                              // s, release RC with the decay switch off: -6 to -40 dB in 9.5 ms (CA-72)
   offsetCt: 2, driftCt: 1.5, driftTau: 4,     // static offset, drift walk and its time constant per oscillator (P2 14.3, prior)
   cutDriftOct: 0.01,
+  zdfIter: 2,                                 // Newton iterations per sub-sample in the delay-free ladder (B3; tools/modeld-bench.js)
+  twoVT: 0.0517,                              // 2 VT at the input pair, volts (A6, filter-input.json: tanh(VD / 2VT))
   a440Level: 0.25,                            // A-440 reference tone, peak (prior: no level in the manual's text)
-  ovLevel: 1,                                 // overload lamp threshold: mixer sum at the input pair over 2VT (tanh 0.76, prior)
-  outGain: 0.56                               // calibration: the default patch's eighth-note bass line peaks near 0.85 (P5, measured; was 1)
+  ovLevel: 0.5,                               // overload lamp: mixer sum at the input pair over 0.5 x 2VT = 26 mV (tanh 8 % short of linear; prior)
+  outGain: 2.032                              // calibration, P5's rule: the default patch's eighth-note bass line peaks as before (0.846); re-measured
+                                              // by B3 (2026-12-10) for drive 0.1578 and the delay-free tier (was 0.56 for drive 0.6, and 1 before that)
 };
+
+// The HVT-D's delay-free ladder (B3, Studio Crew, 2026-12-10; written from the method, no code ported). The same circuit
+// model as the ImprovedMoog tier, in units of VT2: four stages dv_i/dt = wc (tanh(v_(i-1)) - tanh(v_i)), the first driven
+// by -tanh(a + k v3) (the input pair, a = the mixer's signal / VT2), integrated with the trapezoidal rule and solved for
+// the new sample implicitly, so the feedback loop has no one-sample delay. The cutoff is prewarped: G = tan(pi fc / fo) is
+// h wc with h = 1 / (2 fo), so the small-signal stage is the bilinear transform of a one-pole at fc. Newton's method on the
+// four unknowns: the Jacobian is lower bidiagonal plus one corner term (row 0, column 3, the feedback), solved in closed
+// form by carrying each unknown as A + B x delta3. MD.zdfIter iterations from an explicit trapezoidal predictor.
+class ZdfLadder {
+  constructor() { this.v = [0, 0, 0, 0]; this.s = [0, 0, 0, 0]; this.iters = 0; this.resid = 0; }
+  clear() { this.v.fill(0); this.s.fill(0); }
+  // a: input / VT2, k: feedback, G: tan(pi fc / fo); returns v3 (the ladder's last stage, units of VT2)
+  run(a, k, G) {
+    var v = this.v, s = this.s, n0 = v[0], n1 = v[1], n2 = v[2], n3 = v[3];
+    // predictor: the previous derivatives held (explicit trapezoid)
+    var x0 = n0 + 2 * G * s[0], x1 = n1 + 2 * G * s[1], x2 = n2 + 2 * G * s[2], x3 = n3 + 2 * G * s[3];
+    var ta, t0, t1, t2, t3, it, NI = MD.zdfIter;
+    for (it = 0; it < NI; it++) {
+      ta = th(a + k * x3); t0 = th(x0); t1 = th(x1); t2 = th(x2); t3 = th(x3);
+      // residuals F_i = x_i - n_i - G (f_i(x) + s_i)
+      var r0 = -(x0 - n0 - G * (-(ta + t0) + s[0])), r1 = -(x1 - n1 - G * (t0 - t1 + s[1]));
+      var r2 = -(x2 - n2 - G * (t1 - t2 + s[2])), r3 = -(x3 - n3 - G * (t2 - t3 + s[3]));
+      var d0 = G * (1 - t0 * t0), d1 = G * (1 - t1 * t1), d2 = G * (1 - t2 * t2), d3 = G * (1 - t3 * t3), da = G * k * (1 - ta * ta);
+      // J = [[1+d0, 0, 0, da], [-d0, 1+d1, 0, 0], [0, -d1, 1+d2, 0], [0, 0, -d2, 1+d3]]
+      var A0 = r0 / (1 + d0), B0 = -da / (1 + d0);
+      var A1 = (r1 + d0 * A0) / (1 + d1), B1 = d0 * B0 / (1 + d1);
+      var A2 = (r2 + d1 * A1) / (1 + d2), B2 = d1 * B1 / (1 + d2);
+      var e3 = (r3 + d2 * A2) / (1 + d3 - d2 * B2);
+      x0 += A0 + B0 * e3; x1 += A1 + B1 * e3; x2 += A2 + B2 * e3; x3 += e3;
+    }
+    ta = th(a + k * x3); t0 = th(x0); t1 = th(x1); t2 = th(x2); t3 = th(x3);
+    s[0] = -(ta + t0); s[1] = t0 - t1; s[2] = t1 - t2; s[3] = t2 - t3;
+    v[0] = x0; v[1] = x1; v[2] = x2; v[3] = x3;
+    if (!(x3 === x3) || x3 > 1e6 || x3 < -1e6) this.clear();     // non-finite guard (never seen; keeps a fault from latching)
+    return x3;
+  }
+}
 
 class ModelDProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
@@ -596,7 +639,8 @@ class ModelDProcessor extends AudioWorkletProcessor {
       // B3 (Studio Crew, 2026-12-10), the rows P2's panel asked for: pitch wheel in semitones, the mixer's five rockers,
       // the A-440 reference and the main output switch (all k-rate; at their defaults the output is what it was before)
       d('bend', 0, -7, 7), d('mixOsc1On', 1, 0, 1), d('mixOsc2On', 1, 0, 1), d('mixOsc3On', 1, 0, 1), d('mixNoiseOn', 1, 0, 1),
-      d('mixFeedbackOn', 1, 0, 1), d('a440', 0, 0, 1), d('mainOn', 1, 0, 1)
+      d('mixFeedbackOn', 1, 0, 1), d('a440', 0, 0, 1), d('mainOn', 1, 0, 1),
+      d('filterModel', 1, 0, 1)                  // 1 (default) delay-free (B3); 0 the ImprovedMoog ladder (one-sample loop delay, tuned by tuneFix / tuneGain; the engine before 2026-12-10)
     ];
   }
   constructor(options) {
@@ -619,6 +663,38 @@ class ModelDProcessor extends AudioWorkletProcessor {
     this.dC = Math.exp(-64 / (MD.driftTau * sampleRate));
     this.dt1 = this.dt2 = this.dt3 = 0; this.g = 0; this.src = 0;
     this.mainG = 1; this.toneG = 0; this.tonePh = 0; this.ovHold = 0; this.ovSent = 0;
+    this.tier = 0; this.zl = new ZdfLadder();
+    // filter test (tools/modeld-bench.js only, not a parameter): input 0 in volts at the input pair's base replaces the
+    // mixer, the cutoff parameter is the ladder's fc in Hz (single-stage corner; no tracking, contour, modulation or drift),
+    // emphasis is k, no VCA; the output is -v3 in volts across the last stage
+    this.ftest = !!(options && options.processorOptions && options.processorOptions.filterTest);
+  }
+  filterTest(inputs, out, P, n) {
+    var inp = inputs && inputs[0] && inputs[0][0], fo = sampleRate * OS, VT2 = 2 * 0.312, i, k, V = this.V, dV = this.dV, tV = this.tV;
+    var h = 1 / (2 * fo), toV = MD.twoVT / VT2, fmax = Math.min(20000, 0.45 * sampleRate), pC = P.cutoff, pE = P.emphasis;
+    for (i = 0; i < n; i++) {
+      var a = (inp ? inp[i] : 0) / MD.twoVT, kres = pv(pE, i), fc = clamp(pv(pC, i), 5, fmax), y = 0;   // a: VD / 2VT
+      if (this.tier === 1) {
+        var G = Math.tan(Math.PI * fc / fo);
+        for (k = 0; k < OS; k++) y = this.dec.run(-this.zl.run(a, kres, G) * MD.twoVT);
+      } else {
+        fc = MD.tuneGain * fc / Math.max(0.5, 1 - MD.tuneFix * fc / fo);
+        var x = Math.min(Math.PI * fc / fo, 0.45 * Math.PI), g = 4 * Math.PI * 0.312 * fc * (1 - x) / (1 + x);
+        for (k = 0; k < OS; k++) {
+          var dV0 = -g * (th(a + kres * V[3] / VT2) + tV[0]);
+          V[0] += (dV0 + dV[0]) * h; dV[0] = dV0; tV[0] = th(V[0] / VT2);
+          var dV1 = g * (tV[0] - tV[1]);
+          V[1] += (dV1 + dV[1]) * h; dV[1] = dV1; tV[1] = th(V[1] / VT2);
+          var dV2 = g * (tV[1] - tV[2]);
+          V[2] += (dV2 + dV[2]) * h; dV[2] = dV2; tV[2] = th(V[2] / VT2);
+          var dV3 = g * (tV[2] - tV[3]);
+          V[3] += (dV3 + dV[3]) * h; dV[3] = dV3; tV[3] = th(V[3] / VT2);
+          y = this.dec.run(-V[3] * toV);
+        }
+      }
+      out[i] = y;
+    }
+    return this.alive;
   }
   osc(t, dt, w, three) {
     switch (w) {
@@ -645,6 +721,11 @@ class ModelDProcessor extends AudioWorkletProcessor {
     if (!out) return this.alive;
     var n = out.length, fs = sampleRate, fo = fs * OS, i, k, j;
     var VT2 = 2 * 0.312, h = 1 / (2 * fo), V = this.V, dV = this.dV, tV = this.tV;
+    var tier = P.filterModel && P.filterModel[0] >= 0.5 ? 1 : 0, zl = this.zl;
+    if (tier !== this.tier) {                                 // a tier change clears both ladders and recomputes the cutoff now
+      this.tier = tier; V.fill(0); dV.fill(0); tV.fill(0); zl.clear(); this.dec = new Elliptic(); this.ctl = 0;
+    }
+    if (this.ftest) return this.filterTest(inputs, out, P, n);
     // k-rate knobs: read once per block
     var k0 = function (a) { return a[0]; };
     var tune = k0(P.tune) / 100, upR = k0(P.glide), dnR = k0(P.glideDown), glOn = k0(P.glideOn) >= 0.5;
@@ -714,9 +795,12 @@ class ModelDProcessor extends AudioWorkletProcessor {
         // cutoff CV in octaves: knob, keyboard (pivot C2), contour, modulation, drift
         var oct = track * (nt - MD.pivot) / 12 + pv(pK, i) * this.eF + (filtMod ? src * mAmt * MD.modCutOct : 0) + this.drift[3] * MD.cutDriftOct;
         var fc = clamp(pv(pC, i) * Math.pow(2, oct), 5, fmax);
-        fc = MD.tuneGain * fc / Math.max(0.5, 1 - MD.tuneFix * fc / fo);
-        var x = Math.min(Math.PI * fc / fo, 0.45 * Math.PI);
-        g = 4 * Math.PI * 0.312 * fc * (1 - x) / (1 + x);
+        if (tier === 1) g = Math.tan(Math.PI * fc / fo);      // delay-free: G, prewarped; no tuning patches
+        else {
+          fc = MD.tuneGain * fc / Math.max(0.5, 1 - MD.tuneFix * fc / fo);
+          var x = Math.min(Math.PI * fc / fo, 0.45 * Math.PI);
+          g = 4 * Math.PI * 0.312 * fc * (1 - x) / (1 + x);
+        }
       }
       var y = 0;
       this.fbLp += this.fbC * (this.prevOut - this.fbLp);
@@ -732,6 +816,7 @@ class ModelDProcessor extends AudioWorkletProcessor {
         // ImprovedMoog (D'Angelo, ISC): trapezoidal stages, tanh per stage, feedback from the previous V3. The input
         // pair's tanh is the mixer overdrive (CA-72 board4: no separate clipper)
         var dm = MD.drive * m; if (dm > ovPk) ovPk = dm; else if (-dm > ovPk) ovPk = -dm;
+        if (tier === 1) { y = this.dec.run(-zl.run(dm / VT2, kres, g) * VT2 * MD.outScale); continue; }
         var dV0 = -g * (th((dm + kres * V[3]) / VT2) + tV[0]);
         V[0] += (dV0 + dV[0]) * h; dV[0] = dV0; tV[0] = th(V[0] / VT2);
         var dV1 = g * (tV[0] - tV[1]);

@@ -15,7 +15,7 @@
  * All controls are k-rate AudioParams (read once per 128-frame block). Nothing here draws random numbers, so an offline render
  * equals itself. No non-finite value leaves a kernel: inputs that are not finite count as 0, and a kernel whose state turns
  * non-finite or grows past 1e6 resets and outputs silence for that block.
- * Latency: comp = lookahead (samples, rounded); truepeak = 8 + lookahead samples - 1 (the detector's interpolator plus the
+ * Latency: comp = lookahead (samples, rounded); truepeak = 16 + lookahead samples - 1 + 8 (the detector's interpolator plus the
  * lookahead); plate and room report 0 (the pre-delay is a control). Each processor posts {type:'meter', gr, latency} about
  * every 1024 frames (gr in dB, <= 0).
  */
@@ -25,7 +25,7 @@ var LN10_20 = Math.LN10 / 20;
 function dbToLin(db) { return Math.exp(db * LN10_20); }
 function linToDb(x) { return x > 1e-30 ? 20 * Math.log(x) / Math.LN10 : -600; }
 function clampf(x, a, b) { return x < a ? a : (x > b ? b : x); }
-function fin(x) { return (x === x && x !== Infinity && x !== -Infinity) ? x : 0; }
+function fin(x) { return (typeof x === 'number' && x - x === 0) ? x : 0; }   // 0 for NaN, +-Infinity and anything not a number
 function coefT(t, sr) { return t > 0 ? Math.exp(-1 / (t * sr)) : 0; }   // one-pole coefficient for a time constant t (s)
 
 // ------------------------------------------------------------------ parameter tables (k-rate; bools and choices are 0/1)
@@ -90,8 +90,8 @@ OnePole.prototype.reset = function () { this.lp = 0; this.hpS = 0; };
 
 // delay line with integer and linearly interpolated reads
 function Line(n) { this.buf = new Float64Array(n); this.n = n; this.w = 0; }
-Line.prototype.write = function (x) { this.buf[this.w] = x; this.w = (this.w + 1) % this.n; };
-Line.prototype.read = function (d) { var i = this.w - 1 - d; while (i < 0) i += this.n; return this.buf[i]; };   // d = 0: the last write
+Line.prototype.write = function (x) { this.buf[this.w] = x; if (++this.w === this.n) this.w = 0; };
+Line.prototype.read = function (d) { var i = this.w - 1 - d; if (i < 0) i += this.n; return this.buf[i]; };   // d = 0: the last write; 0 <= d < n
 Line.prototype.readFrac = function (d) {
   var di = Math.floor(d), f = d - di, a = this.read(di), b = this.read(di + 1);
   return a + (b - a) * f;
@@ -168,9 +168,12 @@ CompKernel.prototype.guard = function (oL, oR, n) {
 };
 
 // ------------------------------------------------------------------ True-peak limiter kernel
-var TP_M = 8;                   // interpolator half length: 16 taps per phase, detection delay 8 samples
+var TP_M = 16;                  // interpolator half length: 32 taps per phase, detection delay 16 samples
 var TP_PHASES = [0.25, 0.5, 0.75];
-var TP_MARGIN_DB = 0.05;        // internal target below the ceiling, for the residual error of the 4x estimate (fx-check measures it)
+var TP_K = 8;                    // the gain at a peak also holds over +-TP_K samples around it, so the interpolated output near the
+                                // peak is scaled as a whole (the output's true peak is not that of the input times the gain when
+                                // the gain moves under the interpolation kernel)
+var TP_MARGIN_DB = 0.2;         // internal target below the ceiling, for the residual error of the 4x estimate (fx-check measures it)
 function besselI0(x) { var s = 1, t = 1, k; for (k = 1; k < 30; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; }
 function tpCoefs() {
   // windowed sinc (Kaiser, beta 7) for fractions 1/4, 2/4, 3/4 between x[c] and x[c+1], from x[c-M+1] .. x[c+M]; each phase sums to 1
@@ -188,54 +191,72 @@ function tpCoefs() {
   return out;
 }
 var TP_H = tpCoefs();
+// largest |y| of the oversampled points v[1..4] and of the parabolas through each local maximum (v[0] and v[5] are neighbours)
+function vpeak(v) {
+  var pk = 0, k;
+  for (k = 1; k <= 4; k++) {
+    var a = v[k - 1], b = v[k], c = v[k + 1], ab = Math.abs(b);
+    if (ab > pk) pk = ab;
+    if (ab >= Math.abs(a) && ab >= Math.abs(c)) {
+      var den = a - 2 * b + c;
+      if (den !== 0) { var e = Math.abs(b - (a - c) * (a - c) / (8 * den)); if (e > pk && e < 2 * ab + 1e-9) pk = e; }
+    }
+  }
+  return pk;
+}
 function TPKernel(sr) {
   this.sr = sr;
   this.maxL = Math.ceil(0.005 * sr) + 2;
   this.hist = [new Float64Array(2 * TP_M), new Float64Array(2 * TP_M)];   // detector history per channel (newest last)
-  this.aud = [new Line(this.maxL + 2 * TP_M + 4), new Line(this.maxL + 2 * TP_M + 4)];
+  this.aud = [new Line(this.maxL + 2 * TP_M + 2 * TP_K + 4), new Line(this.maxL + 2 * TP_M + 2 * TP_K + 4)];
   this.L = -1;
   this.reset();
 }
 TPKernel.prototype.reset = function () {
   this.hist[0].fill(0); this.hist[1].fill(0); this.aud[0].reset(); this.aud[1].reset();
-  this.prevSeg = 0; this.r = 1; this.minGr = 0; this.setL(this.L > 0 ? this.L : 1);
+  this.prevSeg = 0; this.r = 1; this.p3 = [0, 0]; this.vl = new Float64Array(6); this.vr = new Float64Array(6); this.minGr = 0; this.setL(this.L > 0 ? this.L : 1);
 };
 TPKernel.prototype.setL = function (L) {
-  this.L = L;
-  this.dqV = new Float64Array(L + 2); this.dqI = new Float64Array(L + 2); this.dqH = 0; this.dqN = 0; this.k = 0;   // sliding minimum
+  this.L = L; this.H = L + 2 * TP_K;
+  this.dqV = new Float64Array(this.H + 2); this.dqI = new Float64Array(this.H + 2); this.dqH = 0; this.dqN = 0; this.k = 0;   // sliding minimum
   this.box = new Float64Array(L); this.boxW = 0; this.boxSum = L; this.box.fill(1);                                    // moving average
 };
 TPKernel.prototype.lookSamples = function (P) { return Math.max(1, Math.min(this.maxL, Math.round(P.lookahead * this.sr))); };
-TPKernel.prototype.latency = function (P) { return TP_M + this.lookSamples(P) - 1; };
+TPKernel.prototype.latency = function (P) { return TP_M + this.lookSamples(P) - 1 + TP_K; };
 TPKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
   var L = this.lookSamples(P);
   if (L !== this.L) { this.setL(L); this.r = 1; }
   var ceil = dbToLin(P.ceiling - TP_MARGIN_DB), clampV = dbToLin(P.ceiling), drive = dbToLin(P.gain), aR = coefT(P.release, this.sr);
-  var hL = this.hist[0], hR = this.hist[1], N2 = 2 * TP_M, i, j, p, minGr = 0, delay = TP_M + L - 1;
+  var hL = this.hist[0], hR = this.hist[1], N2 = 2 * TP_M, i, j, p, minGr = 0, delay = TP_M + L - 1 + TP_K, H = this.H, Q = H + 2;
   for (i = 0; i < n; i++) {
     var xl = fin(iL[i]) * drive, xr = fin(iR[i]) * drive;
     // shift the detector histories (newest at the end); centre sample c = hist[M-1], the segment is c .. c+1
     for (j = 0; j < N2 - 1; j++) { hL[j] = hL[j + 1]; hR[j] = hR[j + 1]; }
     hL[N2 - 1] = xl; hR[N2 - 1] = xr;
+    // the 4x points of the segment, then a parabola through each local maximum of |y| (refines the 4x grid)
     var seg = Math.max(Math.abs(hL[TP_M - 1]), Math.abs(hR[TP_M - 1]), Math.abs(hL[TP_M]), Math.abs(hR[TP_M]));
+    var vl = this.vl, vr = this.vr;
+    vl[0] = this.p3[0]; vr[0] = this.p3[1]; vl[1] = hL[TP_M - 1]; vr[1] = hR[TP_M - 1]; vl[5] = hL[TP_M]; vr[5] = hR[TP_M];
     for (p = 0; p < 3; p++) {
       var h = TP_H[p], yl = 0, yr = 0;
       for (j = 0; j < N2; j++) { yl += h[j] * hL[j]; yr += h[j] * hR[j]; }
-      yl = Math.abs(yl); yr = Math.abs(yr);
-      if (yl > seg) seg = yl; if (yr > seg) seg = yr;
+      vl[p + 2] = yl; vr[p + 2] = yr;
     }
+    this.p3[0] = vl[4]; this.p3[1] = vr[4];
+    seg = Math.max(seg, vpeak(vl), vpeak(vr));
     var tp = seg > this.prevSeg ? seg : this.prevSeg;   // the peak around sample c: segments (c-1, c) and (c, c+1)
     this.prevSeg = seg;
     var req = tp > ceil ? ceil / tp : 1;
-    // sliding minimum of req over the last L values (monotone deque)
+    // sliding minimum of req over the last L + 2 TP_K values (monotone deque)
     var k = this.k++;
-    while (this.dqN > 0 && this.dqV[(this.dqH + this.dqN - 1) % (L + 2)] >= req) this.dqN--;
-    this.dqV[(this.dqH + this.dqN) % (L + 2)] = req; this.dqI[(this.dqH + this.dqN) % (L + 2)] = k; this.dqN++;
-    while (this.dqI[this.dqH] <= k - L) { this.dqH = (this.dqH + 1) % (L + 2); this.dqN--; }
+    while (this.dqN > 0 && this.dqV[(this.dqH + this.dqN - 1) % Q] >= req) this.dqN--;
+    this.dqV[(this.dqH + this.dqN) % Q] = req; this.dqI[(this.dqH + this.dqN) % Q] = k; this.dqN++;
+    while (this.dqI[this.dqH] <= k - H) { this.dqH = (this.dqH + 1) % Q; this.dqN--; }
     var hold = this.dqV[this.dqH];
     // release: fall at once, rise with the release time constant (never above the held value)
     this.r = hold < this.r ? hold : hold + aR * (this.r - hold);
-    // moving average over L: every value in the window is <= the requirement of the sample L-1 back, so the mean is too
+    // moving average over L: every value in the window is <= the requirement of each sample within +-TP_K of the one
+    // L - 1 + TP_K back, so the mean is too
     this.boxSum += this.r - this.box[this.boxW]; this.box[this.boxW] = this.r; this.boxW = (this.boxW + 1) % L;
     if (this.boxW === 0) { var s = 0; for (j = 0; j < L; j++) s += this.box[j]; this.boxSum = s; }   // no drift
     var g = this.boxSum / L;
@@ -315,12 +336,16 @@ PlateKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
   var dif = P.diffusion, in1 = DAT.inDiff1 * dif, in2 = DAT.inDiff2 * dif, dd1 = -DAT.decDiff1 * (0.5 + 0.5 * dif);
   var dd2 = clampf((gA[0] * gB[0] + gA[1] * gB[1]) / 2 + 0.15, 0.25, 0.5);
   var w = [2 * Math.PI * PLATE_LFO[0] / sr, 2 * Math.PI * PLATE_LFO[1] / sr], mix = P.mix, og = DAT.outGain;
-  var tl = DAT.tapsL, tr = DAT.tapsR, self = this;
-  function tapLen(src, k) { return src === 'd1' ? L.d1[k] : (src === 'd2' ? L.d2[k] : L.ap2[k]); }
-  function readTap(tap) {
-    var pos = Math.min(Math.round(tap[2] * sc), tapLen(tap[0], tap[1]) - 1);
-    return tap[0] === 'ap2' ? self.ap2[tap[1]].tap(pos) : self[tap[0]][tap[1]].read(pos);
+  // output taps for this block: the line each reads, its position and sign (positions scale with size)
+  var self = this, tLl = [], tLp = [], tLs = [], tRl = [], tRp = [], tRs = [];
+  function prep(taps, ln, ps, sg) {
+    for (var q = 0; q < taps.length; q++) {
+      var tp = taps[q], src = tp[0], k = tp[1], len = src === 'd1' ? L.d1[k] : (src === 'd2' ? L.d2[k] : L.ap2[k]);
+      ln.push(src === 'ap2' ? self.ap2[k].line : self[src][k]); ps.push(Math.min(Math.round(tp[2] * sc), len - 1)); sg.push(tp[3]);
+    }
   }
+  prep(DAT.tapsL, tLl, tLp, tLs); prep(DAT.tapsR, tRl, tRp, tRs);
+  var nT = tLl.length, TWO_PI = 2 * Math.PI;
   for (i = 0; i < n; i++) {
     var xl = fin(iL[i]), xr = fin(iR[i]);
     this.pre.write((xl + xr) * 0.5);
@@ -332,8 +357,8 @@ PlateKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
     for (h = 0; h < 2; h++) {
       var u = x + (h === 0 ? fb0 : fb1);
       var md = L.ap1[h] + exc * Math.sin(this.phase[h]);
-      this.phase[h] += w[h]; if (this.phase[h] > 2 * Math.PI) this.phase[h] -= 2 * Math.PI;
-      u = this.ap1[h].run(u, dd1, Math.max(1, md));
+      this.phase[h] += w[h]; if (this.phase[h] > TWO_PI) this.phase[h] -= TWO_PI;
+      u = this.ap1[h].run(u, dd1, md > 1 ? md : 1);
       this.d1[h].write(u);
       var v = this.d1[h].read(L.d1[h] - 1);
       this.lp[h] = v + damp[h] * (this.lp[h] - v);
@@ -343,8 +368,7 @@ PlateKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
       this.fb[h] = this.d2[h].read(L.d2[h] - 1) * gB[h];
     }
     var yl = 0, yr = 0;
-    for (t = 0; t < tl.length; t++) yl += tl[t][3] * readTap(tl[t]);
-    for (t = 0; t < tr.length; t++) yr += tr[t][3] * readTap(tr[t]);
+    for (t = 0; t < nT; t++) { yl += tLs[t] * tLl[t].read(tLp[t]); yr += tRs[t] * tRl[t].read(tRp[t]); }
     yl *= og; yr *= og;
     oL[i] = xl * (1 - mix) + yl * mix; oR[i] = xr * (1 - mix) + yr * mix;
   }
@@ -413,8 +437,9 @@ RoomKernel.prototype.process = function (iL, iR, oL, oR, n, P) {
     // Hadamard 8 (fast Walsh-Hadamard, orthonormal)
     var a0 = y[0] + y[1], a1 = y[0] - y[1], a2 = y[2] + y[3], a3 = y[2] - y[3], a4 = y[4] + y[5], a5 = y[4] - y[5], a6 = y[6] + y[7], a7 = y[6] - y[7];
     var b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3, b4 = a4 + a6, b5 = a5 + a7, b6 = a4 - a6, b7 = a5 - a7;
-    var m = [b0 + b4, b1 + b5, b2 + b6, b3 + b7, b0 - b4, b1 - b5, b2 - b6, b3 - b7];
-    for (j = 0; j < 8; j++) this.lines[j].write(m[j] * s8 + inS[j] * x * 0.5);
+    var xi = x * 0.5, ln = this.lines;
+    ln[0].write((b0 + b4) * s8 + inS[0] * xi); ln[1].write((b1 + b5) * s8 + inS[1] * xi); ln[2].write((b2 + b6) * s8 + inS[2] * xi); ln[3].write((b3 + b7) * s8 + inS[3] * xi);
+    ln[4].write((b0 - b4) * s8 + inS[4] * xi); ln[5].write((b1 - b5) * s8 + inS[5] * xi); ln[6].write((b2 - b6) * s8 + inS[6] * xi); ln[7].write((b3 - b7) * s8 + inS[7] * xi);
     yl *= og; yr *= og;
     oL[i] = xl * (1 - mix) + yl * mix; oR[i] = xr * (1 - mix) + yr * mix;
   }

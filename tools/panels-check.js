@@ -642,10 +642,15 @@ ok(txt(ctl(rDx, 'fSustain')).filter(function (t) { return /^\d+$/.test(t); }).jo
 ok(q(rDx, function (n) { return n.attrs['class'] === 'pn-glyph'; }).length === 18, 'each waveform selector draws six waveform pictures (18)');
 var wv = ctl(rDx, 'osc3Wave');
 ok(/sawtooth|triangle|rectangle|square/i.test(wv.attrs['aria-valuetext']), 'waveform reads as the manual names it (' + wv.attrs['aria-valuetext'] + ')');
-ok(!q(rDx, function (n) { return /on\/off$/.test(n.attrs['aria-label'] || ''); }).length, 'without the engine rows there are no mixer on/off rockers and no main or A-440 switch');
-ok(!ctl(rDx, 'pitchWheel') && q(rDx, function (n) { return n.attrs['data-inactive'] === 'true' && /not connected/.test(n.textContent); }).length === 1, 'without a pitchWheel row the pitch wheel is drawn dim, inactive, and says so');
+ok(['oscillator 1', 'oscillator 2', 'oscillator 3', 'noise', 'external input'].every(function (nm) { return dD.spec[({ 'oscillator 1': 'mixOsc1On', 'oscillator 2': 'mixOsc2On', 'oscillator 3': 'mixOsc3On', noise: 'mixNoiseOn', 'external input': 'mixFeedbackOn' })[nm]] && q(rDx, function (n) { return n.attrs['aria-label'] === nm + ' on/off' && n.attrs.role === 'switch'; }).length === 1; }), 'with the engine rows: five mixer on/off rockers, one per source');
+ok(dD.spec.mainOn && dD.spec.a440 && ctl(rDx, 'mainOn') && ctl(rDx, 'a440'), 'with the engine rows: the MAIN OUTPUT and A-440 rockers are drawn');
+ok(dD.spec.pitchWheel && ctl(rDx, 'pitchWheel').attrs.role === 'slider' && !q(rDx, function (n) { return n.attrs['data-inactive'] === 'true'; }).length, 'with the pitchWheel row the pitch wheel is a live slider, not the dim inactive drawing');
 var lamp0 = q(rDx, function (n) { return n.attrs['data-lamp'] === 'overload'; })[0];
-ok(lamp0 && lamp0.attrs['data-live'] === 'false' && /does not report/.test(lamp0.textContent), 'the overload lamp is dim and says the engine does not report overload');
+ok(lamp0 && lamp0.attrs['data-live'] === (dD.ref && typeof dD.ref.overload === 'number' ? 'true' : 'false'), 'the overload lamp is live when the instrument reports overload (the worklet does; the fallback leaves it dim and says so)');
+var specN = JSON.parse(JSON.stringify(dD.spec)); ['mixOsc1On', 'mixOsc2On', 'mixOsc3On', 'mixNoiseOn', 'mixFeedbackOn', 'mainOn', 'a440', 'pitchWheel'].forEach(function (k) { delete specN[k]; });
+var rDn0 = P.render(Object.assign({}, dD, { spec: specN, id: 'track:norows' }), host);
+ok(!q(rDn0, function (n) { return /on\/off$/.test(n.attrs['aria-label'] || ''); }).length && !ctl(rDn0, 'mainOn') && !ctl(rDn0, 'pitchWheel') && q(rDn0, function (n) { return n.attrs['data-inactive'] === 'true' && /not connected/.test(n.textContent); }).length === 1, 'without the rows (an older engine) the rockers and switches are not drawn and the pitch wheel is dim and says so');
+rDn0.dispose();
 rDx.dispose();
 // the rows the engine will get (asked of B3): the panel draws their controls as soon as the spec has them
 var spec3 = JSON.parse(JSON.stringify(dD.spec)), onRow = function (v) { return { min: 0, max: 1, value: v, unit: '', basis: 'source' }; };

@@ -562,7 +562,16 @@
     return ed;
   }
 
-  root.SongDoc = { STEPS: STEPS, TIMING: true, parsePattern: parsePattern, parseMelody: parseMelody, parseVariant: parseVariant, formatVariant: formatVariant,
+  // A blank project (Studio Crew D1, the owner's 10 December message: "start with a blank project"): no tracks, one
+  // empty 8-bar section, 120 BPM (the common default of DAWs and drum machines; the demo is at 126), no swing, and the
+  // demo's two returns (a delay and a reverb) so a send knob on a new track has somewhere to go.
+  function blank() {
+    return { v: 1, name: 'Untitled', bpm: 120, swing: 0, key: null, progression: [],
+      sends: { delay: { type: 'delay', division: '3/16', feedback: 0.35, mix: 1, tone: 2800, hp: 300, pingpong: true },
+               reverb: { type: 'reverb', size: 2.0, decay: 0.5, damp: 4500, predelay: 0.015, mix: 1, hp: 220 } },
+      tracks: [], sections: [{ name: 'section 1', bars: 8, play: {} }] };
+  }
+  root.SongDoc = { STEPS: STEPS, TIMING: true, blank: blank, parsePattern: parsePattern, parseMelody: parseMelody, parseVariant: parseVariant, formatVariant: formatVariant,
                    emptyVariant: emptyVariant, fromLegacy: fromLegacy,
                    isSampler: isSampler, isAudioTrack: isAudioTrack, normClip: normClip, normAudio: normAudio, normPrograms: normPrograms, MAX_REGIONS: MAX_REGIONS, toLegacy: toLegacy, save: save, load: load, createEditor: createEditor };
 })();

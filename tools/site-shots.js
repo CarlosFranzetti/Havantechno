@@ -30,7 +30,9 @@ function serve() {
     for (var p of PAGES) {
       var page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
       await page.goto(base + p[1]); await page.waitForTimeout(1500);
-      if (p[2]) { await page.click('#start-audio'); await page.waitForTimeout(1200); }
+      if (p[2]) await page.click('#start-audio');
+      else await page.click('button:has-text("Tap to start")');
+      await page.waitForTimeout(1200);
       var png = path.join(TMP, p[0] + '.png'); await page.screenshot({ path: png }); await page.close();
       var out = path.join(OUT, p[0] + '.webp');
       var r = cp.spawnSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', png, '-vf', 'scale=1280:-2', '-c:v', 'libwebp', '-quality', '78', out], { encoding: 'utf8' });

@@ -97,14 +97,14 @@ function loadProcs(sr) {
   return reg;
 }
 var PROCS = loadProcs(44100);
-var MDL_FNV = 3582143172;   // the default HVT-D bass line (section 6), see the row that reads it
+var MDL_FNV = 1295138594;   // the default HVT-D bass line (section 6): B3's 2026-12-10 change (delay-free default, circuit drive); was 3582143172
 
 var FROZEN = {
   tb303: ['tune', 'wave', 'cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTime', 'level', 'tuneError', 'filterModel'],   // tuneError: A3 (T2, 2026-11-27); filterModel: B3 (Operator Crew B1, 2026-12-09)
   modeld: ['tune', 'glide', 'glideOn', 'modMix', 'modAmount', 'oscMod', 'filterMod', 'osc1Range', 'osc1Wave', 'osc2Range', 'osc2Wave', 'osc2Detune',
            'osc3Range', 'osc3Wave', 'osc3Detune', 'osc3Keys', 'mixOsc1', 'mixOsc2', 'mixOsc3', 'mixNoise', 'noiseType', 'mixFeedback',
            'cutoff', 'emphasis', 'contour', 'keyTrack1', 'keyTrack2', 'fAttack', 'fDecay', 'fSustain', 'attack', 'decay', 'sustain',
-           'decaySwitch', 'level', 'priority', 'pitchWheel', 'mixOsc1On', 'mixOsc2On', 'mixOsc3On', 'mixNoiseOn', 'mixFeedbackOn', 'a440', 'mainOn'],   // the last eight: B3 for P2 (Studio Crew, 2026-12-10)
+           'decaySwitch', 'level', 'priority', 'pitchWheel', 'mixOsc1On', 'mixOsc2On', 'mixOsc3On', 'mixNoiseOn', 'mixFeedbackOn', 'a440', 'mainOn', 'filterModel'],   // the last eight: B3 for P2 (Studio Crew, 2026-12-10)
   juno: ['tune', 'bend', 'portamento', 'voiceMode', 'lfoRate', 'lfoDelay', 'lfoAuto', 'dcoLfo', 'pwm', 'pwmMode', 'pulse', 'saw', 'sub', 'noise', 'range',
          'hpf', 'cutoff', 'resonance', 'envAmt', 'vcfLfo', 'vcfKey', 'vcaMode', 'attack', 'decay', 'sustain', 'release', 'chorus', 'chorusNoise', 'level',
          'voiceTune', 'voiceCutoff', 'voiceEnv', 'driftTune', 'driftCutoff']   // the last five: A3 (T2, 2026-11-27)
@@ -474,11 +474,40 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   var mdl = run('hvt-modeld', 4.5, mb, dm);
   ok(peakOf(hot, 0, hot.length) <= 0.9 && peakOf(def3, 0, def3.length) <= 0.9 && peakOf(hot, 0, hot.length) > 0.5, 'tb303 output: resonance 0.8 / envMod 0.7 / accent 0.7 with six accents peaks ' + peakOf(hot, 0, hot.length).toFixed(3) + ', defaults with accents ' + peakOf(def3, 0, def3.length).toFixed(3) + ' (<= 0.9)');
   ok(peakOf(mdl, 0, mdl.length) <= 0.9 && peakOf(mdl, 0, mdl.length) > 0.5, 'modeld output: the default patch\'s eighth-note bass line peaks ' + peakOf(mdl, 0, mdl.length).toFixed(3) + ' (<= 0.9)');
-  // B3 (Studio Crew, 2026-12-10): P2's rows on the processor. At their defaults the default patch is bit-identical to the
-  // engine before them (FNV 3582143172, sum of squares 12964.390967813852, computed with the 02:50 EST copy)
+  // B3 (Studio Crew, 2026-12-10): the HVT-D's ladder tiers in the filter-test mode (input in volts at the input pair, cutoff =
+  // the single-stage corner fc, emphasis = k). tools/modeld-bench.js scores both against A6's SPICE tables; these rows hold
+  // the properties that make the delay-free tier what it is
+  (function () {
+    function ftRun(tier, fc, k, n, input) {
+      var Pc = PROCS['hvt-modeld'], proc = new Pc({ processorOptions: { seed: 22051, filterTest: true } }), P = {}, out = new Float32Array(n);
+      Pc.parameterDescriptors.forEach(function (dd) { P[dd.name] = new Float32Array([dd.defaultValue]); });
+      P.filterModel[0] = tier; P.cutoff[0] = fc; P.emphasis[0] = k;
+      for (var b = 0; b < n; b += 128) { var o = new Float32Array(128), x = new Float32Array(128); for (var q = 0; q < 128 && b + q < n; q++) x[q] = input(b + q); proc.process([[x]], [[o]], P); out.set(o.subarray(0, Math.min(128, n - b)), b); }
+      return out;
+    }
+    function gainAt(y, f) { var re = 0, im = 0; for (var i = 0; i < y.length; i++) { re += y[i] * Math.cos(2 * Math.PI * f * i / 44100); im -= y[i] * Math.sin(2 * Math.PI * f * i / 44100); } return Math.hypot(re, im); }
+    var imp = function (i) { return i === 64 ? 1e-4 : 0; }, step = function (i) { return i >= 64 ? 1e-3 : 0; };
+    var rel = [1000, 8000].map(function (fc) { var y = ftRun(1, fc, 0, 16384, imp); return gainAt(y, 0.4387 * fc) / gainAt(y, fc / 20); });
+    ok(rel.every(function (r) { return near(20 * Math.log10(r), -3.01, 0.1); }), 'HVT-D delayfree: at k 0 the -3 dB point is 0.4387 fc at 1 and 8 kHz (four bilinear one-poles at fc): ' + rel.map(function (r) { return (20 * Math.log10(r)).toFixed(2); }).join(', ') + ' dB');
+    var r0 = (function () { var y = ftRun(0, 8000, 0, 16384, imp); return 20 * Math.log10(gainAt(y, 0.4387 * 8000) / gainAt(y, 400)); })();
+    ok(r0 > -2.5, 'HVT-D delayed (the engine before): at 8 kHz the one-sample loop delay moves the -3 dB point (' + r0.toFixed(2) + ' dB at 0.4387 fc)');
+    var sing = function (tier, fc, k) { var y = ftRun(tier, fc, k, 44100, step), lo = Infinity, hi = -Infinity; for (var i = 35280; i < 44100; i++) { lo = Math.min(lo, y[i]); hi = Math.max(hi, y[i]); } return hi - lo; };
+    var s39 = [250, 2000, 9000].map(function (fc) { return sing(1, fc, 3.9); }), s41 = [250, 2000, 9000].map(function (fc) { return sing(1, fc, 4.1); });
+    ok(s39.every(function (v) { return v < 1e-3; }) && s41.every(function (v) { return v > 1e-3; }), 'HVT-D delayfree: stable at k 3.9 and sings at k 4.1 at 250, 2000 and 9000 Hz (p-p ' + s39.map(function (v) { return v.toExponential(1); }).join(' ') + ' / ' + s41.map(function (v) { return v.toFixed(3); }).join(' ') + ' V)');
+    ok(sing(0, 9000, 3.5) > 0.01, 'HVT-D delayed (the engine before): sings at k 3.5 at 9 kHz, where a ladder needs k 4');
+  })();
+  // B3 (Studio Crew, 2026-12-10): P2's rows on the processor. At their defaults the default patch was bit-identical to the
+  // engine before them (FNV 3582143172, sum of squares 12964.390967813852, computed with the 02:50 EST copy); the hash then
+  // moved with the delay-free default and the circuit's drive (Changed behaviour in log-B3.md, Studio Crew), now MDL_FNV
   (function () {
     var fnv = function (x) { var u = new Uint8Array(x.buffer, x.byteOffset, x.byteLength), h = 2166136261; for (var i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619) >>> 0; } return h; };
-    ok(fnv(mdl) === MDL_FNV, 'modeld: the default patch with the new rows at their defaults is bit-identical to before them (FNV ' + fnv(mdl) + ')');
+    ok(fnv(mdl) === MDL_FNV, 'modeld: the default patch renders the recorded hash (FNV ' + fnv(mdl) + ', expected ' + MDL_FNV + ')');
+    ok(near(peakOf(mdl, 0, mdl.length), 0.846, 0.0085), 'modeld: P5\'s calibration kept: the default bass line peaks 0.846 within 1 % (' + peakOf(mdl, 0, mdl.length).toFixed(4) + ')');
+    var drv = Number((PROC_SRC.match(/\n\s*drive:\s*([0-9.e-]+)/) || [])[1]), mV = drv * C.values('modeld', 'mixOsc1', 10)[0][1] * 0.0517 / 0.624 * 1000;
+    ok(Math.abs(20 * Math.log10(mV / 13.072)) <= 1, 'modeld: one saw at mark 10 reaches the input pair at ' + mV.toFixed(2) + ' mV, A6\'s 13.07 mV (mixer.json) within 1 dB');
+    ok(mdl.proc.ovSent === 0, 'modeld: the default patch does not light the overload lamp (the mixer at its circuit level)');
+    ok(CW.spec('modeld').filterModel.value === 'delayfree' && PROCS['hvt-modeld'].parameterDescriptors.filter(function (dd) { return dd.name === 'filterModel'; })[0].defaultValue === 1,
+       'modeld: the ladder tier defaults to delayfree in the spec and in the processor (a page that hides the row gets the same)');
     var one = { mixOsc2: 0, mixOsc3: 0, cutoff: 8000, contour: 0, emphasis: 0, sustain: 1 }, ev1 = { trig: [[0.02, 1]], gate: [[0.02, 1]], pitch: [[0, 45]] };
     var b0 = run('hvt-modeld', 0.3, ev1, one), b7 = run('hvt-modeld', 0.3, ev1, Object.assign({ bend: 7 }, one));
     ok(near(b7.proc.dt1 / b0.proc.dt1, Math.pow(2, 7 / 12), 1e-6) && b7.proc.g === b0.proc.g, 'pitchWheel: bend 7 raises oscillator 1 by 7 st (' + (12 * Math.log2(b7.proc.dt1 / b0.proc.dt1)).toFixed(4) + ') and leaves the filter alone');

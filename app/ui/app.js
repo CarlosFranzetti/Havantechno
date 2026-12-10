@@ -167,6 +167,8 @@
     isDirty: function () { return isDirty(); },
     confirmReplace: function (what) { return confirmReplace(what); },
     newSongDocument: function () { return newSongDocument(); },
+    // Studio Crew D1: the demo song (the Guidance track, Song.document) stays in the app as the demo and the test song
+    openDemo: function () { return doDemo(); },
     boot: boot
   };
 
@@ -252,16 +254,33 @@
     });
   }
 
-  // ---- New (C1 finding 4): the smallest song that is useful at once. A kick and a bass on the engine's own voices (no
-  // worklet or sample needed), one 8-bar section that plays an empty pattern A on both, so a click on a step writes it
-  // (no pattern to create first); 126 BPM, the demo's two returns so the send knobs have somewhere to go.
+  // ---- New and the start (Studio Crew D1, the owner's message of 10 December: "start with a blank project and let me
+  // import audio ... or just add machines"): the blank project of SongDoc.blank(), no tracks, one empty 8-bar section,
+  // 120 BPM. The empty System Editor offers Import audio, Add a machine and Open the demo song. (Was, from U3: a kick and a
+  // bass at 126 BPM.)
   function newSongDocument() {
-    var sends = { delay: { type: 'delay', division: '3/16', feedback: 0.35, mix: 1, tone: 2800, hp: 300, pingpong: true },
-                  reverb: { type: 'reverb', size: 2.0, decay: 0.5, damp: 4500, predelay: 0.015, mix: 1, hp: 220 } };
-    return { v: 1, name: 'New song', bpm: 126, swing: 0, key: null, progression: [], sends: sends,
-      tracks: [{ name: 'kick', inst: 'kick', kind: 'drum', family: 'drums', gain: 1, variants: { A: '................' } },
-               { name: 'bass', inst: 'bass', kind: 'note', family: 'bass', note: 'A1', gain: 0.9, gate: 0.8, variants: { A: '................' } }],
-      sections: [{ name: 'loop', bars: 8, play: { kick: 'A', bass: 'A' } }] };
+    var SD = root.SongDoc;
+    if (SD && typeof SD.blank === 'function') return SD.blank();
+    return { v: 1, name: 'Untitled', bpm: 120, swing: 0, key: null, progression: [], tracks: [], sections: [{ name: 'section 1', bars: 8, play: {} }] };
+  }
+  // ?demo=1 (or ?song=v2) in the address starts on the demo song instead of the blank project: for checks and render tools
+  // that drive the app page and need the demo's tracks
+  function wantsDemo() {
+    try { var q = new root.URLSearchParams(root.location.search); return q.get('demo') === '1' || q.get('song') === 'v2'; } catch (e) { return false; }
+  }
+  function doDemo() {
+    var h = S.host; if (!h || S.busy || !root.Song || typeof root.Song.document !== 'function') return Promise.resolve(false);
+    return confirmReplace('The demo song').then(function (go) {
+      if (!go) return false;
+      try {
+        try { h.transport.stop(); } catch (e0) { /* not started */ }
+        closeReport();
+        h.loadDocument(root.Song.document());
+        markClean();
+        toast('The demo song: a recreation of an electro track, used to test the app. New (in the toolbar) starts an empty project again.', 7000);
+        return true;
+      } catch (e) { report('demo', e); toast('Could not open the demo song: ' + (e && e.message ? e.message : e)); return false; }
+    });
   }
   function doNew() {
     var h = S.host; if (!h || S.busy) return Promise.resolve(false);
@@ -273,7 +292,7 @@
         S.viewId = 'system';
         h.loadDocument(newSongDocument());
         markClean();
-        toast('New song: a kick and a bass track at 126 BPM. Click steps in the Step View (Tab) or the System Editor to write a beat.', 7000);
+        toast('New empty project at 120 BPM. Import audio, or add a machine with + track.', 7000);
         return true;
       } catch (e) { report('new', e); toast('Could not start a new song: ' + (e && e.message ? e.message : e)); return false; }
     });
@@ -766,7 +785,7 @@
 
     var sv = el('div', 'ap-seg');
     // C1 finding 4: New makes a small empty song; it asks first when the current song has edits that are not in a file
-    B.newSong = button('', 'New', 'New song: a kick and a bass track at 126 BPM, no steps yet (asks first if this song has unsaved changes)');
+    B.newSong = button('', 'New', 'New empty project: no tracks, one section, 120 BPM (asks first if this song has unsaved changes)');
     B.newSong.setAttribute('data-action', 'new');
     B.newSong.addEventListener('click', function () { doNew(); });
     sv.appendChild(B.newSong);
@@ -1012,6 +1031,7 @@
     var opts = {};
     try {
       if (new root.URLSearchParams(root.location.search).get('song') === 'v2' && root.Song && typeof root.Song.documentV2 === 'function') opts.doc = root.Song.documentV2();
+      else if (!wantsDemo()) opts.doc = newSongDocument();       // Studio Crew D1: the app starts on a blank project
     } catch (e0) { report('song param', e0); }
     // V2: the saved audio options (Settings 'audio.*') go to the engine before its context exists (V1's opts.audio)
     try {

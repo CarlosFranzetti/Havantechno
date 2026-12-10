@@ -107,6 +107,10 @@
     mixFeedbackOn: P(0, 1, 1, '', 'manual', 'mixer rocker, external input (here the output fed back): off stops the feedback path'),
     a440: P(0, 1, 0, '', 'manual', 'A-440 reference tone into the output, before the main switch (RM p.33); its level, 0.25 peak, is a prior'),
     mainOn: P(0, 1, 1, '', 'manual', 'main output on/off (RM p.33), a 5 ms linear ramp (prior)'),
+    // B3 (Studio Crew, 2026-12-10): the ladder tier. delayed: the ImprovedMoog ladder with its one-sample loop delay and the
+    // tuneFix / tuneGain patches (the engine before 2026-12-10, sample for sample); delayfree: the same circuit model solved
+    // implicitly each sub-sample (no loop delay, no tuning patches). tools/modeld-bench.js measures both against A6's SPICE tables
+    filterModel: E('delayfree', ['delayed', 'delayfree'], 'source', 'ladder tier: delayed (ImprovedMoog, one-sample loop delay, tuning patches) or delayfree (the same model solved without the loop delay); tools/modeld-bench.js scores both against A6\'s SPICE tables'),
     // E1 (Pressing Crew, 2026-11-26): the owner asked for both behaviours, lowest note by default as on the hardware
     priority: E('low', ['low', 'last'], 'source', 'note priority: low = the lowest held note sounds, releasing it returns to the next lowest still held (the original keyboard, P2 sections 1, 4 and 14: "low-note priority", "lowest-key priority by default"); last = the newest note (the engine before 2026-11-26). Single trigger in both')
   };
@@ -241,7 +245,7 @@
   var ENUMS = {
     tb303: { wave: ['saw', 'square'], filterModel: ['draft', 'circuit'] },
     modeld: { osc1Range: RANGES, osc2Range: RANGES, osc3Range: RANGES, osc1Wave: WAVES, osc2Wave: WAVES, osc3Wave: WAVES3,
-              noiseType: ['white', 'pink'], priority: ['low', 'last'] },
+              noiseType: ['white', 'pink'], priority: ['low', 'last'], filterModel: ['delayed', 'delayfree'] },
     juno: { voiceMode: ['poly', 'unison'], pwmMode: ['lfo', 'manual', 'env'], vcaMode: ['env', 'gate'] }
   };
   var PROC = { tb303: 'hvt-tb303', modeld: 'hvt-modeld', juno: 'hvt-juno' };
@@ -530,7 +534,9 @@
   var ROCT = { lo: -6.74, '32': -2, '16': -1, '8': 0, '4': 1, '2': 2 };
 
   BUILD.modeld = function (inst) {
-    var ctx = inst.ctx, pl = planner(), node = root.Worklets ? root.Worklets.node(ctx, PROC.modeld, { processorOptions: { seed: 22051 } }) : null;
+    var mopt = { processorOptions: { seed: 22051 } };
+    if (inst._filterTest) mopt = { numberOfInputs: 1, processorOptions: { seed: 22051, filterTest: true } };   // tools/modeld-bench.js only
+    var ctx = inst.ctx, pl = planner(), node = root.Worklets ? root.Worklets.node(ctx, PROC.modeld, mopt) : null;
     inst._plan = pl;
     if (node) {
       var W = buildWorklet(inst, node);
@@ -717,10 +723,13 @@
   var A3ROWS = { tb303: ['tuneError'], juno: ['voiceTune', 'voiceCutoff', 'voiceEnv', 'driftTune', 'driftCutoff'] };
   // the same for the B3 row (Operator Crew B1, 2026-12-09): filterModel waits for `Panels.b3 === true`
   var B3ROWS = { tb303: ['filterModel'] };
+  // and the HVT-D's ladder tier (Studio Crew, 2026-12-10): filterModel on modeld waits for `Panels.b3d === true`
+  var B3DROWS = { modeld: ['filterModel'] };
   function hidden(type, name) {
     var Pn = root.Panels;
     if (!Pn) return false;
-    return !!((Pn.a3 !== true && A3ROWS[type] && A3ROWS[type].indexOf(name) >= 0) || (Pn.b3 !== true && B3ROWS[type] && B3ROWS[type].indexOf(name) >= 0));
+    return !!((Pn.a3 !== true && A3ROWS[type] && A3ROWS[type].indexOf(name) >= 0) || (Pn.b3 !== true && B3ROWS[type] && B3ROWS[type].indexOf(name) >= 0) ||
+      (Pn.b3d !== true && B3DROWS[type] && B3DROWS[type].indexOf(name) >= 0));
   }
   function specOf(t) {
     if (!SPEC[t]) return null;

@@ -202,20 +202,25 @@ async function shellChecks(page) {
 
   // New on a song with no unsaved edits: no question, the small empty song
   const nb = page.locator('#frame [data-action="new"]');
-  const nbOk = (await nb.count()) === 1 && /kick and a bass/.test((await nb.getAttribute('title')) || '');
+  const nbOk = (await nb.count()) === 1 && /empty project/.test((await nb.getAttribute('title')) || '');
   if (nbOk) pass('New button with a tooltip', '[data-action="new"]');
   else fail('New button with a tooltip', 'no #frame [data-action="new"] with a title naming the new song (owner U3, app.js)');
   await ev(() => { try { RecutApp.host.transport.stop(); } catch (e) { /* ignore */ } });
   if (nbOk) await nb.click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(400);
   let m = await modalCount();
-  const nd = await ev(() => { const d = RecutApp.host.document(); return { names: d.tracks.map((t) => t.name).join(), bpm: d.bpm, steps: JSON.stringify(d.tracks.map((t) => t.variants)).split('vel').length - 1, dirty: App.isDirty() }; });
-  if (m === 0 && nd.names === 'kick,bass' && nd.bpm === 126 && nd.steps === 0 && nd.dirty === false) pass('New without edits: no question, kick and bass at 126 BPM, no steps', JSON.stringify(nd));
-  else fail('New without edits: no question, kick and bass at 126 BPM, no steps', 'modal ' + m + ', ' + JSON.stringify(nd));
+  const nd = await ev(() => { const d = RecutApp.host.document(); return { names: d.tracks.map((t) => t.name).join(), bpm: d.bpm, sections: d.sections.length, dirty: App.isDirty() }; });
+  if (m === 0 && nd.names === '' && nd.bpm === 120 && nd.sections === 1 && nd.dirty === false) pass('New without edits: no question, the blank project (no tracks, one section, 120 BPM)', JSON.stringify(nd));
+  else fail('New without edits: no question, the blank project (no tracks, one section, 120 BPM)', 'modal ' + m + ', ' + JSON.stringify(nd));
 
   // an edit makes the song unsaved: New asks; Cancel and Escape keep the song; Replace replaces it
-  const edit = () => ev(() => { const h = RecutApp.host; h.editor().setStepInSection('loop', 'kick', 0, { vel: 0.9 }); h.commit(); return App.isDirty(); });
-  const kickSteps = () => ev(() => JSON.stringify(RecutApp.host.document().tracks[0].variants).split('vel').length - 1);
+  // the blank project has no track: the edit adds a kick that the first section plays, then sets a step
+  const edit = () => ev(() => {
+    const h = RecutApp.host, ed = h.editor(), sec = h.document().sections[0].name;
+    if (!ed.track('kick')) ed.group(function (e) { e.addTrack({ name: 'kick', inst: 'kick', kind: 'drum', family: 'drums', variants: { A: '................' } }); e.setPlay(sec, 'kick', 'A'); });
+    ed.setStepInSection(sec, 'kick', 0, { vel: 0.9 }); h.commit(); return App.isDirty();
+  });
+  const kickSteps = () => ev(() => { const t = RecutApp.host.document().tracks.find((x) => x.name === 'kick'); return t ? JSON.stringify(t.variants).split('vel').length - 1 : 0; });
   const dirty = await edit();
   await nb.click({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(300);
@@ -322,7 +327,7 @@ async function shellChecks(page) {
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(300);
   const names = await ev(() => RecutApp.host.document().tracks.map((t) => t.name).join());
-  if (p1 === true && p2 === false && names === 'kick,bass,tb303') pass('Space and Ctrl+Z still work', 'play ' + p1 + ' -> ' + p2 + ', after undo: ' + names);
+  if (p1 === true && p2 === false && names === 'tb303') pass('Space and Ctrl+Z still work', 'play ' + p1 + ' -> ' + p2 + ', after undo: ' + names);
   else fail('Space and Ctrl+Z still work', 'play ' + p1 + ' -> ' + p2 + ', after undo: ' + names);
 
   // focus ring on the new button: keyboard focus shows the outline the other toolbar buttons have
@@ -333,6 +338,83 @@ async function shellChecks(page) {
 }
 
 // ---- Operator Crew U3: the app at phone width (iPhone 13 profile, 390 px): no sideways scroll, mark, Play, Stop visible
+// ---- Studio Crew D1: the blank project. Without ?demo=1 the app opens on SongDoc.blank(): no tracks, one section,
+// 120 BPM, and the empty System Editor offers Import audio, Add a machine and Open the demo song. An empty project
+// plays, saves, opens again and renders silence without an error; the demo button opens the demo song.
+async function blankChecks(browser, base) {
+  let ctx;
+  try {
+    ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+    const page = await ctx.newPage();
+    page.on('pageerror', (err) => pageErrors.push('blank: ' + String(err && err.stack ? err.stack.split('\n')[0] : err)));
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push('blank: ' + msg.text()); });
+    const ev = (f, a) => page.evaluate(f, a).catch((e) => ({ __err: String(e).split('\n')[0] }));
+    await page.goto(base, { waitUntil: 'load', timeout: 15000 });
+    await page.click('#start-audio', { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => { const o = document.getElementById('start-overlay'); return !o || o.hidden; }, null, { timeout: 20000 }).catch(() => {});
+    const d0 = await ev(() => { const d = RecutApp.host.document(); return { tracks: d.tracks.length, sections: d.sections.length, bars: d.sections[0] && d.sections[0].bars, bpm: d.bpm, dirty: App.isDirty() }; });
+    if (d0.tracks === 0 && d0.sections === 1 && d0.bpm === 120 && d0.dirty === false) pass('blank: the app opens on an empty project', JSON.stringify(d0));
+    else fail('blank: the app opens on an empty project', JSON.stringify(d0) + ' (owner D1, app.js and songdoc.js)');
+    const offers = await ev(() => [...document.querySelectorAll('.se-start [data-start]')].map((b) => b.getAttribute('data-start') + (b.disabled ? ':off' : '') + '|' + b.textContent));
+    if (Array.isArray(offers) && offers.join() === 'import|Import audio\u2026,machine|Add a machine,demo|Open the demo song') pass('blank: the empty timeline offers Import audio, Add a machine, Open the demo song', offers.join(', '));
+    else fail('blank: the empty timeline offers Import audio, Add a machine, Open the demo song', JSON.stringify(offers));
+    // Add a machine opens the + track menu
+    await page.click('.se-start [data-start="machine"]', { timeout: 2000 }).catch(() => {});
+    const menu = await ev(() => [...document.querySelectorAll('.se-menuitem')].map((x) => x.textContent).filter((t) => /HVT-303|TR-909|Sampler track/.test(t)).length);
+    await page.keyboard.press('Escape'); await page.mouse.click(5, 790);
+    if (menu >= 2) pass('blank: Add a machine opens the track menu', menu + ' machine items');
+    else fail('blank: Add a machine opens the track menu', JSON.stringify(menu));
+    // play: the transport runs over the empty section with no error
+    const errs0 = pageErrors.length;
+    await page.click('#frame [data-action="play"], #frame button:text-is("Play")', { timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    const pl = await ev(() => { const t = RecutApp.host.transport, p = t.pos(); return { playing: !!t.playing, step: p.step, bar: p.bar }; });
+    await ev(() => RecutApp.host.transport.stop());
+    if (pl.playing && (pl.step > 0 || pl.bar > 0) && pageErrors.length === errs0) pass('blank: an empty project plays', JSON.stringify(pl));
+    else fail('blank: an empty project plays', JSON.stringify(pl) + ', page errors ' + (pageErrors.length - errs0));
+    // save, then open the saved file again
+    const dl = page.waitForEvent('download', { timeout: 6000 }).catch(() => null);
+    await page.click('#frame button:text-is("Save")', { timeout: 2000 }).catch(() => {});
+    const download = await dl;
+    const file = download ? await download.path().catch(() => null) : null;
+    const text = file ? fs.readFileSync(file, 'utf8') : '';
+    let song = null; try { song = JSON.parse(text).song; } catch (e) { song = null; }
+    if (song && /recut/.test(text) && Array.isArray(song.tracks) && song.tracks.length === 0 && song.bpm === 120) pass('blank: an empty project saves', text.length + ' bytes, 0 tracks');
+    else fail('blank: an empty project saves', 'download ' + !!download + ', ' + text.slice(0, 120));
+    if (file) {
+      await ev(() => { RecutApp.host.loadDocument(Song.document()); });          // something else in the host first
+      const ch = page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
+      await page.click('#frame button:text-is("Open")', { timeout: 2000 }).catch(() => {});
+      await page.locator('.ap-dlg [data-choice="replace"]').click({ timeout: 1500 }).catch(() => {});
+      const chooser = await ch;
+      if (chooser) await chooser.setFiles(file);
+      await page.waitForTimeout(1200);
+      const d1 = await ev(() => { const d = RecutApp.host.document(); return { tracks: d.tracks.length, sections: d.sections.length, bpm: d.bpm }; });
+      if (chooser && d1.tracks === 0 && d1.sections === 1 && d1.bpm === 120) pass('blank: the saved empty project opens again', JSON.stringify(d1));
+      else fail('blank: the saved empty project opens again', 'chooser ' + !!chooser + ', ' + JSON.stringify(d1));
+    }
+    // export: the offline render of the empty project is silence, without an error
+    const r = await ev(() => RecutApp.host.render({}).then((b) => {
+      let peak = 0; for (let c = 0; c < b.numberOfChannels; c++) { const x = b.getChannelData(c); for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > peak) peak = a; } }
+      const wav = typeof Sequencer.wav === 'function' ? Sequencer.wav(b) : null;
+      return { seconds: +(b.length / b.sampleRate).toFixed(3), channels: b.numberOfChannels, peak: peak, wav: wav ? (wav.size || wav.byteLength || 0) : null };
+    }));
+    if (r && !r.__err && r.seconds > 15 && r.peak === 0) pass('blank: an empty project exports silence', JSON.stringify(r));
+    else fail('blank: an empty project exports silence', JSON.stringify(r));
+    // Open the demo song: from a project with no edits it asks nothing
+    await ev(() => { RecutApp.host.loadDocument(SongDoc.blank()); });
+    await page.waitForTimeout(400);
+    await page.click('.se-start [data-start="demo"]', { timeout: 2000 }).catch(() => {});
+    await page.locator('.ap-dlg [data-choice="replace"]').click({ timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(800);
+    const dd = await ev(() => { const d = RecutApp.host.document(); return { tracks: d.tracks.length, sections: d.sections.length, start: document.querySelectorAll('.se-start').length }; });
+    if (dd.tracks >= 10 && dd.sections >= 5 && dd.start === 0) pass('blank: Open the demo song loads the demo', JSON.stringify(dd));
+    else fail('blank: Open the demo song loads the demo', JSON.stringify(dd));
+  } catch (e) {
+    fail('blank: harness', String(e).split('\n')[0]);
+  } finally { if (ctx) await ctx.close().catch(() => {}); }
+}
+
 async function phoneChecks(browser, url) {
   let ctx;
   try {
@@ -382,7 +464,10 @@ async function run() {
   const server = serve(ROOT);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
-  const url = 'http://127.0.0.1:' + port + APP_URL_PATH;
+  // the app starts on a blank project (Studio Crew D1); these checks drive the demo song's tracks, so they ask for it
+  // with ?demo=1, and blankChecks() below opens the page without it
+  const base = 'http://127.0.0.1:' + port + APP_URL_PATH;
+  const url = base + '?demo=1';
   report.push('browser-check: ' + url);
 
   let browser;
@@ -632,6 +717,7 @@ async function run() {
 
     // 8b. Operator Crew U3: the shell's share of C1's findings 4, 5, 8 and 9 (app.js, windows.js)
     await shellChecks(page);
+    await blankChecks(browser, base);
     await phoneChecks(browser, url);
 
     // 9. Errors

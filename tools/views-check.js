@@ -258,7 +258,7 @@ function partSettings() {
     var dlg = byAttr(body, 'role', 'dialog')[0];
     ok(dlg && dlg.getAttribute('aria-modal') === 'true' && dlg.getAttribute('aria-labelledby') === 'hvs-title', 'Settings.open shows a modal dialog labelled by its title');
     var tabs = byAttr(body, 'role', 'tab');
-    ok(tabs.length === 3 && tabs.map(function (t) { return t.textContent; }).join() === 'Audio,View,About', 'three tabs: Audio, View, About');
+    ok(tabs.length === 4 && tabs.map(function (t) { return t.textContent; }).join() === 'Audio,Appearance,View,About', 'four tabs: Audio, Appearance, View, About');
     ok(tabs[0].getAttribute('aria-selected') === 'true' && fakeDoc.activeElement === tabs[0], 'Audio tab selected and focused');
     return ticks(4).then(function () {
       var dev = selectByLabel(dlg, 'Output device');
@@ -294,7 +294,17 @@ function partSettings() {
         ok(Settings.get('export.bitDepth') === 16, 'export default bit depth stored');
         // tabs by keyboard
         tabs[0].key('ArrowRight');
-        ok(tabs[1].getAttribute('aria-selected') === 'true' && fakeDoc.activeElement === tabs[1], 'ArrowRight moves to the View tab');
+        ok(tabs[1].getAttribute('aria-selected') === 'true' && fakeDoc.activeElement === tabs[1], 'ArrowRight moves to the Appearance tab');
+        var apn = fakeDoc.getElementById('hvs-panel-appearance');
+        ok(apn && !apn.hidden && ['Theme', 'Interface font', 'Numbers font', 'Text size'].every(function (l) { return selectByLabel(apn, l); }), 'Appearance panel: theme, interface font, numbers font, text size');
+        ok(Settings.get('view.theme') === 'default' && Settings.get('view.fontUi') === 'system' && Settings.get('view.fontMono') === 'system' && Settings.get('view.textSize') === 'default', 'appearance defaults: default theme, system fonts, default size');
+        choose(selectByLabel(apn, 'Theme'), /^System/);
+        ok(Settings.get('view.theme') === 'system' && /"view.theme":"system"/.test(store['hv.settings'] || ''), 'a theme choice is stored under hv.settings');
+        ok(Settings.set('view.theme', 'neon') === false && Settings.set('view.textSize', 'huge') === false && Settings.set('view.fontUi', 'comic') === false && Settings.get('view.theme') === 'system', 'unknown theme, font and size ids are refused');
+        byText(apn, 'BUTTON', /^Reset appearance$/)[0].fire('click');
+        ok(Settings.get('view.theme') === 'default', 'Reset appearance restores the default theme');
+        tabs[1].key('ArrowRight');
+        ok(tabs[2].getAttribute('aria-selected') === 'true' && fakeDoc.activeElement === tabs[2], 'ArrowRight again moves to the View tab');
         var vp = fakeDoc.getElementById('hvs-panel-view');
         ok(vp && !vp.hidden && fakeDoc.getElementById('hvs-panel-audio').hidden, 'View panel shown, Audio hidden');
         choose(selectByLabel(vp, 'Density'), /Compact/);
@@ -311,7 +321,7 @@ function partSettings() {
         tabs[1].key('End');
         return ticks(4);
       }).then(function () {
-        ok(tabs[2].getAttribute('aria-selected') === 'true', 'End moves to the About tab');
+        ok(tabs[3].getAttribute('aria-selected') === 'true', 'End moves to the About tab');
         var ap = fakeDoc.getElementById('hvs-panel-about');
         ok(/0\.2\.0-test/.test(ap.textContent) && /AGPL-3\.0-or-later/.test(ap.textContent) && /THIRD_PARTY\.md/.test(ap.textContent), 'About: version from the shell, the licence, the third-party file');
         // focus trap

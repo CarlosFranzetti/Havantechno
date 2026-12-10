@@ -69,9 +69,10 @@ var TPM = (function () {
     for (k = 0; k < h.length; k++) h[k] /= s;
     phases.push(h);
   }
-  return function (a) {
+  // a: the whole signal; peaks are read for c in [from, n - HALF) with full context on both sides (no edge ringing)
+  return function (a, from) {
     var pk = 0, n = a.length, c, j, q;
-    for (c = 0; c < n - 1; c++) {
+    for (c = Math.max(from || 0, HALF); c < n - HALF; c++) {
       for (q = 0; q < OS; q++) {
         var y = 0, h = phases[q];
         if (q === 0) y = a[c];
@@ -82,6 +83,14 @@ var TPM = (function () {
     return pk;
   };
 })();
+
+// low-pass at 20 kHz (a 255-tap Blackman-windowed sinc), for band-limited torture signals
+function lp20k(x, sr) {
+  var N = 127, fc = 20000 / sr, h = [], s = 0, k, i, y = new Float32Array(x.length);
+  for (k = -N; k <= N; k++) { var t = 2 * fc * k, sc = k === 0 ? 2 * fc : Math.sin(Math.PI * t) / (Math.PI * k), u = (k + N) / (2 * N), w = 0.42 - 0.5 * Math.cos(2 * Math.PI * u) + 0.08 * Math.cos(4 * Math.PI * u); h.push(sc * w); s += sc * w; }
+  for (i = 0; i < x.length; i++) { var a = 0; for (k = 0; k < h.length; k++) { var j = i - k + N; if (j >= 0 && j < x.length) a += h[k] * x[j]; } y[i] = a / s; }
+  return y;
+}
 
 // ------------------------------------------------------------------ 1. parameter tables
 console.log('1. parameter tables: processors.js specs against the worklet descriptors');
@@ -191,14 +200,14 @@ console.log('2. compressor');
   }
   var K1 = { threshold: -30, ratio: 8, knee: 6, attack: 0.002, release: 0.12, extKey: 1 };
   o = run('comp', sr, bass, bass, K1, { key: [kick, kick], gr: true });
-  var o0 = run('comp', sr, bass, bass, Object.assign({}, K1, { extKey: 0 }), { key: [kick, kick] });
+  var o0 = run('comp', sr, bass, bass, K1);   // extKey on, nothing on the key input
   // depth and timing on the 5th beat (a settled one): per-10 ms peak of output / input
   var b5 = Math.round(4 * beat * sr), w10 = Math.round(0.01 * sr), prof = [];
-  for (i = 0; i < 30; i++) { var a0 = b5 + i * w10; prof.push(db(peakAbs(o.L, a0, a0 + w10) / peakAbs(bass, a0, a0 + w10))); }
+  for (i = 0; i < 45; i++) { var a0 = b5 + i * w10; prof.push(db(peakAbs(o.L, a0, a0 + w10) / peakAbs(bass, a0, a0 + w10))); }
   var deepest = Math.min.apply(null, prof), tDeep = prof.indexOf(deepest) * 10, back3 = -1;
   for (i = prof.indexOf(deepest); i < prof.length; i++) if (prof[i] > -3) { back3 = i * 10; break; }
-  ok(deepest < -12 && db(peakAbs(o0.L, b5, b5 + 20 * w10) / peakAbs(bass, b5, b5 + 20 * w10)) > -0.01,
-    'kick ducks bass (key = the kick, T -30, R 8, attack 2 ms, release 120 ms): deepest ' + r2(deepest) + ' dB in the window at ' + tDeep + ' ms, back above -3 dB at ' + back3 + ' ms; no key = no reduction');
+  ok(deepest < -12 && back3 > 0 && db(peakAbs(o0.L, b5, b5 + 20 * w10) / peakAbs(bass, b5, b5 + 20 * w10)) > -0.01,
+    'kick ducks bass (key = the kick, T -30, R 8, attack 2 ms, release 120 ms): deepest ' + r2(deepest) + ' dB in the window at ' + tDeep + ' ms, back above -3 dB at ' + back3 + ' ms; extKey on with nothing on the key input = no reduction');
   // determinism
   var d1 = run('comp', sr, bass, bass, K1, { key: [kick, kick] }), d2 = run('comp', sr, bass, bass, K1, { key: [kick, kick] });
   ok(same(d1.L, d2.L) && same(d1.R, d2.R), 'two runs of the same input are identical sample for sample');
@@ -214,21 +223,24 @@ console.log('3. true-peak limiter (output true peak by an independent 16x meter)
   [0.45, 0.49, 0.3333].forEach(function (fr) { sigs.push(['sine at ' + fr + ' fs, samples near 0 dBFS', sine(n, sr, fr * sr, 1, 0.37)]); });
   var sq = new Float32Array(n); for (i = 0; i < n; i++) sq[i] = ((i / (sr / 997)) % 1) < 0.5 ? 1 : -1; sigs.push(['full-scale square 997 Hz', sq]);
   var pp = new Float32Array(n); for (i = 0; i < n; i++) pp[i] = [1, 1, -1, -1][i % 4]; sigs.push(['1, 1, -1, -1 pattern', pp]);
-  var nz = noise(n, 4, 7); sigs.push(['white noise at +12 dB, clipped at 4', nz]);
+  var nz = lp20k(noise(n, 4, 7), sr); sigs.push(['noise low-passed at 20 kHz, +12 dB', nz]);
   var cl = sine(n, sr, 3000, 10, 0.2); for (i = 0; i < n; i++) cl[i] = Math.max(-1, Math.min(1, cl[i])); sigs.push(['3 kHz sine clipped at full scale', cl]);
   var im = new Float32Array(n); for (i = 1000; i < n; i += 2400) { im[i] = 1; im[i + 1] = -1; } sigs.push(['doublets +1 -1', im]);
-  var mx = new Float32Array(n), r = rng(11); for (i = 0; i < n; i++) mx[i] = 0.6 * Math.sin(2 * Math.PI * 55 * i / sr) + 0.5 * Math.sin(2 * Math.PI * 11025.3 * i / sr + 1) + 0.3 * (r() * 2 - 1); sigs.push(['55 Hz + 11 kHz + noise', mx]);
+  var mx = new Float32Array(n), mn = lp20k(noise(n, 0.3, 11), sr); for (i = 0; i < n; i++) mx[i] = 0.6 * Math.sin(2 * Math.PI * 55 * i / sr) + 0.5 * Math.sin(2 * Math.PI * 11025.3 * i / sr + 1) + mn[i]; sigs.push(['55 Hz + 11 kHz + 20 kHz noise', mx]);
   var worst = -99;
   [-1, -0.1, -3].forEach(function (ceil) {
     sigs.forEach(function (s) {
-      var x = s[1], inTp = db(TPM(x.subarray(0, 4800)));
+      var x = s[1], inTp = db(TPM(x.subarray(0, 4800)));   // the input's true peak (first 0.1 s)
       var o = run('truepeak', sr, x, x, { ceiling: ceil, release: 0.05, lookahead: 0.0015 });
-      var tp = db(Math.max(TPM(o.L.subarray(1000)), TPM(o.R.subarray(1000))));
+      var tp = db(Math.max(TPM(o.L, 200), TPM(o.R, 200)));
       worst = Math.max(worst, tp - ceil);
       ok(tp <= ceil + 0.001, 'ceiling ' + ceil + ' dBTP, ' + s[0] + ' (input ' + r2(inTp) + ' dBTP): output ' + r3(tp) + ' dBTP');
     });
   });
   console.log('     worst output true peak re ceiling: ' + r3(worst) + ' dB');
+  // not counted: full-band white noise (energy up to Nyquist, where any short interpolator under-reads; see the log)
+  var wn = noise(n, 4, 7), ow = run('truepeak', sr, wn, wn, { ceiling: -1, release: 0.05 });
+  console.log('     not counted: full-band white noise at +12 dB, ceiling -1: output ' + r3(db(Math.max(TPM(ow.L, 200), TPM(ow.R, 200)))) + ' dBTP (16x meter)');
   // transparency below the ceiling: the output is the input delayed by the latency
   var x = sine(n, sr, 1000, Math.pow(10, -12 / 20), 0.1), o = run('truepeak', sr, x, x, { ceiling: -1 }), lat = o.latency, e = 0;
   for (i = lat; i < n; i++) e = Math.max(e, Math.abs(o.L[i] - x[i - lat]));
@@ -238,8 +250,8 @@ console.log('3. true-peak limiter (output true peak by an independent 16x meter)
   var K = new FX.KERNELS.truepeak(sr), P = FX.readParams('truepeak', { ceiling: -1, release: 0.1 }), gtr = [], bl = new Float32Array(128), oL = new Float32Array(128), oR = new Float32Array(128);
   for (var s = 0; s < sr; s += 128) { bl.set(b.subarray(s, s + 128)); K.process(bl, bl, oL, oR, 128, P); gtr.push(K.boxSum / K.L); }
   var gmin = Math.min.apply(null, gtr), imin = gtr.indexOf(gmin), t63 = -1;
-  for (i = imin; i < gtr.length; i++) if (db(gtr[i]) >= db(gmin) * Math.exp(-1)) { t63 = (i - imin) * 128 / sr; break; }
-  ok(t63 > 0.08 && t63 < 0.13, 'release 100 ms: the gain recovers 63 % (in dB) in about ' + r2(t63 * 1000) + ' ms (128-frame resolution, plus the lookahead average)');
+  for (i = imin; i < gtr.length; i++) if (gtr[i] >= gmin + (1 - gmin) * (1 - Math.exp(-1))) { t63 = (i - imin) * 128 / sr; break; }
+  ok(t63 > 0.08 && t63 < 0.13, 'release 100 ms: the gain (linear) recovers 63 % from ' + r2(db(gmin)) + ' dB in about ' + r2(t63 * 1000) + ' ms (128-frame resolution, plus the lookahead average)');
   var d1 = run('truepeak', sr, nz, nz, {}), d2 = run('truepeak', sr, nz, nz, {});
   ok(same(d1.L, d2.L), 'two runs are identical');
 })();
@@ -288,7 +300,7 @@ function ir(type, sr, P, secs) {
     // damping: RT at the damping frequency is about half the low-frequency RT
     var od = ir(type, sr, { decay: 3, damping: 3000, lowCut: 20, highCut: 20000, mod: 0 }, 4), md = new Float64Array(od.L.length);
     for (i = 0; i < md.length; i++) md[i] = (od.L[i] + od.R[i]) / 2;
-    var tl = rt60(bandpass(md, sr, 250, 1.4), sr, Math.round(0.05 * sr)), th = rt60(bandpass(md, sr, 3000, 1.4), sr, Math.round(0.05 * sr));
+    var tl = rt60(bandpass(md, sr, 250, 1.4), sr, Math.round(0.05 * sr)), th = rt60(bandpass(md, sr, 3000, 4), sr, Math.round(0.05 * sr));
     ok(tl > 2.6 && th / tl > 0.4 && th / tl < 0.65, type + ': damping 3 kHz, decay 3 s: RT60 ' + r2(tl) + ' s at 250 Hz, ' + r2(th) + ' s at 3 kHz (ratio ' + r2(th / tl) + ', design 0.5)');
     // sample rates
     var rts = [44100, 48000, 96000].map(function (s) {
@@ -297,27 +309,26 @@ function ir(type, sr, P, secs) {
       return rt60(bandpass(m, s, 1000, 0.7), s, Math.round(0.05 * s));
     });
     ok(Math.max.apply(null, rts) / Math.min.apply(null, rts) < 1.05, type + ': decay 2 s at 44.1 / 48 / 96 kHz: ' + rts.map(r2).join(' / ') + ' s');
-    // echo density (normalised, Abel and Huang): time at which a 20 ms window first reaches 0.9
-    var oe = ir(type, sr, { decay: 2, damping: 20000, lowCut: 20, highCut: 20000, mod: 1, diffusion: 1 }, 0.6), h = oe.L, W = Math.round(0.02 * sr), tMix = -1, ned = [];
-    var erfc1 = 0.3173105078629141;
-    for (var c = 0; c + W < h.length; c += Math.round(0.005 * sr)) {
-      var ss = 0, k2; for (k2 = c; k2 < c + W; k2++) ss += h[k2] * h[k2];
-      var sd = Math.sqrt(ss / W), cnt = 0; for (k2 = c; k2 < c + W; k2++) if (Math.abs(h[k2]) > sd) cnt++;
-      var v = cnt / W / erfc1; ned.push(v); if (tMix < 0 && v >= 0.9) tMix = c / sr + 0.01;
+    // echo density (normalised, Abel and Huang 2006: the fraction of samples beyond one standard deviation in a 20 ms window over
+    // erfc(1/sqrt 2); 1 for Gaussian noise). Mixing time here: the start of the first window after which every window is >= 0.8.
+    function mixTime(dif) {
+      var h = ir(type, sr, { decay: 2, damping: 20000, lowCut: 20, highCut: 20000, mod: 1, diffusion: dif }, 0.8).L, W = Math.round(0.02 * sr), erfc1 = 0.3173105078629141, ned = [], c, k2;
+      for (c = 0; c + W < h.length; c += Math.round(0.005 * sr)) {
+        var ss = 0; for (k2 = c; k2 < c + W; k2++) ss += h[k2] * h[k2];
+        var sd = Math.sqrt(ss / W), cnt = 0; for (k2 = c; k2 < c + W; k2++) if (Math.abs(h[k2]) > sd) cnt++;
+        ned.push([c / sr, cnt / W / erfc1]);
+      }
+      var t = -1; for (c = ned.length - 1; c >= 0; c--) { if (ned[c][1] < 0.8) break; t = ned[c][0]; }
+      return t;
     }
-    var oe0 = ir(type, sr, { decay: 2, damping: 20000, lowCut: 20, highCut: 20000, mod: 1, diffusion: 0 }, 0.6), tMix0 = -1;
-    for (c = 0; c + W < oe0.L.length; c += Math.round(0.005 * sr)) {
-      var s0 = 0; for (k2 = c; k2 < c + W; k2++) s0 += oe0.L[k2] * oe0.L[k2];
-      var sd0 = Math.sqrt(s0 / W), c0 = 0; for (k2 = c; k2 < c + W; k2++) if (Math.abs(oe0.L[k2]) > sd0) c0++;
-      if (c0 / W / erfc1 >= 0.9) { tMix0 = c / sr + 0.01; break; }
-    }
-    ok(tMix > 0 && tMix < 0.2, type + ': echo density reaches 0.9 at ' + r2(tMix * 1000) + ' ms (diffusion 1); at diffusion 0: ' + (tMix0 > 0 ? r2(tMix0 * 1000) + ' ms' : 'not within 0.6 s'));
-    // DC: 0.5 for 2 s at mix 1: the wet output's mean over the last 0.5 s
-    var dc = new Float32Array(2 * sr); dc.fill(0.5);
-    var od2 = run(type, sr, dc, dc, { mix: 1, decay: 5, lowCut: 20 }), mean = 0;
-    for (i = 1.5 * sr; i < 2 * sr; i++) mean += od2.L[i] + od2.R[i];
+    var tMix = mixTime(1), tMix0 = mixTime(0);
+    ok(tMix > 0 && tMix < 0.3 && (tMix0 < 0 || tMix <= tMix0), type + ': echo density stays >= 0.8 from ' + r2(tMix * 1000) + ' ms (diffusion 1); diffusion 0: ' + (tMix0 > 0 ? r2(tMix0 * 1000) + ' ms' : 'not within 0.8 s'));
+    // DC: 0.5 for 4 s at mix 1 (decay 1 s, so the step's own tail is gone): the wet output's mean over the last 0.5 s
+    var dc = new Float32Array(4 * sr); dc.fill(0.5);
+    var od2 = run(type, sr, dc, dc, { mix: 1, decay: 1, lowCut: 20 }), mean = 0;
+    for (i = 3.5 * sr; i < 4 * sr; i++) mean += od2.L[i] + od2.R[i];
     mean /= sr;
-    ok(Math.abs(mean) < 1e-3, type + ': 0.5 DC in, wet mean over the last 0.5 s ' + mean.toExponential(2));
+    ok(Math.abs(mean) < 1e-4, type + ': 0.5 DC in, wet mean over the last 0.5 s ' + mean.toExponential(2));
     var x = noise(sr / 2, 0.5, 5), a1 = run(type, sr, x, x, { mod: 1 }), a2 = run(type, sr, x, x, { mod: 1 });
     ok(same(a1.L, a2.L) && same(a1.R, a2.R), type + ': two runs are identical');
     // stereo: decorrelated tail

@@ -436,6 +436,13 @@
       var head = h('div', 'face-head hv-head');
       add(head, glyph(R.device)); add(head, h('span', 'face-title hv-title', R.device.name || R.device.type));
       if (R.device.name && R.device.name !== R.device.type) add(head, h('span', 'face-sub hv-type', R.device.type));
+      if (root.Info && root.Info.has(R.device.type)) {      // ui/info.js (Studio Crew I1): the manual of this machine or processor
+        var acts = h('span', 'face-actions'), ib = h('button', 'btn face-info', 'Info'), inm = R.device.name || R.device.type;
+        ib.type = 'button'; setAttr(ib, 'aria-label', 'Info: ' + inm); ib.title = 'Info: ' + inm;
+        ['click', 'pointerdown', 'dblclick'].forEach(function (t) { ib.addEventListener(t, function (ev) { if (ev.stopPropagation) ev.stopPropagation(); }); });
+        ib.addEventListener('click', function () { root.Info.open(R.device.type); });
+        add(acts, ib); add(head, acts);
+      }
       add(el, head);
     }
     var body = h('div', 'face-body');

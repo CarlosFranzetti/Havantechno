@@ -565,7 +565,7 @@
   }
   function fxLatency(type, P, sr) {
     if (type === 'comp') return Math.round(P.lookahead * sr);
-    if (type === 'truepeak') return 8 + Math.max(1, Math.round(P.lookahead * sr)) - 1;
+    if (type === 'truepeak') return 16 + Math.max(1, Math.round(P.lookahead * sr)) - 1 + 8;   // TP_M, TP_K in fx-processor.js
     return 0;
   }
   // the fallback: parameters of the wrapped native unit from this unit's
@@ -581,6 +581,7 @@
       if (type === 'comp') p.key = p.track(ctx.createGain());
       if (node) {
         p.engine = 'worklet';
+        p._fxInit = true;
         p.track(node);
         var meter = { reduction: 0 };
         p.node = meter;
@@ -592,7 +593,8 @@
           var prm = node.parameters && node.parameters.get(n);
           if (!prm) return;
           var x = fxNum(n, v);
-          if (typeof p.spec[n].value === 'number') auto(ctx, prm, x, o); else setV(prm, x, (o && typeof o.at === 'number') ? o.at : ctx.currentTime);
+          if (p._fxInit) val(prm, x);                       // the options given to create(): exact from the first sample, no glide
+          else if (typeof p.spec[n].value === 'number') auto(ctx, prm, x, o); else setV(prm, x, (o && typeof o.at === 'number') ? o.at : ctx.currentTime);
           if (n === 'lookahead') p.latency = fxLatency(type, P, ctx.sampleRate || 48000);
         };
         var d0 = p.dispose; p.dispose = function () { try { node.port.postMessage('stop'); } catch (e) {} d0(); };
@@ -695,7 +697,10 @@
       type = 'unknown';
     }
     var proc = makeProc(ctx || null, type, copySpec(def.spec), opts, def.build);
-    if (FX_SPECS.hasOwnProperty(type) && !proc.engine) { proc.engine = 'none'; proc.latency = 0; proc.key = proc.key || null; }
+    if (FX_SPECS.hasOwnProperty(type)) {
+      proc._fxInit = false;
+      if (!proc.engine) { proc.engine = 'none'; proc.latency = 0; proc.key = proc.key || null; }
+    }
     return proc;
   }
 

@@ -55,7 +55,7 @@ function methods(G) {
     },
     'new': A && A.grid ? {
       grid: function (w) { return A.grid.read(w); },
-      drums: A.drumSteps ? function (w, g) { return A.drumSteps.read(w, g).pieces; } : null,
+      drums: A.drumSteps ? function (w, g) { return A.drumSteps.read(w, g, process.env.DRUM_OPTS ? JSON.parse(process.env.DRUM_OPTS) : undefined).pieces; } : null,
       notes: A.pitch ? function (w, g) { return A.pitch.notes(w, g); } : null,
       chords: A.chords ? function (w, g) { return A.chords.read(w, g); } : null
     } : null
@@ -94,7 +94,15 @@ function scoreGrid(name, stemName, w, truth, M) {
     row.downbeatKnown = g.downbeatKnown !== false;
     var tempoOk = row.bpmErr != null && Math.abs(row.bpmErr) <= 0.1;
     var dbOk = row.downbeatErrMs != null && Math.abs(row.downbeatErrMs) <= 25;
-    row.verdict = !row.downbeatKnown ? (tempoOk && Math.abs(row.beatErrMs) <= 25 ? 'tempo right, downbeat unknown' : 'unknown') : (tempoOk && dbOk ? 'right' : (tempoOk ? 'tempo right, downbeat wrong' : 'tempo wrong'));
+    var beatOk = row.beatErrMs != null && Math.abs(row.beatErrMs) <= 25;
+    row.tempoKnown = g.tempoKnown !== false; row.beatKnown = g.beatKnown !== false;
+    // a claim that is wrong is 'wrong'; a part the method declined is 'unknown'
+    if (!row.tempoKnown) row.verdict = 'tempo unknown';
+    else if (!tempoOk) row.verdict = 'tempo wrong';
+    else if (!row.beatKnown) row.verdict = beatOk ? 'tempo right, beat unknown (guess right)' : 'tempo right, beat unknown (guess wrong)';
+    else if (!beatOk) row.verdict = 'tempo right, beat wrong';
+    else if (!row.downbeatKnown) row.verdict = 'tempo and beat right, downbeat unknown';
+    else row.verdict = dbOk ? 'right' : 'tempo and beat right, downbeat wrong';
     if (g.info) row.info = g.info;
     out.push(row);
   });

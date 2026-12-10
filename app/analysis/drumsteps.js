@@ -1,0 +1,190 @@
+/* Recut analysis - drumsteps.js (M1, Import team, Studio Crew)
+ * Global `Analysis.drumSteps`: a drum stem (or a drum loop) to steps per piece, on a grid.
+ *
+ *   Analysis.drumSteps.read(buffer, grid, o) -> {pieces: {kick, snare, chh, ohh, tom, cym, other: cells}, bars, hits, stats}
+ *     grid: {bpm, offset, swing} (Analysis.grid.read, or known); cells: bars*16 entries, null or {vel}; vel 0.1..1
+ *     hits: [{step, t, piece, vel, why}] one per piece and step, for display and for checks
+ *   Analysis.drumSteps.PIECES: the piece names; Analysis.drumSteps.VOICES: the HVT-909 / HVT-808 voice for each piece
+ *
+ * Method: each sixteenth of the grid is looked at around its time (swing included); six bands (30-90 Hz, 90-250, 250-1200,
+ * 1.2-4 kHz, 4-8 kHz, 8-11 kHz) give a rise in dB, a level and a decay; each piece is a rule on those numbers, with the
+ * thresholds scaled to the stem's own loudest hits so the level of the stem does not matter. Several pieces can sound on
+ * one step. Rules, not a trained model: measured on the app's own 808, 909 and synth kits only (tools/transcribe-score.js).
+ * Requires Analysis.grid (grid.js).
+ */
+(function () {
+  'use strict';
+
+  var root = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : this);
+  var A = root.Analysis = root.Analysis || {};
+  var PIECES = ['kick', 'snare', 'chh', 'ohh', 'tom', 'cym', 'other'];
+  var VOICES = { tr909: { kick: 'bd909', snare: 'sd909', chh: 'ch909', ohh: 'oh909', tom: 'lt909', cym: 'cr909', other: 'rs909' },
+                 tr808: { kick: 'bd808', snare: 'sd808', chh: 'ch808', ohh: 'oh808', tom: 'mt808', cym: 'cy808', other: 'cb808' } };
+  var EDGES = [30, 90, 250, 1200, 4000, 8000, 11000];
+  var SUB = 0, LOW = 1, MID = 2, HMID = 3, HI = 4, AIR = 5;
+  var NB = 24, LOG_EDGES = []; (function () { for (var i = 0; i <= NB; i++) LOG_EDGES.push(30 * Math.pow(11000 / 30, i / NB)); })();
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function db(x) { return 10 * Math.log(1e-12 + x) / Math.LN10; }
+
+  // 4th-order Butterworth high-pass at 6 kHz (two RBJ biquads)
+  function hp6k(x, sr) {
+    var y = x, qs = [0.5412, 1.3066];
+    qs.forEach(function (q) {
+      var w = 2 * Math.PI * Math.min(6000, 0.45 * sr) / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
+      var b0 = (1 + c) / 2 / a0, b1 = -(1 + c) / a0, b2 = (1 + c) / 2 / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0, out = new Float32Array(y.length), x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (var i = 0; i < y.length; i++) { var v = b0 * y[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; out[i] = v; }
+      y = out;
+    });
+    return y;
+  }
+  function read(b, g, o) {
+    o = o || {};
+    var G = A.grid;
+    if (!G) throw new Error('Analysis.drumSteps: Analysis.grid (grid.js) is not loaded');
+    if (!g || !(g.bpm > 0) || g.offset == null) throw new Error('Analysis.drumSteps: a grid {bpm, offset} is needed');
+    var m = G.input(b), F = G.frames(m, { N: 1024, hop: 128, edges: EDGES.concat([]) }), B = F.bands, sd = 15 / g.bpm, nb = B.length, j, k;
+    var F2 = G.frames(m, { N: 1024, hop: 128, edges: LOG_EDGES }), LB = F2.bands;
+    // the top band's power envelope (above 6 kHz, 3 ms mean), at about 11 kHz, for the decay of hats
+    var esr = m.sr, hpx = hp6k(m.x, m.sr), hpE = new Float32Array(hpx.length), W3 = Math.max(1, Math.round(0.003 * esr)), acc = 0, qq;
+    for (qq = 0; qq < hpx.length; qq++) { acc += hpx[qq] * hpx[qq]; if (qq >= W3) acc -= hpx[qq - W3] * hpx[qq - W3]; hpE[qq] = Math.max(0, acc / W3); }
+    var bars = o.bars > 0 ? (o.bars | 0) : Math.max(1, Math.ceil((m.duration - g.offset) / (16 * sd) - 0.3)), n = bars * 16;
+    function mean(arr, t, a, c) { var i0 = Math.max(0, Math.round((t + a) / F.dt)), i1 = Math.min(F.n - 1, Math.round((t + c) / F.dt)), s = 0, q = 0; for (var i = i0; i <= i1; i++) { s += arr[i]; q++; } return q ? s / q : 0; }
+    function peak(arr, t, a, c) { var i0 = Math.max(0, Math.round((t + a) / F.dt)), i1 = Math.min(F.n - 1, Math.round((t + c) / F.dt)), p = 0; for (var i = i0; i <= i1; i++) if (arr[i] > p) p = arr[i]; return p; }
+    var bmax = []; for (j = 0; j < nb; j++) { var mx = 0; for (k = 0; k < F.n; k++) if (B[j][k] > mx) mx = B[j][k]; bmax.push(mx); }
+    var win = Math.min(0.045, 0.45 * sd), cells = {}, hits = [], stats = { steps: 0, onsetSteps: 0 };
+    PIECES.forEach(function (p) { cells[p] = []; for (k = 0; k < n; k++) cells[p].push(null); });
+    var feats = [];
+    for (k = 0; k < n; k++) {
+      var t = G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k);
+      if (t + 0.02 > m.duration) break;
+      // the frame of the largest broadband rise within +-0.3 of a sixteenth is the hit's time
+      var best = t, bestR = -1, tt;
+      for (tt = t - 0.3 * sd; tt <= t + 0.3 * sd; tt += F.dt) {
+        var r = 0; for (j = 0; j < nb; j++) r += Math.max(0, db(mean(B[j], tt, 0, 0.012)) - db(mean(B[j], tt, -0.03, -0.008)));
+        if (r > bestR) { bestR = r; best = tt; }
+      }
+      var f = { k: k, t: best, rise: [], lev: [], ring: [], tail: [], spec: [], flux: bestR };
+      for (j = 0; j < NB; j++) { var pa = peak(LB[j], best, 0, Math.min(0.03, 0.4 * sd)), pb = mean(LB[j], best, -win, -0.01); f.spec.push(Math.sqrt(Math.max(0, pa - pb))); }
+      for (j = 0; j < nb; j++) {
+        var after = peak(B[j], best, 0, Math.min(0.03, 0.4 * sd)), before = mean(B[j], best, -win, -0.01);
+        f.rise.push(db(after) - db(before));
+        f.lev.push(db(after) - db(bmax[j]));
+        f.ring.push(db(mean(B[j], best, 0.09, 0.14)) - db(after));          // level 90-140 ms after, re the peak
+        f.tail.push(db(mean(B[j], best, 0.3, 0.45)) - db(after));          // 300-450 ms after
+      }
+      // decay of the top bands until just before the next sixteenth (dB per second, positive = falling): 5 ms after
+      // the peak against the last 15 ms of the window, so the next hit does not count
+      var wEnd = Math.min(0.8 * sd, 0.12), i0 = Math.max(0, Math.round((best - 0.02) * esr)), pk = 0, q2, iPk = i0;
+      for (q2 = i0; q2 < Math.min(hpE.length, i0 + Math.round(0.06 * esr)); q2++) if (hpE[q2] > pk) { pk = hpE[q2]; iPk = q2; }
+      i0 = iPk; wEnd = Math.min(wEnd, Math.max(0.03, G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k + 1) - iPk / esr - 0.006));
+      var eEnd = 0, nE = 0; for (q2 = i0 + Math.round((wEnd - 0.012) * esr); q2 < Math.min(hpE.length, i0 + Math.round(wEnd * esr)); q2++) { eEnd += hpE[q2]; nE++; }
+      f.decay = (db(pk) - db(nE ? eEnd / nE : 0)) / (wEnd - 0.006);
+      f.hatRise = Math.max(f.rise[HI], f.rise[AIR]);
+      feats.push(f);
+    }
+    stats.steps = feats.length;
+    // ---- decomposition: each step's rise spectrum (24 log bands, magnitude) = sum of a few templates times activations
+    // (non-negative matrix factorisation, multiplicative updates, Euclidean). The templates start as five prototypes
+    // (kick, tom, snare or clap, hat, bell) and adapt to the stem; each is named afterwards by where its energy sits.
+    var R = feats.map(function (f) { return f.spec; }), nB = NB, K = 5, W = [], H = [], it, c, bb;
+    var fcs = []; for (bb = 0; bb < nB; bb++) fcs.push(Math.sqrt(LOG_EDGES[bb] * LOG_EDGES[bb + 1]));
+    function gauss(f, c0, w) { var u = Math.log(f / c0) / Math.LN2 / w; return Math.exp(-0.5 * u * u); }
+    var PROTO = [function (f) { return gauss(f, 80, 1.2) + 0.1 * gauss(f, 3000, 1); }, function (f) { return gauss(f, 180, 0.6); },
+                 function (f) { return 0.6 * gauss(f, 220, 0.6) + gauss(f, 2500, 1.3); }, function (f) { return gauss(f, 9000, 0.8); }, function (f) { return gauss(f, 700, 0.4); }];
+    for (c = 0; c < K; c++) { W.push([]); for (bb = 0; bb < nB; bb++) W[c].push(PROTO[c](fcs[bb]) + 1e-3); }
+    var scale = 0; R.forEach(function (r) { r.forEach(function (v) { if (v > scale) scale = v; }); }); scale = scale || 1;
+    R = R.map(function (r) { return r.map(function (v) { return v / scale; }); });
+    for (k = 0; k < R.length; k++) { H.push([]); for (c = 0; c < K; c++) H[k].push(0.1); }
+    function recon(kk, bq) { var v = 0; for (var cc = 0; cc < K; cc++) v += H[kk][cc] * W[cc][bq]; return v + 1e-12; }
+    for (it = 0; it < (o.iterations || 150); it++) {
+      for (k = 0; k < R.length; k++) for (c = 0; c < K; c++) {
+        var num = 0, den = 0; for (bb = 0; bb < nB; bb++) { num += W[c][bb] * R[k][bb]; den += W[c][bb] * recon(k, bb); }
+        H[k][c] *= num / (den + 1e-12);
+      }
+      if (it < (o.adapt == null ? 10 : o.adapt)) for (c = 0; c < K; c++) {
+        for (bb = 0; bb < nB; bb++) { var nu = 0, de = 0; for (k = 0; k < R.length; k++) { nu += H[k][c] * R[k][bb]; de += H[k][c] * recon(k, bb); } W[c][bb] *= nu / (de + 1e-12); }
+        var nm = 0; for (bb = 0; bb < nB; bb++) nm += W[c][bb]; nm = nm || 1;
+        for (bb = 0; bb < nB; bb++) W[c][bb] /= nm; for (k = 0; k < R.length; k++) H[k][c] *= nm;
+      }
+    }
+    // name each template by the share of its energy below 120 Hz, 120-450, 450-1500, 1.5-5 kHz and above 5 kHz
+    var names = W.map(function (w) {
+      var sh = [0, 0, 0, 0, 0], tot = 0;
+      for (bb = 0; bb < nB; bb++) { var fc = fcs[bb], e = w[bb], z = fc < 120 ? 0 : fc < 450 ? 1 : fc < 1500 ? 2 : fc < 5000 ? 3 : 4; sh[z] += e; tot += e; }
+      sh = sh.map(function (v) { return v / (tot || 1); });
+      var nm2 = o.nameByShape ? null : ['kick', 'tom', 'snare', 'hat', 'other'][W.indexOf(w)];
+      if (!nm2) nm2 = sh[0] >= 0.4 ? 'kick' : sh[4] >= 0.5 ? 'hat' : (sh[3] + sh[4] >= 0.3 && sh[1] + sh[2] >= 0.15) ? 'snare' : sh[1] >= 0.4 ? 'tom' : sh[2] >= 0.35 ? 'other' : (sh[3] + sh[4] > 0.5 ? 'snare' : 'tom');
+      return { name: nm2, shares: sh.map(function (v) { return Math.round(v * 100) / 100; }) };
+    });
+    stats.templates = names;
+    var cmax = []; for (c = 0; c < K; c++) { var mxh = 0; for (k = 0; k < R.length; k++) { var e2 = H[k][c]; if (e2 > mxh) mxh = e2; } cmax.push(mxh); }
+    // which template is active on which step
+    var act = [];
+    feats.forEach(function (f, kk) {
+      var tot = 0, part = [];
+      for (c = 0; c < K; c++) { var e4 = 0; for (bb = 0; bb < nB; bb++) e4 += H[kk][c] * W[c][bb]; part.push(e4); tot += e4; }
+      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && e5 >= 0.03 * tot && H[kk][cc] >= 0.15 * cmax[cc]; }));
+    });
+    // a template that sounds almost only together with a louder one is part of that sound (a kick split in two):
+    // its hits on shared steps are dropped
+    var partOf = []; for (c = 0; c < K; c++) partOf.push(-1);
+    var energy = []; for (c = 0; c < K; c++) { var en = 0; for (k = 0; k < feats.length; k++) en += H[k][c]; energy.push(en); }
+    for (c = 0; c < K; c++) for (var c2 = 0; c2 < K; c2++) {
+      if (c2 === c || energy[c2] <= energy[c]) continue;
+      var cs = 0, na = 0, nb3 = 0; for (bb = 0; bb < nB; bb++) { cs += W[c][bb] * W[c2][bb]; na += W[c][bb] * W[c][bb]; nb3 += W[c2][bb] * W[c2][bb]; }
+      if (cs / Math.sqrt(na * nb3 + 1e-24) < 0.25) continue;            // only a neighbour in the spectrum can be part of a sound
+      var nb2 = 0, both = 0; for (k = 0; k < act.length; k++) if (act[k][c]) { nb2++; if (act[k][c2]) both++; }
+      if (nb2 && both / nb2 >= 0.8 && (partOf[c] < 0 || energy[c2] > energy[partOf[c]])) partOf[c] = c2;
+    }
+    stats.partOf = partOf;
+    // closed or open: the hat steps' decay rates split in two groups when the stem has both (1-D two-means on log
+    // decay; split only when the groups' means differ by 1.6 times and the smaller holds a tenth); one group is closed
+    // hats when it falls faster than 60 dB/s, else open
+    var kickC = names.map(function (nm) { return nm.name; }).indexOf('kick');
+    var hatC = names.map(function (nm) { return nm.name; }).indexOf('hat'), hatDec = [];
+    if (hatC >= 0) feats.forEach(function (f, kk) { if (act[kk][hatC] && f.decay > 0) hatDec.push(Math.log(f.decay)); });
+    var hatSplit = o.closedDecay || null;
+    if (!hatSplit && hatDec.length >= 6) {
+      var hs = hatDec.slice().sort(function (a, c3) { return a - c3; }), bestS = -1, bestV = Infinity;
+      for (var si = Math.max(1, Math.floor(0.1 * hs.length)); si <= hs.length - Math.max(1, Math.floor(0.1 * hs.length)); si++) {
+        var m1 = 0, m2 = 0, v = 0, q3; for (q3 = 0; q3 < si; q3++) m1 += hs[q3]; m1 /= si; for (q3 = si; q3 < hs.length; q3++) m2 += hs[q3]; m2 /= (hs.length - si);
+        for (q3 = 0; q3 < hs.length; q3++) { var dv = hs[q3] - (q3 < si ? m1 : m2); v += dv * dv; }
+        if (v < bestV) { bestV = v; bestS = si; stats.hatGroups = [Math.round(Math.exp(m1)), Math.round(Math.exp(m2))]; }
+      }
+      if (stats.hatGroups && stats.hatGroups[1] / stats.hatGroups[0] >= 1.6) hatSplit = Math.sqrt(stats.hatGroups[0] * stats.hatGroups[1]);
+      else hatSplit = Math.exp(hs[hs.length >> 1]) > 60 ? 1 : 1e9;              // one group: all closed, or all open
+    }
+    stats.hatSplit = hatSplit && Math.round(hatSplit);
+    var levs = {};
+    feats.forEach(function (f, kk) {
+      var tot = 0, part = [], any = false, got = {};
+      for (c = 0; c < K; c++) { var e3 = 0; for (bb = 0; bb < nB; bb++) e3 += H[kk][c] * W[c][bb]; part.push(e3); tot += e3; }
+      if (f.flux < (o.minRise == null ? 3 : o.minRise)) return;                 // no hit on this step
+      for (c = 0; c < K; c++) {
+        if (!act[kk][c]) continue;
+        if (partOf[c] >= 0 && act[kk][partOf[c]]) continue;
+        var p = names[c].name;
+        if (p === 'hat') p = f.decay > (hatSplit || 120) ? 'chh' : (f.decay < (o.cymDecay || 20) && f.hatRise >= 10) ? 'cym' : 'ohh';
+        if ((p === 'tom' || p === 'other') && part[c] < 0.3 * tot) continue;   // a rare piece must carry the step
+        if (p === 'snare' && kickC >= 0 && act[kk][kickC] && part[c] < 0.2 * tot) continue;   // a kick's click is not a snare
+        var L = 20 * Math.log(H[kk][c] / (cmax[c] || 1)) / Math.LN10;
+        if (got[p] != null && got[p] >= L) continue;
+        got[p] = L;
+      }
+      Object.keys(got).forEach(function (p) { any = true; (levs[p] = levs[p] || []).push(got[p]); hits.push({ step: f.k, t: Math.round(f.t * 10000) / 10000, piece: p, lev: got[p] }); });
+      if (any) stats.onsetSteps++;
+    });
+    // velocity: amplitude re the piece's loudest hit, 0.1..1
+    var top = {}; Object.keys(levs).forEach(function (p) { top[p] = Math.max.apply(null, levs[p]); });
+    hits.forEach(function (h) {
+      h.vel = Math.round(clamp(Math.pow(10, (h.lev - top[h.piece]) / 20), 0.1, 1) * 20) / 20;
+      cells[h.piece][h.step] = { vel: h.vel };
+      delete h.lev;
+    });
+    PIECES.forEach(function (p) { stats[p] = hits.filter(function (h) { return h.piece === p; }).length; });
+    return { pieces: cells, bars: bars, hits: hits, stats: stats, features: o.features ? feats : undefined };
+  }
+
+  A.drumSteps = { read: read, PIECES: PIECES, VOICES: VOICES, EDGES: EDGES };
+})();

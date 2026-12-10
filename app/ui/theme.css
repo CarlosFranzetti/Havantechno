@@ -103,7 +103,7 @@ html[data-theme="contrast"] {
   --fg: #ffffff;
   --dim: #d0d0d0;
   --on: #4dff6a;
-  --arm: #ff5a5a;
+  --arm: #ff6b6b;
   --solo: #ffffff;
   --brand: #ff7ab8;
   --on-brand: #000000;
@@ -223,6 +223,14 @@ html[data-theme="night"] {
   --fam-dynamics-ink: #d97dc2; --fam-dynamics-dim: #925383; --fam-dynamics-wash: #22111e;
   --fam-utility-ink: #9ea7b3; --fam-utility-dim: #696f77; --fam-utility-wash: #17191c;
 }
+
+/* Bridges: rules in files owned by others (ui/app.js, ui/index.html, ui/import-view.css) that still carry a colour literal for
+ * chrome. Each selector here is one step more specific than the rule it covers and resolves to the same value in the default
+ * theme; delete a line when its owner switches the literal to the token named in it. */
+html .ap-play[aria-pressed="true"], html .hv-start-btn, html .ap-btn.ap-primary { color: var(--on-brand); }
+html .ap-modal { background: var(--scrim-soft); }
+html .iv-modal { background: var(--scrim); }
+html #start-overlay { background: var(--scrim-start); }
 
 /* chosen fonts (ui/appearance.js sets --font-ui / --font-mono and data-font-ui / data-font-mono on <html>) */
 html[data-font-ui] body, html[data-font-ui] .wn-win, html[data-font-ui] .sv-root, html[data-font-ui] .se { font-family: var(--font-ui); }

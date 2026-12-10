@@ -96,11 +96,11 @@
           var m = f && /(?:^|\s)(\d*\.?\d+px)(?:\/|\s|$)/.exec(f);
           if (m) size = m[1];
         }
-        if (size) css += sel + '{font-size:calc(' + size + ' * var(--ts)) !important}\n';
+        if (size && applied.textSize !== 'default') css += sel + '{font-size:calc(' + size + ' * var(--ts)) !important}\n';
         var ff = st.fontFamily || '';
         if (ff && !/var\(/.test(ff)) {
-          if (/monospace/i.test(ff)) css += sel + '{font-family:var(--font-mono) !important}\n';
-          else if (/system-ui|sans-serif|serif/i.test(ff)) css += sel + '{font-family:var(--font-ui) !important}\n';
+          if (/monospace/i.test(ff)) { if (applied.fontMono !== 'system') css += sel + '{font-family:var(--font-mono) !important}\n'; }
+          else if (/system-ui|sans-serif|serif/i.test(ff)) { if (applied.fontUi !== 'system') css += sel + '{font-family:var(--font-ui) !important}\n'; }
         }
       } else if (r.type === 4 && r.cssRules) css += wrap('@media ' + r.media.mediaText, walk(r.cssRules, out));
       else if (r.type === 12 && r.cssRules) css += wrap('@supports ' + r.conditionText, walk(r.cssRules, out));

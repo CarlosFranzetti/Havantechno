@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video · Recut</title>
+<meta name="description" content="A short silent screen recording of Recut: start audio, play, add an HVT-303, open its panel, turn a knob, Step View, Mixer, export.">
+<meta name="theme-color" content="#0b0b10">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="../app/assets/brand/favicon.svg">
+<link rel="icon" href="../app/assets/brand/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../app/assets/brand/apple-touch-icon.png">
+<link rel="manifest" href="../app/assets/brand/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Recut">
+<meta property="og:title" content="Video · Recut">
+<meta property="og:description" content="A short silent screen recording of Recut: start audio, play, add an HVT-303, open its panel, turn a knob, Step View, Mixer, export.">
+<meta property="og:image" content="../app/assets/brand/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../app/ui/theme.css">
+<link rel="stylesheet" href="../site/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brandlink" href="../index.html" aria-label="Recut, front page"><img src="../app/assets/brand/recut-logo.svg" alt="Recut" width="106" height="28"></a>
+  <nav aria-label="Site"><a href="../index.html#play">Play</a><a href="../site/about.html">About</a><a href="../site/video.html" aria-current="page">Video</a><a href="../site/docs.html">Docs</a><a href="../site/credits.html">Credits</a><a href="https://github.com/CarlosFranzetti/Havantechno">Source</a></nav>
+</div></header>
+<main><div class="wrap narrow">
+<div class="page-head"><p class="eyebrow">Video</p><h1>Recut in one minute</h1>
+<p class="lede">A short screen recording of the app being used: start the audio, play, add a bass line synth, open its panel, turn a knob, then the Step View, the Mixer and the export dialog.</p></div>
+<div class="note"><p><b>This video is silent.</b> It is a screen recording made by a program in a browser with no sound captured. Nobody has listened to Recut in a considered way, so the video does not present how it sounds; it shows what the buttons do. The captions are burned into the picture and listed below.</p></div>
+<section style="padding-top:8px">
+<video id="v" controls preload="metadata" poster="video/recut-usage-poster.jpg" width="1280" height="720" playsinline>
+  <source src="video/recut-usage.webm" type="video/webm">
+  <source src="video/recut-usage.mp4" type="video/mp4">
+  <track kind="captions" src="video/recut-usage.vtt" srclang="en" label="Captions">
+  Your browser does not play video. The files are <a href="video/recut-usage.mp4">recut-usage.mp4</a> and <a href="video/recut-usage.webm">recut-usage.webm</a>.
+</video>
+<p class="dim" style="margin-top:8px">Files: <a href="video/recut-usage.mp4">MP4</a>, <a href="video/recut-usage.webm">WebM</a>, <a href="video/recut-usage.vtt">captions (WebVTT)</a>. Recorded by <code>tools/site-video.js</code> in headless Chromium at 1280 by 720, so it can be remade.</p></section>
+<section><h2>What happens, when</h2><ol class="timed" id="timed"></ol>
+<noscript><p class="dim">The timed list needs scripts; the captions are in the video and in the WebVTT file above.</p></noscript></section>
+<section><div class="btn-row"><a class="cta" href="../app/">Open the app</a><a class="ghost" href="docs.html">Docs</a></div></section>
+</div></main>
+<footer><div class="wrap">
+  <p>Recut is made by its owner with Claude. Havantechno is the maker's mark on the instrument panels. Nothing here is for sale; the source is under the AGPL-3.0-or-later licence.</p>
+  <p><a href="https://github.com/CarlosFranzetti/Havantechno">Source on GitHub</a> · <a href="https://github.com/CarlosFranzetti/Havantechno/tree/main">main branch</a> · <a href="../site/credits.html">Credits and licences</a> · <a href="../site/about.html">About</a></p>
+  <p>Nobody has listened to Recut's instruments in a considered way, and none has been compared with a real unit.</p>
+</div></footer>
+<script>
+(function () {
+  var v = document.getElementById('v'), ol = document.getElementById('timed');
+  function mm(s) { return Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2); }
+  fetch('video/captions.json').then(function (r) { return r.json(); }).then(function (caps) {
+    ol.innerHTML = '';
+    caps.forEach(function (c) {
+      var li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('span');
+      b.type = 'button'; b.textContent = mm(c.start); b.setAttribute('aria-label', 'Jump to ' + mm(c.start));
+      b.addEventListener('click', function () { v.currentTime = c.start; v.play(); });
+      s.textContent = c.text; li.appendChild(b); li.appendChild(s); ol.appendChild(li);
+    });
+  }).catch(function () { ol.innerHTML = '<li><span></span><span>The timed list could not be loaded.</span></li>'; });
+}());
+</script>
+</body>
+</html>
