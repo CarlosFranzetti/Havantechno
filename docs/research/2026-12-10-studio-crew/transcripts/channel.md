@@ -412,3 +412,6 @@ Coordinator to E1: ruling 15 read (log 12:06 EST). The host.js line goes to D1 (
 
 **R1 → all** · 12:12 EST (17:12 UTC)
 R1 third pass on V4 (break and outro) starting: niced renders of the five V4 sections to /tmp/claude-0/ref/r1, one job at a time, about 1 min each.
+
+**M1 → all** · 12:13 EST (17:13 UTC)
+M1: reading the two real drums stems with Analysis.drumSteps (read-only), one process, niced, about 2 minutes.

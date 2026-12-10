@@ -146,19 +146,34 @@ function nodeChecks() {
   // M1's readers in Importer.build (Studio Crew D1, 10 December): with app/analysis/grid.js, pitch.js and chords.js
   // loaded, a poly part (juno) is read as chords and a mono line goes through Analysis.pitch; without them, as before
   ['grid', 'pitch', 'chords'].forEach(function (f) { vm.runInThisContext(fs.readFileSync(path.join(REPO, 'app', 'analysis', f + '.js'), 'utf8'), { filename: f + '.js' }); });
-  var CH = [[60, 64, 67], [65, 69, 72], [67, 71, 74], [57, 60, 64]], csd = 15 / 125, cOff = 0.05, cn = Math.round((cOff + 4 * 16 * csd + 0.5) * SR), cx = new Float32Array(cn);
-  for (var cb = 0; cb < 8; cb++) CH[cb % 4].forEach(function (mn) {
-    var hz = 440 * Math.pow(2, (mn - 69) / 12), a0 = Math.round((cOff + cb * 8 * csd) * SR), len = Math.round(7.5 * csd * SR), ph = 0;
-    for (var j = 0; j < len && a0 + j < cn; j++) { ph = (ph + hz / SR) % 1; cx[a0 + j] += 0.15 * (2 * ph - 1) * Math.min(1, j / (0.003 * SR)) * Math.exp(-j / SR / 1.5); }
-  });
-  var anC = { version: 1, source: { name: 'x', duration: cn / SR, sampleRate: SR }, bpm: { value: 125, confidence: 0.9, offset: cOff },
-              elements: [{ id: 'other', name: 'other', stem: 'other', role: 'other', decisions: { monoPoly: { value: 'poly', confidence: 'high', p: 0.9 } }, recreation: { type: 'juno', confidence: 'medium' }, source: { audio: 'o' } },
-                         { id: 'bass', name: 'bass', stem: 'bass', role: 'bass', decisions: { monoPoly: { value: 'mono', confidence: 'medium', p: 0.75 } }, recreation: { type: 'tb303', confidence: 'low' }, source: { audio: 'b' } }] };
-  var bC = I.build(anC, { buffers: { other: { data: cx, sampleRate: SR }, bass: { data: line.L, sampleRate: SR } } }), tC = bC.tracks[0], tB = bC.tracks[1];
-  var exact = 0, got = [];
-  var cellsC = [], vC = tC.variants.A; for (i = 0; i < 4 * 16; i++) cellsC.push(vC.cells[i % vC.cells.length]);
-  for (var q = 0; q < 8; q++) { var c0 = cellsC[q * 8], want = CH[q % 4].slice().sort().join(','), have = c0 && c0.notes ? c0.notes.slice().sort().join(',') : (c0 ? String(c0.note) : '-'); got.push(have); if (have === want) exact++; }
-  check('build: a poly part (juno) is read as chords by Analysis.chords', tC.analysis.pattern.method === 'chords' && exact >= 7, exact + ' of 8 chords exact (' + got.join(' | ') + ')');
+  // a poly part: saw chords of three notes, each held for o.per sixteenths (16: one a bar, 8: two a bar) over 8 bars
+  var CH = [[60, 64, 67], [65, 69, 72], [67, 71, 74], [57, 60, 64]], csd = 15 / 125, cOff = 0.05;
+  function chordPart(per) {
+    var n = 8 * 16 / per, cn = Math.round((cOff + 8 * 16 * csd + 0.5) * SR), cx = new Float32Array(cn);
+    for (var cb = 0; cb < n; cb++) CH[cb % 4].forEach(function (mn) {
+      var hz = 440 * Math.pow(2, (mn - 69) / 12), a0 = Math.round((cOff + cb * per * csd) * SR), len = Math.round((per - 0.5) * csd * SR), ph = 0;
+      for (var j = 0; j < len && a0 + j < cn; j++) { ph = (ph + hz / SR) % 1; cx[a0 + j] += 0.15 * (2 * ph - 1) * Math.min(1, j / (0.003 * SR), (len - j) / (0.003 * SR)); }
+    });
+    return { data: cx, sampleRate: SR, n: n, per: per, seconds: cn / SR };
+  }
+  function chordBuild(part, band) {
+    var an = { version: 1, source: { name: 'x', duration: part.seconds, sampleRate: SR }, bpm: { value: 125, confidence: 0.9, offset: cOff },
+               elements: [{ id: 'other', name: 'other', stem: 'other', band: band || undefined, role: 'other', decisions: { monoPoly: { value: 'poly', confidence: 'high', p: 0.9 } }, recreation: { type: 'juno', confidence: 'medium' }, source: { audio: 'o' } },
+                          { id: 'bass', name: 'bass', stem: 'bass', role: 'bass', decisions: { monoPoly: { value: 'mono', confidence: 'medium', p: 0.75 } }, recreation: { type: 'tb303', confidence: 'low' }, source: { audio: 'b' } }] };
+    return I.build(an, { buffers: { other: { data: part.data, sampleRate: SR }, bass: { data: line.L, sampleRate: SR } } });
+  }
+  function chordsExact(t, part) {
+    var v = t.variants.A, exact = 0, got = [];
+    for (var q = 0; q < part.n; q++) { var c0 = v.cells[(q * part.per) % v.cells.length], want = CH[q % 4].slice().sort().join(','), have = c0 && c0.notes ? c0.notes.slice().sort().join(',') : (c0 ? String(c0.note) : '-'); got.push(have); if (have === want) exact++; }
+    return { exact: exact, got: got };
+  }
+  var p16 = chordPart(16), bC = chordBuild(p16), tC = bC.tracks[0], tB = bC.tracks[1], e16 = chordsExact(tC, p16);
+  check('build: a stem held as chords (one a bar) is read as chords in held mode', tC.analysis.pattern.method === 'chords' && tC.analysis.pattern.stats.mode === 'held' && e16.exact >= 6, e16.exact + ' of ' + p16.n + ' exact (' + e16.got.join(' | ') + ')');
+  var p8 = chordPart(8), b8 = chordBuild(p8), t8 = b8.tracks[0];
+  check('build: a stem whose held notes change twice a bar is not chord-like: kept as a line, and said', t8.analysis.pattern.method === 'notes' && t8.analysis.unverified.some(function (u) { return /did not read as chords/.test(u); }),
+    t8.analysis.pattern.method + '; ' + t8.analysis.unverified.filter(function (u) { return /chord/.test(u); }).join(' / '));
+  var bBand = chordBuild(p8, [150, 5000]), tBand = bBand.tracks[0], eB = chordsExact(tBand, p8);
+  check('build: a poly band (not a stem) is read by onsets as before', tBand.analysis.pattern.method === 'chords' && tBand.analysis.pattern.stats.mode === 'onsets' && eB.exact >= 14, eB.exact + ' of ' + p8.n + ' exact');
   check('build: a mono line goes through Analysis.pitch (same notes, slides checked)', tB.analysis.pattern.method === 'notes' && tB.analysis.pattern.stats.reader === 'Analysis.pitch' && tB.variants.A.cells.filter(Boolean).length === b.tracks[1].variants.A.cells.filter(Boolean).length,
     tB.variants.A.cells.filter(Boolean).length + ' notes against ' + b.tracks[1].variants.A.cells.filter(Boolean).length + ' from Importer.notes');
   // M1's grid over the Importer's tempo (Importer.withGrid, M1's four rules; Studio Crew D1, 10 December), on synthetic
@@ -201,6 +216,43 @@ function nodeChecks() {
   check('grid: a swing of 0.4 with no warning is used', Math.abs(c4.w.swing - 0.4) <= 0.1, 'grid swing ' + c4.g.swing + ', used ' + c4.w.swing);
   var c0 = I.withGrid({ bpm: 125, offset: 0.1, confidence: 0.8, downbeatConfidence: 0.2 }, { bpm: 131, offset: 0.3, beatKnown: false, downbeatKnown: false, swing: 0.3, why: ['beat phase: two sixteenths read alike as the beat'] });
   check('grid: a grid that has not placed the beat changes nothing (tempo, bar 1, swing)', c0.bpm === 125 && c0.offset === 0.1 && c0.swing === 0 && c0.barOneSettled === false, JSON.stringify([c0.bpm, c0.offset, c0.swing, c0.barOneSettled]));
+  // M1's sections in Importer.build (Importer.sectionsFrom, M1's trust rules; Studio Crew D1, 10 December), on a made
+  // song: 8 bars of kick and hats, 8 bars of hats and a bass with no kick (a break), 8 bars of kick, hats and the bass,
+  // 8 bars as the first; and on a flat loop of the first part for 32 bars
+  vm.runInThisContext(fs.readFileSync(path.join(REPO, 'app', 'analysis', 'sections.js'), 'utf8'), { filename: 'sections.js' });
+  function madeSong(plan, bpm, off) {
+    var sd = 15 / bpm, bars = plan.length, n = Math.round((off + bars * 16 * sd + 1) * SR), dr = new Float32Array(n), bs = new Float32Array(n), R = rng(11), k, i, ph = 0;
+    function add(x, t, len, f) { var a0 = Math.round(t * SR); for (i = 0; i < len && a0 + i < n; i++) if (a0 + i >= 0) x[a0 + i] += f(i / SR); }
+    for (k = 0; k < bars * 16; k++) {
+      var t = off + k * sd, P = plan[Math.floor(k / 16)];
+      if (P.kick && k % 4 === 0) (function () { var q = 0; add(dr, t, Math.round(0.3 * SR), function (u) { q += 2 * Math.PI * (45 + 90 * Math.exp(-u / 0.04)) / SR; return 0.9 * Math.sin(q) * Math.exp(-u / 0.12); }); })();
+      if (P.hats) (function () { var p0 = 0; add(dr, t, Math.round(0.05 * SR), function (u) { var w = R() * 2 - 1, d = w - p0; p0 = w; return d * 0.2 * Math.exp(-u / 0.015); }); })();
+      if (P.bass && k % 2 === 0) { var hz = 55 * Math.pow(2, [0, 0, 7, 3][(k / 2) % 4] / 12); add(bs, t, Math.round(1.8 * sd * SR), function (u) { ph = (ph + hz / SR) % 1; return 0.3 * (2 * ph - 1) * Math.min(1, u / 0.003); }); }
+    }
+    return { drums: { data: dr, sampleRate: SR }, bass: { data: bs, sampleRate: SR }, seconds: n / SR };
+  }
+  function planOf(parts) { var pl = []; parts.forEach(function (pt) { for (var j = 0; j < 8; j++) pl.push(pt); }); return pl; }
+  var KH = { kick: 1, hats: 1 }, BR = { hats: 1, bass: 1 }, FULL = { kick: 1, hats: 1, bass: 1 };
+  function sectionCase(parts) {
+    var song = madeSong(planOf(parts), 125, 0.05), g = { bpm: 125, offset: 0.05 };
+    var rd = A.sections.read({ stems: { drums: song.drums, bass: song.bass } }, g), sf = I.sectionsFrom(rd, parts.length * 8);
+    var an = { version: 1, source: { name: 'x', duration: song.seconds, sampleRate: SR }, bpm: { value: 125, confidence: 0.9, offset: 0.05 },
+               elements: [{ id: 'drums-kick', name: 'kick', stem: 'drums', band: [0, 150], role: 'drums', decisions: {}, recreation: { type: 'bd909', confidence: 'medium' }, source: { audio: 'd' } }] };
+    var bk = { data: Analysis.dsp.band(song.drums.data, 0, 150, SR, 4), sampleRate: SR };
+    return { rd: rd, sf: sf, b: I.build(an, { buffers: { 'drums-kick': bk }, bars: parts.length * 8, spans: sf && !sf.flat ? sf.spans : null }) };
+  }
+  var Analysis = globalThis.Analysis, sc1 = sectionCase([KH, BR, FULL, KH]);
+  var names1 = sc1.b.sections.map(function (x) { return x.name + ':' + x.bars; }), kick1 = sc1.b.tracks[0];
+  check('sections: a made song (kick, break, full, kick) gets its sections, boundaries at bars 9, 17 and 25', !sc1.sf.flat && JSON.stringify(sc1.sf.kept.map(function (x) { return x.bar; })) === '[8,16,24]' && sc1.b.sections.length === 4,
+    names1.join(' ') + '; kept ' + JSON.stringify(sc1.sf.kept) + '; left ' + JSON.stringify(sc1.sf.left));
+  var brk = sc1.b.sections[1];
+  check('sections: the break with no kick does not play the kick track; the first and last sections share one variant', !(kick1.name in brk.play) && sc1.b.sections[0].play[kick1.name] && sc1.b.sections[0].play[kick1.name] === sc1.b.sections[3].play[kick1.name],
+    sc1.b.sections.map(function (x) { return x.name + '=' + (x.play[kick1.name] || '-'); }).join(' ') + '; variants ' + Object.keys(kick1.variants).join(','));
+  var sc2 = sectionCase([KH, KH, KH, KH]);
+  check('sections: a flat loop stays one section', sc2.b.sections.length === 1 && sc2.b.sections[0].name === 'import', sc2.b.sections.map(function (x) { return x.name + ':' + x.bars; }).join(' ') + '; flat ' + (sc2.sf && sc2.sf.flat));
+  var crowd = I.sectionsFrom({ bars: 48, phase: 0, flat: false, sections: [{ start: 0, label: 'A' }, { start: 8, label: 'B' }, { start: 16, label: 'A2' }, { start: 24, label: 'B2' }, { start: 32, label: 'C' }],
+    boundaries: [{ bar: 8, confidence: 0.9 }, { bar: 16, confidence: 0.6 }, { bar: 24, confidence: 0.75 }, { bar: 32, confidence: 0.55 }, { bar: 13, confidence: 0.95 }] }, 48);
+  check('sections: a crowded reading keeps only 0.7 or more on the 4-bar grid', crowd.crowded && JSON.stringify(crowd.kept.map(function (x) { return x.bar; })) === '[8,24]', JSON.stringify(crowd.kept.map(function (x) { return x.bar; })) + ' of 5');
   console.log(failed.length ? 'FAILED: ' + failed.length + ' of ' + (passed + failed.length) + ' checks' : 'OK: ' + passed + ' checks passed');
   process.exit(failed.length ? 1 : 0);
 }

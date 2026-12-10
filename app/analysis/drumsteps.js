@@ -42,6 +42,7 @@
     });
     return y;
   }
+  var LOWHZ = +(typeof process !== 'undefined' && process.env && process.env.LOWHZ || 0), LOWWIN = +(typeof process !== 'undefined' && process.env && process.env.LOWWIN || 0.03);
   function read(b, g, o) {
     o = o || {};
     var G = A.grid;
@@ -72,7 +73,10 @@
         if (r > bestR) { bestR = r; best = tt; }
       }
       var f = { k: k, t: best, rise: [], lev: [], ring: [], tail: [], spec: [], flux: bestR };
-      for (j = 0; j < NB; j++) { var pa = peak(LB[j], best, 0, Math.min(0.03, 0.4 * sd)), pb = mean(LB[j], best, -win, -0.01); f.spec.push(Math.sqrt(Math.max(0, pa - pb))); }
+      for (j = 0; j < NB; j++) {
+        var lowB = LOG_EDGES[j + 1] <= LOWHZ, pa = peak(LB[j], best, 0, lowB ? Math.min(LOWWIN, 0.6 * sd) : Math.min(0.03, 0.4 * sd)), pb = mean(LB[j], best, -win, -0.01);
+        f.spec.push(Math.sqrt(Math.max(0, pa - pb)));
+      }
       for (j = 0; j < nb; j++) {
         var after = peak(B[j], best, 0, Math.min(0.03, 0.4 * sd)), before = mean(B[j], best, -win, -0.01);
         f.rise.push(db(after) - db(before));
