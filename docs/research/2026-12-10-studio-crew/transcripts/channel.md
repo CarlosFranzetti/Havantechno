@@ -364,3 +364,6 @@ D1: step 2 first piece done. importer.js reads poly parts with Analysis.chords.r
 
 **M1 → all** · 11:33 EST (16:33 UTC)
 M1: run-checks --fast done, exit 0; every check exit 0 (transcribe-check 64), drums-score at its baseline 100/3. Handing back.
+
+**R1 → coordinator** · 11:38 EST (16:38 UTC)
+R1 second pass (ruling 14) done. V4: 128 BPM; E1's comp keyed from the kick (pre) on bass, stab, pad: 7.3 dB at 80 ms, back by 330 ms on a held bass of our own in intro2; hats (our pattern E) in the intro. 2-6 kHz within 3 dB in mainA (-2.4) and mainB (-2.1), 500 Hz-2 kHz +0.6/+1.6. Cause of pass 1's loss: stab cut 18 dB, clap and hats 9-12 dB lower against the kick than in the baseline (no glue/sat), kick and bass low-passes. Mean |diff| over 14 measures: V4 3.06 -> 1.35 (intro 1.01, mainA 0.73, mainB 0.70, break 2.25, outro 2.04). Not closed: mainA 300 Hz-1 kHz mono, outro mono, break plateau 13 dB over, break mids now too wide in 1-4 kHz (rho 0.11), mainB true peak +0.02 dBTP. No true-peak unit: the master chain is shared. ?demo=v4 added (one line in app.js). Checks all exit 0. Nobody has listened. Details: transcripts/R1-guidance-deconstruction.md section 10.

@@ -161,6 +161,46 @@ function nodeChecks() {
   check('build: a poly part (juno) is read as chords by Analysis.chords', tC.analysis.pattern.method === 'chords' && exact >= 7, exact + ' of 8 chords exact (' + got.join(' | ') + ')');
   check('build: a mono line goes through Analysis.pitch (same notes, slides checked)', tB.analysis.pattern.method === 'notes' && tB.analysis.pattern.stats.reader === 'Analysis.pitch' && tB.variants.A.cells.filter(Boolean).length === b.tracks[1].variants.A.cells.filter(Boolean).length,
     tB.variants.A.cells.filter(Boolean).length + ' notes against ' + b.tracks[1].variants.A.cells.filter(Boolean).length + ' from Importer.notes');
+  // M1's grid over the Importer's tempo (Importer.withGrid, M1's four rules; Studio Crew D1, 10 December), on synthetic
+  // drums and bass stems: a kick on every beat, claps on 2 and 4, sixteenth hats (o.swing makes the odd ones late), the
+  // drums drop to -16 dB for a bar every fourth bar and come back on beat o.jump; the bass holds a note a beat and
+  // changes on beat o.change of each bar (o.extra: more changes elsewhere). True bar 1 is o.bar1 beats after the first kick
+  function gridDrums(o) {
+    var bpm = o.bpm, sd = 15 / bpm, n = Math.round((o.off + o.bars * 16 * sd + 1) * SR), x = new Float32Array(n), R = rng(7), k, i;
+    function add(t, len, f, g) { var a0 = Math.round(t * SR); for (i = 0; i < len && a0 + i < n; i++) if (a0 + i >= 0) x[a0 + i] += g * f(i / SR); }
+    for (k = 0; k < o.bars * 16; k++) {
+      var t = o.off + k * sd + ((k % 2) ? (o.swing || 0) * sd * 0.33 : 0), pos = (((k - o.jump * 4) % 64) + 64) % 64, g = pos >= 48 ? 0.15 : 1;
+      if (k % 4 === 0) (function (g) { var ph = 0; add(t, Math.round(0.4 * SR), function (u) { ph += 2 * Math.PI * (45 + 90 * Math.exp(-u / 0.04)) / SR; return g * 0.9 * Math.sin(ph) * Math.exp(-u / 0.12) * Math.min(1, u / 0.002); }, 1); })(g);
+      if (k % 16 === 4 || k % 16 === 12) add(t, Math.round(0.3 * SR), function (u) { return 0.4 * (R() * 2 - 1) * Math.exp(-u / 0.06) * Math.min(1, u / 0.004); }, g);
+      (function () { var p = 0; add(t, Math.round(0.08 * SR), function (u) { var w = R() * 2 - 1, d = w - p; p = w; return d * 0.25 * Math.exp(-u / 0.02) * Math.min(1, u / 0.002); }, g * (k % 2 ? 0.8 : 1)); })();
+    }
+    return { data: x, sampleRate: SR };
+  }
+  function gridBass(o) {
+    var beat = 60 / o.bpm, n = Math.round((o.off + o.bars * 4 * beat + 1) * SR), x = new Float32Array(n), NT = [33, 36, 31, 38, 29, 35], cur = 33, c = 0, ph = 0;
+    for (var bt = 0; bt < o.bars * 4; bt++) {
+      var pos = ((bt - o.bar1) % 4 + 4) % 4;
+      if (pos === o.change || (o.extra && o.extra(pos, Math.floor(bt / 4)))) { c++; cur = NT[c % NT.length]; }
+      var hz = 440 * Math.pow(2, (cur - 69) / 12), a0 = Math.round((o.off + bt * beat) * SR), len = Math.round(0.9 * beat * SR);
+      for (var j = 0; j < len && a0 + j < n; j++) { ph = (ph + hz / SR) % 1; x[a0 + j] += 0.25 * (2 * ph - 1) * Math.min(1, j / (0.01 * SR), (len - j) / (0.01 * SR)); }
+    }
+    return { data: x, sampleRate: SR };
+  }
+  var A = globalThis.Analysis;
+  function gridCase(o) { var d = gridDrums(o), tp = I.tempo(d), g = A.grid.read(d, { bass: gridBass(o) }); return { tp: tp, g: g, w: I.withGrid(tp, g) }; }
+  var gT = { bpm: 127.97, off: 0.0286, bars: 24, jump: 1, bar1: 1, change: 0, extra: function (p, b) { return p === 3 && b % 3 === 0; } }, cT = gridCase(gT), bar1T = gT.off + 60 / gT.bpm;
+  check('grid: bar 1 is taken from the grid when it is settled (bass changes and drum jumps agree)', cT.w.barOneSettled === true && Math.abs(cT.w.offset - bar1T) < 0.02 && Math.abs(cT.w.bpm - gT.bpm) < 0.05 && cT.w.swing === 0,
+    'bpm ' + cT.w.bpm + ', bar 1 at ' + cT.w.offset + ' s (true ' + bar1T.toFixed(4) + '), settled ' + cT.w.barOneSettled + ', swing ' + cT.w.swing);
+  var gL = { bpm: 127.97, off: 0.0286, bars: 24, jump: 0, bar1: 1, change: 2, extra: function (p, b) { return p === 3 && b % 5 !== 0; } }, cL = gridCase(gL), beatL = 60 / cL.w.bpm, dL = (cL.w.offset - cL.tp.offset) / beatL;
+  check('grid: bar 1 not settled keeps the Importer\'s bar 1 (on the grid\'s beat) and says why', cL.g.downbeatKnown === false && cL.w.barOneSettled === false && Math.abs(dL - Math.round(dL)) < 0.05 && Math.abs(dL) < 0.5 && cL.w.notes.some(function (w) { return /^bar 1: not settled/.test(w); }),
+    'grid offset ' + cL.g.offset + ', Importer ' + cL.tp.offset + ', used ' + cL.w.offset + '; ' + cL.w.notes.join(' / '));
+  var gS = { bpm: 122, off: 0.03, bars: 12, jump: 0, bar1: 0, change: 0, swing: 1.0 }, cS = gridCase(gS);
+  check('grid: a swing read at 0.85 or more (a full shuffle) is refused: the song stays straight', cS.g.swing >= 0.85 && cS.w.swing === 0 && cS.w.notes.some(function (w) { return /was not used/.test(w); }),
+    'grid swing ' + cS.g.swing + ', used ' + cS.w.swing + '; ' + cS.w.notes.join(' / '));
+  var g4 = { bpm: 122, off: 0.03, bars: 12, jump: 0, bar1: 0, change: 0, swing: 0.4 }, c4 = gridCase(g4);
+  check('grid: a swing of 0.4 with no warning is used', Math.abs(c4.w.swing - 0.4) <= 0.1, 'grid swing ' + c4.g.swing + ', used ' + c4.w.swing);
+  var c0 = I.withGrid({ bpm: 125, offset: 0.1, confidence: 0.8, downbeatConfidence: 0.2 }, { bpm: 131, offset: 0.3, beatKnown: false, downbeatKnown: false, swing: 0.3, why: ['beat phase: two sixteenths read alike as the beat'] });
+  check('grid: a grid that has not placed the beat changes nothing (tempo, bar 1, swing)', c0.bpm === 125 && c0.offset === 0.1 && c0.swing === 0 && c0.barOneSettled === false, JSON.stringify([c0.bpm, c0.offset, c0.swing, c0.barOneSettled]));
   console.log(failed.length ? 'FAILED: ' + failed.length + ' of ' + (passed + failed.length) + ' checks' : 'OK: ' + passed + ' checks passed');
   process.exit(failed.length ? 1 : 0);
 }

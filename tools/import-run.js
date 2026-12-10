@@ -24,8 +24,10 @@
  *                           into the project beside the stems; "stems" leaves only the audio lanes)
  *   --play S                seconds of playback for the meters (default 5)
  *   --export a:b            after reopening, export bars a to b (0-based, b exclusive) through host.exportAudio three
- *                           times: as it plays ("all"), the audio lanes only ("audio", instrument tracks muted) and the
- *                           instrument tracks only ("instruments", audio lanes muted); 24-bit WAVs, no tail
+ *                           times: as it plays ("all": no mute touched, so instrument tracks saved muted beside stems
+ *                           stay muted), the audio lanes only ("audio", instrument tracks muted) and the instrument
+ *                           tracks only ("instruments", audio lanes muted); 24-bit WAVs, no tail. Mutes and saved
+ *                           mutes are put back after each export
  *   --root DIR              serve from DIR, a shadow of the repository (symbolic links to its files) whose tools/out is a
  *                           real folder: the upload, the stems and the separator's output land in DIR/tools/out, not in
  *                           the repository. Default: such a shadow in <out>/../.serve-root when --out is outside the
@@ -34,6 +36,8 @@
  *   --port N                server port (default: a random free one)
  * The import page is a Chromium this tool starts and drives over CDP; the driver detaches while the page uploads (a whole
  * track's float WAV is too large for Playwright's protocol pipe) and attaches again when the server has stored the uploads.
+ * The file and the stems are handed to that Chromium by path (any size); if that fails, Playwright copies them, which it
+ * refuses over 50 MB: the run then stops with exit 2 and a message naming the limit.
  * Exit 0 when every check passes, 1 when a check fails, 2 on a harness error (the page, the server, a timeout).
  * Nothing here judges sound; nobody has listened to anything this tool produces. */
 'use strict';
@@ -86,6 +90,32 @@ function stemFiles(dir) {
     if (/drums|bass|other|vocals/i.test(n)) out.push(path.join(dir, n));
   });
   return out;
+}
+// give a file chooser its files. The import page runs in a Chromium this tool started on this machine, but Playwright,
+// attached over CDP, treats it as remote and copies each file through its protocol: it refuses more than 50 MB in one
+// call ("Cannot transfer files larger than 50Mb to a browser not co-located with the server"), and a 31 MB file timed out
+// at 30 s (D1, 10 December). So the paths are handed to Chromium itself (CDP DOM.setFileInputFiles, as Playwright does for
+// a local browser); setFiles is the fallback only under that limit (D1, lent by the coordinator, 10 December).
+var TRANSFER_LIMIT = 50 * 1024 * 1024;
+async function giveFiles(page, chooser, files) {
+  files = [].concat(files);
+  var total = files.reduce(function (a, f) { return a + fs.statSync(f).size; }, 0), why = null;
+  try {
+    var cdp = await page.context().newCDPSession(page);
+    // the chooser's element lives in Playwright's own script world; the DOM is shared, so it is marked (and put in the
+    // page for the moment if the app made it detached) and found again from the page's world
+    var inp = chooser.element();
+    var added = await inp.evaluate(function (el) { el.setAttribute('data-import-run', '1'); if (el.isConnected) return false; el.style.display = 'none'; document.body.appendChild(el); return true; });
+    var r = await cdp.send('Runtime.evaluate', { expression: 'document.querySelector("input[data-import-run]")' });
+    if (!r.result || !r.result.objectId) throw new Error('the file input was not found in the page');
+    await cdp.send('DOM.setFileInputFiles', { files: files, objectId: r.result.objectId });
+    await inp.evaluate(function (el, added) { el.removeAttribute('data-import-run'); if (added) el.remove(); }, added);
+    await cdp.detach().catch(function () {});
+    return 'paths';
+  } catch (e) { why = (e && e.message) || String(e); }
+  if (total > TRANSFER_LIMIT) throw new Error('the file(s) total ' + (total / 1048576).toFixed(1) + ' MB, over Playwright\'s 50 MB limit for one transfer, and handing Chromium their paths failed (' + why + ')');
+  await chooser.setFiles(files, { timeout: 300000 });
+  return 'transfer (by path failed: ' + why + ')';
 }
 function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x === 'number' && isFinite(x) ? Math.round(x * k) / k : x; }
 
@@ -176,7 +206,7 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
     await startApp(page);
     say('app started; audio context ' + await page.evaluate(function () { try { var c = RecutApp.host.context(); return c.state + ' ' + c.sampleRate + ' Hz'; } catch (e) { return '?'; } }));
     var both = await Promise.all([page.waitForEvent('filechooser'), page.click('button:text-is("Import…")')]);
-    await both[0].setFiles(file);
+    report.fileGiven = await giveFiles(page, both[0], file);
     await page.waitForSelector('.iv-dlg', { timeout: 30000 });
     var label = MODE === 'mix' ? (STEMS ? 'Skip: analyse the mix' : 'Analyse the mix') : (STEMS ? 'Use these stems' : 'Separate into stems');
     if (MODE === 'mix' && !STEMS) {
@@ -190,7 +220,7 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
       if (!list.length) throw new Error('no stem files (names with drums, bass, other or vocals) in ' + STEMS);
       await page.waitForSelector('.iv-dlg button:text-is("Pick stem files…")', { timeout: 60000 });
       var pick = await Promise.all([page.waitForEvent('filechooser'), page.click('.iv-dlg button:text-is("Pick stem files…")')]);
-      await pick[0].setFiles(list);
+      report.stemsGivenBy = await giveFiles(page, pick[0], list);
       await page.waitForFunction(function (n) { return document.querySelectorAll('.iv-stemrow').length === n; }, list.length, { timeout: 30000 });
       report.stemsGiven = await page.evaluate(function () { return Array.from(document.querySelectorAll('.iv-stemrow')).map(function (r) { return { file: r.querySelector('.iv-stemname').textContent, role: r.querySelector('select').value }; }); });
       say('stems given: ' + JSON.stringify(report.stemsGiven));
@@ -316,20 +346,33 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
       report.exports = [];
       var lanes = st.tracks.filter(function (t) { return t.type === 'audio'; }).map(function (t) { return t.name; });
       var insts = st.tracks.filter(function (t) { return t.type !== 'audio'; }).map(function (t) { return t.name; });
-      var plans = [['all', []], ['audio', insts], ['instruments', lanes]];
+      // 'all' is the song as it plays: no mute is touched, so instrument tracks saved muted beside the stems (ruling 11)
+      // stay muted. The other two mute one side and unmute the other; unmuting a saved-muted track clears its saved mute
+      // (host.mute), so the session mutes and the saved mutes are put back after each export (D1, 10 December)
+      var plans = [['all', null], ['audio', insts], ['instruments', lanes]];
+      report.savedMuted = await p2.evaluate(function () { return RecutApp.host.document().tracks.filter(function (t) { return t.muted === true; }).map(function (t) { return t.name; }); });
       for (var pi = 0; pi < plans.length; pi++) {
         var tag = plans[pi][0], mute = plans[pi][1];
         if (tag === 'instruments' && !insts.length) continue;
         var tE = Date.now();
         var info = await p2.evaluate(function (a) {
-          var h = RecutApp.host;
-          h.document().tracks.forEach(function (t) { h.mute(t.name, a.mute.indexOf(t.name) >= 0); });
+          var h = RecutApp.host, names = h.document().tracks.map(function (t) { return t.name; }), was = {}, saved = {};
+          h.document().tracks.forEach(function (t) { was[t.name] = !!h.getParam(t.name + '.mute'); if (t.muted === true) saved[t.name] = true; });
+          function putBack() {
+            names.forEach(function (n) { if (!!h.getParam(n + '.mute') !== was[n]) h.mute(n, was[n]); });
+            var ed = h.editor(), lost = names.filter(function (n) { var t = ed.track(n); return saved[n] && t && t.muted !== true; });
+            if (lost.length) { ed.group(function () { lost.forEach(function (n) { ed.setMuted(n, true); }); }); h.commit(); }
+            return lost;
+          }
+          if (a.mute) names.forEach(function (n) { h.mute(n, a.mute.indexOf(n) >= 0); });
+          var heard = names.filter(function (n) { return !h.getParam(n + '.mute'); });
           return h.exportAudio({ scope: { from: a.from, to: a.to }, what: 'mix', tailSeconds: 0 }).then(function (files) {
             var f = files[0], u8 = new Uint8Array(f.bytes);
             window.__s1Export = u8;
-            h.document().tracks.forEach(function (t) { h.mute(t.name, false); });
-            return { name: f.name, bytes: u8.length, seconds: f.seconds, sampleRate: f.sampleRate, bitDepth: f.bitDepth, peakDb: f.peakDb, lufs: f.lufs, clipped: f.clipped, master: f.master };
-          });
+            var lost = putBack();
+            return { name: f.name, bytes: u8.length, seconds: f.seconds, sampleRate: f.sampleRate, bitDepth: f.bitDepth, peakDb: f.peakDb, lufs: f.lufs, clipped: f.clipped, master: f.master, heard: heard, savedMutesPutBack: lost,
+                     savedAfter: h.document().tracks.filter(function (t) { return t.muted === true; }).map(function (t) { return t.name; }) };
+          }, function (e) { putBack(); throw e; });
         }, { from: ab[0], to: ab[1], mute: mute });
         var chunks = [], CH = 3 * 1024 * 1024;
         for (var off = 0; off < info.bytes; off += CH) chunks.push(Buffer.from(await p2.evaluate(function (a) { var s = '', u = window.__s1Export.subarray(a.o, a.o + a.n); for (var i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }, { o: off, n: CH }), 'base64'));
@@ -339,6 +382,8 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
         report.exports.push(info);
         say('export ' + tag + ': ' + info.seconds.toFixed(2) + ' s, peak ' + info.peakDb + ' dBFS, ' + round(info.lufs, 2) + ' LUFS, ' + info.renderSeconds + ' s wall');
         check('export ' + tag + ' rendered sound', info.peakDb > -60, info.peakDb);
+        if (tag === 'all') check('export all: the tracks saved muted stay muted (the song as it plays)', report.savedMuted.every(function (n) { return info.heard.indexOf(n) < 0; }), { savedMuted: report.savedMuted, heard: info.heard });
+        check('export ' + tag + ': the saved mutes are as before afterwards', JSON.stringify(info.savedAfter.slice().sort()) === JSON.stringify(report.savedMuted.slice().sort()), info.savedAfter);
       }
     }
     await ctx2.close();

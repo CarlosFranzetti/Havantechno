@@ -22,6 +22,7 @@
   // ------------------------------------------------------------------ helpers
   function isFn(f) { return typeof f === 'function'; }
   // the line the import message adds when instrument tracks were built beside the stems (ruling 11, 10 December)
+  var BAR_ONE_NOTE = 'Bar 1 is not settled: the tempo and beat are read, but which beat starts the bar is a guess, so patterns may sit a beat or more off. Recut has no control yet to move bar 1.';
   function MUTED_NOTE(n) { return 'The ' + (n === 1 ? 'instrument track' : n + ' instrument tracks') + ' built from the stems ' + (n === 1 ? 'is' : 'are') + ' muted in the song, so it plays as the recording does; press M on a track to hear it (that unmutes it in the saved song too).'; }
   function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function safe(fn, dflt) { try { return fn(); } catch (e) { return dflt; } }
@@ -902,7 +903,9 @@
         var nm = res && res.saved && res.saved.name;
         // instrument tracks built beside the stems come in muted in the song (ruling 11): say so and how to hear them
         var nMuted = res && res.analysis && res.analysis.mutedTracks;
-        toast('Imported ' + fileName + (nm ? '; saved as ' + nm : '') + '. A toggles the reference.' + (nMuted ? ' ' + MUTED_NOTE(nMuted) : ''), nMuted ? 10000 : 6000);
+        // bar 1 read as a guess by the grid (M1's rules, Studio Crew D1): say so, and that it cannot be moved yet
+        var bpmR = res && res.analysis && res.analysis.bpm, loose = !!(bpmR && bpmR.barOneSettled === false);
+        toast('Imported ' + fileName + (nm ? '; saved as ' + nm : '') + '. A toggles the reference.' + (nMuted ? ' ' + MUTED_NOTE(nMuted) : '') + (loose ? ' ' + BAR_ONE_NOTE : ''), nMuted || loose ? 12000 : 6000);
         if (isFn(o.onDone)) safe(function () { o.onDone(res); });
         R.resolve(res);
       }, function (err) {

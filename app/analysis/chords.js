@@ -58,19 +58,60 @@
     return taken.map(function (c) { return c.midi; }).sort(function (a, b) { return a - b; });
   }
 
+  // held mode: notes held across beats; segments where that set changes (see the header)
+  function readHeld(x, sr, g, bars, P, o) {
+    var sd = 15 / g.bpm, nB = bars * 4, W = [], lv = [], j, e, Pb = {};
+    Object.keys(P).forEach(function (k) { Pb[k] = P[k]; }); Pb.maxNotes = 12;   // per beat keep every candidate; the chord keeps the loudest P.maxNotes
+    for (e = 0; e < nB; e++) {
+      var tb = g.offset + e * 4 * sd, t0 = tb + 0.015, t1 = Math.min(t0 + 0.37, tb + 4 * sd - 0.01), mags = {};
+      if (t0 < 0) { W.push(mags); lv.push(0); continue; }   // before the recording starts (the lead bar)
+      var pk = peaks(x, sr, t0, t1, Pb), notes = pick(pk, Pb);
+      pk.forEach(function (p) { var r = Math.round(p.midi); if (notes.indexOf(r) >= 0 && !(mags[r] > p.mag)) mags[r] = p.mag; });
+      W.push(mags); lv.push(rms(x, sr, tb, tb + 4 * sd));
+    }
+    function sim(p, q) { var ks = {}, a = 0, z = 0; Object.keys(p).concat(Object.keys(q)).forEach(function (k) { ks[k] = 1; }); Object.keys(ks).forEach(function (k) { a += Math.min(p[k] || 0, q[k] || 0); z += Math.max(p[k] || 0, q[k] || 0); }); return z ? a / z : 1; }
+    function mean(b0, b1) { var s = {}; for (var i = b0; i < b1; i++) Object.keys(W[i]).forEach(function (k) { s[k] = (s[k] || 0) + W[i][k] / (b1 - b0); }); return s; }
+    var SIM = o.sim > 0 ? o.sim : 0.45, TH = o.held_th > 0 ? o.held_th : 0.7, segs = [{ b0: 0, b1: Math.min(1, nB) }];
+    for (j = 1; j < nB; j++) {
+      var cur = segs[segs.length - 1], ref = mean(cur.b0, cur.b1);
+      if (sim(W[j], ref) < SIM && (j + 1 >= nB || sim(W[j + 1], ref) < SIM)) segs.push({ b0: j, b1: j + 1 }); else cur.b1 = j + 1;
+    }
+    var chords = [], peak = 0, nSeg = 0;
+    lv.forEach(function (v) { if (v > peak) peak = v; });
+    segs.forEach(function (sg) {
+      var cnt = {}, mg = {}, n = sg.b1 - sg.b0, i, l = 0;
+      for (i = sg.b0; i < sg.b1; i++) { l += lv[i] / n; Object.keys(W[i]).forEach(function (k) { cnt[k] = (cnt[k] || 0) + 1; mg[k] = (mg[k] || 0) + W[i][k]; }); }
+      var notes = Object.keys(cnt).filter(function (k) { return cnt[k] >= TH * n; }).sort(function (p, q) { return mg[q] - mg[p]; }).slice(0, P.maxNotes)
+        .map(Number).sort(function (p, q) { return p - q; });
+      if (!notes.length) return;
+      nSeg++;
+      var vel = Math.round(Math.max(0.1, Math.min(1, peak > 0 ? l / peak : 1)) * 100) / 100;
+      for (var s0 = sg.b0 * 4; s0 < sg.b1 * 4; s0 = (Math.floor(s0 / 16) + 1) * 16)
+        chords.push({ step: s0, t: Math.round(A.grid.cellTime(g, s0) * 10000) / 10000, notes: notes.slice(), len: Math.min(sg.b1 * 4, (Math.floor(s0 / 16) + 1) * 16) - s0, vel: vel });
+    });
+    return { chords: chords, segments: nSeg };
+  }
+
   function read(b, g, o) {
     o = o || {};
     var G = A.grid, I = root.Importer;
     if (!G) throw new Error('Analysis.chords: Analysis.grid (grid.js) is not loaded');
     if (!I || typeof I.onsets !== 'function') throw new Error('Analysis.chords: Importer (app/engine/importer.js) is not loaded');
     if (!g || !(g.bpm > 0) || g.offset == null) throw new Error('Analysis.chords: a grid {bpm, offset} is needed');
-    var P = { loHz: o.loHz || 60, hiHz: o.hiHz || 2500, floor: o.floor || 0.01, cents: o.cents || 40, noteFloor: o.noteFloor || 0.08,
-              harmonicLoud: o.harmonicLoud || 3, maxNotes: o.maxNotes || 6 };
+    var H = !!o.held;
+    var P = { loHz: o.loHz || (H ? 90 : 60), hiHz: o.hiHz || (H ? 1500 : 2500), floor: o.floor || 0.01, cents: o.cents || 40, noteFloor: o.noteFloor || (H ? 0.2 : 0.08),
+              harmonicLoud: o.harmonicLoud || (H ? 2 : 3), maxNotes: o.maxNotes || (H ? 4 : 6) };
     var barSec = 240 / g.bpm, lead = g.offset > barSec / 16 ? Math.ceil((g.offset - barSec / 16) / barSec) : 0;
     g = { bpm: g.bpm, offset: g.offset - lead * barSec, swing: g.swing || 0 };
     var m = G.input(b), x = m.x, sr = m.sr, sd = 15 / g.bpm;
     var bars = o.bars > 0 ? (o.bars | 0) : Math.max(1, Math.ceil((m.duration - g.offset) / (16 * sd) - 0.3)), n = bars * 16, cells = [], k;
     for (k = 0; k < n; k++) cells.push(null);
+    if (H) {
+      var hr = readHeld(x, sr, g, bars, P, o);
+      hr.chords.forEach(function (c) { cells[c.step] = { note: c.notes[0], notes: c.notes.slice(), len: c.len, vel: c.vel }; });
+      return { bars: bars, lead: lead, offset: g.offset, cells: cells, chords: hr.chords, stats: { mode: 'held', segments: hr.segments, chords: hr.chords.length,
+        notesPerChord: hr.chords.length ? Math.round(hr.chords.reduce(function (a, c) { return a + c.notes.length; }, 0) / hr.chords.length * 100) / 100 : 0 } };
+    }
     var hits = I.onsets({ data: x, sampleRate: sr }, { floor: o.onsetFloor || 0.1, minPeak: 0.03 }), steps = [], seen = {};
     hits.forEach(function (h) {
       var u = (h.t - g.offset) / sd, s = Math.round(u);

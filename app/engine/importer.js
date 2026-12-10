@@ -6,6 +6,7 @@
  *   Importer.steps(buffer, {bpm, offset, bars}) -> {bars, cells, stats}       // onsets to sixteenths with velocity
  *   Importer.notes(buffer, {bpm, offset, bars}) -> {bars, cells, stats}       // mono pitch track: note, len, slide, acc
  *   Importer.build(analysis, {buffers, existing}) -> {tracks, sections, bars}
+ *   Importer.withGrid(tempo, gridRead) -> tempo with swing, beatKnown, downbeatKnown, barOneSettled (M1's grid rules)
  *   Importer.loudness(buffer, {start, end}) -> {lufs, measure, blocks}        // ITU-R BS.1770-4 integrated loudness
  *   Importer.fold(variant, {agree, maxBars, kind}) -> {bars, cells, agreement} | null
  *
@@ -541,7 +542,7 @@
     return ns.length ? Math.round(median(ns)) : null;
   }
   // a melodic element's pattern (Studio Crew D1, 10 December): M1's readers when they are loaded (app/analysis/pitch.js and
-  // chords.js), on the Importer's own grid (no swing: M1's grid.js swing reads false swing on real stems), else
+  // chords.js), on the Importer's grid (with the swing withGrid let through, else none), else
   // Importer.notes. What they add, measured by M1 on the app's renders (tools/transcribe-score.js): pitch.notes keeps
   // Importer.notes' notes and checks each slide on a pitch track (modeld false slides 16-25 -> 0 per case, tb303 true
   // slides 48 -> 45 of 48); chords.read reads a poly part as chords (juno: exact chords 22 to 24 of 24 where a mono line
@@ -553,7 +554,7 @@
     return cells;
   }
   function readMelody(buf, m, go, poly, unver) {
-    var A = root.Analysis, g = { bpm: go.bpm, offset: go.offset, swing: 0 }, bars = go.bars > 0 ? go.bars : barsFor(m.duration, go.offset, go.bpm);
+    var A = root.Analysis, g = { bpm: go.bpm, offset: go.offset, swing: go.swing || 0 }, bars = go.bars > 0 ? go.bars : barsFor(m.duration, go.offset, go.bpm);
     var barSec = 240 / go.bpm, lead = go.offset > barSec / 16 ? Math.ceil((go.offset - barSec / 16) / barSec) : 0, src = buf || { data: m.x, sampleRate: m.sr };
     if (poly && A && A.chords && A.grid) {
       try {
@@ -583,13 +584,48 @@
     p = Math.round(p * clamp(tempoConf == null ? 0.5 : 0.4 + 0.6 * tempoConf, 0, 1) * 100) / 100;
     return { p: p, confidence: word(p) };
   }
+  // M1's grid (app/analysis/grid.js) over the Importer's tempo, by M1's four rules (channel, 10 December 11:28 EST;
+  // ruled by the coordinator): (1) the grid is read from the drums stem, or the mix without stems, never from bass or
+  // other (the caller picks the audio); (2) its bpm and beat phase are used only when g.beatKnown, else the Importer's
+  // tempo stays; (3) its swing only when under 0.85 and no 'swing:' line in g.why; (4) its offset (bar 1) only when
+  // g.downbeatKnown: otherwise the Importer's bar 1 is kept, moved to the grid's nearest beat when the beat is known.
+  // tp: Importer.tempo's result; g: Analysis.grid.read's (or null). -> a tempo object like tp plus swing, beatKnown,
+  // downbeatKnown, barOneSettled, grid {bpm, offset, swing, used: {tempo, swing, downbeat}}, notes [] (why lines).
+  function withGrid(tp, g) {
+    var out = {}, k; for (k in tp) if (has(tp, k)) out[k] = tp[k];
+    out.swing = 0; out.notes = [];
+    out.importer = { bpm: tp.bpm, offset: tp.offset, confidence: tp.confidence };
+    if (!g) { out.beatKnown = null; out.downbeatKnown = null; out.barOneSettled = !(tp.downbeatConfidence < 0.3); return out; }
+    var why = isArr(g.why) ? g.why : [], swingWarn = why.some(function (w) { return /^swing:/.test(String(w)) && !/too few hits/.test(String(w)); });
+    var useTempo = !!(g.beatKnown && g.bpm > 0), useBar = !!(useTempo && g.downbeatKnown && typeof g.offset === 'number');
+    var useSwing = !!(useTempo && g.swing > 0 && g.swing < 0.85 && !swingWarn);
+    if (useTempo) {
+      out.bpm = Math.round(g.bpm * 1000) / 1000;
+      var beat = 60 / out.bpm, bar = 4 * beat;
+      if (useBar) out.offset = g.offset;
+      else {
+        // the Importer's bar 1, on the grid's nearest beat
+        var o2 = g.offset + Math.round((tp.offset - g.offset) / beat) * beat;
+        while (o2 < -0.25 * beat) o2 += bar;
+        while (o2 >= bar - 0.25 * beat) o2 -= bar;
+        out.offset = Math.round(o2 * 10000) / 10000;
+      }
+    } else out.notes.push('the grid reader did not place the beat (' + (why[0] || 'no reason given') + '): the Importer\'s tempo is used');
+    if (useSwing) out.swing = Math.round(g.swing * 100) / 100;
+    else if (g.swing > 0) out.notes.push('swing ' + g.swing + ' read by the grid reader was not used (' + (g.swing >= 0.85 ? 'at or over 0.85' : swingWarn ? 'the reader warns about it' : 'the beat is not placed') + ')');
+    out.beatKnown = !!g.beatKnown; out.downbeatKnown = !!g.downbeatKnown; out.barOneSettled = useBar;
+    out.downbeatConfidence = typeof g.downbeatConfidence === 'number' ? g.downbeatConfidence : tp.downbeatConfidence;
+    out.grid = { bpm: g.bpm, offset: g.offset, swing: g.swing, used: { tempo: useTempo, swing: useSwing, downbeat: useBar } };
+    why.forEach(function (w) { if (/^bar 1:/.test(String(w))) out.notes.push(String(w)); });
+    return out;
+  }
   // one element -> a track definition (o: {buffer, bpm, offset, bars, tempoConf, used})
   function trackFor(el, o) {
     var rec = el.recreation && el.recreation.type && knownType(el.recreation.type) ? el.recreation : null, unver = [];
     var type = rec ? rec.type : 'sampler', percussive = !!(el.decisions && el.decisions.drumMachine) || el.role === 'drums';
     var buf = o.buffer, m = null;
     try { m = buf ? input(buf) : null; } catch (e) { m = null; }
-    var go = { bpm: o.bpm, offset: o.offset, bars: o.bars }, def, pat = null, kind, method, params = {};
+    var go = { bpm: o.bpm, offset: o.offset, bars: o.bars, swing: o.swing || 0 }, def, pat = null, kind, method, params = {};
     if (!rec && el.recreation && el.recreation.type) unver.push('the suggested type ' + el.recreation.type + ' is not an engine instrument: a sampler holds the stem');
     if (type === 'sampler') {
       if (!m) { kind = 'drum'; method = 'none'; unver.push('no audio for the element: empty pattern'); }
@@ -661,12 +697,12 @@
     var used = {}; (o.existing || []).forEach(function (n) { used[n] = true; });
     var tracks = [], play = {};
     analysis.elements.forEach(function (el) {
-      var t = trackFor(el, { buffer: (o.buffers || {})[el.id] || null, bpm: bpm, offset: off, bars: bars, tempoConf: bpmO.confidence, used: used });
+      var t = trackFor(el, { buffer: (o.buffers || {})[el.id] || null, bpm: bpm, offset: off, swing: bpmO.swing > 0 ? bpmO.swing : 0, bars: bars, tempoConf: bpmO.confidence, used: used });
       tracks.push(t); play[t.name] = 'A';
     });
     return { tracks: tracks, sections: [{ name: o.section || 'import', bars: bars, play: play }], bars: bars };
   }
 
-  root.Importer = { version: 1, tempo: tempo, steps: steps, notes: notes, build: build, fold: fold, loudness: loudness, onsets: function (b, o) { return onsets(input(b), o); },
+  root.Importer = { version: 1, tempo: tempo, steps: steps, notes: notes, build: build, withGrid: withGrid, fold: fold, loudness: loudness, onsets: function (b, o) { return onsets(input(b), o); },
                     trackFor: trackFor, knownType: knownType, isDrumType: isDrumType, LOUDNESS_MEASURE: MEASURE, _kFilters: kFilters };
 })();

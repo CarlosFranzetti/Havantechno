@@ -569,3 +569,154 @@ Not closed:
 - Whether the file was taken from vinyl (no signature found).
 - Stem leakage: HT-Demucs stems are estimates; the drums-stem kick numbers include whatever the model put there.
 - Nobody has listened to the record against V4, and no figure here says how either sounds.
+
+## 10. Second pass on V4 (ruling 14), 10 December 2026, finished 11:37 EST (16:37 UTC)
+
+Nobody has listened to V4 in either pass, or to the recording against it. No figure here says how anything sounds.
+
+### 10.1 Why 2-6 kHz moved the wrong way in pass 1
+
+Solo renders of mainA (4 bars, `--solo <track>`), baseline against pass-1 V4, band power in dB (whole-file FFT, mono sum):
+
+| track | baseline 500-2k | baseline 2-6k | V4 p1 500-2k | V4 p1 2-6k |
+|---|---|---|---|---|
+| stab | -25.0 | -30.6 | -42.8 | -48.5 |
+| clap | -37.9 | -35.0 | -50.1 | -47.5 |
+| hat_open | -57.2 | -43.0 | -63.6 | -47.9 |
+| kick | -36.0 | -44.7 | -36.0 | -76.2 |
+| bass | -34.0 | -45.1 | -42.6 | -87.8 |
+
+The baseline's 2-6 kHz came from the stab and the clap. Pass 1 cut the stab by about 18 dB (gain 0.16 x the 0.47 trim, chosen
+for the stab's 500 Hz-2 kHz excess), and the clap and the hats came out 9 to 12 dB lower in the mix than their gains suggest,
+because the baseline's master (glue and saturator) lifts everything under the kick and V4's master (both bypassed) does not.
+The kick's 500 Hz low-pass and the bass's 600 Hz low-pass removed what little 2-6 kHz those two had. So the cause was the
+level of the sources above 2 kHz relative to the kick, not one unit.
+
+### 10.2 What changed (song.js, GUIDANCE_V4 only)
+
+- bpm 128 (the record is 127.97 on my grid).
+- 2-6 kHz: clap gain 1.2 -> 4.6, tone 1900 -> 2600 Hz, q 1.4 (more top, less 500 Hz-2 kHz); stab gain 0.16 -> 0.2 with an eq3
+  (mid -6 dB at 900 Hz, high shelf +10 dB at 2.5 kHz); kick low-pass 500 -> 4000 Hz; hat low-pass 12 -> 16 kHz, hat_open 1.4 -> 1.8,
+  hat_closed 1.25 -> 1.6; the common trim 0.47 -> 0.45.
+- Width: stab decorrelate 4 ms then widener 1.0 (was widener 1.6); in the break stab 1.6, pad 2.0, lead 1.0; mainB back to 1.0 / 0.8 / 0.4.
+- The duck: E1's comp on bass, stab and pad, `{type: 'comp', name: 'duck', key: 'kick', keyTap: 'pre', threshold -11, ratio 4,
+  knee 6, attack 0.02, release 0.1, detector peak, lookahead 0, makeup 0, mix 1}`; the step sidechain set to depth 0 on those three.
+  `keyTap: 'pre'` so a solo of the bass keeps its duck.
+- Bass gate 0.8 -> 1.6 steps (the low band between kicks was 3 to 7 dB under the record).
+- Arrangement, our own material only: the intro plays `hat_closed: 'E'` (the baseline's existing eighths pattern) at level 0.5 and
+  tone 4000 Hz, with the kick's 500 Hz-2 kHz cut (`kick.lc.mid` -14 dB) and the bass at level 0.5; intro2 plays a new bass variant
+  `L` (one held note from the second 16th for 13 steps, so three kicks land under it) and resets those values.
+  Nothing is transcribed from the recording.
+- Break: clap level 0.12, master low-pass 7000 Hz (was 5000). Outro: clap level 0.5, master low-pass ramp to 400 Hz (was 1500).
+- mainB: lead level 0.7.
+- Master: unchanged. The master chain is shared (`Processors.master`: eq, hp, lp, glue, sat, limiter, built the same for every
+  document; a document can only set values and bypass). A true-peak unit cannot be added for V4 alone without changing the chain
+  every document gets, so I did not add one.
+
+Tried and taken back: break kick decay 0.25, lead width 0.7 and pad 2.4 in the break (the break's mean went 2.18 -> 2.62).
+Seven render-and-measure passes in all (v4f to v4k in my scratch folder).
+
+### 10.3 Alignment at 128 BPM
+
+The windows are in bars, not seconds. The recording's windows stay on its own grid (bar n at 1.435 s + (n-1) x 1.87541 s);
+each render is cut by its sidecar (`gridStartSample`, `bpm`), so a V4 bar is 1.875 s and a baseline bar 1.905 s, and both are cut
+on whole bars. Section lengths in seconds change (a 16-bar window is 30.0 s at 128 against 30.5 s at 126); the bar windows did not
+need moving. The pairing is unchanged: intro, mainA, mainB, outro 16 bars; the break 8 bars (render bars 0-8 of the break, recording
+bars 152-160).
+
+### 10.4 The duck, measured
+
+`node tools/render.js --page app --sections intro2 --bars 4 --song v4 --solo bass`, against the same render with the comp's mix at
+0 (a temporary edit, taken back), 5 ms RMS windows, ducked minus dry, per kick (steps 4, 8, 12 under the held note), all 12 kicks
+alike: 7.3 dB deepest at 80 ms after the kick, back within 1 dB at 325 to 330 ms. (Before the kick the two differ by 0.4 dB.)
+Target: 6 to 8 dB, deepest near 80 ms, back by 400 ms. On the way: threshold -30 ratio 8 gave 10.7 dB at 105 ms, not back
+within the beat; -12 / 4 / 0.08 gave 8.1 dB at 80 ms, back at 315 ms.
+
+### 10.5 After: the 14 measures
+
+Recording, baseline, pass-1 V4 and pass-2 V4 (band rows in dB re the section's total):
+
+| section | measure | recording | baseline | V4 p1 | V4 p2 |
+|---|---|---|---|---|---|
+| intro | LUFS | -10.24 | -12.49 | -9.12 | -11.05 |
+| intro | true peak | -0.55 | -5.49 | -0.54 | -0.36 |
+| intro | crest | 9.98 | 6.87 | 9.24 | 10.83 |
+| intro | 500-2k | -29.37 | -15.43 | -21.48 | -26.45 |
+| intro | 2-6k | -31.74 | -25.59 | -62.15 | -33.88 |
+| intro | 6-16k | -30.90 | -36.59 | -82.42 | -30.51 |
+| intro | rho 10-16k | 0.81 | 1.00 | 1.00 | 0.61 |
+| intro | plateau | -22.55 | -15.30 | -16.45 | -21.16 |
+| mainA | LUFS | -9.43 | -11.24 | -8.93 | -9.16 |
+| mainA | crest | 9.90 | 6.70 | 9.19 | 9.53 |
+| mainA | 500-2k | -19.24 | -9.99 | -20.30 | -18.59 |
+| mainA | 2-6k | -18.64 | -16.28 | -28.19 | -21.08 |
+| mainA | 6-16k | -18.18 | -21.12 | -20.26 | -18.90 |
+| mainA | rho 300-1k | 0.75 | 0.75 | 0.96 | 0.98 |
+| mainA | rho 1-4k | 0.81 | 0.63 | 0.57 | 0.87 |
+| mainA | plateau | -14.35 | -15.42 | -16.45 | -15.57 |
+| mainB | LUFS | -9.42 | -10.67 | -9.18 | -9.05 |
+| mainB | true peak | -0.22 | -4.66 | -0.27 | 0.02 |
+| mainB | 500-2k | -19.52 | -6.86 | -18.21 | -17.90 |
+| mainB | 2-6k | -18.95 | -14.84 | -26.85 | -21.05 |
+| mainB | rho 1-4k | 0.78 | 0.70 | 0.57 | 0.84 |
+| mainB | plateau | -14.49 | -16.08 | -19.40 | -16.33 |
+| break | LUFS | -13.92 | -9.03 | -15.25 | -15.49 |
+| break | 500-2k | -10.97 | -4.85 | -9.94 | -8.62 |
+| break | 2-6k | -21.36 | -13.56 | -21.51 | -18.76 |
+| break | 6-16k | -32.49 | -24.93 | -38.78 | -32.25 |
+| break | rho 300-1k | 0.35 | 0.92 | 0.86 | 0.52 |
+| break | rho 1-4k | 0.21 | 0.88 | 0.64 | 0.11 |
+| break | plateau | -40.76 | -16.66 | -29.01 | -27.47 |
+| outro | 500-2k | -27.24 | -11.97 | -20.75 | -22.99 |
+| outro | 2-6k | -39.71 | -20.66 | -38.33 | -35.50 |
+| outro | rho 1-4k | 0.47 | 0.68 | 0.98 | 1.00 |
+
+Mean |render - recording| over the same 14 measures as pass 1 (LUFS, true peak, crest, six bands, rho x 10 for 300 Hz-1 kHz,
+1-4 kHz and 10-16 kHz, the plateau, kick f 60-150 ms / 5):
+
+| section | baseline | V2 | V3 | V4 pass 1 | V4 pass 2 |
+|---|---|---|---|---|---|
+| intro | 3.90 | 4.15 | 4.26 | 7.38 | 1.01 |
+| mainA | 2.60 | 3.23 | 3.53 | 1.63 | 0.73 |
+| mainB | 3.01 | 3.28 | 2.93 | 1.41 | 0.70 |
+| break | 6.29 | 5.60 | 3.25 | 2.82 | 2.25 |
+| outro | 4.71 | 4.42 | 4.11 | 2.08 | 2.04 |
+| mean | 4.10 | 4.13 | 3.62 | 3.06 | 1.35 |
+
+Targets: (1) 2-6 kHz within 3 dB in mainA (-2.44) and mainB (-2.10), 500 Hz-2 kHz still within 2 dB (+0.65, +1.62; pass 1
+-1.06, +1.31). The mainA margin is 0.56 dB. (2) 1-4 kHz rho 0.87 / 0.84 (record 0.81 / 0.78); the break's mids went past the
+target: 300 Hz-1 kHz 0.52 (target 0.2-0.35), 1-4 kHz 0.11. (3) Duck 7.3 dB at 80 ms, back at 330 ms. (4) Intro mean 7.38 -> 1.01.
+
+Measures worse in pass 2 than in pass 1 (|diff| larger by more than 0.05):
+intro true peak (-0.36 against -0.55; p1 -0.54), crest (10.83 against 9.98; p1 9.24), 20-60 Hz (-3.49 against -4.14; p1 -4.52),
+60-150 Hz (-3.57 against -3.04; p1 -3.08), rho 1-4 kHz (0.91 against 0.96; p1 1.00); mainA 60-150 Hz (-3.03 against -3.25; p1 -3.13),
+rho 300 Hz-1 kHz (0.98 against 0.75; p1 0.96), rho 10-16 kHz (0.63 against 0.59; p1 0.62); mainB LUFS (-9.05 against -9.42; p1 -9.18),
+true peak (+0.02 against -0.22; p1 -0.27), 20-60 Hz (-4.66 against -4.31; p1 -4.36), 60-150 Hz (-2.98 against -3.26; p1 -3.29),
+500 Hz-2 kHz (-17.90 against -19.52; p1 -18.21), rho 300 Hz-1 kHz (0.96 against 0.91; p1 0.92); break LUFS (-15.49 against -13.92;
+p1 -15.25), true peak (-3.39 against -0.37; p1 -2.96), crest (13.75 against 14.85; p1 13.85), 60-150 Hz (-5.12 against -3.49; p1 -5.03),
+500 Hz-2 kHz (-8.62 against -10.97; p1 -9.94), 2-6 kHz (-18.76 against -21.36; p1 -21.51), plateau (-27.47 against -40.76; p1 -29.01);
+outro 20-60 Hz (-4.72 against -4.14; p1 -4.54), 60-150 Hz (-2.86 against -3.00; p1 -3.09), 2-6 kHz (-35.50 against -39.71; p1 -38.33),
+rho 1-4 kHz (1.00 against 0.47; p1 0.98).
+Worse than the baseline: intro rho 1-4 kHz; mainA 2-6 kHz (the baseline's -16.28 is 2.36 over, V4's -21.08 is 2.44 under),
+rho 300 Hz-1 kHz, plateau; mainB 20-60 Hz, plateau; break rho 10-16 kHz; outro 150-500 Hz and all three rho rows.
+mainB's true peak is +0.02 dBTP: over 0 dBTP, which the record never is (-0.22). It is the shared master's limiter and clipper;
+the true-peak unit would hold it, and it is not on V4's master (10.2).
+
+### 10.6 What did not close, and why
+
+- mainA's 300 Hz-1 kHz is mono (0.98 against 0.75): the band is the bass and the kick there; the stab's 300 Hz-1 kHz is now cut.
+  Nothing in our units widens a band without widening the bass; this is the case for the width-by-frequency unit (my proposal,
+  not built this round): width per band, so 300 Hz-1 kHz can be opened on the stab and pad without touching 1-4 kHz.
+- The outro is mono above 300 Hz (rho 1.00, record 0.47): the outro has no hats, pad or lead, and the stab sits at 0.2.
+- The break's low band between kicks stays 13 dB over the record (-27.5 against -40.8); a shorter break kick (decay 0.25) did not move it.
+- mainB's true peak is over 0 dBTP (+0.02).
+- The 2-6 kHz margin in mainA is 0.56 dB, inside what one more change elsewhere could undo.
+
+### 10.7 Checks after the last edit
+
+`node app/engine/selfcheck.js` exit 0 (OK: 549); `node tools/export-check.js` exit 0 (66); `node tools/presets-check.js` exit 0
+(1909); `node tools/browser-check.js` exit 0 (PASS, 56); `node legacy/dub-studio/selfcheck.js` exit 0 (161);
+`node tools/processors-check.js` exit 0 (92). Equivalence: `equiv.js` against the snapshot taken before my first edit,
+"OK 8 equal" (GUIDANCE, V2, V3, document(), documentV2(), documentV3(), LEAD_BREAK, LEAD_HOOK deep-equal). `/app/?demo=v4` in
+headless Chromium opened "Guidance-style v4 (mix)", 128 BPM, 13 tracks, no page errors; `?demo=1` still opened "Guidance-style"
+at 126; no parameter still opened "Untitled" at 120.

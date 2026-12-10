@@ -1367,7 +1367,17 @@
         var pick = null, k;
         for (k = 0; k < list.length; k++) if (list[k].name === 'drums') pick = list[k];
         if (!pick) for (k = 0; k < list.length; k++) if (list[k].name === 'mix') pick = list[k];
-        var tp = o.tempo || I.tempo(pick ? pick.buf : sumOf(list.map(function (x) { return x.buf; })));
+        var tp = o.tempo || I.tempo(pick ? pick.buf : sumOf(list.map(function (x) { return x.buf; }))), gridNote = null;
+        // M1's grid over it (Studio Crew D1, 10 December), read from the drums stem or the lone mix only, never from bass
+        // or other; the rules are in Importer.withGrid. A given o.tempo is kept as it is.
+        if (!o.tempo && typeof I.withGrid === 'function') {
+          var gr = null;
+          if (pick && A.grid && typeof A.grid.read === 'function') {
+            var bassSt = list.filter(function (x) { return x.name === 'bass'; })[0];
+            try { gr = A.grid.read(pick.buf, bassSt ? { bass: bassSt.buf } : {}); } catch (e) { gridNote = 'the grid reader failed (' + ((e && e.message) || e) + '): the Importer\'s tempo is used'; }
+          } else if (A.grid) gridNote = 'no drums stem or mix to read the grid from: the Importer\'s tempo is used';
+          tp = I.withGrid(tp, gr);
+        }
         prog('tempo', 1, 1, tp.bpm + ' BPM (confidence ' + tp.confidence + ')');
         var unver = (o.unverified || []).slice(), elements = [], reps = [], bufs = {}, alone = list.length === 1;
         var src = o.source || null;
@@ -1396,8 +1406,12 @@
           elements.forEach(function (el, i) { el.decisions = reps[i].decisions; });
           if (alone && list[0].name === 'mix') unver.push('no stems: each element is a frequency band of the full mix; pitched parts are not separated and are not read');
           unver.push('tempo, steps and notes are a first pass read from audio; see track.analysis for each pattern\'s confidence');
-          if (tp.downbeatConfidence < 0.3) unver.push('the downbeat (bar 1) is a guess (downbeat confidence ' + tp.downbeatConfidence + ')');
-          var analysis = cleanJson({ version: 1, source: src, bpm: { value: tp.bpm, confidence: tp.confidence, offset: tp.offset, downbeatConfidence: tp.downbeatConfidence, peakRatio: tp.peakRatio },
+          if (gridNote) unver.push(gridNote);
+          (tp.notes || []).forEach(function (n) { unver.push(n); });
+          if (tp.barOneSettled === false || (tp.barOneSettled == null && tp.downbeatConfidence < 0.3)) unver.push(BAR_ONE_NOTE);
+          var bpmRec = { value: tp.bpm, confidence: tp.confidence, offset: tp.offset, downbeatConfidence: tp.downbeatConfidence, peakRatio: tp.peakRatio };
+          if (tp.barOneSettled != null) { bpmRec.swing = tp.swing || 0; bpmRec.beatKnown = tp.beatKnown; bpmRec.downbeatKnown = tp.downbeatKnown; bpmRec.barOneSettled = tp.barOneSettled; bpmRec.importer = tp.importer; if (tp.grid) bpmRec.grid = tp.grid; }
+          var analysis = cleanJson({ version: 1, source: src, bpm: bpmRec,
             elements: elements, separator: o.separator || null, stems: list.map(function (x) { return { name: x.name, audio: x.id }; }), unverified: unver });
           prog('build', 0, 1, '');
           if (g !== gen) throw new Error('Host.analyze: the document changed during the analysis');
@@ -1416,6 +1430,7 @@
             Object.keys(oldTracks).forEach(function (n) { if (ed.track(n)) ed.removeTrack(n); });
             if (fresh) {
               ed.doc.bpm = tp.bpm;
+              if (tp.swing > 0) ed.doc.swing = tp.swing;
               ed.doc.sections = [];
             }
             // the stems themselves, as audio on the timeline: bar 0 is the file's first downbeat
@@ -1456,6 +1471,9 @@
         });
       });
     };
+    // said in the report and the finishing message when bar 1 is a guess. Recut has no control that moves the song's
+    // first bar by a beat (10 December): the engine can (the stems' clip offset, setReferenceParam('offset')), the page cannot
+    var BAR_ONE_NOTE = 'bar 1 is not settled: the tempo and the beat are read, but which beat starts the bar is a guess, so every pattern may sit one to three beats off. Recut has no control yet that moves bar 1 by a beat';
     function uniqueSection(base) { var n = base, k = 2; while (ed.section(n)) n = base + '_' + (k++); return n; }
     function sumOf(bs) {
       var b0 = bs[0], n = 0, i, j; bs.forEach(function (b) { n = Math.max(n, b.length); });

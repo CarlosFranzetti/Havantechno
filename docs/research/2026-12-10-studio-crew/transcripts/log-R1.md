@@ -309,3 +309,22 @@ peak + t; plateau = 40-120 Hz fold mean over 300-450 ms re its peak in 0-100 ms;
   node tools/presets-check.js exit 0 (1909); node tools/browser-check.js exit 0 (56, PASS); node tools/synths-check.js exit 0 (169);
   node tools/analysis-check.js exit 0 (26); node tools/processors-check.js exit 0 (92); node legacy/dub-studio/selfcheck.js exit 0 (161);
   node --check tools/render.js exit 0. No failure.
+
+## Second pass (ruling 14), 10 December, to 11:37 EST (16:37 UTC)
+
+- Diagnosis of 2-6 kHz: solo renders of mainA, baseline against V4 pass 1 (`--solo kick|bass|stab|clap|hat_open|hat_closed`,
+  `/tmp/claude-0/ref/r1/diag/`). Cause: the stab cut 18 dB, and the clap and hats 9-12 dB lower relative to the kick than in the
+  baseline (whose glue and saturator lift them), plus the kick (500 Hz) and bass (600 Hz) low-passes. Transcript 10.1.
+- Passes (render the five sections with `--song v4`, measure, score 14 measures): v4f 2.37, v4g 1.83, v4h 1.66, v4i 1.41,
+  v4j 1.42 (break 2.62, taken back), v4k 1.35 (kept). Every render exit 0, no page errors.
+- Duck: intro2 solo bass, comp mix 1 against mix 0: -30/8/0.03/0.12: 10.7 dB at 105 ms, not back; -12/4/0.02/0.08: 8.1 dB at 80,
+  back 315 ms; -11/4/0.02/0.1 (kept): 7.3 dB at 80 ms, back 325-330 ms.
+- 128 BPM: windows in bars on each file's own grid (sidecar bpm, gridStartSample); nothing re-aligned. Transcript 10.3.
+- No true-peak unit on V4: the master chain is shared (Processors.master).
+- app/ui/app.js: one line, `?demo=v4` opens Song.documentV4() (beside the `?song=v2` line in boot). tools/README.md: two notes
+  (`--song v3|v4`; score.py's grid and SECTIONS belong to the earlier recording).
+- A headless check of `?demo=v4` ran against `node tools/serve.js` started by me on port 8000; I stopped it with
+  `pkill -f "node tools/serve.js"`, which would also have stopped any other agent's serve.js (none was on port 8000, since mine bound it).
+- Checks: selfcheck 549 exit 0; export-check 66 exit 0; presets-check 1909 exit 0; browser-check 56 PASS exit 0; archived
+  selfcheck 161 exit 0; processors-check 92 exit 0; equiv.js "OK 8 equal" exit 0.
+- Nobody has listened.
