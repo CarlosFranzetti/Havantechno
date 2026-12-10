@@ -276,6 +276,9 @@
     info.downbeatEvidence = dbe ? { beat: dbe.beat, settled: dbe.settled, confidence: dbe.confidence, blocked: dbe.blocked, cues: dbe.evidence } : null;
     if (dbe && dbe.settled) { db = dbe.beat; out.downbeatKnown = out.beatKnown; out.downbeatConfidence = dbe.confidence; }
     else if (dbe && dbe.blocked) { out.downbeatKnown = false; out.downbeatConfidence = dbe.confidence; if (dbe.beat != null) db = dbe.beat; }
+    // the cues above decide only when there is too little counted evidence to say anything (a short loop): counted
+    // evidence that exists and does not settle (12 or more counts in a cue) leaves bar 1 not known
+    else if (dbe && dbe.counted >= 12) { out.downbeatKnown = false; out.downbeatConfidence = dbe.confidence; }
     else { out.downbeatKnown = out.beatKnown && cuesKnown; out.downbeatConfidence = out.downbeatKnown ? r3(clamp(agree / 2, 0.4, 0.8)) : (dbe ? dbe.confidence : 0); }
     if (out.beatKnown && !out.downbeatKnown) out.why.push('bar 1: not settled (' + (dbe && dbe.why.length ? dbe.why.join('; ') : 'cues for ' + r3(agree) + ', against ' + r3(against)) + '); beat ' + (db + 1) + ' of the four read is a guess');
     // offset: the earliest bar start at or after -1/4 beat
@@ -305,6 +308,7 @@
         out.swing = Math.round(clamp(late / 0.33, 0, 1) * 100) / 100;
         out.swingMs = Math.round(late * sd * 10000) / 10;
         if (out.swing < 0.05) out.swing = 0;
+        if (out.swing >= 0.85) out.why.push('swing: the off-beat sixteenths sit near a third of the beat (' + Math.round(late * sd * 1000) + ' ms late): a full shuffle, or triplet hits read on a straight grid');
       }
     } else out.why.push('swing: too few hits on both off-beat sixteenths to read (' + o1.length + ' and ' + o3.length + '): read as straight');
     return out;
@@ -317,7 +321,8 @@
   //   Counted per beat position (mod 4): pitch changes (the bass stem's pitch, median per beat, against the beat
   //   before; without a bass stem, a chroma change of the mix) and drum jumps (a beat 3 dB louder than the same beat a bar
   //   before and 1.5 dB louder than the beat before: a section or a fill ending). A cue is decisive when its top count is
-  //   at least 4, twice the second and 40 % of all its counts. Settled: the decisive cues agree and no other cue with 12
+  //   at least 5, 3 more than and twice the second, and 40 % of all its counts. Not settled, the guess is the beat with
+  //   the largest summed share of each cue's counts. Settled: the decisive cues agree and no other cue with 12
   //   or more counts leans to another beat (S1's reading of two real stems, 10 December 2026). confidence: 1 - the product
   //   of (second + 1) / (top + 1) over the agreeing cues when settled; at most 0.3 otherwise.
   function downbeat(g, src, o) {
@@ -361,14 +366,17 @@
       for (j = 4; j < nD; j++) if (lev[j] - lev[j - 4] > 3 && lev[j] - lev[j - 1] > 1.5) cj[posOf(j)]++;
       cues.push({ name: 'drum jumps', counts: cj });
     }
+    // the guess when nothing settles: each cue's counts as shares of its own total, summed
+    function guess() { var sh = [0, 0, 0, 0], any = false; cues.forEach(function (c) { if (c.total > 0) { any = true; for (var d = 0; d < 4; d++) sh[d] += c.counts[d] / c.total; } }); if (!any) return null; var bi = 0; for (var d = 1; d < 4; d++) if (sh[d] > sh[bi]) bi = d; return bi; }
     var picks = [], conf = 1, blocked = false;
+    out.counted = Math.max.apply(null, cues.map(function (c) { return c.counts[0] + c.counts[1] + c.counts[2] + c.counts[3]; }).concat([0]));
     cues.forEach(function (c) {
       var ord = [0, 1, 2, 3].sort(function (x, y) { return c.counts[y] - c.counts[x]; }), a = c.counts[ord[0]], b = c.counts[ord[1]], T = c.counts[0] + c.counts[1] + c.counts[2] + c.counts[3];
-      c.top = ord[0]; c.total = T; c.decisive = a >= 4 && a >= 2 * b && a >= 0.4 * T; c.ratio = (b + 1) / (a + 1);
+      c.top = ord[0]; c.total = T; c.decisive = a >= 5 && a - b >= 3 && a >= 2 * b && a >= 0.4 * T; c.ratio = (b + 1) / (a + 1);
       out.evidence[c.name] = c.counts.slice();
       if (c.decisive) picks.push(c);
     });
-    if (!picks.length) { out.why.push('no cue counts clearly more on one beat (' + cues.map(function (c) { return c.name + ' ' + c.counts.join(','); }).join('; ') + ')'); var best = cues.slice().sort(function (x, y) { return y.total - x.total; })[0]; out.beat = best && best.total ? best.top : null; out.confidence = 0; }
+    if (!picks.length) { out.why.push('no cue counts clearly more on one beat (' + cues.map(function (c) { return c.name + ' ' + c.counts.join(','); }).join('; ') + ')'); out.beat = guess(); out.confidence = 0; }
     else {
       var pick = picks[0].top, agreeAll = picks.every(function (c) { return c.top === pick; });
       if (!agreeAll) { out.why.push('decisive cues point to different beats (' + picks.map(function (c) { return c.name + ' beat ' + (c.top + 1); }).join(', ') + ')'); blocked = true; }

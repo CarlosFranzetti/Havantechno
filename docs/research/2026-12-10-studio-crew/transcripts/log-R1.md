@@ -282,3 +282,30 @@ peak + t; plateau = 40-120 Hz fold mean over 300-450 ms re its peak in 0-100 ms;
   LRA under 1 LU; the break 4.5 LU lower (-13.9) with crest 14.9. Within 0.3 dB of a 0 dBFS ceiling with a crest of 10 dB means
   the peaks are the kick's and are clipped or limited only at the very top; the level comes from the low end carrying most of the power
   (20-150 Hz is -3 to -4 dB re total), not from heavy bus compression. Baseline: true peak -4.3 to -5.5 dBTP, crest 6.7 to 7 dB.
+
+## 2026-12-10 11:14 EST (16:14 UTC) V4, five passes, proof, checks
+
+- 10:55 EST posted the proposal to the coordinator and the requirements to E1. No answer from the coordinator before hand-back; V4
+  is a new constant and pins nothing, so I went ahead as said on the channel. E1 answered at 11:04 (comp release is one-pole in dB;
+  the master chain is fixed, a truepeak there is the coordinator's call).
+- song.js: GUIDANCE_V4 and documentV4() added (and the header line); tools/render.js: --song v4. Nothing else touched.
+- Passes (each: render the five sections with --song v4 into /tmp/claude-0/ref/r1/v4a..v4e, exit 0, no page errors; measure.py; table.py):
+  - v4a (first values, trim 1.0): mains +2.9 to +3.5 LU over the record, crest 6.3-7.0 (the clipper working); 500-2k +3.3/+6.6.
+  - v4b (trim 0.6, kick decay 0.45, bass low-pass 600 Hz, stab widener 2.5, hats louder, lead widened, break sub/bass/stab down,
+    outro lp 2.5 kHz): mains +1.8 to +2.0 LU, crest 7.6-7.9; break +1.5 LU.
+  - v4c (trim 0.45, hats low-pass 13 kHz and width 0.4, kick hold off, drive 0.15, click 0.05, break lc -6): mains -1.4 LU, crest
+    10.6-11.1; break -5.6 LU (too quiet); intro 500-2k still +11. Solo renders (intro 0-4, --solo kick|bass|sub) showed the kick is
+    the source of the intro's 500 Hz-2 kHz (17 dB under its own 20-150 Hz; bass 21 dB under).
+  - v4d (kick low-pass 500 Hz, kick hold 0.03, sub x2, stab widener 1.6, clap up, hats lp 10 kHz width 0.55, break levels up,
+    trim 0.53): mains +0.7 to +0.9 LU, crest 8.7-8.8.
+  - v4e (final: hats lp 12 kHz, sub 1.0, bass 0.8, clap 1.2, break kick lc -10, trim 0.47): table in R1-guidance-deconstruction.md section 7.
+- Mean |render - recording| over 14 measures (summary in the transcript): baseline 4.10, V2 4.13, V3 3.62, V4 3.06; V4 is better in
+  mainA (2.60 to 1.63), mainB (3.01 to 1.41), break (6.29 to 2.82), outro (4.71 to 2.08) and worse in the intro (3.90 to 7.38).
+- Proof that baseline, V2 and V3 are unchanged: node /tmp/claude-0/ref/r1/equiv.js /tmp/claude-0/ref/r1/song.js.before ->
+  "OK 8 equal", exit 0 (deep JSON equality of GUIDANCE, V2, V3, document(), documentV2(), documentV3(), LEAD_BREAK, LEAD_HOOK).
+  Renders: unchanged tree, baseline mainA rendered twice: max 73 LSB apart (1,029,256 of 2,917,320 samples differ) -- the render is
+  not bit-repeatable. After the edit, baseline/V2/V3 x five sections against the before renders: max 4 to 71 LSB, inside that spread.
+- Checks after the last edit: node app/engine/selfcheck.js exit 0 (OK: 549); node tools/export-check.js exit 0 (66);
+  node tools/presets-check.js exit 0 (1909); node tools/browser-check.js exit 0 (56, PASS); node tools/synths-check.js exit 0 (169);
+  node tools/analysis-check.js exit 0 (26); node tools/processors-check.js exit 0 (92); node legacy/dub-studio/selfcheck.js exit 0 (161);
+  node --check tools/render.js exit 0. No failure.
