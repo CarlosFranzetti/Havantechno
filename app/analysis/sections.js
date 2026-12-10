@@ -13,9 +13,11 @@
  *   Per bar: level in four bands (dB), spectral flux (onset density), the share of beats with a kick-like low rise, a
  *   12-bin chroma, and with stems each stem's level (dB) and whether it is on (within 30 dB of its loudest bar).
  *   Novelty at bar b: distance between the mean of bars [b-w, b) and of [b, b+w), on fixed scales (6 dB a unit, kick
- *   share 0.5, flux a factor 2, chroma 0.35, a stem switching on or off 1), not normalised to the song, so a flat song
+ *   share 0.5, flux a factor 2, chroma 0.35, a stem switching on or off 1, each stem's terms divided by the square root of
+   *   the number of stems), not normalised to the song, so a flat song
  *   stays flat. A peak at or above the threshold is a boundary; its bar is the sharpest single-bar change within two
- *   bars, then snapped. Confidence of a boundary: (novelty - threshold / 2) / (1.5 * threshold), clipped to 0..1.
+ *   bars, then snapped. Confidence of a boundary: (novelty - need / 2) / (1.5 * need), clipped to 0..1, where need is the
+   *   threshold (times o.offGrid off the 4-bar grid).
  *   With no boundary the whole song is one section with confidence 0.2 and flat true.
  *   Labels by similarity of section means (same scales; under 0.7 is the same letter): A, B, A2, C... Names only on plain
  *   evidence: no kick in a section (kick share under 0.2) where the song has kicks: 'intro' if first, 'outro' if last,
@@ -34,6 +36,7 @@
   function db(p) { return 10 * Math.log(1e-10 + p) / Math.LN10; }
 
   // per-bar features of one signal
+  var KDB = 6;
   function barFeatures(F, g, bars) {
     var barSec = 240 / g.bpm, beat = 60 / g.bpm, out = [], G = A.grid;
     for (var b = 0; b < bars; b++) {
@@ -44,7 +47,7 @@
       var kicks = 0;
       for (var q = 0; q < 4; q++) {
         var t = t0 + q * beat, after = G.meanAt(F.low, F, t, 0, Math.min(0.06, 0.25 * beat)), before = G.meanAt(F.low, F, t, -Math.min(0.06, 0.2 * beat), -0.015);
-        if (db(after) - db(before) > 6) kicks++;
+        if (db(after) - db(before) > KDB) kicks++;
       }
       out.push({ low: db(lo / n), mid: db(mi / n), high: db(hi / n), air: db(ai / n), flux: Math.log(1e-6 + fl / n), kick: kicks / 4, chroma: ch, total: db((lo + mi + hi + ai) / n) });
     }
@@ -71,23 +74,25 @@
     var G = A.grid;
     if (!G || typeof G.frames !== 'function') throw new Error('Analysis.sections: Analysis.grid (grid.js) is not loaded');
     if (!g || !(g.bpm > 0) || g.offset == null) throw new Error('Analysis.sections: a grid {bpm, offset} is needed');
-    var I = readInput(input), barSec = 240 / g.bpm;
+    var I = readInput(input), barSec = 240 / g.bpm, HOP = o.hop > 0 ? o.hop : 512;
     var bars = o.bars > 0 ? (o.bars | 0) : Math.max(1, Math.floor((I.mix.duration - g.offset) / barSec + 0.25));
-    var W = o.window > 0 ? o.window | 0 : 4, TH = o.threshold > 0 ? o.threshold : 1.0, MINB = o.minBars > 0 ? o.minBars | 0 : 4, why = [];
-    var FM = G.frames(I.mix, { hop: 1024 }), P = barFeatures(FM, g, bars);
+    var W = o.window > 0 ? o.window | 0 : 4, TH = o.threshold > 0 ? o.threshold : 1.0, MINB = o.minBars > 0 ? o.minBars | 0 : 4, OFF = o.offGrid > 0 ? o.offGrid : 1.5, why = [];
+    var FM = G.frames(I.mix, { hop: HOP }), P = barFeatures(FM, g, bars);
     var stemNames = Object.keys(I.stems), SP = {};
     stemNames.forEach(function (k) {
-      var lv = barFeatures(G.frames(I.stems[k], { hop: 1024 }), g, bars).map(function (f) { return f.total; }), mx = -Infinity;
+      var lv = barFeatures(G.frames(I.stems[k], { hop: HOP }), g, bars).map(function (f) { return f.total; }), mx = -Infinity;
       lv.forEach(function (v) { if (v > mx) mx = v; });
       SP[k] = lv.map(function (v) { return { level: v, on: v > mx - 30 ? 1 : 0 }; });
+      SP[k].max = mx;
     });
+    var stemW = stemNames.length ? 1 / Math.sqrt(stemNames.length) : 0;   // all the stems together weigh about as much as one band of the mix
     var songKick = 0; P.forEach(function (f) { songKick = Math.max(songKick, f.kick); });
     var loudest = -Infinity; P.forEach(function (f) { if (f.total > loudest) loudest = f.total; });
     // a bar's vector on fixed scales
     function vec(b) {
       var f = P[b], v = [Math.max(f.low, loudest - 60) / 6, Math.max(f.mid, loudest - 60) / 6, Math.max(f.high, loudest - 60) / 6, Math.max(f.air, loudest - 60) / 6, f.flux / Math.LN2, f.kick / 0.5];
       for (var k = 0; k < 12; k++) v.push(f.chroma[k] / 0.35);
-      stemNames.forEach(function (s) { v.push(SP[s][b].on); v.push(Math.max(SP[s][b].level, loudest - 60) / 6); });
+      stemNames.forEach(function (s) { v.push(SP[s][b].on * stemW); v.push(Math.max(SP[s][b].level, SP[s].max - 30) / 6 * stemW); });
       return v;
     }
     var V = []; for (var b = 0; b < bars; b++) V.push(vec(b));
@@ -95,10 +100,18 @@
     function dist(p, q) { var s = 0; for (var k = 0; k < p.length; k++) s += (p[k] - q[k]) * (p[k] - q[k]); return Math.sqrt(s); }
     var nov = new Float64Array(bars + 1), sharp = new Float64Array(bars + 1);
     for (b = 1; b < bars; b++) {
-      var w = Math.min(W, b, bars - b);
+      var w = Math.min(W, b, bars - b), w2 = Math.min(2, w);
       nov[b] = w >= 1 ? dist(meanV(b - w, b), meanV(b, b + w)) * (w < W ? Math.sqrt(w / W) : 1) : 0;   // short windows at the ends count less
+      if (w2 >= 2) nov[b] = Math.max(nov[b], dist(meanV(b - 2, b), meanV(b, b + 2)));   // and two bars each side: a short section or a ramp into a change
       sharp[b] = dist(V[b - 1], V[b]);
     }
+    // phrase phase: where bar-to-bar changes fall, mod 4 bars (0 unless one phase clearly leads: 1.25 times the next)
+    var ph = [0, 0, 0, 0], phN = [0, 0, 0, 0];
+    for (b = 1; b < bars; b++) { ph[b % 4] += sharp[b]; phN[b % 4]++; }
+    var phM = ph.map(function (v, i) { return phN[i] ? v / phN[i] : 0; }), phOrder = [0, 1, 2, 3].sort(function (p, q) { return phM[q] - phM[p]; });
+    var phase = o.phase != null ? ((o.phase % 4) + 4) % 4 : (phM[phOrder[0]] >= 1.25 * phM[phOrder[1]] ? phOrder[0] : 0);
+    if (phase) why.push('changes fall mostly on bars ' + phase + ' mod 4: phrases taken to start there (bar 1 of the grid may be ' + phase + ' bars off a phrase)');
+    function onGrid(bar, m) { return ((bar - phase) % m + m) % m === 0; }
     // peaks
     var cand = [];
     for (b = 1; b < bars; b++) {
@@ -112,10 +125,12 @@
       for (k = Math.max(1, pk - 2); k <= Math.min(bars - 1, pk + 2); k++) if (sharp[k] > sharp[best]) best = k;
       var at = best, snapped = false;
       if (o.snap !== false) [8, 4].some(function (m) {
-        for (var j = best - 1; j <= best + 1; j++) if (j > 0 && j < bars && j % m === 0 && sharp[j] >= 0.7 * sharp[best]) { snapped = j !== best; at = j; return true; }
+        for (var j = best - 1; j <= best + 1; j++) if (j > 0 && j < bars && onGrid(j, m) && sharp[j] >= 0.7 * sharp[best]) { snapped = j !== best; at = j; return true; }
         return false;
       });
-      var conf = Math.max(0, Math.min(1, (nov[pk] - TH / 2) / (1.5 * TH)));
+      var need = onGrid(at, 4) ? TH : OFF * TH;   // a boundary off the 4-bar grid needs more evidence
+      if (nov[pk] < need) return;
+      var conf = Math.max(0, Math.min(1, (nov[pk] - need / 2) / (1.5 * need)));
       bounds.push({ bar: at, confidence: Math.round(conf * 100) / 100, novelty: Math.round(nov[pk] * 100) / 100, sharp: Math.round(sharp[best] * 100) / 100, snapped: snapped });
     });
     bounds.sort(function (p, q) { return p.bar - q.bar; });
@@ -142,7 +157,7 @@
     });
     if (!kept.length) why.push('no bar-to-bar change reached the threshold (' + TH + '): one section, low confidence');
     if (!stemNames.length) why.push('no stems given: boundaries from the mix alone');
-    return { bars: bars, sections: sections, boundaries: kept, flat: !kept.length, why: why,
+    return { bars: bars, sections: sections, boundaries: kept, flat: !kept.length, phase: phase, why: why,
       perBar: P.map(function (f, i) { return { bar: i, low: Math.round(f.low * 10) / 10, kick: f.kick, novelty: Math.round(nov[i] * 100) / 100, sharp: Math.round(sharp[i] * 100) / 100 }; }) };
   }
 

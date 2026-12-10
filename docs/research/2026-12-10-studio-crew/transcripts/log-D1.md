@@ -280,3 +280,51 @@ hiHz 1500}; not applied.
 Checks (niced, run directly): selfcheck OK 549 exit 0; importer-check 29 exit 0; import-view-check 126 exit 0;
 analysis-check 26 exit 0; transcribe-check 64 exit 0; shell-files-check 227 exit 0; system-editor-check 142 exit 0;
 views-check 188 exit 0; export-check 66 exit 0; browser-check PASS 56 exit 0.
+
+## 2026-12-10 11:53 EST (16:53 UTC): step 2, second piece (M1's grid in the import; import-run.js lent)
+
+How I know: each figure comes from a run named beside it. Nobody has listened to any of it.
+
+Grid, by M1's four rules (channel 11:28 EST, ruled by the coordinator):
+- app/engine/importer.js: Importer.withGrid(tempo, gridRead) applies the rules. The grid's bpm and beat phase only when
+  beatKnown; swing only under 0.85 with no 'swing:' warning in why; bar 1 (offset) only when downbeatKnown. Otherwise the
+  Importer's bar 1 stays, moved to the grid's nearest beat. Reasons go into the unverified list.
+- app/engine/host.js (analyze, not E1's places): Analysis.grid.read on the drums stem, or the lone mix, with the bass stem
+  for bar 1; never on bass or other. analysis.bpm records swing, beatKnown, downbeatKnown, barOneSettled, the Importer's
+  own reading and the grid's. A fresh import sets doc.swing only when the swing is used. When bar 1 is not settled the
+  report's unverified list says so, and that Recut has no control yet that moves bar 1.
+- app/ui/import-view.js: the finishing message says the same in one sentence. No check row covers that sentence.
+- Finding: no control in the app shifts the song's first bar by a beat. The engine can (the stems' clip offset,
+  host.setReferenceParam('offset')), but no page offers it. None built.
+- tools/importer-check.js, five rows on synthetic drums and bass stems:
+  - bar 1 settled is used: 0.4984 s against the true 0.4975 s;
+  - bar 1 not settled keeps the Importer's bar 1 and says why;
+  - a full shuffle (grid swing 1.0) is refused;
+  - a swing of 0.4 is used;
+  - a grid that has not placed the beat changes nothing.
+  34 checks, exit 0.
+
+Guidance stems through tools/import-run.js (--stems, --export 32:48), exit 0, 18 of 18 checks:
+- tempo 127.972 BPM: Importer and grid agree (S1's reading 127.969); grid beatKnown true; bar 1 not settled (bass pitch
+  changes 141,141,72,142 by beat); the Importer's offset 0.0286 s was kept; swing 0 (M1 measured 0.53-0.69 before
+  M1's fix).
+- export as it plays: score.py -10.213 LUFS, true peak -0.306 dBTP, 0 clipped. The recording reads -10.210 LUFS.
+  Exports: audio lanes only -10.21 LUFS; instruments only -14.02 LUFS, peak +0.40 dBFS, clipped.
+- The saved mutes stayed as they were after each of the three exports.
+Modus not rerun.
+
+tools/import-run.js (lent by the coordinator; S1 has finished). Options and exit codes unchanged.
+- The 'all' export touches no mute. The other two put the session mutes and the saved mutes back.
+- Three new checks: in 'all' the saved-muted tracks stay muted; for each export, the saved mutes are as before afterwards.
+- Files and stems go to the tool's own Chromium by path (CDP DOM.setFileInputFiles). If that fails, Playwright copies
+  them; over 50 MB the run stops with exit 2 and a message naming the limit.
+- Runs:
+  - a 17 s synthetic song: exit 0, 18 of 18;
+  - a 6-minute synthetic song with 68 MB of stems: exit 0, 11 of 11, handed by path;
+  - Guidance (550 MB of stems): exit 0, as above.
+
+Checks:
+- importer-check 34, import-view-check 126, analysis-check 26, transcribe-check 88, shell-files-check 227,
+  views-check 188, system-editor-check 142, export-check 66: all exit 0. browser-check PASS 56, exit 0.
+- selfcheck FAILED 7 of 549, exit 1. All 7 are the device and master-unit count rows E1 listed at 11:45 EST for the
+  7th master unit 'tp' (lines 166, 449, 453, 565, 634 and the sampler '52 devices' row). None is in my rows.

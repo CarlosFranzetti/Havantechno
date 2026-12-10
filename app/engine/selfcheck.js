@@ -163,7 +163,7 @@ console.log('3. fake AudioContext graph');
   ok(g.some(function (c) { return c[0] === 'linearRampToValueAtTime' && Math.abs(c[1] - 0.4) < 1e-9; }), 'sidechain dips to 1 - depth');
   var ch = sb.Processors.chain(ctx, ['filter', { type: 'delay', name: 'echo', mix: 0.3 }, ['reverb', { size: 1 }]]);
   ok(ch.procs.length === 3 && ch.get('echo').params.mix === 0.3 && ch.set('echo.mix', 0.5) && ch.get('echo').params.mix === 0.5 && ch.set('cutoff', 500), 'chain building and paths');
-  var m = sb.Processors.master(ctx); ok(m.procs.length === 6 && m.get('hp').params.mode === 'highpass', 'master chain');
+  var m = sb.Processors.master(ctx); ok(m.procs.length === 7 && m.get('hp').params.mode === 'highpass', 'master chain');
 
   // the song on the fake context
   var seq = sb.Sequencer.create(ctx, { bpm: 126, swing: 0.06 });
@@ -336,7 +336,7 @@ var section5 = (function () {
   });
   Object.keys(G.sends).forEach(function (n) { want.push(['send:' + n, G.sends[n].type, 'send', null, 'send.' + n]); });
   [['eq', 'eq3'], ['hp', 'filter'], ['lp', 'filter'], ['glue', 'compressor'], ['sat', 'saturator'], ['limiter', 'limiter']].forEach(function (m) { want.push(['master:' + m[0], m[1], 'master', null, 'master.' + m[0]]); });
-  ok(devs.length === want.length && want.length === 49, 'devices() lists ' + devs.length + ' devices (want ' + want.length + ': 13 instruments, 2 inserts, 13 sidechains, 13 channels, 2 sends, 6 master units)');
+  ok(devs.length === want.length + 1 && want.length === 49 && !!byId['master:tp'], 'devices() lists ' + devs.length + ' devices (want ' + want.length + ' + 1: 13 instruments, 2 inserts, 13 sidechains, 13 channels, 2 sends, 6 master units, plus the master true-peak stage master:tp)');
   var bad = want.filter(function (w) { var d = byId[w[0]]; return !d || d.type !== w[1] || d.kind !== w[2] || d.track !== w[3] || d.pathPrefix !== w[4] || d.family !== FAM[w[1]] || !d.ref || !d.spec; });
   ok(bad.length === 0, 'device ids, types, kinds, tracks, path prefixes and families match' + (bad.length ? ' (bad: ' + bad.map(function (w) { return w[0]; }).join(', ') + ')' : ''));
   ok(G.tracks.every(function (t) { return devs.some(function (d) { return d.kind === 'instrument' && d.type === t.inst; }); }), 'every instrument type of the song has a device');
@@ -446,11 +446,11 @@ var section5 = (function () {
   host.transport.jump('break'); host.hold('kick.level'); host.solo('kick', true);
   host.loadDocument(back);
   ok(events.document.length === 1 && events.document[0].reason === 'load' && host.transport.pos().bar === 0 && host.heldCount() === 0 && !host.tracks()[0].solo, "loadDocument rebuilds stopped at bar 0, nothing held, emits 'document'");
-  ok(host.devices().length === 49 && host.getParam('master.hp.cutoff') === 40 && host.getParam('kick.decay') === 0.6 && host.document().tracks[2].variants.D === undefined, 'a saved and loaded project keeps its knob values');
+  ok(host.devices().length === 50 && host.getParam('master.hp.cutoff') === 40 && host.getParam('kick.decay') === 0.6 && host.document().tracks[2].variants.D === undefined, 'a saved and loaded project keeps its knob values');
   host.loadDocument(sb.Song.document());
   ok(host.getParam('master.hp.cutoff') === 24 && host.getParam('kick.decay') === 0.3, 'loadDocument(Song.document()) is the stock song again');
   threw = false; try { host.loadDocument({ v: 1 }); } catch (e) { threw = true; }
-  ok(threw && host.devices().length === 49, 'a bad document throws and leaves the current song running');
+  ok(threw && host.devices().length === 50, 'a bad document throws and leaves the current song running');
 
   // 5g. async: the shell hooks, render without OfflineAudioContext, and a Host on the fake context
   var shellCalls = [];
@@ -549,7 +549,7 @@ function section6() {
   var host = H.create({ doc: d2 }), aev = [];
   host.on('audio', function (e) { aev.push(e.id + ':' + e.status); });
   var dv = host.device('track:chop');
-  ok(host.devices().length === 52 && dv && dv.kind === 'instrument' && dv.family === 'drums' && dv.pathPrefix === 'chop' && host.device('track:chop:sc') && host.device('track:chop:channel'), 'a sampler track is a device like any other (52 devices, family drums)');
+  ok(host.devices().length === 53 && dv && dv.kind === 'instrument' && dv.family === 'drums' && dv.pathPrefix === 'chop' && host.device('track:chop:sc') && host.device('track:chop:channel'), 'a sampler track is a device like any other (53 devices, family drums)');
   ok(dv.type === (hasSampler ? 'sampler' : 'unknown') && (!hasSampler || (dv.spec.buffer && dv.spec.pitch && host.getParam('chop.buffer') === 'vox_chop' && host.getParam('chop.pitch') === 2)), 'the sampler instrument and its params (' + dv.type + ')');
   var gb = lastGetBuffer();
   ok(made.length >= 1 && typeof gb === 'function' && gb('vox_chop') === null && host.buffer('vox_chop') === null, 'every sampler the Host builds gets getBuffer; nothing is loaded without audio');
@@ -562,7 +562,7 @@ function section6() {
     return host.loadAudio(new ArrayBuffer(8)).then(function () { return 'loaded'; }, function (e) { return e.message; });
   }).then(function (msg) {
     ok(/no AudioContext/.test(msg), 'loadAudio rejects cleanly without any AudioContext');
-    ok(H.create().devices().length === 49 && H.create({ doc: d2 }).tracks().length === 14, 'Host.create still works with no audio in Node');
+    ok(H.create().devices().length === 50 && H.create({ doc: d2 }).tracks().length === 14, 'Host.create still works with no audio in Node');
 
     // 6c. a Host on the fake context: load, relink, URLs, blobs, bad data, unload, addSampler
     var ctx = new FakeContext(48000), decoded = [], srcs = [];
@@ -631,7 +631,7 @@ function section6() {
         ok(doc === h3.document() && doc.tracks.length === 15 && Object.keys(doc.audio).length === 6, 'Project.open({shell, host}) loads the song into the Host');
         ok(st.vox_chop === 'loaded' && st.hat_one === 'loaded' && st.kick_loop === 'missing' && st.snare === 'missing' && st.clap_stack === 'missing', 'readable paths and URLs reload, the rest are missing (' + JSON.stringify(st) + ')');
         ok(reads.indexOf('/samples/Vox Chop.wav|/songs') >= 0 && reads.indexOf('kick loop.wav|/songs') >= 0 && reads.every(function (x) { return x.indexOf('https:') < 0; }), 'paths go through RecutShell.readFile with the project folder as base; URLs do not');
-        ok(ev3.indexOf('kick_loop:missing') >= 0 && ev3.indexOf('vox_chop:loaded') >= 0 && h3.buffer('clap_stack') === null && h3.devices().length === 55, "'audio' events report each file; the missing ones leave their tracks silent");
+        ok(ev3.indexOf('kick_loop:missing') >= 0 && ev3.indexOf('vox_chop:loaded') >= 0 && h3.buffer('clap_stack') === null && h3.devices().length === 56, "'audio' events report each file; the missing ones leave their tracks silent");
         return P.open({ shell: shell }).then(function (bare) {
           ok(bare && bare.tracks.length === 15 && bare !== h3.document(), 'Project.open without a host still resolves the parsed document');
           lh.dispose(); h3.dispose();

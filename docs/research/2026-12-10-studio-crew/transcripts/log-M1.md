@@ -81,3 +81,50 @@ Requests to D1 posted on the channel (tempo octave, downbeat as unknown, slides,
 | bass and other stems | some 96/192 BPM | some +-217-237 ms | some 0.29-0.56 | mostly beat not known; Guidance other @250 s and Modus other @0 and @250 s still claim a beat |
 
 **Remaining, not fixed.** Beat claims on bass and other stems (read the grid from drums or the mix); Modus swing near 1 is unverified (true shuffle or triplet hats or a misread: nobody has listened); fewer bar-1 claims on renders; swing lost on k808-98 drums; my bass-change counts do not reproduce S1's (method unknown; the Guidance bass is a busy riff, so per-beat changes are near uniform). Answered D1 on the channel (signatures, when to trust swing and bar 1, an untested chords option guess). Nobody has listened, and nothing has been compared with a real unit.
+
+## 2026-12-10 11:55 EST (16:55 UTC): chords on busy stems, and a section reader
+
+**Chords on a busy stem.** A synthetic 'other'-like stem in tools/transcribe-check.js (busyStem): a 3- or 4-note pad changing every two bars (held with a slow attack, or struck each beat), a top line in eighths on chord tones an octave up, drums and a bass line bleeding at -20 dB RMS, a reverb (four combs, 1.6 s). Scored per read chord against the pad (a top-line note sounding then also counts right). Scratch runs over 16 bars (8 changes):
+
+| case | options | chords | notes a chord | precision | pad recall | changes found |
+|---|---|---|---|---|---|---|
+| held pad | defaults | 44 | 4.55 | 0.78 | 1.00 | 3/8 |
+| held pad | {maxNotes 4, noteFloor 0.2, hiHz 1500} | 44 | 3.73 | 0.95 | 1.00 | 3/8 |
+| held pad | {held: true} (new) | 16 | 3.50 | 1.00 | 1.00 | 8/8 |
+| pad struck each beat | defaults / guess / held | 77 / 77 / 16 | 4.42 / 3.57 / 3.88 | 0.89 / 0.97 / 1.00 | 0.95 / 0.82 / 1.00 | 8/8 each |
+| bleed at -12 dB | defaults / guess / held | 112 / 112 / 18 | 5.76 / 3.96 / 3.67 | 0.64 / 0.90 / 0.99 | 0.94 / 0.90 / 1.00 | 7/8, 7/8, 8/8 |
+| 100 BPM, 3 s reverb | defaults / guess / held | 55 / 55 / 17 | 4.71 / 3.91 / 3.88 | 0.87 / 0.96 / 0.94 | 0.99 / 0.90 / 1.00 | 3/8, 3/8, 8/8 |
+
+So the earlier guess cuts the wrong notes but not the over-reading of changes; held mode (new in app/analysis/chords.js) fixes both on this material. It reads the notes held across beats (one FFT a beat), changes where two beats in a row differ from the running chord, keeps notes present in 70 % of the chord's beats (the loudest 4), strikes a chord longer than a bar again at each bar line, and reports stats.segmentsPerBar and chordLike (at most one change a bar). Check rows: 7 (the defaults over-read, held finds every change at about one chord a bar, held reads the pad notes, for both the held and the struck pad; one chord held for 8 bars is one segment).
+
+Real 'other' stems, read-only, at S1's tempo and offset. No truth exists for them and nobody has listened:
+
+| song | defaults | guess | held |
+|---|---|---|---|
+| Guidance (208 bars) | 751 chords, 5.88 notes, 12 pitch classes | 749, 3.79, 12 | 607 chords, 3.81 notes, 549 segments (2.6 a bar: chordLike false) |
+| Modus (242 bars) | 751, 6.00, 10 | 751, 3.99, 9 | 243 chords, 3.99 notes, 2 segments: one chord, midi 65,69,71,72, held all song (chordLike true) |
+
+Both songs give exactly 751 chords with the defaults, which looks like a cap on the onset count rather than a property of the music (not checked). Told D1 to pass {held: true} and to keep a part with chordLike false as a line or a sampler track, not as chords.
+
+**Section reader.** New file app/analysis/sections.js, Analysis.sections.read(input, grid, o). It works per bar on a known grid. Features: four band levels, flux, a kick share and chroma, plus each stem's level and on/off when stems are given. Novelty is the larger of the 4-bar and 2-bar distances on fixed scales, so a flat song stays flat. A boundary is moved to the sharpest single-bar change within two bars, then to a multiple of 8, else 4, bars counted from a phrase phase. Off the 4-bar grid it needs 1.5 times the evidence. Confidence is given per boundary. Labels come from the similarity of section means; names ('intro', 'break', 'outro') are given only for a section with no kick. Check rows on synthetic material (madeSong: intro 8, main 16, break 8, main 16, outro 8), 18 in all:
+- for mix, stems, and mix with stems: the four boundaries found within one bar, none false; mains A and A2 style; intro and break named; confidence of 0.5 or more;
+- a steady loop is one section with confidence 0.2;
+- the loop rising 2.5 dB stays one section;
+- a 4-bar drop at 12 to 16 is found;
+- phrases 2 bars off bar 1 are found at 6, 22, 30 and 46, with phase 2;
+- a missing grid is an error.
+
+The app's demo song was rendered whole (node tools/render.js --page app --bars 0:200, 126 BPM, bar 1 at sample 2927), mix only. Truth: 16, 24, 40, 72, 104, 128, 136, 184. Found: 16, 24, 40, 72, 104, 136, 184. That is 7 within one bar, 1 missed (128: the 8-bar breakEnd ramps down into 136) and 0 false. Labels: A, B, C, C2, D, E, D2, F (mainA reads like the build, and mainB like mainA2). The kick share reads 0.5 in many demo bars that have a kick on every beat, so it is unreliable on this render and gave no names there.
+
+The two recordings, read-only, bar numbers from the engine's bar 1 (S1's offset). No truth exists; nobody has listened:
+- Guidance mix: 64, 128, 152, 160, 185, 192.
+- Guidance stems (drums, bass, other, vocals), and mix with stems: 48, 56, 64, 96, 128, 144, 152, 160, 185, 192.
+- Modus mix: 16, 32, 40, 56, 76, 84, 92, 100, 108, 120, 128, 134, 140, 148, 158, 164, 172, 182, 192, 200, 206, 224. Those with confidence 0.7 or more: 16, 32, 40, 120, 128, 140.
+- Modus stems, and mix with stems: 16, 32, 40, 56, 84, 95, 100, 105, 111, 120, 126, 136, 140, 159, 167, 172, 182, 192, 198, 204, 208, 216, 224, 230.
+- Phrase phase: 0 on both songs.
+
+Modus reads as many small changes. Whether these are real sections or the reader over-splitting an evolving track is unknown.
+
+**Checks.** node tools/transcribe-check.js: OK, 89 checks passed, exit 0.
+
+**Not done, noted.** Swing on the 808 render at 98 BPM is still lost. The kick share is unreliable on the demo render. Section names are rare. Labels are not checked against an arrangement. Nothing here has been listened to or compared with a real unit.

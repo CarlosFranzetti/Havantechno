@@ -243,6 +243,63 @@ function chordScore(S, r) {   // read chords against the pad (a top-line note so
   ok(one.stats.segments === 1 && one.chords.every(function (c) { return c.notes.join() === '57,60,64'; }), 'chords, held: one chord held for 8 bars is one segment, struck again each bar (' + one.stats.segments + ' segments, ' + one.chords.length + ' cells)');
 })();
 
+// ---------------------------------------------------------------- sections
+// A made song at 125 BPM: intro 8 bars (hats and a pad, no kick), main 16 (kick, clap, hats, bass, pad), break 8 (pad
+// and a top line, no kick), main 16, outro 8 (kick and hats). Boundaries at bars 8, 24, 32, 48; bar 1 at 0.3 s.
+function madeSong(o) {
+  o = o || {};
+  var bpm = 125, sd = 15 / bpm, off = 0.3, plan = o.plan || [['intro', 8], ['main', 16], ['break', 8], ['main', 16], ['outro', 8]], bars = 0;
+  plan.forEach(function (p) { bars += p[1]; });
+  var mk = function () { return buf(off + bars * 16 * sd + 1); }, drums = mk(), bass = mk(), other = mk(), b0 = 0;
+  function tone(x, t0, t1, m, a, nh) { var i0 = Math.round(t0 * SR), i1 = Math.min(x.length, Math.round(t1 * SR)), f = 440 * Math.pow(2, (m - 69) / 12);
+    for (var i = i0; i < i1; i++) { var u = (i - i0) / SR, s = 0; for (var h = 1; h <= nh; h++) s += Math.sin(2 * Math.PI * h * f * u) / h; x[i] += a * s * Math.min(1, u / 0.01, (t1 - i / SR) / 0.02); } }
+  plan.forEach(function (p) {
+    var kind = p[0];
+    for (var bb = b0; bb < b0 + p[1]; bb++) {
+      var tb = off + bb * 16 * sd, ch = [[57, 60, 64], [53, 57, 60]][Math.floor(bb / 2) % 2];
+      for (var k = 0; k < 16; k++) {
+        var t = tb + k * sd;
+        if (kind !== 'intro' && kind !== 'break' && k % 4 === 0) kick(drums, t, 0.8);
+        if (kind === 'main' && (k === 4 || k === 12)) snare(drums, t, 0.35);
+        if (kind !== 'break' && k % 4 === 2) hat(drums, t, 0.15, 0.03);
+        if (kind === 'main' && k % 2 === 0) tone(bass, t, t + 1.5 * sd, ch[0] - 24 + (k % 8 === 6 ? 12 : 0), 0.18, 4);
+        if (kind === 'break' && k % 2 === 0) tone(other, t, t + 1.8 * sd, ch[(k / 2) % 3] + 12, 0.05, 3);
+      }
+      if (kind !== 'outro' && !o.flatPad) ch.forEach(function (m) { tone(other, tb, tb + 16 * sd - 0.01, m, kind === 'break' ? 0.06 : 0.03, 3); });
+      if (o.flatPad) ch.forEach(function (m) { tone(other, tb, tb + 16 * sd - 0.01, m, 0.03, 3); });
+    }
+    b0 += p[1];
+  });
+  var mix = mk(); for (var i = 0; i < mix.length; i++) mix[i] = drums[i] + bass[i] + other[i];
+  function B(x) { return { data: x, sampleRate: SR }; }
+  return { mix: B(mix), stems: { drums: B(drums), bass: B(bass), other: B(other) }, grid: { bpm: bpm, offset: off }, bars: bars };
+}
+function boundScore(found, truth) { var used = {}, hit = 0, fal = 0; found.forEach(function (b) { var t = truth.filter(function (q) { return Math.abs(q - b) <= 1 && !used[q]; })[0]; if (t != null) { used[t] = 1; hit++; } else fal++; }); return { hit: hit, missed: truth.length - hit, fals: fal }; }
+(function () {
+  ok(A.sections && typeof A.sections.read === 'function', 'sections: Analysis.sections.read exists (app/analysis/sections.js)');
+  if (!A.sections) return;
+  var S = madeSong(), truth = [8, 24, 32, 48];
+  [['mix', S.mix], ['stems', { stems: S.stems }], ['mix and stems', { mix: S.mix, stems: S.stems }]].forEach(function (c) {
+    var r = A.sections.read(c[1], S.grid), bs = r.boundaries.map(function (x) { return x.bar; }), sc = boundScore(bs, truth);
+    var line = ' (found ' + bs.join(',') + '; labels ' + r.sections.map(function (x) { return x.label + (x.name ? '/' + x.name : ''); }).join(',') + ')';
+    ok(sc.hit === 4 && sc.fals === 0, 'sections, ' + c[0] + ': the four boundaries within one bar, none false' + line);
+    ok(r.sections.length === 5 && r.sections[1].label.charAt(0) === r.sections[3].label.charAt(0) && r.sections[3].label !== r.sections[1].label && r.sections[2].label.charAt(0) !== r.sections[1].label.charAt(0), 'sections, ' + c[0] + ': the two mains share a letter (A, A2 style), the break does not' + line);
+    ok(r.sections[0].name === 'intro' && r.sections[2].name === 'break' && r.sections[4].name === null, 'sections, ' + c[0] + ': intro and break named (no kick), the outro with a kick is not' + line);
+    ok(r.boundaries.every(function (x) { return x.confidence >= 0.5; }), 'sections, ' + c[0] + ': each boundary has confidence 0.5 or more' + line);
+  });
+  var F = madeSong({ plan: [['main', 32]] }), rf = A.sections.read(F.mix, F.grid);
+  ok(rf.flat && rf.sections.length === 1 && rf.sections[0].bars === 32 && rf.sections[0].confidence <= 0.3, 'sections: a steady 32-bar loop is one section with low confidence (' + rf.sections.length + ' sections, confidence ' + rf.sections[0].confidence + ')');
+  var dr = F.mix.data.slice(), nd = dr.length; for (var i = 0; i < nd; i++) dr[i] *= 0.75 + 0.25 * i / nd;   // a slow 2.5 dB rise over the loop
+  var rd = A.sections.read({ data: dr, sampleRate: SR }, F.grid);
+  ok(rd.flat && rd.sections.length === 1, 'sections: the same loop rising 2.5 dB over 32 bars stays one section (' + rd.sections.length + ' sections)');
+  var V = madeSong({ plan: [['main', 12], ['outro', 4], ['main', 16]] }), rv = A.sections.read(V.mix, V.grid), bv = rv.boundaries.map(function (x) { return x.bar; });
+  ok(boundScore(bv, [12, 16]).hit === 2 && boundScore(bv, [12, 16]).fals === 0, 'sections: a 4-bar drop off the 8-bar grid is found at 12 and 16 (found ' + bv.join(',') + ')');
+  var P2 = madeSong({ plan: [['intro', 6], ['main', 16], ['break', 8], ['main', 16], ['outro', 8]] }), r2 = A.sections.read(P2.mix, P2.grid), b2 = r2.boundaries.map(function (x) { return x.bar; }), s2 = boundScore(b2, [6, 22, 30, 46]);
+  ok(s2.hit === 4 && s2.fals === 0, 'sections: phrases 2 bars off the grid\'s bar 1 are found at 6, 22, 30, 46 (found ' + b2.join(',') + ', phase ' + r2.phase + ')');
+  var threw = false; try { A.sections.read(S.mix, { bpm: 0 }); } catch (e) { threw = true; }
+  ok(threw, 'sections: a missing grid is an error');
+})();
+
 // ---------------------------------------------------------------- patterns and MIDI
 (function () {
   var cells = []; for (var k = 0; k < 64; k++) cells.push(null);

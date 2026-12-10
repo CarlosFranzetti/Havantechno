@@ -266,7 +266,7 @@ console.log('8. limiter: safety clip (clipOn, clip) and the master output stage'
   l1.set('clipOn', true);
   ok(near(sh1.curve[4095], lvl3, 1e-6), 'clip -3 dBFS sets the curve level');
   var m = P.master(new Fake(44100)), lim = m.get('limiter');
-  ok(m.procs.length === 6 && lim.params.clipOn === true && lim.params.clip === -0.5, 'master: six units, limiter clipper on at -0.5 dBFS');
+  ok(m.procs.length === 7 && lim.params.clipOn === true && lim.params.clip === -0.5, 'master: seven units, limiter clipper on at -0.5 dBFS');
   ok(lim.params.threshold === -6 && lim.params.ceiling === -4.2, 'master: limiter threshold -6 dB, output trim -4.2 dB (see log-A8)');
 })();
 
