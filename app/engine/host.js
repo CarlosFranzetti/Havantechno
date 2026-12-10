@@ -53,7 +53,7 @@
     var tr = [], i, k;
     for (i = 0; i < (doc.tracks || []).length; i++) {
       var t = doc.tracks[i], o = {};
-      for (k in t) if (has(t, k) && k !== 'variants' && !(k === 'clips' && isAudioDef(t))) o[k] = t[k];   // clips apply in place
+      for (k in t) if (has(t, k) && k !== 'variants' && k !== 'muted' && !(k === 'clips' && isAudioDef(t))) o[k] = t[k];   // clips and the saved mute apply in place
       tr.push(o);
     }
     return JSON.stringify({ bpm: doc.bpm, swing: doc.swing, sends: doc.sends, master: doc.master || null, tracks: tr });
@@ -266,6 +266,7 @@
       buildSong(s, doc);
       seq = s;
       if (st && keepTransport !== null) restore(s, st, keepTransport);
+      syncSavedMutes(s, !(st && keepTransport !== null));
       attach(s);
       builtKey = structKey(doc);
       devCache = null;
@@ -285,6 +286,27 @@
       seq.setArrangement(doc.sections);
       if (seq._step >= seq.totalBars * STEPS) seq._step = 0;
       if (seq.loopSection != null && !seq.section(seq.loopSection)) seq.loop(null);
+      syncSavedMutes(seq, false);
+    }
+    // the saved mute (doc track muted: true, ruling 11). Song.build applies it as the starting mute; after an edit, undo or
+    // redo that changes it, the track's mute follows the document. Only a change moves it: a session mute (M on a
+    // track with no saved mute) is left alone. fresh: a new build, nothing to compare with.
+    var savedMute = {};
+    function syncSavedMutes(s, fresh) {
+      var now = {}, i, n;
+      for (i = 0; i < ed.doc.tracks.length; i++) if (ed.doc.tracks[i].muted === true) now[ed.doc.tracks[i].name] = true;
+      if (!fresh) {
+        var names = {}; for (n in now) if (has(now, n)) names[n] = 1; for (n in savedMute) if (has(savedMute, n)) names[n] = 1;
+        for (n in names) if (has(names, n) && !!now[n] !== !!savedMute[n] && s.tracks[n]) { s.mute(n, !!now[n]); emit('param', { path: n + '.mute', value: !!now[n], source: 'document' }); }
+      }
+      savedMute = now;
+    }
+    // the user's mute (M, the mixer, a panel): what the user sees is what is saved, so unmuting a track that carries a
+    // saved mute clears it (one undo step). Muting stays session-only.
+    function userMute(track, b) {
+      var r = seq.mute(track, b), t = ed.track(track);
+      if (r === false && t && t.muted === true && ed.setMuted(track, false)) host.commit();
+      return r;
     }
 
     // ---------------------------------------------------------- document
@@ -449,7 +471,7 @@
       try {
         path = String(path);
         var parts = path.split('.'), ok;
-        if (mutePath(parts)) { seq.mute(parts[0], !!v); ok = true; }
+        if (mutePath(parts)) { userMute(parts[0], !!v); ok = true; }
         else if (sendPath(parts)) {
           var n = Number(v); if (n !== n) return false;
           n = clamp(n, 0, 1.5);
@@ -524,7 +546,7 @@
       return true;
     };
     host.isBypassed = function (id) { var d = host.device(id); return !!(d && d.ref && d.ref._bypassed); };
-    host.mute = function (track, b) { var r = seq.mute(track, b); if (r !== undefined) emit('param', { path: track + '.mute', value: r, source: 'ui' }); return r; };
+    host.mute = function (track, b) { var r = userMute(track, b); if (r !== undefined) emit('param', { path: track + '.mute', value: r, source: 'ui' }); return r; };
     host.solo = function (track, b) { var r = seq.solo(track, b); if (r !== undefined) emit('param', { path: track + '.solo', value: r, source: 'ui' }); return r; };
     // play one note on a track's live instrument now (a panel keyboard): no document change, no undo entry.
     // o: {midi, vel, dur}. False when audio has not started or the track is unknown.
@@ -1417,7 +1439,10 @@
                                      clips: [{ audio: x.audio, bar: 0, offset: Math.max(0, Number(tp.offset) || 0), length: 0, gain: 1 }] });
               x.track = tr ? tr.name : null;
             });
-            if (wantRec) built.tracks.forEach(function (t, i) { var tr = ed.addTrack(t); analysis.elements[i].track = tr ? tr.name : null; });
+            // with the stems on the timeline, the instrument tracks built from them come in muted in the document (ruling 11):
+            // the song plays as the lanes do, nulls against the recording and does not add the two (it clipped on export)
+            analysis.mutedTracks = wantRec && wantStems ? built.tracks.length : 0;
+            if (wantRec) built.tracks.forEach(function (t, i) { if (wantStems) t.muted = true; var tr = ed.addTrack(t); analysis.elements[i].track = tr ? tr.name : null; });
             else { built.sections[0].play = {}; analysis.elements.forEach(function (e) { e.track = null; }); }
             ed.doc.sections.push(built.sections[0]);
             analysis.section = built.sections[0].name;

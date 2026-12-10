@@ -14,8 +14,8 @@
 //               when no --sections is given). A single integer N means 0:N.
 //   --song      baseline (default: Song.GUIDANCE on the archived page, Song.document() in the app), v2
 //               (Song.GUIDANCE_V2 on the archived page if it exists, Song.documentV2() in the app) or v3
-//               (Song.documentV3() in the app only; the Ear Crew's GUIDANCE_V3). Non-baseline renders get a
-//               -v2 / -v3 file suffix.
+//               (Song.documentV3() in the app only; the Ear Crew's GUIDANCE_V3) or v4 (Song.documentV4() in the app
+//               only; R1's mix preset of 10 December 2026). Non-baseline renders get a -v2 / -v3 / -v4 file suffix.
 //   --tail      seconds of ringing tail rendered after the last bar (default 2.5, the archived default).
 //   --labels-only  write the sidecar (with its labels) and no WAV: no render, no latency probe. Cheap, for checking.
 //   --sampler-from <track>[:rr3|:pitched]  (app page only) capture that track's first hit (rr3: its first three hits,
@@ -95,7 +95,7 @@ function parseArgs(argv) {
     else fail('unknown argument ' + a);
   }
   if (!(o.sr > 0)) fail('bad --sr');
-  if (['baseline', 'v2', 'v3'].indexOf(o.song) < 0) fail('--song must be baseline, v2 or v3');
+  if (['baseline', 'v2', 'v3', 'v4'].indexOf(o.song) < 0) fail('--song must be baseline, v2, v3 or v4');
   if (o.solo && o.page !== 'app') fail('--solo needs --page app (Host.solo)');
   if (o.samplerFrom && o.page !== 'app') fail('--sampler-from needs --page app (the Host owns the sampler buffers)');
   return o;
@@ -140,6 +140,9 @@ function pageLayout(song) {
     } else if (song === 'v3') {
       if (!window.Song || typeof window.Song.documentV3 !== 'function') throw new Error('Song.documentV3 is not on this page (A7 has not landed GUIDANCE_V3 yet)');
       window.__host = window.Host.create({ doc: window.Song.documentV3() });
+    } else if (song === 'v4') {
+      if (!window.Song || typeof window.Song.documentV4 !== 'function') throw new Error('Song.documentV4 is not on this page');
+      window.__host = window.Host.create({ doc: window.Song.documentV4() });
     } else {
       window.__host = window.Host.create();
     }
@@ -153,7 +156,7 @@ function pageLayout(song) {
   } else if (window.Sequencer && window.Song) {
     kind = 'studio';
     if (song === 'v2' && !window.Song.GUIDANCE_V2) throw new Error('Song.GUIDANCE_V2 is not on this page');
-    if (song === 'v3') throw new Error('--song v3 needs the app page (Song.documentV3 is not on the archived page)');
+    if (song === 'v3' || song === 'v4') throw new Error('--song ' + song + ' needs the app page (Song.documentV3 and documentV4 are not on the archived page)');
     var dry = window.Sequencer.create(null, {});
     window.Song.build(dry, song === 'v2' ? window.Song.GUIDANCE_V2 : undefined);
     sections = dry.sections.map(function (s) { return { name: s.name, start: s.start, bars: s.bars }; });

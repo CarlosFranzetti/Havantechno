@@ -240,3 +240,45 @@ peak + t; plateau = 40-120 Hz fold mean over 300-450 ms re its peak in 0-100 ms;
 | env autocorr 3/16 | 0.01 | 0.17 | +0.16 | 0.10 | +0.10 | 0.10 | +0.09 |
 | env autocorr 4/16 | 0.51 | 0.31 | -0.20 | 0.34 | -0.17 | 0.09 | -0.42 |
 | env autocorr 6/16 | -0.01 | 0.22 | +0.23 | 0.27 | +0.28 | 0.03 | +0.04 |
+
+## 2026-12-10 10:55 EST (15:55 UTC) stems, low end, noise (outputs in /tmp/claude-0/ref/r1/stems.txt, noise.txt, noise2.txt)
+
+- Kick (recording drums stem, mainA bars 96-112, 64 beats, coherent mean, 20-300 Hz) against the baseline kick solo (mainA 0-16):
+  FFT peak 5-30 ms 152 / 140 Hz, 20-60 ms 104 / 87 Hz, 60-150 ms 58 / 44 Hz; from the envelope peak to -10 / -20 / -30 dB:
+  125 / 163 / 204 ms (recording) against 96 / 137 / 175 ms (baseline). The recording's kick ends about 14 Hz higher and lasts about 26 ms longer.
+- Loudness shares (gated LUFS over the same 16 bars): recording mix -9.43, drums stem -10.21, bass stem -18.42, other -25.22.
+  Baseline mix -11.24, kick solo -14.92, bass solo -15.94, sub solo -17.63, bass+sub -13.79. In the recording the drums are 0.8 LU
+  under the mix and the bass 8.2 LU under the drums; in the baseline the kick is 3.7 LU under the mix and bass+sub is 1.1 LU over the kick.
+- Pumping (bass stem, 25-200 Hz power envelope folded on the beat, dB re its max): 0 ms -2.0, 20 -4.3, 40 -5.1, 60 -6.6, 80 -7.6,
+  100 -7.4, 130 -5.6, 160 -4.9, 200 -3.9, 250 -3.5, 300 -2.3, 350 -2.4, 400 -0.4. A dip of 6 to 8 dB, deepest at 78 ms after the
+  beat line, back within 2.5 dB by 300 ms and to 0 by 400 ms; read as a one-pole recovery in dB its time constant is about 170 ms
+  (from -8 at 80 ms: -3.9 at 200 ms gives 168 ms, -2.3 at 300 ms gives 178 ms). The other stem dips the same way (-9 dB at
+  100-200 ms, -0.8 at 300 ms). Caveat: a note pattern that leaves the beat empty would fold the same way; I read it as ducking
+  because the bass stem never falls more than 8 dB (a held line), but this is an inference. The baseline bass plays off-beat
+  sixteenths, so its fold is the pattern (min -72 dB at 142 ms), not a duck.
+- Clap / snare (1-4 kHz, drums stem, half-bar fold): from peak to -10 / -20 / -30 dB in 10 / 38 / 84 ms; baseline clap solo 33 / 73 / 149 ms.
+  The recording's 1-4 kHz hit is drier and shorter.
+- Reverb decay per band: not measurable. The file has no stop: the music runs to the last 0.25 s (20-150 Hz falls from -24 to
+  -59 dBFS in the last 0.15 s, which reads as an edit or a fast fade, not a tail), and the two-bar dip at bars 183-184 keeps the bass.
+- Delay: the env autocorrelation of the recording at 3/16 is -0.07 to +0.01 in every window (no dotted-eighth echo pattern found);
+  at 2/16 0.38, 4/16 0.59, 6/16 0.43 (eighths and beats). Baseline mainA 3/16 is +0.29 (its 3/16 delay and the stab pattern; not separated).
+- Low end width: S/M below 120 Hz -30.3 dB, 120-300 Hz -25 to -29 dB, rho 1.00: mono bass, as a lacquer cut needs; baseline is the same.
+  Highs: 10-16 kHz S/M -4.9 to -5.8 dB, rho 0.51 to 0.59 in the main sections (the drums stem alone gives 0.59: the hats or cymbals
+  are wide). Break mids are wide: 300 Hz-4 kHz rho 0.21 to 0.35 (other stem 0.10 to 0.25).
+- High end: in mainA, third-octave-free Welch, re the 1-2 kHz density: 12 kHz -8.3, 14 kHz -12.9, 16 kHz -16.9, 17-19.5 kHz a flat
+  -18 to -19, 20 kHz -22, 21 kHz -90.5. The cliff at 20-21 kHz is the codec's low-pass (the file is an mp3). The 17-19.5 kHz
+  plateau follows the music (-18.6 in mainA, -37 in the outro, -47 in the break, all re 1-2 kHz), so it is not a constant noise floor.
+- Vinyl signs looked for and not found: (1) clicks: in the outro (bars 193-207, 6-16 kHz 30 dB down) 52 one-channel and 64 two-channel
+  impulses above 20x the median of the 6 kHz high-pass; 45 of 52 and 58 of 64 fall in the last eighth of a sixteenth before the grid
+  line, i.e. on the music's grid (hats), not at random as surface clicks would; (2) a constant floor: the quietest 50 ms of the whole
+  file is -53.4 dBFS (0.5th percentile -42.6), there is no silence to read a floor from; (3) rumble: 8-15 Hz in mainA is -18.8 dB (mid)
+  and -22.8 dB (side) re the 40-60 Hz mid density, but its strongest lines are 8.58, 10.6-10.77 and 12.79-12.95 Hz, the 4th, 5th and
+  6th harmonics of the beat rate (2.133 Hz): the kick pattern, not a turntable. Conclusion: this file shows no measurable surface
+  noise, crackle or rumble; if it was taken from vinyl it was cleaned, or it was made from the digital master. Not proven either way.
+- Saturation: the bass stem's sustained steps (29 of 255 sixteenths within 3 dB of the loudest, median f1 77.5 Hz) carry H2 -12.7,
+  H3 -26.9, H4 -30.8, H5 -36.8 dB re H1. A strong even harmonic, but the oscillator's own waveform cannot be told apart from
+  saturation with this measure. Unknown.
+- Master: in every section the recording sits at -9.4 to -10.2 LUFS with true peak -0.2 to -0.55 dBTP, crest 9.9 dB, PLR 9.2 to 9.7,
+  LRA under 1 LU; the break 4.5 LU lower (-13.9) with crest 14.9. Within 0.3 dB of a 0 dBFS ceiling with a crest of 10 dB means
+  the peaks are the kick's and are clipped or limited only at the very top; the level comes from the low end carrying most of the power
+  (20-150 Hz is -3 to -4 dB re total), not from heavy bus compression. Baseline: true peak -4.3 to -5.5 dBTP, crest 6.7 to 7 dB.

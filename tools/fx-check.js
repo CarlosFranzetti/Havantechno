@@ -429,7 +429,7 @@ function engineSandbox() {
 }
 function keyedTo(proc, node) { return !!(proc && node && node.connections.indexOf(proc.key) >= 0); }
 async function section7() {
-  console.log('7. key routing: sequencer, Song.build, Host.setKey, the document, meters (fake context)');
+  console.log('7. key routing and inserts: sequencer, Song.build, Host.setKey, addInsert, removeInsert, moveInsert, the document, meters (fake context)');
   var sb;
   try { sb = engineSandbox(); } catch (e) { ok(false, 'engine loads in Node: ' + e.message); return; }
   var S = sb.Sequencer, SD = sb.SongDoc, H = sb.Host, P = sb.Project;
@@ -490,7 +490,33 @@ async function section7() {
   try { host.commit(); } catch (e) { threw = true; }
   ok(!threw && host.engine().tracks.bass.chain.procs[0].params.extKey === false, 'removing the source track: the comp falls back to Self, no throw');
 
-  // 7d. meters: comp and truepeak report gain reduction through Host.meter like the compressor
+  // 7d. Host.addInsert, removeInsert, moveInsert (ruling 12): one undo step each, keys stored by track name
+  var ih = H.create({ context: new Fake(48000), doc: SD.load(duckDoc(null)) });
+  await ih.start();
+  function names(t) { return (ih.document().tracks.filter(function (x) { return x.name === t; })[0].chain || []).map(function (e) { return e.name || e.type; }); }
+  var u0 = ih.editor()._undo.length;
+  ok(ih.addInsert('kick', 'filter') === 0 && names('kick').join() === 'filter' && ih.editor()._undo.length === u0 + 1, 'addInsert(kick, filter) -> index 0, one undo step');
+  ok(ih.addInsert('bass', 'room', 0) === 0 && names('bass').join() === 'room,comp', 'addInsert(bass, room, 0) puts it first: ' + names('bass').join());
+  ok(ih.addInsert('bass', 'comp') === 2 && names('bass').join() === 'room,comp,comp2' && !!ih.device('track:bass:comp2'), 'a second comp is named comp2 and has its own device');
+  ok(ih.addInsert('bass', 'sidechain') === -1 && ih.addInsert('bass', 'nope') === -1 && ih.addInsert('ghost', 'comp') === -1, 'addInsert refuses sidechain, an unknown type, a missing track');
+  ok(ih.setKey('bass', 1, 'kick') && ih.moveInsert('bass', 1, 0) && names('bass').join() === 'comp,room,comp2', 'moveInsert(bass, 1, 0): ' + names('bass').join());
+  var kc = ih.document().tracks[0].chain[0];
+  ok(kc.key === 'kick' && keyedTo(ih.engine().tracks.bass.chain.byName.comp, ih.engine().tracks.kick.channel.output), 'the key moves with its entry (stored by track name, not by index) and stays wired');
+  ok(ih.moveInsert('bass', 0, 9) === false && ih.removeInsert('bass', 9) === false && ih.moveInsert('ghost', 0, 1) === false, 'moveInsert and removeInsert refuse indexes out of range and a missing track');
+  ok(ih.removeInsert('kick', 0) && names('kick').length === 0 && keyedTo(ih.engine().tracks.bass.chain.byName.comp, ih.engine().tracks.kick.channel.output), 'removing an insert on the kick track: the bass comp stays keyed from the kick (its channel output)');
+  ok(ih.removeInsert('bass', 2) && names('bass').join() === 'comp,room', 'removeInsert(bass, 2): ' + names('bass').join());
+  var pj = P.parse(P.serialize(ih.document()));
+  ih.loadDocument(pj);
+  ok(names('bass').join() === 'comp,room' && ih.document().tracks[0].chain[0].key === 'kick' && keyedTo(ih.engine().tracks.bass.chain.byName.comp, ih.engine().tracks.kick.channel.output), 'Project serialize, parse and load: the inserts, their order and the key come back wired');
+  var ih2 = H.create({ context: new Fake(48000), doc: SD.load(duckDoc(null)) });
+  await ih2.start();
+  var b0 = JSON.stringify(ih2.document().tracks[0].chain);
+  ih2.addInsert('bass', 'plate'); ih2.moveInsert('bass', 1, 0); ih2.removeInsert('bass', 1);
+  var steps = 0; while (ih2.editor().undo()) steps++;
+  ih2.commit();
+  ok(steps === 3 && JSON.stringify(ih2.document().tracks[0].chain) === b0, 'add, move, remove are three undo steps; undoing all restores the chain');
+
+  // 7e. meters: comp and truepeak report gain reduction through Host.meter like the compressor
   var mh = H.create({ context: new Fake(48000), doc: SD.load({ v: 1, name: 'm', bpm: 120, swing: 0, progression: ['C'], sends: {}, sections: [{ name: 'a', bars: 1, play: {} }],
     tracks: [{ name: 'x', inst: 'bass', chain: [{ type: 'comp' }, { type: 'truepeak' }], variants: {} }] }) });
   await mh.start();

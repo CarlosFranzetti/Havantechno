@@ -71,7 +71,7 @@ The 303's other controls (PITCH and TIME write modes, SLIDE, TIE) are in `machin
 
 ### 3. Mute the original
 
-In the System Editor, press **M** on the `mix` row. The mix track is silent; **Ref** still plays the original. Mute is for the session and is not saved.
+In the System Editor, press **M** on the `mix` row. The mix track is silent; **Ref** still plays the original. This mute is for the session and is not saved. (Instrument tracks that an import builds beside stems are the exception: they come in muted in the song, and **M** on one unmutes it in the saved song too.)
 
 With **Analyse the mix** there are no stems, so this mutes the kick together with everything else on the record. With stems you can mute only the drums: press **M** on the `stem_drums` row.
 

@@ -326,6 +326,66 @@
               limiter: { threshold: -1.5, release: 0.08, ceiling: 0, clipOn: true, clip: -0.55 } }
   };
 
+  // ------------------------------------------------------------ GUIDANCE_V4 (R1, Studio Crew, 10 December 2026)
+  // The baseline's notes, patterns and sections, with mix and master values measured against the recording the owner
+  // uploaded on 10 December (a different version from the one V2 and V3 were measured on). Every value and the number it is
+  // meant to move are in docs/research/2026-12-10-studio-crew/transcripts/R1-guidance-deconstruction.md. Only units that
+  // exist in processors.js. GUIDANCE, GUIDANCE_V2 and GUIDANCE_V3 are not changed. Nobody has listened to it.
+  var GUIDANCE_V4 = copy(GUIDANCE);
+  GUIDANCE_V4.name = 'Guidance-style v4 (mix)';
+  (function (d) {
+    var HATS_WIDE = [{ type: 'decorrelate', name: 'dec', time: 0.011 }, { type: 'widener', name: 'width', width: 0.55 },
+                     { type: 'filter', name: 'lp', mode: 'lowpass', cutoff: 12000, q: 0.7 }];
+    var DUCK = { depth: 0.6, attack: 0.02, hold: 0.04, release: 0.17, curve: 'db' };
+    var t;
+    t = findTrack(d, 'kick');      // 58 Hz tail, -20 dB at 163 ms, louder against the rest; lc: the break's filtered kick
+    t.gain = 1.41;
+    t.params.tune = 58; t.params.punch = 250; t.params.decay = 0.55; t.params.drive = 0.15; t.params.click = 0.05; t.params.hold = 0.03;
+    t.chain = [{ type: 'eq3', name: 'lc', low: 0, lowFreq: 90, mid: 0, midFreq: 1000, midQ: 1, high: 0, highFreq: 6000 },
+               { type: 'filter', name: 'lp', mode: 'lowpass', cutoff: 500, q: 0.7 }];   // the kick made our 500 Hz-2 kHz in the intro (solo, 17 dB under its lows)
+    t = findTrack(d, 'sub');       // bass stem 8 LU under the drums; the low band between kicks 15 dB under the kick's peak
+    t.gain = 1.0;
+    t = findTrack(d, 'bass');      // less 500 Hz-2 kHz; the record's held bass ducks 6-8 dB, back by 300-400 ms
+    t.gain = 0.8;
+    t.chain = [{ type: 'eq3', name: 'eq', low: 2, lowFreq: 200, mid: 0, midFreq: 250, midQ: 1.2, high: -14, highFreq: 800 },
+               { type: 'filter', name: 'lp', mode: 'lowpass', cutoff: 600, q: 0.7 }];   // the record's bass stem: 500 Hz-2 kHz -26 dB re its total
+    t.sidechain = copy(DUCK);
+    t = findTrack(d, 'stab');      // the largest gap: 500 Hz-2 kHz 9 to 13 dB over the record; no dotted-eighth echo found
+    t.gain = 0.16; t.sends = { delay: 0.05, reverb: 0.1 }; t.sidechain = copy(DUCK);
+    t.chain = [{ type: 'widener', name: 'width', width: 1.6 }];   // 300 Hz-1 kHz S/M -8 dB, rho 0.75 in the record's main
+    t = findTrack(d, 'clap');      // the record's 1-4 kHz hit is -20 dB 38 ms after its peak (ours 73 ms)
+    t.gain = 1.2; t.params.tail = 0.15; t.sends = { reverb: 0.08 };
+    t = findTrack(d, 'hat_open');  // 10-16 kHz rho 0.55, S/M -5 dB in the record (ours 0.9, -12); 6-16 kHz -18 dB re total
+    t.chain = copy(HATS_WIDE); t.gain = 1.4;
+    t = findTrack(d, 'hat_closed');
+    t.chain = copy(HATS_WIDE); t.gain = 1.25;
+    t = findTrack(d, 'lead');      // wide in the break (rho 0.2-0.35), not too wide in the mains (1-4 kHz rho 0.8)
+    t.gain = 0.21; t.chain = [{ type: 'decorrelate', name: 'dec', time: 0.011 }, { type: 'widener', name: 'width', width: 0.4 }];
+    t = findTrack(d, 'pad');       // the record's break is wide in the mids (300 Hz-4 kHz rho 0.2 to 0.35)
+    t.chain = [{ type: 'decorrelate', name: 'dec', time: 0.011 }, { type: 'widener', name: 'width', width: 0.8 }];
+    t.sidechain = copy(DUCK);
+    // sections: the same names, bars and plays; only mix values in set and ramp
+    var s = d.sections;
+    s[findSectionIndex(d, 'intro')].set['kick.lc.low'] = 0;
+    var brk = s[findSectionIndex(d, 'break')];   // the record's break: 4.5 LU under its main, the kick's lows filtered, dark
+    brk.set['kick.lc.low'] = -10; brk.set['master.lp.cutoff'] = 5000; brk.set['kick.level'] = 0.8; brk.set['clap.level'] = 0.3;
+    brk.set['sub.level'] = 0.03; brk.set['bass.level'] = 0.1; brk.set['stab.level'] = 0.5; brk.set['lead.level'] = 0.8;   // the record's break has almost no bass
+    s[findSectionIndex(d, 'breakEnd')].set = { 'master.lp.cutoff': 20000, 'kick.level': 0.6, 'kick.lc.low': 0, 'clap.level': 0.6,
+                                               'sub.level': 1, 'bass.level': 1, 'stab.level': 1, 'lead.level': 1 };   // the baseline's break values again
+    var mb = s[findSectionIndex(d, 'mainB')];
+    mb.set['kick.lc.low'] = 0; mb.set['master.lp.cutoff'] = 20000; mb.set['sub.level'] = 1; mb.set['bass.level'] = 1; mb.set['stab.level'] = 1;
+    s[findSectionIndex(d, 'mainA')].set['kick.lc.low'] = 0;
+    var out = s[findSectionIndex(d, 'outro')];   // the record's outro is low-passed from its first bar (2-16 kHz 21-25 dB down)
+    out.set = { 'stab.level': 0.2 };
+    out.ramp = [{ param: 'stab.cutoff', from: 1500, to: 300, curve: 'expo' }, { param: 'master.lp.cutoff', from: 20000, to: 1500, bars: [0, 4], curve: 'expo' }];
+    // one trim for every track, set over five render-and-measure passes (log-R1.md): at 0.6 the mains measured 2 LU over the
+    // record with the master's clipper working (crest 7.6 dB); 0.47 puts them within about 1 LU with a crest near the record's
+    for (var i = 0; i < d.tracks.length; i++) d.tracks[i].gain = Math.round(d.tracks[i].gain * 0.47 * 1000) / 1000;
+    // the master: true peak -0.2 to -0.55 dBTP and a 9.9 dB crest in the record: no glue, no saturator, the limiter at the top
+    d.master = { hp: { cutoff: 24 }, glue: { bypass: true }, sat: { bypass: true },
+                 limiter: { threshold: -1.5, release: 0.08, ceiling: 0, clipOn: true, clip: -0.55 } };
+  })(GUIDANCE_V4);
+
   function build(seq, def) {
     def = def || GUIDANCE;
     seq.bpm = def.bpm;
@@ -359,7 +419,14 @@
     return d;
   }
 
-  root.Song = { GUIDANCE: GUIDANCE, GUIDANCE_V2: GUIDANCE_V2, GUIDANCE_V3: GUIDANCE_V3, build: build, document: document, documentV2: documentV2,
-                documentV3: documentV3,
+  // the V4 mix preset (R1) as an editable document, the master in doc.master as for V3
+  function documentV4() {
+    var d = root.SongDoc.fromLegacy(GUIDANCE_V4);
+    d.master = copy(GUIDANCE_V4.master);
+    return d;
+  }
+
+  root.Song = { GUIDANCE: GUIDANCE, GUIDANCE_V2: GUIDANCE_V2, GUIDANCE_V3: GUIDANCE_V3, GUIDANCE_V4: GUIDANCE_V4, build: build, document: document, documentV2: documentV2,
+                documentV3: documentV3, documentV4: documentV4,
                 LEAD_BREAK: LEAD_BREAK, LEAD_HOOK: LEAD_HOOK };
 })();

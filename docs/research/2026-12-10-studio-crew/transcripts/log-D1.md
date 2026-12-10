@@ -205,3 +205,40 @@ before writing it.
 - analysis-check: OK 26, exit 0
 
 All were run niced while a separation job was running.
+
+## to 2026-12-10 11:02 EST (16:02 UTC): ruling 11, the saved mute
+
+What changed:
+- **songdoc.js**
+  - `ed.setMuted(track, b)`: one undo step; refused, with no undo entry, when nothing changes.
+  - load and serialize keep `muted` only when it is true. A file without the field reads and saves as before.
+- **song.js**: `Song.build` mutes a track whose document carries `muted: true`, after the addTrack loop. Only that
+  loop was touched.
+- **host.js**
+  - `structKey` ignores `muted`, so a change to it does not rebuild the engine.
+  - `syncSavedMutes` runs after a commit or a rebuild. When an edit, undo or redo changes a saved mute, the track
+    follows; a session mute on another track is left alone.
+  - `userMute` sits behind `host.mute` and the `.mute` parameter path. Unmuting a track that carries the saved mute
+    clears it (setMuted, one undo step). Muting stays session-only.
+  - `analyze`: with stems on the timeline and instrument tracks built, the built tracks get `muted: true`, and
+    `analysis.mutedTracks` gives the count.
+- **import-view.js**
+  - The import toast says how many instrument tracks are muted in the song and that M on one plays it (and unmutes it
+    in the saved song).
+  - The "Also build instrument tracks" box now says they come in muted.
+- **system-editor.js**: only `doMute`. It toggles what the Host has (`host.getParam`), not the row's own flag.
+  - The buildRow line, so the M button shows pressed for a saved-muted track, is asked of E1 and not done.
+- **The manual**
+  - guide.md: the M and S sentence and the import box's quoted label (it must match the dialog).
+  - tutorial.md: Route B step 3.
+
+Checks:
+- selfcheck section 20 adds 12 rows: no field in the demo; true survives and false is dropped; Song.build starts it
+  muted; the Host starts it muted; a session mute leaves no field; M clears the field in one undo step; undo and redo;
+  a render keeps it; an import with stems mutes the instrument tracks and not the lanes; the saved project keeps it;
+  without stems nothing is muted.
+- selfcheck OK 549, exit 0; importer-check 27, exit 0; import-view-check 126, exit 0; views-check 188, exit 0;
+  export-check 66, exit 0; system-editor-check 142, exit 0; browser-check PASS 56, exit 0.
+
+Not measured: the loudness of a real stems export after the change. The render row shows the instrument tracks are
+muted in the export's engine; nobody has listened.

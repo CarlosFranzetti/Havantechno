@@ -21,6 +21,8 @@
 
   // ------------------------------------------------------------------ helpers
   function isFn(f) { return typeof f === 'function'; }
+  // the line the import message adds when instrument tracks were built beside the stems (ruling 11, 10 December)
+  function MUTED_NOTE(n) { return 'The ' + (n === 1 ? 'instrument track' : n + ' instrument tracks') + ' built from the stems ' + (n === 1 ? 'is' : 'are') + ' muted in the song, so it plays as the recording does; press M on a track to hear it (that unmutes it in the saved song too).'; }
   function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function safe(fn, dflt) { try { return fn(); } catch (e) { return dflt; } }
   function el(tag, cls, text, attrs) {
@@ -692,7 +694,7 @@
       var cb = el('input', null, null, { type: 'checkbox', id: id }); cb.id = id; cb.checked = placeBoth;
       on(cb, 'change', function () { placeBoth = !!cb.checked; });
       wrap.appendChild(cb);
-      wrap.appendChild(el('label', null, ' Also build instrument tracks from the analysis (a rough first guess; they play on top of the stems until muted)', { 'for': id }));
+      wrap.appendChild(el('label', null, ' Also build instrument tracks from the analysis (a rough first guess; they come in muted, so the song plays as the stems do; press M on one to hear it)', { 'for': id }));
       return wrap;
     }
     function stemsStep(web) {
@@ -898,7 +900,9 @@
         bar.setAttribute('aria-valuenow', '100'); barFill.style.width = '100%';
         closeDlg();
         var nm = res && res.saved && res.saved.name;
-        toast('Imported ' + fileName + (nm ? '; saved as ' + nm : '') + '. A toggles the reference.', 6000);
+        // instrument tracks built beside the stems come in muted in the song (ruling 11): say so and how to hear them
+        var nMuted = res && res.analysis && res.analysis.mutedTracks;
+        toast('Imported ' + fileName + (nm ? '; saved as ' + nm : '') + '. A toggles the reference.' + (nMuted ? ' ' + MUTED_NOTE(nMuted) : ''), nMuted ? 10000 : 6000);
         if (isFn(o.onDone)) safe(function () { o.onDone(res); });
         R.resolve(res);
       }, function (err) {

@@ -1663,7 +1663,62 @@ function section19() {
   return Promise.resolve();
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(section18).then(section19).then(function () {
+// ------------------------------------------------------------------ 20. Studio Crew (D1, ruling 11): the saved mute.
+// A document track may carry muted: true: Song.build starts it muted, renders and exports keep it, an import with stems
+// on the timeline sets it on the instrument tracks built from them, and the user's M on such a track clears it.
+function section20() {
+  console.log('20. the saved mute');
+  var sb = sandbox(); load(sb); loadHost(sb); loadImport(sb);
+  var SD = sb.SongDoc, H = sb.Host, P = sb.Project;
+  var demoTxt = P.serialize(SD.load(sb.Song.document()));
+  ok(!/"muted"/.test(demoTxt), 'a document without the field saves without it (the demo song has no "muted")');
+  var d = SD.blank(); d.tracks.push({ name: 'kick', inst: 'kick', kind: 'drum', variants: { A: 'x...x...x...x...' }, muted: true }, { name: 'hat', inst: 'kick', kind: 'drum', variants: { A: '..x...x...x...x.' }, muted: false });
+  d.sections[0].play = { kick: 'A', hat: 'A' };
+  var ld = SD.load(d), txt = P.serialize(ld), back = P.parse(txt), bd = back.doc || back;
+  ok(ld.tracks[0].muted === true && !('muted' in ld.tracks[1]) && bd.tracks[0].muted === true && !('muted' in bd.tracks[1]), 'muted: true survives load, save and parse; muted: false is dropped');
+  var ctx = new FakeContext(44100), seq = sb.Sequencer.create(ctx, {});
+  sb.Song.build(seq, bd);
+  ok(seq.tracks.kick.muted === true && seq.tracks.hat.muted === false, 'Song.build starts the track with the saved mute muted, the other not');
+  seq.dispose();
+  var h = H.create({ context: new FakeContext(44100), doc: bd }), ed = h.editor(), u0 = ed._undo.length;
+  ok(h.getParam('kick.mute') === true && h.getParam('hat.mute') === false, 'the Host starts it muted');
+  h.mute('hat', true);
+  ok(h.getParam('hat.mute') === true && !('muted' in h.document().tracks[1]) && ed._undo.length === u0, 'muting a track stays session-only (no field, no undo step)');
+  h.mute('hat', false);
+  h.mute('kick');
+  ok(h.getParam('kick.mute') === false && !('muted' in h.document().tracks[0]) && ed._undo.length === u0 + 1, 'M on the saved-muted track unmutes it and clears the field, one undo step');
+  ed.undo(); h.commit();
+  ok(h.document().tracks[0].muted === true && h.getParam('kick.mute') === true, 'undo brings the saved mute back, and the track is muted again');
+  ed.redo(); h.commit();
+  ok(!('muted' in h.document().tracks[0]) && h.getParam('kick.mute') === false, 'redo clears it again');
+  ed.undo(); h.commit();
+  // a render builds its own engine from the document: the saved mute is in it (the export does not add the track)
+  var seen = null, R0 = sb.Sequencer.render;
+  sb.Sequencer.render = function (fn) { var s2 = sb.Sequencer.create(new FakeContext(44100), {}); fn(s2); seen = { kick: s2.tracks.kick.muted, hat: s2.tracks.hat.muted }; s2.dispose(); return Promise.resolve(new FakeContext(44100).createBuffer(2, 4, 44100)); };
+  return h.render({ from: 0, to: 1 }).then(function () {
+    sb.Sequencer.render = R0;
+    ok(seen && seen.kick === true && seen.hat === false, 'a render (and so an export) keeps the saved mute: ' + JSON.stringify(seen));
+    h.dispose();
+    // an import that places the stems and builds instrument tracks: the instrument tracks come in muted, the lanes not
+    var ctx3 = new FakeContext(SR10), h3 = H.create({ context: ctx3, doc: SD.blank() }), loop = synthLoop(125, 0.05, 4, SR10);
+    return h3.start().then(function () {
+      return h3.analyze([{ name: 'drums', buffer: fakeBuf(ctx3, loop.L) }], { stemTracks: true, recreations: true, maxSeconds: 4 });
+    }).then(function (an) {
+      var dd = h3.document(), inst = dd.tracks.filter(function (t) { return t.type !== 'audio'; }), lanes = dd.tracks.filter(function (t) { return t.type === 'audio'; });
+      ok(inst.length >= 1 && inst.every(function (t) { return t.muted === true && h3.getParam(t.name + '.mute') === true; }) && lanes.every(function (t) { return !t.muted; }) && an.mutedTracks === inst.length,
+        'an import with stems and instrument tracks: the ' + inst.length + ' instrument tracks are muted in the document, the ' + lanes.length + ' lanes are not');
+      var t2 = P.parse(P.serialize(dd)), d2 = t2.doc || t2;
+      ok(d2.tracks.filter(function (t) { return t.type !== 'audio'; }).every(function (t) { return t.muted === true; }), 'and the saved project keeps the mute');
+      var h4 = H.create({ context: new FakeContext(SR10), doc: SD.blank() });
+      return h4.start().then(function () { return h4.analyze([{ name: 'drums', buffer: fakeBuf(ctx3, loop.L) }], { stemTracks: false, recreations: true, maxSeconds: 4 }); }).then(function () {
+        ok(h4.document().tracks.every(function (t) { return !t.muted; }), 'with no stems on the timeline the instrument tracks are not muted');
+        h3.dispose(); h4.dispose();
+      });
+    });
+  });
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(section18).then(section19).then(section20).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {

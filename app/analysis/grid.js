@@ -142,9 +142,32 @@
       steps.forEach(function (j) { cands.push({ bpm: bp, ph: t.offset + j * 15 / bp }); });
     });
     cands.forEach(function (c) { c.fit = fitOf(c.bpm, c.ph); });
-    var bestFit = Math.max.apply(null, cands.map(function (c) { return c.fit; }));
-    var pick = cands.filter(function (c) { return c.fit >= bestFit - 0.015; }).sort(function (a, c) { return a.bpm - c.bpm; })[0];
-    info.octave = cands.map(function (c) { return { bpm: r3(c.bpm), fit: r3(c.fit) }; });
+    // kicks (onsets with a clear low-band rise) sit on beats at the right tempo: at 1.5 times a 125 BPM four-to-the-floor
+    // they fall on every sixth sixteenth, half of them off the beat. Twice the read tempo wins when it fits better by
+    // 0.015 (the earlier rule); one and a half times it must fit better by 0.05 and must not put the kicks off the beats; a read tempo under 80 BPM is doubled when twice it fits as
+    // well (eighth-note material fits a half-tempo lattice exactly). Measured on the app's renders and on real stems
+    // (M1's log, 10 December 2026).
+    function dbv(x) { return 10 * Math.log(1e-12 + x) / Math.LN10; }
+    var lowMax = 0; for (var li = 0; li < F.n; li++) if (F.low[li] > lowMax) lowMax = F.low[li];
+    var kicks = hits.filter(function (hh) { var aft = meanAt(F.low, F, hh.t, 0, 0.05); return dbv(aft) - dbv(meanAt(F.low, F, hh.t, -0.05, -0.012)) > 6 && dbv(aft) > dbv(lowMax) - 20; });
+    function onBeat(c) {
+      if (kicks.length < 6) return null;
+      var s16 = 15 / c.bpm, q4 = [0, 0, 0, 0], tot = 0;
+      kicks.forEach(function (hh) { var u = (hh.t - c.ph) / s16, kk = Math.round(u); tot += hh.strength; if (Math.abs(u - kk) < 0.2) q4[((kk % 4) + 4) % 4] += hh.strength; });
+      return tot > 0 ? Math.max.apply(null, q4) / tot : null;
+    }
+    cands.forEach(function (c) { c.onBeat = onBeat(c); });
+    var pick = cands[0];
+    if (!(o.bpm > 0)) {
+      var dbl = cands.filter(function (c) { return Math.abs(c.bpm / pick.bpm - 2) < 1e-6; })[0];
+      if (pick.bpm < 80 && dbl && dbl.fit >= pick.fit - 0.02) pick = dbl;
+      else cands.slice(1).forEach(function (c) {
+        if (c.bpm <= pick.bpm) return;
+        var dbl2 = Math.abs(c.bpm / pick.bpm - 2) < 1e-6, kickOk = dbl2 || c.onBeat == null || pick.onBeat == null || c.onBeat >= pick.onBeat - 0.1;
+        if (c.fit >= pick.fit + (dbl2 ? 0.015 : 0.05) && kickOk) pick = c;
+      });
+    }
+    info.octave = cands.map(function (c) { return { bpm: r3(c.bpm), fit: r3(c.fit), kicksOnBeat: c.onBeat == null ? null : r3(c.onBeat) }; });
     if (pick.bpm !== bpm) { bpm = pick.bpm; sd = 15 / bpm; P = 4 * sd; BAR = 4 * P; out.bpm = bpm; t = { offset: pick.ph };
       // refit the tempo on the onsets near even sixteenths of the new lattice (least squares), then snap to a whole BPM
       // within 0.06 (the Importer's own rule)
@@ -173,7 +196,7 @@
     for (k = 0; k < nS; k++) {
       var tk = base + k * sd, ton0 = tonalEnergy(F, tk - 0.5 * sd, tk - 0.02), ton1 = tonalEnergy(F, tk, tk + 0.5 * sd);
       var airP = pres(F.air, tk, mx.air), ring = db(lv(F.air, tk, 0.12, 0.2)) - db(lv(F.air, tk, 0.005, 0.03));
-      S.push({ t: tk, kick: pres(F.low, tk, mx.low), snare: Math.sqrt(pres(F.mid, tk, mx.mid) * pres(F.high, tk, mx.high)) * (1 - 0.7 * clamp((db(ton1) - db(ton0)) / 6, 0, 1)), air: airP, open: airP * clamp((ring + 15) / 10, 0, 1),
+      S.push({ t: tk, kick: pres(F.low, tk, mx.low), hi: pres(F.high, tk, mx.high), snare: Math.sqrt(pres(F.mid, tk, mx.mid) * pres(F.high, tk, mx.high)) * (1 - 0.7 * clamp((db(ton1) - db(ton0)) / 6, 0, 1)), air: airP, open: airP * clamp((ring + 15) / 10, 0, 1),
                ton: clamp((db(ton1) - db(ton0)) / 6, 0, 1), chroma: chromaMean(F, tk + 0.01, tk + sd - 0.01), tonal: ton1 });
     }
     var tonMax = 0; S.forEach(function (s) { if (s.tonal > tonMax) tonMax = s.tonal; });
@@ -183,8 +206,13 @@
     S.forEach(function (s, i) { bq[i % 4] += s.kick + 1.5 * s.snare + 0.7 * s.ton - 1.0 * s.open; });
     var order = [0, 1, 2, 3].sort(function (a, c) { return bq[c] - bq[a]; }), bestQ = order[0], spread = Math.max(1e-9, bq[order[0]] - Math.min.apply(null, bq));
     info.beatPhaseScores = bq.map(r3);
-    out.beatKnown = out.tempoKnown && (bq[order[0]] - bq[order[1]]) > 0.25 * spread;
-    if (!out.beatKnown && out.tempoKnown) out.why.push('beat phase: two sixteenths read alike as the beat (' + r3(bq[order[0]]) + ' and ' + r3(bq[order[1]]) + ')');
+    // low or pitched onsets alone do not show where the beat is (an off-beat bass line reads as on the beat): the beat
+    // is known only when there are bright percussive onsets too (snare, hats, a kick's click)
+    var bright = 0; S.forEach(function (s) { bright += s.snare + s.air + s.kick * s.hi; });
+    var percOk = bright > 0.05 * S.length;
+    info.beatBright = r3(bright / Math.max(1, S.length));
+    out.beatKnown = out.tempoKnown && (bq[order[0]] - bq[order[1]]) > 0.25 * spread && percOk;
+    if (!out.beatKnown && out.tempoKnown) out.why.push(!percOk ? 'beat phase: no kick or snare to place the beat (pitched onsets alone can sit off the beat)' : 'beat phase: two sixteenths read alike as the beat (' + r3(bq[order[0]]) + ' and ' + r3(bq[order[1]]) + ')');
     // ---- bar phase. For each of the four beats as beat 1, four cues, each scaled to its range over the four:
     //  backbeat: snares on beats 2 and 4, not 1 and 3; change: a new chord on beat 1 (chroma distance between the beat
     //  before and the beat after, weighted by how pitched the audio is); crash: the air band rising for half a second;
@@ -245,20 +273,29 @@
     if (off > BAR - 0.25 * P) off -= BAR;
     out.offset = r3(off) === 0 ? 0 : Math.round(off * 10000) / 10000;
     out.bars = Math.max(1, Math.ceil((m.duration - out.offset) / BAR - 0.3));
-    // ---- swing: onsets near odd sixteenths, late against the even ones
-    var ev = [], od = [];
+    // ---- swing: onsets on the two off-beat sixteenths of each beat, late against the hits on the eighth-note off-beats
+    // (the third sixteenth, same kind of sound, same onset smear), or against all even sixteenths when those are few.
+    // Swing moves both off-beat sixteenths alike; late hits at one place only (a flam, a late percussion hit) are part of
+    // the pattern, not swing, and soft attacks read late everywhere, so the reference cancels them.
+    var byPos = [[], [], [], []];
     hits.forEach(function (hh) {
       var u = (hh.t - out.offset) / sd, kk = Math.round(u - 0.15), dv = (hh.t - (out.offset + kk * sd)) / sd;
       if (dv < -0.3 || dv > 0.45) return;
-      if (((kk % 2) + 2) % 2) od.push(dv); else ev.push(dv);
+      byPos[((kk % 4) + 4) % 4].push(dv);
     });
-    if (od.length >= 6 && ev.length >= 6) {
-      var late = median(od) - median(ev);
-      out.swing = Math.round(clamp(late / 0.33, 0, 1) * 100) / 100;
-      out.swingMs = Math.round(late * sd * 10000) / 10;
-      if (out.swing < 0.03) out.swing = 0;
-      info.swingHits = { odd: od.length, even: ev.length, evenMedianMs: Math.round(median(ev) * sd * 10000) / 10 };
-    } else { info.swingHits = { odd: od.length, even: ev.length }; out.why.push('swing: too few off-beat sixteenths to read (' + od.length + ')'); }
+    var refP = byPos[2].length >= 6 ? byPos[2] : byPos[0].concat(byPos[2]), o1 = byPos[1], o3 = byPos[3];
+    info.swingHits = { pos: byPos.map(function (v) { return v.length; }), refMedianMs: refP.length ? Math.round(median(refP) * sd * 10000) / 10 : null,
+                       odd1MedianMs: o1.length ? Math.round(median(o1) * sd * 10000) / 10 : null, odd3MedianMs: o3.length ? Math.round(median(o3) * sd * 10000) / 10 : null };
+    if (o1.length >= 4 && o3.length >= 4 && refP.length >= 6) {
+      var l1 = median(o1) - median(refP), l3 = median(o3) - median(refP);
+      if (Math.abs(l1 - l3) > 0.12) out.why.push('swing: the two off-beat sixteenths are late by different amounts (' + Math.round(l1 * sd * 1000) + ' and ' + Math.round(l3 * sd * 1000) + ' ms): read as straight');
+      else {
+        var late = (l1 * o1.length + l3 * o3.length) / (o1.length + o3.length);
+        out.swing = Math.round(clamp(late / 0.33, 0, 1) * 100) / 100;
+        out.swingMs = Math.round(late * sd * 10000) / 10;
+        if (out.swing < 0.05) out.swing = 0;
+      }
+    } else out.why.push('swing: too few hits on both off-beat sixteenths to read (' + o1.length + ' and ' + o3.length + '): read as straight');
     return out;
   }
 

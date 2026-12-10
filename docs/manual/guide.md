@@ -49,7 +49,7 @@ The first view. From top to bottom:
 - **SECTIONS** ruler with a **Loop** button (loops the current section) and a block per section name (click to jump).
 - **TRACKS** header with **+ track** and a status line. A grey line at the right says you can drop audio files, a folder or an `.sfz` on the track list to add sampler tracks.
 - The reference lane, labelled `REFERENCE`, appears above the tracks when a reference exists.
-- A row per track: the track's name, **M** (mute) and **S** (solo), a meter, and the step marks of its pattern. Click a row to select it. Mute and solo last for the session; they are not saved with the song (the Mixer says so).
+- A row per track: the track's name, **M** (mute) and **S** (solo), a meter, and the step marks of its pattern. Click a row to select it. Mute and solo last for the session; they are not saved with the song (the Mixer says so). The one exception: instrument tracks that an import builds beside the stems start muted in the song, so it plays as the recording does. **M** on such a track unmutes it, and that is saved (Undo puts the mute back).
 - The device row at the bottom (drag the bar above it to share the height; double-click the bar to return to 40 percent). It shows the selected track: **PATTERN · name** with its variant buttons (A, B and so on), then the instrument, any inserts, a sidechain and the channel. An instrument that has a hardware-style panel has an **Open panel** button. At the right, **RETURNS** and **MASTER** show a chip for each return and master unit: click to expand it, double-click to open it in a window.
 
 The **+ track** menu lists: Import track…, Sampler track from file…, Sampler track from folder…, **RC-808 kit**, **RC-909 kit**, **RC-909 kit (sampled)**, **Drum voice…** (one voice at a time), **Bass line synth (RC-303)**, **Mono synth (RC-D)**, **Poly synth (RC-106)**, **Import SFZ…**, and a last item that removes the selected sampler, drum or synth track.
@@ -92,7 +92,7 @@ For what each machine's controls do, see the machine manuals in `machines/`.
 
 A return strip (`RETURNS`) has **Bypass**, a level fader on the return's wet mix and a meter. The **Master** strip opens the master limiter and shows the gain reduction of the glue compressor and the limiter, and the correlation.
 
-**Inserts** are effect units on a track, before the channel strip. The System Editor's device row shows the inserts a track has, and a double-click on an insert's head opens it in a window with **Bypass** (or **Mute** for an instrument) as the toggle. I found no control in the interface that adds an insert to a track. The units are described in `processors/processors.md`.
+**Inserts** are effect units on a track, before the channel strip. The System Editor's device row shows the inserts a track has, and a double-click on an insert's head opens it in a window with **Bypass** (or **Mute** for an instrument) as the toggle. To add one, select the track and click **+ Insert** after its last insert in the device row, then pick a unit; each insert's bar has buttons to move it earlier or later and to remove it, and a comp has a **Key** menu that picks the track it listens to. The units are described in `processors/processors.md`.
 
 A keyed compressor (the `comp` unit) cannot yet be given its key from the interface. That piece is being built on 10 December 2026.
 
@@ -103,7 +103,7 @@ A keyed compressor (the `comp` unit) cannot yet be given its key from the interf
 - **Stem separation: ready** (in the desktop app, or in a browser served by `node tools/serve.js` after `tools/setup-separation.sh` has built the local Python separator): the buttons are **Separate into stems**, **Analyse the mix** and **Cancel**. **Separate into stems** runs the separator HT-Demucs (the dialog says a few minutes) and places the stems drums, bass, other and vocals, each as an audio track named `stem_<name>`, plus a `residual` lane for what the separator left out. **Analyse the mix** skips separation and places the whole file as one audio track named `mix`.
 - **Stem separation: not set up**: the dialog says why. It then offers a drop zone ("Drop stem files here"), **Pick stem files…**, **Use these stems** (each file's role comes from its name and can be changed) and **Skip: analyse the mix**. If you separated the song elsewhere, add the stems here.
 
-A box reads "Also build instrument tracks from the analysis (a rough first guess; they play on top of the stems until muted)". Left off, only audio is placed. Ticked, the app also builds instrument tracks that the analysis suggests.
+A box reads "Also build instrument tracks from the analysis (a rough first guess; they come in muted, so the song plays as the stems do; press M on one to hear it)". Left off, only audio is placed. Ticked, the app also builds instrument tracks that the analysis suggests.
 
 **Stem separation needs the local Python separator and is not available on the hosted page.** It runs on your own computer, in the desktop app or through the local server. A hosted copy of the app has no separator, so there you place the mix, or add stems you made elsewhere.
 
@@ -186,8 +186,8 @@ From the README and the source on 10 December 2026:
 - Audio clips are not time-stretched, so a clip whose tempo differs from the song's drifts against the grid.
 - A song whose tempo changes gets one tempo on import. Audio before the first downbeat is not placed.
 - Stem separation needs the local Python separator (1 to 3 GB of downloads, Python 3.9 or newer, run on Linux only) and is not on the hosted page. It was scored only on the app's own synthetic material.
-- The analysis report's guesses were tested only on the app's own renders. The importer misses most kicks on real material (`memory.md`); the new analysis files are not loaded by the app yet.
-- A keyed compressor cannot yet be given its key from the interface, and the interface has no control to add an insert.
+- The analysis report's guesses were tested only on the app's own renders. On two real recordings the importer's kick reading found fewer kicks than a second count did (about 5 to 7 a bar against 6 to 8), and its hat reading on one of them found twice as many; the downbeat is a guess. The new analysis files are not loaded by the app yet.
+- A compressor's key is taken after the source track's fader only; the pre-fader tap is not offered in the interface. The compressor's lookahead adds a delay that is not compensated on other tracks.
 - The instrument pages of the RC-303, RC-D and RC-106 were reported to go silent after a few seconds in some cases; the cause was not found. Those pages now default to the plain Web Audio engine.
 - Nothing has been run on macOS or Windows, and the desktop app has not been run on this tree. The toolbar folds below 760 px but the app has not been checked on a real phone.
 - Nobody has listened to the instruments in a considered way, and no instrument has been compared with a real unit.

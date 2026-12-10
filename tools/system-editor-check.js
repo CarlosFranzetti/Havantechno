@@ -628,4 +628,67 @@ function classicTests() {
   return Promise.resolve();
 }
 
-samplerTests().then(programTests).then(drumTests).then(sampledTests).then(inertTests).then(classicTests).then(finish, function (e) { console.log('FAIL: ' + e.message); process.exitCode = 1; });
+// E1 (ruling 12): the inserts bar (left, right, remove), the comp's Key menu and "+ Insert", on the real Host
+function insertTests() {
+  if (hostKind !== 'real Host.create()' || !sb.Processors) { console.log('  (insert cases skipped: need the real Host)'); return Promise.resolve(); }
+  function devrow() { return mountEl.find(function (x) { return hasClass(x, 'se-devrow'); })[0]; }
+  function btn(re) { return devrow().find(function (x) { return hasClass(x, 'se-btn') && (re.test(x.attrs['aria-label'] || '') || re.test(x.textContent)); }); }
+  function item(re) { return mountEl.find(function (x) { return hasClass(x, 'se-menuitem') && re.test(x.textContent); })[0]; }
+  function chainOf(t) { return (host.editor().track(t).chain || []).map(function (e) { return typeof e === 'string' ? e : (Array.isArray(e) ? e[0] : (e.name || e.type)); }); }
+  view.select('bass');
+  var before = chainOf('bass'), u0 = host.editor()._undo.length;
+  var add = btn(/^\+ Insert$/)[0];
+  ok(!!add && add.attrs['aria-haspopup'] === 'menu' && /Add an effect unit to bass/.test(add.attrs['aria-label']), '"+ Insert" is a labelled menu button on the bass device row');
+  add.fire('click');
+  var types = mountEl.find(function (x) { return hasClass(x, 'se-menuitem'); }).map(function (x) { return x.textContent; });
+  ok(types.indexOf('comp') >= 0 && types.indexOf('truepeak') >= 0 && types.indexOf('plate') >= 0 && types.indexOf('room') >= 0 && types.indexOf('sidechain') < 0 && add.attrs['aria-expanded'] === 'true', 'the menu lists the insert types (' + types.length + ': ' + types.join(' ') + '), not the sidechain');
+  item(/^comp$/).fire('click');
+  var after = chainOf('bass');
+  ok(after.length === before.length + 1 && after[after.length - 1] === 'comp' && host.editor()._undo.length === u0 + 1, 'choosing comp appends it to the bass chain, one undo step (' + after.join(',') + ')');
+  ok(host.devices().some(function (d) { return d.id === 'track:bass:comp'; }), 'the new comp is a device: track:bass:comp');
+  var key = btn(/^Key input of comp/)[0];
+  ok(!!key && key.textContent === 'Key: Self' && key.attrs['aria-haspopup'] === 'menu', 'the comp shows "Key: Self", a labelled menu button');
+  key.fire('click');
+  var kitems = mountEl.find(function (x) { return hasClass(x, 'se-menuitem'); }).map(function (x) { return x.textContent; });
+  ok(/Self/.test(kitems[0]) && kitems.indexOf('kick') >= 0 && kitems.indexOf('bass') < 0 && kitems.length === host.document().tracks.length, 'the Key menu lists Self and the other tracks, not bass (' + kitems.length + ')');
+  item(/^kick$/).fire('click');
+  var idx = after.length - 1, ent = host.editor().track('bass').chain[idx];
+  ok(ent.key === 'kick', 'picking kick stores key: "kick" on the entry');
+  key = btn(/^Key input of comp/)[0];
+  ok(key && key.textContent === 'Key: kick', 'the button now reads "Key: kick"');
+  // the round trip through a project file
+  var back = sb.SongDoc.load(sb.SongDoc.save(host.document()));
+  ok(back.tracks.filter(function (t) { return t.name === 'bass'; })[0].chain[idx].key === 'kick', 'SongDoc save and load keep the key (Project.serialize and parse: fx-check section 7)');
+  // move left, right, disabled ends
+  var left = btn(/^Move comp earlier/)[0], right = btn(/^Move comp later/)[0];
+  ok(left && right && right.disabled === true && (idx === 0 ? left.disabled : !left.disabled), 'the last insert: right disabled, left enabled');
+  if (idx > 0) {
+    left.fire('click');
+    var moved = chainOf('bass');
+    ok(moved[idx - 1] === 'comp' && moved.length === after.length && host.editor().track('bass').chain[idx - 1].key === 'kick', 'left moves comp one place earlier; its key goes with it (' + moved.join(',') + ')');
+    btn(/^Move comp later/)[0].fire('click');
+    ok(chainOf('bass')[idx] === 'comp', 'right moves it back');
+  }
+  // a second comp gets its own name; undo
+  btn(/^\+ Insert$/)[0].fire('click'); item(/^comp$/).fire('click');
+  ok(chainOf('bass').indexOf('comp2') >= 0 && host.devices().some(function (d) { return d.id === 'track:bass:comp2'; }), 'a second comp is named comp2 with its own device');
+  host.editor().undo(); host.commit();
+  ok(chainOf('bass').indexOf('comp2') < 0, 'undo takes it away');
+  // remove
+  btn(/^Remove comp from bass/)[0].fire('click');
+  ok(chainOf('bass').join() === before.join(), 'remove takes the comp out: the chain is as it was (' + chainOf('bass').join(',') + ')');
+  ok(!btn(/^Key input of comp/).length, 'and its Key button is gone');
+  // every insert bar button is a real button with an accessible name
+  var all = devrow().find(function (x) { return hasClass(x, 'se-insbtn'); });
+  ok(all.length > 0 && all.every(function (x) { return x.tagName === 'BUTTON' && x.attrs.type === 'button' && !!x.attrs['aria-label']; }), 'every insert control is a <button> with an aria-label (' + all.length + ')');
+  var bars = devrow().find(function (x) { return hasClass(x, 'se-dbar') && x.attrs.role === 'toolbar'; });
+  ok(bars.length >= 1 && bars.every(function (b) { return /insert on bass/.test(b.attrs['aria-label']); }), 'each insert bar is a toolbar labelled "<unit> insert on bass" (' + bars.length + ')');
+  // back to the document the other checks expect
+  while (host.editor()._undo.length > u0) host.editor().undo();
+  host.commit();
+  ok(chainOf('bass').join() === before.join(), 'undo back to the start');
+  view.select('kick');
+  return Promise.resolve();
+}
+
+samplerTests().then(programTests).then(drumTests).then(sampledTests).then(inertTests).then(classicTests).then(insertTests).then(finish, function (e) { console.log('FAIL: ' + e.message); process.exitCode = 1; });

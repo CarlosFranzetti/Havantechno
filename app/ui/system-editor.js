@@ -120,6 +120,8 @@
     '.se-dtitle{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim,#8a8f99);cursor:default;user-select:none}',
     '.se-dbody{padding:4px 6px 6px}',
     '.se-dbar{display:flex;justify-content:flex-end;padding:4px 6px 0}',
+    '.se-dbar .se-insbtn{min-width:22px;padding:0 6px}',
+    '.se-insadd{justify-content:center;padding:6px}',
     '.se-pin{display:flex;align-items:stretch;gap:6px;flex:0 0 auto;padding-left:8px;border-left:1px solid var(--line,#262a32)}',
     '.se-pgroup{display:flex;flex-direction:column;gap:4px;min-width:0}',
     '.se-pchips{display:flex;flex-wrap:wrap;gap:4px}',
@@ -442,7 +444,10 @@
       }
     }
     function doMute(name) {
-      S.muted[name] = !S.muted[name];
+      // toggle what the engine has: a track can start muted from the saved song (doc track muted: true, ruling 11)
+      var cur = !!S.muted[name];
+      if (isFn(host.mute) && isFn(host.getParam)) cur = !!safe(function () { return host.getParam(name + '.mute'); });
+      S.muted[name] = !cur;
       if (isFn(host.mute)) safe(function () { host.mute(name, S.muted[name]); });
       else applyEmulatedMutes();
       syncMS();
@@ -627,6 +632,8 @@
       else l.appendChild(make('span', 'se-name', name));
       var mBtn = make('button', 'se-btn mute', 'M'), sBtn = make('button', 'se-btn solo', 'S');
       attr(mBtn, 'aria-label', 'Mute ' + name); attr(sBtn, 'aria-label', 'Solo ' + name);
+      // a track can start muted from the saved song (ruling 11): show M pressed before its first press
+      if (S.muted[name] === undefined && isFn(host.mute) && isFn(host.getParam)) S.muted[name] = !!safe(function () { return host.getParam(name + '.mute'); });
       attr(mBtn, 'aria-pressed', !!S.muted[name]); attr(sBtn, 'aria-pressed', !!S.soloed[name]);
       on(mBtn, 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); doMute(name); });
       on(sBtn, 'click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); doSolo(name); });
@@ -778,7 +785,9 @@
       disposeDev();
       clear(S.devRowEl);
       if (!S.sel) return;
-      var faces = [], chain = make('div', 'se-chain');
+      var faces = [], chain = make('div', 'se-chain'), lastBeforeAdd = null;
+      S.insCtl = {};
+      var hasInserts = orderedDevices(S.sel).some(function (x) { return x.kind === 'insert'; });
       var pat = buildPattern(d, S.sel, faces);
       chain.appendChild(pat.box);
       orderedDevices(S.sel).forEach(function (dev) {
@@ -793,10 +802,26 @@
           on(ob, 'click', function () { safe(function () { root.Windows.open(dev.id, host, { view: 'panel' }); }); });
           bar.appendChild(ob);
         }
+        if (dev.kind === 'insert') bar = insertBar(d, dev, bar);
         var db = deviceBox(dev, dev.family, bar);
         renderFace(dev, 'face', db.body, faces);
         chain.appendChild(db.box);
+        if (dev.kind === 'insert' || (dev.kind === 'instrument' && !hasInserts)) lastBeforeAdd = db.box;
       });
+      // "+ Insert" after the last insert (after the instrument when there is none)
+      var addBox = make('div', 'se-dev se-insadd'); attr(addBox, 'data-fam', 'utility');
+      var addBtn = insBtn('+ Insert', 'Add an effect unit to ' + S.sel + ' (after its last insert)', 'add');
+      attr(addBtn, 'aria-haspopup', 'menu'); attr(addBtn, 'aria-expanded', false);
+      on(addBtn, 'click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (S.menu && S.menuBtn === addBtn) { closeMenu(); return; }
+        menuAt(insertMenuItems(S.sel), addBtn);
+      });
+      addBox.appendChild(addBtn);
+      if (lastBeforeAdd && lastBeforeAdd.parentNode === chain) {
+        var at = chain.children.indexOf ? chain.children.indexOf(lastBeforeAdd) : -1, nxt = at >= 0 ? chain.children[at + 1] : lastBeforeAdd.nextSibling;
+        if (nxt && isFn(chain.insertBefore)) chain.insertBefore(addBox, nxt); else chain.appendChild(addBox);
+      } else chain.appendChild(addBox);
       S.devRowEl.appendChild(chain);
 
       var pin = make('div', 'se-pin');
@@ -823,6 +848,86 @@
       });
       S.devRowEl.appendChild(pin);
       S.dev = { faces: faces, pat: pat };
+      // keyboard: after an insert control rebuilt the row, focus comes back to the same control (or "+ Insert")
+      if (S.refocus) { var rf = S.insCtl[S.refocus] || S.insCtl.add; S.refocus = null; if (rf && isFn(rf.focus)) safe(function () { rf.focus(); }); }
+    }
+
+    // ---------------------------------------------------------------- inserts: add, move, remove, key (E1, ruling 12)
+    // the unit name a document chain entry gets (as host.js entryName and Processors.chain name it)
+    function entryUnit(e) {
+      if (typeof e === 'string') return e;
+      if (Object.prototype.toString.call(e) === '[object Array]') return (e[1] && e[1].name) || e[0];
+      if (e && e.type) return e.name || e.type;
+      return null;
+    }
+    function insertIndex(d, track, unit) {
+      var tr = findTrack(d, track), ch = (tr && tr.chain) || [];
+      for (var j = 0; j < ch.length; j++) if (entryUnit(ch[j]) === unit) return j;
+      return -1;
+    }
+    function insertEntry(d, track, unit) { var tr = findTrack(d, track), j = insertIndex(d, track, unit); return j >= 0 ? tr.chain[j] : null; }
+    // open a menu under a button of the device row; the row sits at the bottom of the window, so a menu that would run
+    // off the bottom opens above the button instead (and is kept inside the window)
+    function menuAt(items, b) {
+      var rc = isFn(b.getBoundingClientRect) ? b.getBoundingClientRect() : { left: 0, top: 0, bottom: 0 };
+      openMenu(items, rc.left || 0, (rc.bottom || 0) + 2, b);
+      var m = S.menu, H = root.innerHeight, W = root.innerWidth;
+      if (!m || !isFn(m.getBoundingClientRect) || !(H > 0)) return;
+      var mr = m.getBoundingClientRect();
+      if (mr.bottom > H - 4) m.style.top = Math.max(4, Math.round((rc.top || 0) - mr.height - 2)) + 'px';
+      if (W > 0 && mr.right > W - 4) m.style.left = Math.max(4, Math.round(W - mr.width - 4)) + 'px';
+    }
+    function insBtn(label, tip, ctl) {
+      var b = make('button', 'se-btn se-insbtn', label); attr(b, 'type', 'button'); attr(b, 'title', tip); attr(b, 'aria-label', tip);
+      if (ctl) S.insCtl[ctl] = b;
+      return b;
+    }
+    function insertTypes() {
+      var P = root.Processors, all = (P && isFn(P.types)) ? safe(function () { return P.types(); }, []) || [] : [];
+      return all.filter(function (t) { return t !== 'sidechain'; });
+    }
+    function insertMenuItems(track) {
+      return insertTypes().map(function (t) {
+        return { label: t, run: function () { S.refocus = 'add'; if (isFn(host.addInsert)) safe(function () { host.addInsert(track, t); }); } };
+      });
+    }
+    function keyMenuItems(d, track, idx, cur) {
+      var items = [{ label: (cur ? '' : '\u2713 ') + 'Self (its own input)', run: function () { S.refocus = 'key:' + idx; safe(function () { host.setKey(track, idx, null); }); } }];
+      (d.tracks || []).forEach(function (t) {
+        if (!t || t.name === track) return;
+        items.push({ label: (cur === t.name ? '\u2713 ' : '') + t.name, run: function () { S.refocus = 'key:' + idx; safe(function () { host.setKey(track, idx, t.name); }); } });
+      });
+      return items;
+    }
+    // the bar on top of an insert: move left, move right, remove, and for a unit with a key input (comp) the Key menu
+    function insertBar(d, dev, bar) {
+      var track = dev.track || S.sel, idx = insertIndex(d, track, dev.name);
+      if (idx < 0 || !isFn(host.removeInsert)) return bar;
+      var tr = findTrack(d, track), n = (tr && tr.chain || []).length, e = insertEntry(d, track, dev.name), nm = dev.name || dev.type;
+      bar = bar || make('div', 'se-dbar');
+      attr(bar, 'role', 'toolbar'); attr(bar, 'aria-label', nm + ' insert on ' + track);
+      var spec = root.Processors && isFn(root.Processors.spec) ? root.Processors.spec(dev.type) : null;
+      if (spec && spec.extKey && isFn(host.setKey)) {
+        var cur = e && typeof e === 'object' && !Array.isArray(e) ? (e.key || null) : (Array.isArray(e) && e[1] ? e[1].key || null : null);
+        var kb = insBtn('Key: ' + (cur || 'Self'), 'Key input of ' + nm + ': ' + (cur ? 'the ' + cur + ' track, after its fader' : 'Self, its own input') + '. Choose a track', 'key:' + idx);
+        attr(kb, 'aria-haspopup', 'menu'); attr(kb, 'aria-expanded', false);
+        on(kb, 'click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          if (S.menu && S.menuBtn === kb) { closeMenu(); return; }
+          menuAt(keyMenuItems(d, track, idx, cur), kb);
+        });
+        bar.appendChild(kb);
+      }
+      var left = insBtn('\u25c0', 'Move ' + nm + ' earlier in the chain', 'left:' + idx);
+      var right = insBtn('\u25b6', 'Move ' + nm + ' later in the chain', 'right:' + idx);
+      var del = insBtn('\u00d7', 'Remove ' + nm + ' from ' + track, 'del:' + idx);
+      if (idx <= 0) { attr(left, 'disabled', ''); left.disabled = true; }
+      if (idx >= n - 1) { attr(right, 'disabled', ''); right.disabled = true; }
+      on(left, 'click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); if (left.disabled) return; S.refocus = 'left:' + (idx - 1); safe(function () { host.moveInsert(track, idx, idx - 1); }); });
+      on(right, 'click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); if (right.disabled) return; S.refocus = 'right:' + (idx + 1); safe(function () { host.moveInsert(track, idx, idx + 1); }); });
+      on(del, 'click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); S.refocus = 'add'; safe(function () { host.removeInsert(track, idx); }); });
+      bar.appendChild(left); bar.appendChild(right); bar.appendChild(del);
+      return bar;
     }
 
     // ---------------------------------------------------------------- sampler tracks: drop, "+ track" menu, remove
