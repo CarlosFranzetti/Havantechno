@@ -97,6 +97,16 @@
     sustain: P(0, 10, 7, 'mark', 'source', 'loudness sustain, level (v / 10)^1.5'),
     decaySwitch: P(0, 1, 1, '', 'source', 'one switch, both contours: release = decay, or a 10 ms dump (CA-72)'),
     level: P(0, 1.5, 1, '', 'prior', 'output gain'),
+    // B3 (Studio Crew, 2026-12-10): the rows P2's panel draws (P2's request, Operator Crew channel; pages are A4's reading of
+    // the reissue owner's manual, RM)
+    pitchWheel: P(-1, 1, 0, '', 'manual', 'pitch wheel: -1 / +1 = down / up 7 semitones (RM p.80), on oscillators 1 and 2 and on 3 when it follows the keys; not on the filter'),
+    mixOsc1On: P(0, 1, 1, '', 'manual', 'mixer rocker, oscillator 1: off mutes the input and keeps the volume knob (RM p.26)'),
+    mixOsc2On: P(0, 1, 1, '', 'manual', 'mixer rocker, oscillator 2'),
+    mixOsc3On: P(0, 1, 1, '', 'manual', 'mixer rocker, oscillator 3'),
+    mixNoiseOn: P(0, 1, 1, '', 'manual', 'mixer rocker, noise'),
+    mixFeedbackOn: P(0, 1, 1, '', 'manual', 'mixer rocker, external input (here the output fed back): off stops the feedback path'),
+    a440: P(0, 1, 0, '', 'manual', 'A-440 reference tone into the output, before the main switch (RM p.33); its level, 0.25 peak, is a prior'),
+    mainOn: P(0, 1, 1, '', 'manual', 'main output on/off (RM p.33), a 5 ms linear ramp (prior)'),
     // E1 (Pressing Crew, 2026-11-26): the owner asked for both behaviours, lowest note by default as on the hardware
     priority: E('low', ['low', 'last'], 'source', 'note priority: low = the lowest held note sounds, releasing it returns to the next lowest still held (the original keyboard, P2 sections 1, 4 and 14: "low-note priority", "lowest-key priority by default"); last = the newest note (the engine before 2026-11-26). Single trigger in both')
   };
@@ -138,7 +148,8 @@
     decay: function (v) { return [['decay', loglerp(LAW.lD, v) / Math.log(1.8)]]; },
     fSustain: function (v) { return [['fSustain', Math.pow(clamp(v, 0, 10) / 10, 1.5)]]; },
     sustain: function (v) { return [['sustain', Math.pow(clamp(v, 0, 10) / 10, 1.5)]]; },
-    priority: function () { return []; }                // read by the event planner (planD), no processor parameter
+    priority: function () { return []; },               // read by the event planner (planD), no processor parameter
+    pitchWheel: function (v) { return [['bend', 7 * clamp(v, -1, 1)]]; }
   }, tb303: {}, juno: {} };
 
   // Juno: P3 section 9 (Juno-60 measurements from pendragon-andyh/Juno60, MIT; Junox constants, GPL-3.0-or-later,
@@ -523,6 +534,9 @@
     inst._plan = pl;
     if (node) {
       var W = buildWorklet(inst, node);
+      // the overload lamp (P2): the processor posts {overload: 0 | 1} when it changes; the panel polls inst.overload
+      inst.overload = 0;
+      try { node.port.onmessage = function (m) { if (m && m.data && typeof m.data.overload === 'number') inst.overload = m.data.overload; }; } catch (x) {}
       inst.trigger = function (t, ev) {
         var low = inst.params.priority !== 'last', e = low ? planLow(pl, t, ev) : planD(pl, t, ev), i;
         applyLocks(inst, pl, W, t);
@@ -552,7 +566,7 @@
     inst.trigger = function (t, ev) {
       var e = inst.params.priority !== 'last' ? planLow(pl, t, ev) : planD(pl, t, ev), P = inst.params, v = pl.fv, i;
       var X = function (n) { return phys('modeld', n, P[n]); };
-      var tun = P.tune / 100, gl = P.glideOn >= 0.5 ? Math.max(0.001, 1 / X('glide')) : 0.001;
+      var tun = P.tune / 100 + 7 * clamp(Number(P.pitchWheel) || 0, -1, 1), gl = P.glideOn >= 0.5 ? Math.max(0.001, 1 / X('glide')) : 0.001;
       var fr = function (m) {
         return [mtof(m + tun + 12 * (ROCT[P.osc1Range] || 0)), mtof(m + tun + 12 * (ROCT[P.osc2Range] || 0) + P.osc2Detune),
                 P.osc3Keys >= 0.5 ? mtof(m + tun + 12 * (ROCT[P.osc3Range] || 0) + P.osc3Detune) : 198.8 * Math.pow(2, (ROCT[P.osc3Range] || 0) + 4.12 * P.osc3Detune / 12)];
@@ -567,7 +581,8 @@
         v.rec.end = e.off + relT * 8;
         return;
       }
-      var f = fr(e.midi), os = [], mix = [X('mixOsc1'), X('mixOsc2'), X('mixOsc3')], wv = [P.osc1Wave, P.osc2Wave, P.osc3Wave];
+      var onOf = function (n) { return P[n] == null || P[n] >= 0.5 ? 1 : 0; };   // the rockers and the main switch, read per note (fallback)
+      var f = fr(e.midi), os = [], mix = [X('mixOsc1') * onOf('mixOsc1On'), X('mixOsc2') * onOf('mixOsc2On'), X('mixOsc3') * onOf('mixOsc3On')], wv = [P.osc1Wave, P.osc2Wave, P.osc3Wave];
       var b1 = ctx.createBiquadFilter(), b2 = ctx.createBiquadFilter(), g = ctx.createGain(), stop = e.off + relT * 8 + 0.05;
       var kt = P.keyTrack1 >= 0.5 && P.keyTrack2 >= 0.5 ? 0.967 : (P.keyTrack1 >= 0.5 ? 1 / 3 : 0) + (P.keyTrack2 >= 0.5 ? 2 / 3 : 0);
       var corner = X('cutoff') / LAW.sing, oct = X('contour'), fsus = X('fSustain'), fa = X('fAttack'), fd = X('fDecay');
@@ -587,7 +602,7 @@
         o.connect(og); og.connect(b1);
         os.push(o);
       }
-      var amp = e.vel * 0.6;
+      var amp = e.vel * 0.6 * onOf('mainOn');
       setV(g.gain, 0, t); lin(g.gain, amp, t + X('attack')); target(g.gain, amp * X('sustain'), t + X('attack'), X('decay'));
       target(g.gain, 0, e.off, relT);
       b1.connect(b2); b2.connect(g); g.connect(inst.pre);

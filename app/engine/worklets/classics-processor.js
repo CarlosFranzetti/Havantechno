@@ -572,6 +572,8 @@ var MD = {
   dump: 0.00243,                              // s, release RC with the decay switch off: -6 to -40 dB in 9.5 ms (CA-72)
   offsetCt: 2, driftCt: 1.5, driftTau: 4,     // static offset, drift walk and its time constant per oscillator (P2 14.3, prior)
   cutDriftOct: 0.01,
+  a440Level: 0.25,                            // A-440 reference tone, peak (prior: no level in the manual's text)
+  ovLevel: 1,                                 // overload lamp threshold: mixer sum at the input pair over 2VT (tanh 0.76, prior)
   outGain: 0.56                               // calibration: the default patch's eighth-note bass line peaks near 0.85 (P5, measured; was 1)
 };
 
@@ -590,7 +592,11 @@ class ModelDProcessor extends AudioWorkletProcessor {
       d('cutoff', 1073, 5, 40000), d('emphasis', 0.3, 0, 6), d('contour', 4, 0, 12),
       d('keyTrack1', 1, 0, 1), d('keyTrack2', 0, 0, 1),
       d('fAttack', 0.005, 0.0001, 30), d('fDecay', 0.5, 0.0001, 30), d('fSustain', 0.16, 0, 1),
-      d('attack', 0.003, 0.0001, 30), d('decay', 0.5, 0.0001, 30), d('sustain', 0.58, 0, 1), d('decaySwitch', 1, 0, 1)
+      d('attack', 0.003, 0.0001, 30), d('decay', 0.5, 0.0001, 30), d('sustain', 0.58, 0, 1), d('decaySwitch', 1, 0, 1),
+      // B3 (Studio Crew, 2026-12-10), the rows P2's panel asked for: pitch wheel in semitones, the mixer's five rockers,
+      // the A-440 reference and the main output switch (all k-rate; at their defaults the output is what it was before)
+      d('bend', 0, -7, 7), d('mixOsc1On', 1, 0, 1), d('mixOsc2On', 1, 0, 1), d('mixOsc3On', 1, 0, 1), d('mixNoiseOn', 1, 0, 1),
+      d('mixFeedbackOn', 1, 0, 1), d('a440', 0, 0, 1), d('mainOn', 1, 0, 1)
     ];
   }
   constructor(options) {
@@ -612,6 +618,7 @@ class ModelDProcessor extends AudioWorkletProcessor {
     this.fbC = 1 - Math.exp(-TWO_PI * 4000 / sampleRate); this.redC = 1 - Math.exp(-TWO_PI * MD.redPole / sampleRate);
     this.dC = Math.exp(-64 / (MD.driftTau * sampleRate));
     this.dt1 = this.dt2 = this.dt3 = 0; this.g = 0; this.src = 0;
+    this.mainG = 1; this.toneG = 0; this.tonePh = 0; this.ovHold = 0; this.ovSent = 0;
   }
   osc(t, dt, w, three) {
     switch (w) {
@@ -646,7 +653,12 @@ class ModelDProcessor extends AudioWorkletProcessor {
     var w1 = Math.round(k0(P.osc1Wave)), w2 = Math.round(k0(P.osc2Wave)), w3 = Math.round(k0(P.osc3Wave));
     var r1 = MD.rangeOct[Math.round(k0(P.osc1Range))], r2 = MD.rangeOct[Math.round(k0(P.osc2Range))], r3 = MD.rangeOct[Math.round(k0(P.osc3Range))];
     var d2 = k0(P.osc2Detune), d3 = k0(P.osc3Detune), keys3 = k0(P.osc3Keys) >= 0.5;
-    var g1 = k0(P.mixOsc1), g2 = k0(P.mixOsc2), g3 = k0(P.mixOsc3), gn = k0(P.mixNoise), gf = k0(P.mixFeedback), pink = k0(P.noiseType) >= 0.5;
+    var on = function (a) { return a && a[0] < 0.5 ? 0 : 1; };   // the mixer's rockers (a missing param counts as on)
+    var g1 = k0(P.mixOsc1) * on(P.mixOsc1On), g2 = k0(P.mixOsc2) * on(P.mixOsc2On), g3 = k0(P.mixOsc3) * on(P.mixOsc3On);
+    var gn = k0(P.mixNoise) * on(P.mixNoiseOn), gf = k0(P.mixFeedback) * on(P.mixFeedbackOn), pink = k0(P.noiseType) >= 0.5;
+    var bend = P.bend ? k0(P.bend) : 0, mainT = on(P.mainOn), toneT = P.a440 && P.a440[0] >= 0.5 ? 1 : 0;
+    var swC = 1 / (0.005 * fs), toneDt = 440 / fs, ovPk = 0;   // the switches ramp linearly over 5 ms (prior)
+    if (!this.swInit) { this.swInit = true; this.mainG = mainT; }   // no fade at construction
     var kt1 = k0(P.keyTrack1) >= 0.5, kt2 = k0(P.keyTrack2) >= 0.5;
     var track = kt1 && kt2 ? MD.trackBoth : (kt1 ? 1 / 3 : 0) + (kt2 ? 2 / 3 : 0);
     var fA = k0(P.fAttack), fD = k0(P.fDecay), fS = k0(P.fSustain), aA = k0(P.attack), aD = k0(P.decay), aS = k0(P.sustain);
@@ -666,7 +678,14 @@ class ModelDProcessor extends AudioWorkletProcessor {
         this.vel = pv(pV, i);
         this.gateOn = true; this.idle = false; this.quiet = 0;
       } else if (!gate && this.gateOn) { this.gateOn = false; this.stF = 3; this.stA = 3; }
-      if (this.idle) { out[i] = 0; continue; }
+      // main output switch and the A-440 tone (summed after the VCA, before the switch; level MD.a440Level, prior)
+      var tone = 0;
+      if (this.mainG !== mainT) this.mainG = mainT > this.mainG ? Math.min(mainT, this.mainG + swC) : Math.max(mainT, this.mainG - swC);
+      if (toneT || this.toneG > 0) {
+        this.toneG = toneT ? Math.min(1, this.toneG + swC) : Math.max(0, this.toneG - swC);
+        tone = MD.a440Level * this.toneG * Math.sin(TWO_PI * this.tonePh); this.tonePh += toneDt; if (this.tonePh >= 1) this.tonePh -= 1;
+      }
+      if (this.idle) { out[i] = tone * this.mainG; continue; }
       // pitch CV in semitones; glide is a constant rate (octaves per second, up faster than down)
       var target = pv(pP, i) + tune;
       if (glOn && this.glideNow) {
@@ -686,12 +705,12 @@ class ModelDProcessor extends AudioWorkletProcessor {
       // control rate (every 4 samples): drift, oscillator increments, modulation source, cutoff
       if ((this.ctl++ & 3) === 0) {
         if ((this.ctl & 63) === 1) for (j = 0; j < 4; j++) this.drift[j] = this.dC * this.drift[j] + (1 - this.dC) * 8 * this.drng.next();
-        var nt = this.note, dr = MD.driftCt / 100;
+        var nt = this.note, nb = nt + bend, dr = MD.driftCt / 100;   // the pitch wheel moves the oscillators, not the filter's tracking
         src = -(g3m * this.naive(this.ph[2], w3) + gnm * mNoise);
         var om = oscMod ? src * mAmt * MD.modPitchSt : 0;
-        dt1 = mtof(nt + 12 * r1 + om + this.offset[0] + this.drift[0] * dr) / fo;
-        dt2 = mtof(nt + 12 * r2 + d2 + om + this.offset[1] + this.drift[1] * dr) / fo;
-        dt3 = (keys3 ? mtof(nt + 12 * r3 + d3 + this.offset[2] + this.drift[2] * dr) : free3) / fo;
+        dt1 = mtof(nb + 12 * r1 + om + this.offset[0] + this.drift[0] * dr) / fo;
+        dt2 = mtof(nb + 12 * r2 + d2 + om + this.offset[1] + this.drift[1] * dr) / fo;
+        dt3 = (keys3 ? mtof(nb + 12 * r3 + d3 + this.offset[2] + this.drift[2] * dr) : free3) / fo;
         // cutoff CV in octaves: knob, keyboard (pivot C2), contour, modulation, drift
         var oct = track * (nt - MD.pivot) / 12 + pv(pK, i) * this.eF + (filtMod ? src * mAmt * MD.modCutOct : 0) + this.drift[3] * MD.cutDriftOct;
         var fc = clamp(pv(pC, i) * Math.pow(2, oct), 5, fmax);
@@ -712,7 +731,8 @@ class ModelDProcessor extends AudioWorkletProcessor {
         ph[2] += dt3; if (ph[2] >= 1) ph[2] -= 1;
         // ImprovedMoog (D'Angelo, ISC): trapezoidal stages, tanh per stage, feedback from the previous V3. The input
         // pair's tanh is the mixer overdrive (CA-72 board4: no separate clipper)
-        var dV0 = -g * (th((MD.drive * m + kres * V[3]) / VT2) + tV[0]);
+        var dm = MD.drive * m; if (dm > ovPk) ovPk = dm; else if (-dm > ovPk) ovPk = -dm;
+        var dV0 = -g * (th((dm + kres * V[3]) / VT2) + tV[0]);
         V[0] += (dV0 + dV[0]) * h; dV[0] = dV0; tV[0] = th(V[0] / VT2);
         var dV1 = g * (tV[0] - tV[1]);
         V[1] += (dV1 + dV[1]) * h; dV[1] = dV1; tV[1] = th(V[1] / VT2);
@@ -724,10 +744,14 @@ class ModelDProcessor extends AudioWorkletProcessor {
       }
       var o = y * this.eA * this.vel * MD.outGain;
       this.prevOut = o;
-      out[i] = o;
+      out[i] = this.mainG === 1 && tone === 0 ? o : (o + tone) * this.mainG;
       if (this.stA === 0 && Math.abs(o) < 1e-6) { if (++this.quiet > fs * 0.05) this.idle = true; } else this.quiet = 0;
     }
     this.dt1 = dt1; this.dt2 = dt2; this.dt3 = dt3; this.g = g; this.src = src;
+    // overload lamp: lit while the mixer's sum at the ladder's input pair passes MD.ovLevel x 2VT, held 100 ms; posted on change
+    if (ovPk / VT2 > MD.ovLevel) this.ovHold = Math.round(0.1 * fs); else this.ovHold = Math.max(0, this.ovHold - n);
+    var ov = this.ovHold > 0 ? 1 : 0;
+    if (ov !== this.ovSent) { this.ovSent = ov; try { this.port.postMessage({ overload: ov }); } catch (e) {} }
     return this.alive;
   }
   // a: attack RC time constant, R: attack target / peak; d: decay RC time constant; s: sustain level

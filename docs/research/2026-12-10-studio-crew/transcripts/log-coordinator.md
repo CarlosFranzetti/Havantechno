@@ -38,3 +38,15 @@
 - **K5 (Haiku):** 1,154 path references in 16 documents resolved by script; none broken. Its findings fixed by me: `prd.md` line 3 and its licence question (settled 23 October), three old-path mentions in `ROADMAP.md`, the `.vercelignore` sentence in `docs/DEPLOY.md`, README's panels-check count (273 since P2's correction; HISTORY.md's 272 is the morning's run and stays as dated).
 - Housekeeping left: the archived studio's folder (renamed when no code agent is running), the Operator Crew's report (when D1 and B3 hand back), the manual, tutorial and design PDF (phase 8).
 - The owner was sent `ROADMAP.md`, `HISTORY.md` and `RESEARCH.md` with a summary of what has been done and what comes next, and four asks (the 808 service notes and other manuals, the Guidance recording, the Vercel project, native code for plug-in hosting).
+
+## 2026-12-10 02:48 EST (07:48 UTC) — A2 handed back (the 808's simulated reference, first part); W1 and F2 dispatched
+
+**A2 (808 circuit), handed back.** Files: `tools/spice/808/` (a model library, two decks, `run.js`, two tables, a README) and `transcripts/A2-808-circuit.md`. No engine file changed.
+
+- Checked by me: `node tools/spice/808/run.js` exit 0, 36 ngspice runs in 0.7 s, every hand check inside its tolerance; the regenerated tables left no difference in the working tree. I redid three hand figures from the part values in the table: the bass drum's core, 53.8 k and 1 M with two 15 nF capacitors, rings at 45.74 Hz with a Q of 2.156; the snare's first resonator, 680 ohm and 820 k with two 27 nF, at 249.6 Hz. They agree with A2's.
+- **What it rests on:** no drawing. The TR-808 service notes could not be fetched (one reachable host holds none; three hosts refused; A2 stopped). Every part value is B2's reading of November, taken from its transcript, so the tables are second-hand, and say so.
+- Findings for the engine: the toms' and congas' cores sit within 2 to 4 percent of the service table while the engine's periods are 6 to 10 percent short; the snare's first resonator falls to a tenth in 52.7 ms (the engine's tone lasts 74.8 ms); the rimshot's core 11.8 ms (engine 12.4, table 10); the bass drum's core alone is 45.6 Hz against the table's 56, and a path of about 100 k from the resonator's T node to ground would give 56.8, which part forms it being unknown without the drawing; one hat band-pass stage is unreconciled between B2's values (2614 Hz) and the published figure (3440 Hz).
+- Not done: the snare's noise path, cowbell, clap, maracas, accent, the diodes and decay networks, the six metal oscillators, four of the toms and congas (no values on record).
+- Nothing has been compared with a real unit, and nobody has listened.
+
+**Dispatched:** W1 (Opus), the 808's engine: the sixteen voices against A2's tables and B2's readings, the failing rows of drums-score classified and the engine's own errors fixed with sources, the 909's voices proven unchanged. F2 (Sonnet), documents only: `docs/plans/2026-12-10-features-review.md` (what Recut has, what it lacks for the blank-start, record and live workflows, which machines and processors to add, a proposal for the blank start).

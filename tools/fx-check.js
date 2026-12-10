@@ -1,0 +1,391 @@
+#!/usr/bin/env node
+/* Recut - tools/fx-check.js (Effects team, E1). Run: node tools/fx-check.js [--quick]
+ * Measures the effect units' DSP (app/engine/worklets/fx-processor.js, the kernels the AudioWorklet processors run) in Node,
+ * block by block exactly as the worklet calls them (128 frames, k-rate parameters), and checks the node side in processors.js
+ * on the fake AudioContext of app/engine/selfcheck.js (the fallback path).
+ * Exit 0 when every check passes, 1 otherwise. Every measured number is printed. Nobody has listened to any of it.
+ *
+ *  1. parameter tables: processors.js specs against the worklet's descriptors
+ *  2. compressor: static curve (peak and RMS), attack and release times, program-dependent release, lookahead and latency,
+ *     make-up and auto make-up, dry/wet, detector high-pass, external key ("kick ducks bass"), determinism
+ *  3. true-peak limiter: inter-sample-peak torture signals, the output's true peak from an independent 16x meter
+ *     (128-tap-per-phase Blackman-windowed sinc, a different design from the limiter's 4x Kaiser interpolator),
+ *     transparency below the ceiling, release time, determinism
+ *  4. reverbs (plate, room): RT60 from the energy decay curve (Schroeder integration, T30) against the decay setting at
+ *     several sizes, the damping band ratio, the same settings at 44.1, 48 and 96 kHz, echo density (Abel and Huang's
+ *     normalised echo density, 20 ms windows), no DC, determinism
+ *  5. robustness: every control at its ends (one at a time and all together) with noise, silence, DC, a full-scale square and
+ *     non-finite input samples: every output sample finite and bounded
+ *  6. node side (fake context): the four types build, fall back, report engine 'fallback', accept every control, wire the key
+ */
+'use strict';
+var fs = require('fs'), path = require('path'), vm = require('vm');
+var ROOT = path.join(__dirname, '..');
+var FX = require(path.join(ROOT, 'app', 'engine', 'worklets', 'fx-processor.js'));
+var QUICK = process.argv.indexOf('--quick') >= 0;
+
+var fails = 0, checks = 0;
+function ok(cond, msg) { checks++; if (!cond) { fails++; console.log('  FAIL ' + msg); } else console.log('  ok   ' + msg); }
+function r2(x) { return Math.round(x * 100) / 100; }
+function r3(x) { return Math.round(x * 1000) / 1000; }
+function db(x) { return 20 * Math.log10(Math.max(x, 1e-30)); }
+
+// ------------------------------------------------------------------ harness: run a kernel block by block
+function run(type, sr, inL, inR, params, opts) {
+  var K = new FX.KERNELS[type](sr), n = inL.length, oL = new Float32Array(n), oR = new Float32Array(n);
+  var key = opts && opts.key, B = 128, P = FX.readParams(type, params), i;
+  var bL = new Float32Array(B), bR = new Float32Array(B), cL = new Float32Array(B), cR = new Float32Array(B), kL = new Float32Array(B), kR = new Float32Array(B);
+  var grTrace = opts && opts.gr ? [] : null;
+  for (i = 0; i < n; i += B) {
+    var m = Math.min(B, n - i), j;
+    for (j = 0; j < B; j++) { bL[j] = j < m ? inL[i + j] : 0; bR[j] = j < m ? inR[i + j] : 0; }
+    if (opts && opts.paramsAt) P = FX.readParams(type, opts.paramsAt(i / sr) || params);
+    if (type === 'comp') {
+      if (key) for (j = 0; j < B; j++) { kL[j] = j < m ? key[0][i + j] : 0; kR[j] = j < m ? key[1][i + j] : 0; }
+      K.process(bL, bR, key ? kL : null, key ? kR : null, cL, cR, B, P);
+    } else K.process(bL, bR, cL, cR, B, P);
+    for (j = 0; j < m; j++) { oL[i + j] = cL[j]; oR[i + j] = cR[j]; }
+    if (grTrace) grTrace.push(K.minGr);
+  }
+  return { L: oL, R: oR, kernel: K, gr: grTrace, latency: K.latency(P) };
+}
+function sine(n, sr, f, amp, ph) { var a = new Float32Array(n); for (var i = 0; i < n; i++) a[i] = amp * Math.sin(2 * Math.PI * f * i / sr + (ph || 0)); return a; }
+function peakAbs(a, from, to) { var p = 0; for (var i = from || 0; i < (to || a.length); i++) { var v = Math.abs(a[i]); if (v > p) p = v; } return p; }
+// seeded noise (mulberry32)
+function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function noise(n, amp, seed) { var r = rng(seed || 1), a = new Float32Array(n); for (var i = 0; i < n; i++) a[i] = amp * (r() * 2 - 1); return a; }
+function same(a, b) { if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i] && !(a[i] !== a[i] && b[i] !== b[i])) return false; return true; }
+
+// ------------------------------------------------------------------ independent true-peak meter: 16x, 128 taps per phase, Blackman
+var TPM = (function () {
+  var OS = 16, HALF = 64, phases = [], p, k;
+  for (p = 0; p < OS; p++) {
+    var f = p / OS, h = new Float64Array(2 * HALF), s = 0;
+    for (k = -HALF + 1; k <= HALF; k++) {
+      var t = f - k, x = Math.PI * t, sinc = Math.abs(t) < 1e-12 ? 1 : Math.sin(x) / x;
+      var u = (t + HALF) / (2 * HALF), w = 0.42 - 0.5 * Math.cos(2 * Math.PI * u) + 0.08 * Math.cos(4 * Math.PI * u);
+      h[k + HALF - 1] = sinc * w; s += sinc * w;
+    }
+    for (k = 0; k < h.length; k++) h[k] /= s;
+    phases.push(h);
+  }
+  return function (a) {
+    var pk = 0, n = a.length, c, j, q;
+    for (c = 0; c < n - 1; c++) {
+      for (q = 0; q < OS; q++) {
+        var y = 0, h = phases[q];
+        if (q === 0) y = a[c];
+        else for (j = 0; j < 2 * HALF; j++) { var idx = c - HALF + 1 + j; if (idx >= 0 && idx < n) y += h[j] * a[idx]; }
+        if (Math.abs(y) > pk) pk = Math.abs(y);
+      }
+    }
+    return pk;
+  };
+})();
+
+// ------------------------------------------------------------------ 1. parameter tables
+console.log('1. parameter tables: processors.js specs against the worklet descriptors');
+var Proc = null, Fake = null;
+(function () {
+  var sc = fs.readFileSync(path.join(ROOT, 'app', 'engine', 'selfcheck.js'), 'utf8');
+  var a = sc.indexOf('// ------------------------------------------------------------------ fake Web Audio'), b = sc.indexOf('function load(sandbox)');
+  Fake = vm.runInNewContext(sc.slice(a, b) + '\n;({ FakeContext: FakeContext });', {}).FakeContext;
+  var sb = { console: { warn: function () {}, log: console.log }, Float32Array: Float32Array, Uint8Array: Uint8Array, ArrayBuffer: ArrayBuffer, Math: Math };
+  sb.window = sb; sb.globalThis = sb;
+  var ctx = vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'engine', 'core.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', 'engine', 'processors.js'), 'utf8'), ctx);
+  Proc = sb.Processors;
+  ['comp', 'truepeak', 'plate', 'room'].forEach(function (t) {
+    var spec = Proc.spec(t), rows = FX.PARAMS[t], bad = [];
+    if (!spec) { ok(false, t + ': no spec in processors.js'); return; }
+    rows.forEach(function (r) {
+      var s = spec[r[0]];
+      if (!s) { bad.push(r[0] + ' missing'); return; }
+      if (typeof s.value === 'number') { if (s.min !== r[1] || s.max !== r[2] || s.value !== r[3]) bad.push(r[0] + ' range/default differ'); }
+    });
+    Object.keys(spec).forEach(function (k) { if (!rows.some(function (r) { return r[0] === k; })) bad.push(k + ' not in the worklet'); });
+    ok(bad.length === 0, t + ': ' + rows.length + ' controls, ranges and defaults identical' + (bad.length ? ' (' + bad.join('; ') + ')' : ''));
+  });
+})();
+
+// ------------------------------------------------------------------ 2. compressor
+console.log('2. compressor');
+(function () {
+  var sr = 48000, n = sr, i;
+  // static curve: 1 kHz sine, peak detector, slow release so the ripple between peaks is small
+  var worst = 0, rows = [];
+  [-40, -30, -24, -21, -18, -15, -12, -6, 0].forEach(function (lev) {
+    var x = sine(n, sr, 1000, Math.pow(10, lev / 20));
+    var P = { threshold: -20, ratio: 4, knee: 6, attack: 0.001, release: 1 };
+    var o = run('comp', sr, x, x, P);
+    var gain = db(peakAbs(o.L, n / 2) / peakAbs(x, n / 2)), want = FX.gainComputer(lev, -20, 4, 6), e = Math.abs(gain - want);
+    worst = Math.max(worst, e); rows.push(lev + ':' + r2(gain) + '/' + r2(want));
+  });
+  ok(worst < 0.15, 'peak static curve (T -20, R 4, knee 6) within 0.15 dB of the soft-knee law at 9 levels, worst ' + r3(worst) + ' dB [in:measured/law ' + rows.join(' ') + ']');
+  // RMS: a sine's RMS is 3.01 dB under its peak
+  var x = sine(n, sr, 1000, Math.pow(10, -6 / 20));
+  var o = run('comp', sr, x, x, { threshold: -20, ratio: 4, knee: 0, attack: 0.005, release: 0.5, detector: 1 });
+  var g = db(peakAbs(o.L, n / 2) / peakAbs(x, n / 2)), want = FX.gainComputer(-6 - 3.0103, -20, 4, 0);
+  ok(Math.abs(g - want) < 0.25, 'RMS detector on a -6 dBFS-peak sine: ' + r2(g) + ' dB against ' + r2(want) + ' (law at the RMS level)');
+  // attack and release: a 10 kHz-free step (DC-free square burst of a 2 kHz sine): GR trace per sample from the kernel's env
+  function envTrace(P, sig) {
+    var K = new FX.KERNELS.comp(sr), B = 128, out = [], bL = new Float32Array(B), oL = new Float32Array(B), oR = new Float32Array(B);
+    var PP = FX.readParams('comp', P);
+    for (var s = 0; s < sig.length; s += B) {
+      for (var j = 0; j < B; j++) bL[j] = sig[s + j] || 0;
+      // one sample at a time is what the env does; read it back per sample by running blocks of 1
+      for (var q = 0; q < B; q++) { var a1 = new Float32Array([bL[q]]); K.process(a1, a1, null, null, oL, oR, 1, PP); out.push(K.env); }
+    }
+    return out;
+  }
+  // a DC step on the detector is the cleanest: the env is then the one-pole response to a gain step
+  var st = new Float32Array(Math.round(1.6 * sr)), on = Math.round(0.1 * sr), off = Math.round(0.6 * sr);
+  for (i = on; i < off; i++) st[i] = Math.pow(10, -4 / 20);
+  var P = { threshold: -20, ratio: 4, knee: 0, attack: 0.02, release: 0.2 };
+  var tr = envTrace(P, st), fin = FX.gainComputer(-4, -20, 4, 0), t63 = -1, r63 = -1;
+  for (i = on; i < off; i++) if (tr[i] <= fin * (1 - Math.exp(-1))) { t63 = (i - on) / sr; break; }
+  for (i = off; i < tr.length; i++) if (tr[i] >= tr[off - 1] * Math.exp(-1)) { r63 = (i - off) / sr; break; }
+  ok(Math.abs(t63 - 0.02) < 0.002, 'attack 20 ms: gain reduction reaches 63 % of ' + r2(fin) + ' dB in ' + r2(t63 * 1000) + ' ms');
+  ok(Math.abs(r63 - 0.2) < 0.01, 'release 200 ms: recovers 63 % in ' + r2(r63 * 1000) + ' ms');
+  // program-dependent release: after 50 ms of compression against after 2 s
+  function relAfter(burst) {
+    var s2 = new Float32Array(Math.round((burst + 2) * sr)), a = Math.round(0.05 * sr), b = a + Math.round(burst * sr);
+    for (var k = a; k < b; k++) s2[k] = Math.pow(10, -4 / 20);
+    var t2 = envTrace({ threshold: -20, ratio: 4, knee: 0, attack: 0.002, release: 0.1, autoRelease: 1 }, s2);
+    for (var k2 = b; k2 < t2.length; k2++) if (t2[k2] >= t2[b - 1] * Math.exp(-1)) return (k2 - b) / sr;
+    return -1;
+  }
+  var rs = relAfter(0.05), rl = relAfter(2);
+  ok(rs > 0 && rl > 1.8 * rs, 'auto release (release 100 ms): 63 % recovery after a 50 ms burst ' + r2(rs * 1000) + ' ms, after a 2 s burst ' + r2(rl * 1000) + ' ms');
+  // lookahead: latency and the gain falling before the delayed step
+  var la = 0.005, imp = new Float32Array(sr / 10); imp[100] = 0.001;
+  o = run('comp', sr, imp, imp, { lookahead: la, threshold: 0 });
+  var at = -1; for (i = 0; i < imp.length; i++) if (o.L[i] !== 0) { at = i; break; }
+  ok(at - 100 === Math.round(la * sr) && o.latency === Math.round(la * sr), 'lookahead 5 ms: the signal is delayed ' + (at - 100) + ' samples, latency reported ' + o.latency);
+  var stp = new Float32Array(sr / 5); for (i = 4800; i < stp.length; i++) stp[i] = 0.9;
+  o = run('comp', sr, stp, stp, { lookahead: la, threshold: -20, ratio: 20, knee: 0, attack: 0.001, release: 0.1 });
+  var firstOut = 4800 + Math.round(la * sr);
+  ok(o.L[firstOut + 60] < 0.9 * Math.pow(10, -6 / 20), 'lookahead: 60 samples after the delayed step the output is already ' + r2(db(o.L[firstOut + 60] / 0.9)) + ' dB down (attack 1 ms)');
+  // make-up, auto make-up, mix 0
+  x = sine(n / 4, sr, 500, 0.01);
+  o = run('comp', sr, x, x, { makeup: 6 });
+  ok(Math.abs(db(peakAbs(o.L, 4000) / peakAbs(x, 4000)) - 6) < 0.01, 'make-up 6 dB below threshold: ' + r3(db(peakAbs(o.L, 4000) / peakAbs(x, 4000))) + ' dB');
+  o = run('comp', sr, x, x, { autoMakeup: 1, threshold: -18, ratio: 3, knee: 6 });
+  ok(Math.abs(db(peakAbs(o.L, 4000) / peakAbs(x, 4000)) - (-FX.gainComputer(0, -18, 3, 6) / 2)) < 0.01, 'auto make-up = half the reduction a 0 dBFS level gets: ' + r3(db(peakAbs(o.L, 4000) / peakAbs(x, 4000))) + ' dB');
+  x = noise(n / 4, 0.9, 3);
+  o = run('comp', sr, x, x, { mix: 0, threshold: -40, ratio: 20 });
+  ok(same(o.L, x), 'mix 0 returns the input sample for sample');
+  // detector high-pass: a 40 Hz sine at -6 dBFS, threshold -20
+  x = sine(n / 2, sr, 40, 0.5);
+  var g20 = db(peakAbs(run('comp', sr, x, x, { threshold: -20, ratio: 4, release: 0.5 }).L, n / 4) / 0.5);
+  var g200 = db(peakAbs(run('comp', sr, x, x, { threshold: -20, ratio: 4, release: 0.5, scHp: 200 }).L, n / 4) / 0.5);
+  ok(g200 > g20 + 6, 'detector high-pass 200 Hz on a 40 Hz sine: gain change ' + r2(g20) + ' dB (off) against ' + r2(g200) + ' dB (on)');
+  // external key: kick ducks bass. Kick: 55 Hz sine with a pitch sweep and a 150 ms decay at 126 BPM; bass: 51.5 Hz saw at -12 dBFS
+  var dur = 4 * 60 / 126 * 2, N = Math.round(dur * sr), kick = new Float32Array(N), bass = new Float32Array(N), beat = 60 / 126, ph = 0;
+  for (i = 0; i < N; i++) {
+    var t = i / sr, tb = t % beat;
+    var f = 52 + 210 * Math.exp(-tb / 0.024); ph += 2 * Math.PI * f / sr; if (tb < 1 / sr) ph = 0;
+    kick[i] = 0.9 * Math.sin(ph) * Math.exp(-tb / 0.06);
+    bass[i] = 0.25 * (2 * ((t * 51.5) % 1) - 1);
+  }
+  var K1 = { threshold: -30, ratio: 8, knee: 6, attack: 0.002, release: 0.12, extKey: 1 };
+  o = run('comp', sr, bass, bass, K1, { key: [kick, kick], gr: true });
+  var o0 = run('comp', sr, bass, bass, Object.assign({}, K1, { extKey: 0 }), { key: [kick, kick] });
+  // depth and timing on the 5th beat (a settled one): per-10 ms peak of output / input
+  var b5 = Math.round(4 * beat * sr), w10 = Math.round(0.01 * sr), prof = [];
+  for (i = 0; i < 30; i++) { var a0 = b5 + i * w10; prof.push(db(peakAbs(o.L, a0, a0 + w10) / peakAbs(bass, a0, a0 + w10))); }
+  var deepest = Math.min.apply(null, prof), tDeep = prof.indexOf(deepest) * 10, back3 = -1;
+  for (i = prof.indexOf(deepest); i < prof.length; i++) if (prof[i] > -3) { back3 = i * 10; break; }
+  ok(deepest < -12 && db(peakAbs(o0.L, b5, b5 + 20 * w10) / peakAbs(bass, b5, b5 + 20 * w10)) > -0.01,
+    'kick ducks bass (key = the kick, T -30, R 8, attack 2 ms, release 120 ms): deepest ' + r2(deepest) + ' dB in the window at ' + tDeep + ' ms, back above -3 dB at ' + back3 + ' ms; no key = no reduction');
+  // determinism
+  var d1 = run('comp', sr, bass, bass, K1, { key: [kick, kick] }), d2 = run('comp', sr, bass, bass, K1, { key: [kick, kick] });
+  ok(same(d1.L, d2.L) && same(d1.R, d2.R), 'two runs of the same input are identical sample for sample');
+})();
+
+// ------------------------------------------------------------------ 3. true-peak limiter
+console.log('3. true-peak limiter (output true peak by an independent 16x meter)');
+(function () {
+  var sr = 48000, n = Math.round(0.5 * sr), i;
+  var sigs = [];
+  // fs/4 at 45 degrees: sample peaks 0.707 of the true peak; scaled so the samples sit at 0 dBFS (true peak +3.01 dB)
+  var a = new Float32Array(n); for (i = 0; i < n; i++) a[i] = Math.sin(Math.PI / 2 * i + Math.PI / 4) / Math.SQRT1_2 * 0.999; sigs.push(['fs/4 at 45 deg, samples at 0 dBFS', a]);
+  [0.45, 0.49, 0.3333].forEach(function (fr) { sigs.push(['sine at ' + fr + ' fs, samples near 0 dBFS', sine(n, sr, fr * sr, 1, 0.37)]); });
+  var sq = new Float32Array(n); for (i = 0; i < n; i++) sq[i] = ((i / (sr / 997)) % 1) < 0.5 ? 1 : -1; sigs.push(['full-scale square 997 Hz', sq]);
+  var pp = new Float32Array(n); for (i = 0; i < n; i++) pp[i] = [1, 1, -1, -1][i % 4]; sigs.push(['1, 1, -1, -1 pattern', pp]);
+  var nz = noise(n, 4, 7); sigs.push(['white noise at +12 dB, clipped at 4', nz]);
+  var cl = sine(n, sr, 3000, 10, 0.2); for (i = 0; i < n; i++) cl[i] = Math.max(-1, Math.min(1, cl[i])); sigs.push(['3 kHz sine clipped at full scale', cl]);
+  var im = new Float32Array(n); for (i = 1000; i < n; i += 2400) { im[i] = 1; im[i + 1] = -1; } sigs.push(['doublets +1 -1', im]);
+  var mx = new Float32Array(n), r = rng(11); for (i = 0; i < n; i++) mx[i] = 0.6 * Math.sin(2 * Math.PI * 55 * i / sr) + 0.5 * Math.sin(2 * Math.PI * 11025.3 * i / sr + 1) + 0.3 * (r() * 2 - 1); sigs.push(['55 Hz + 11 kHz + noise', mx]);
+  var worst = -99;
+  [-1, -0.1, -3].forEach(function (ceil) {
+    sigs.forEach(function (s) {
+      var x = s[1], inTp = db(TPM(x.subarray(0, 4800)));
+      var o = run('truepeak', sr, x, x, { ceiling: ceil, release: 0.05, lookahead: 0.0015 });
+      var tp = db(Math.max(TPM(o.L.subarray(1000)), TPM(o.R.subarray(1000))));
+      worst = Math.max(worst, tp - ceil);
+      ok(tp <= ceil + 0.001, 'ceiling ' + ceil + ' dBTP, ' + s[0] + ' (input ' + r2(inTp) + ' dBTP): output ' + r3(tp) + ' dBTP');
+    });
+  });
+  console.log('     worst output true peak re ceiling: ' + r3(worst) + ' dB');
+  // transparency below the ceiling: the output is the input delayed by the latency
+  var x = sine(n, sr, 1000, Math.pow(10, -12 / 20), 0.1), o = run('truepeak', sr, x, x, { ceiling: -1 }), lat = o.latency, e = 0;
+  for (i = lat; i < n; i++) e = Math.max(e, Math.abs(o.L[i] - x[i - lat]));
+  ok(e === 0, 'below the ceiling: output = input delayed by the reported latency (' + lat + ' samples = ' + r2(lat / sr * 1000) + ' ms), max error ' + e);
+  // release: a 10 ms burst 12 dB over, then quiet; the gain's recovery time constant
+  var b = new Float32Array(sr); for (i = 4800; i < 5280; i++) b[i] = 4 * Math.sin(2 * Math.PI * 1000 * i / sr); for (i = 5280; i < sr; i++) b[i] = 0.1 * Math.sin(2 * Math.PI * 1000 * i / sr);
+  var K = new FX.KERNELS.truepeak(sr), P = FX.readParams('truepeak', { ceiling: -1, release: 0.1 }), gtr = [], bl = new Float32Array(128), oL = new Float32Array(128), oR = new Float32Array(128);
+  for (var s = 0; s < sr; s += 128) { bl.set(b.subarray(s, s + 128)); K.process(bl, bl, oL, oR, 128, P); gtr.push(K.boxSum / K.L); }
+  var gmin = Math.min.apply(null, gtr), imin = gtr.indexOf(gmin), t63 = -1;
+  for (i = imin; i < gtr.length; i++) if (db(gtr[i]) >= db(gmin) * Math.exp(-1)) { t63 = (i - imin) * 128 / sr; break; }
+  ok(t63 > 0.08 && t63 < 0.13, 'release 100 ms: the gain recovers 63 % (in dB) in about ' + r2(t63 * 1000) + ' ms (128-frame resolution, plus the lookahead average)');
+  var d1 = run('truepeak', sr, nz, nz, {}), d2 = run('truepeak', sr, nz, nz, {});
+  ok(same(d1.L, d2.L), 'two runs are identical');
+})();
+
+// ------------------------------------------------------------------ 4. reverbs
+console.log('4. reverbs: RT60 (T30 of the energy decay curve), damping, sample rate, echo density, DC');
+function bandpass(x, sr, f0, q) {   // RBJ band-pass (constant 0 dB peak)
+  var w = 2 * Math.PI * f0 / sr, al = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + al;
+  var b0 = al / a0, b2 = -al / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0, y = new Float64Array(x.length), x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (var i = 0; i < x.length; i++) { var v = b0 * x[i] + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
+  return y;
+}
+function rt60(h, sr, startAt) {      // Schroeder backward integration, line fit from -5 to -35 dB, extrapolated to 60
+  var n = h.length, e = new Float64Array(n), s = 0, i;
+  for (i = n - 1; i >= 0; i--) { s += h[i] * h[i]; e[i] = s; }
+  var e0 = e[startAt || 0], i5 = -1, i35 = -1;
+  for (i = startAt || 0; i < n; i++) { var d = 10 * Math.log10(e[i] / e0); if (i5 < 0 && d <= -5) i5 = i; if (d <= -35) { i35 = i; break; } }
+  if (i5 < 0 || i35 < 0) return NaN;
+  var sx = 0, sy = 0, sxx = 0, sxy = 0, m = 0;
+  for (i = i5; i <= i35; i += 4) { var xx = i / sr, yy = 10 * Math.log10(e[i] / e0); sx += xx; sy += yy; sxx += xx * xx; sxy += xx * yy; m++; }
+  var slope = (m * sxy - sx * sy) / (m * sxx - sx * sx);
+  return -60 / slope;
+}
+function ir(type, sr, P, secs) {
+  var n = Math.round(secs * sr), x = new Float32Array(n); x[0] = 1;
+  var o = run(type, sr, x, x, Object.assign({ mix: 1, predelay: 0 }, P));
+  return o;
+}
+(function () {
+  ['plate', 'room'].forEach(function (type) {
+    var sr = 48000, worst = 0, rows = [];
+    var grid = QUICK ? [[1, 1], [2.5, 1]] : [[0.5, 1], [1, 0.5], [1, 1], [2.5, 1], [2.5, 1.5], [5, 1], [8, 2]];
+    grid.forEach(function (g) {
+      var dec = g[0], size = g[1];
+      var o = ir(type, sr, { decay: dec, size: size, damping: 20000, lowCut: 20, highCut: 20000, diffusion: 1, mod: 0 }, Math.min(dec * 1.3 + 0.3, 12));
+      var mono = new Float64Array(o.L.length); for (var i = 0; i < mono.length; i++) mono[i] = (o.L[i] + o.R[i]) / 2;
+      var t = rt60(bandpass(mono, sr, 1000, 0.7), sr, Math.round(0.05 * sr)), e = Math.abs(t / dec - 1);
+      worst = Math.max(worst, e); rows.push(dec + 's/' + size + ':' + r2(t));
+    });
+    ok(worst < 0.1, type + ': RT60 at 1 kHz within 10 % of the decay setting over ' + grid.length + ' settings, worst ' + r2(worst * 100) + ' % [setting/size:measured ' + rows.join(' ') + ']');
+    // modulation on: RT still holds
+    var om = ir(type, sr, { decay: 2.5, damping: 20000, lowCut: 20, highCut: 20000, mod: 1 }, 3.6), mm = new Float64Array(om.L.length);
+    for (var i = 0; i < mm.length; i++) mm[i] = om.L[i];
+    var tm = rt60(bandpass(mm, sr, 1000, 0.7), sr, Math.round(0.05 * sr));
+    ok(Math.abs(tm / 2.5 - 1) < 0.1, type + ': with modulation 1 the RT60 at 1 kHz is ' + r2(tm) + ' s for a 2.5 s setting');
+    // damping: RT at the damping frequency is about half the low-frequency RT
+    var od = ir(type, sr, { decay: 3, damping: 3000, lowCut: 20, highCut: 20000, mod: 0 }, 4), md = new Float64Array(od.L.length);
+    for (i = 0; i < md.length; i++) md[i] = (od.L[i] + od.R[i]) / 2;
+    var tl = rt60(bandpass(md, sr, 250, 1.4), sr, Math.round(0.05 * sr)), th = rt60(bandpass(md, sr, 3000, 1.4), sr, Math.round(0.05 * sr));
+    ok(tl > 2.6 && th / tl > 0.4 && th / tl < 0.65, type + ': damping 3 kHz, decay 3 s: RT60 ' + r2(tl) + ' s at 250 Hz, ' + r2(th) + ' s at 3 kHz (ratio ' + r2(th / tl) + ', design 0.5)');
+    // sample rates
+    var rts = [44100, 48000, 96000].map(function (s) {
+      var o = ir(type, s, { decay: 2, damping: 20000, lowCut: 20, highCut: 20000, mod: 0 }, 2.8), m = new Float64Array(o.L.length);
+      for (var k = 0; k < m.length; k++) m[k] = o.L[k];
+      return rt60(bandpass(m, s, 1000, 0.7), s, Math.round(0.05 * s));
+    });
+    ok(Math.max.apply(null, rts) / Math.min.apply(null, rts) < 1.05, type + ': decay 2 s at 44.1 / 48 / 96 kHz: ' + rts.map(r2).join(' / ') + ' s');
+    // echo density (normalised, Abel and Huang): time at which a 20 ms window first reaches 0.9
+    var oe = ir(type, sr, { decay: 2, damping: 20000, lowCut: 20, highCut: 20000, mod: 1, diffusion: 1 }, 0.6), h = oe.L, W = Math.round(0.02 * sr), tMix = -1, ned = [];
+    var erfc1 = 0.3173105078629141;
+    for (var c = 0; c + W < h.length; c += Math.round(0.005 * sr)) {
+      var ss = 0, k2; for (k2 = c; k2 < c + W; k2++) ss += h[k2] * h[k2];
+      var sd = Math.sqrt(ss / W), cnt = 0; for (k2 = c; k2 < c + W; k2++) if (Math.abs(h[k2]) > sd) cnt++;
+      var v = cnt / W / erfc1; ned.push(v); if (tMix < 0 && v >= 0.9) tMix = c / sr + 0.01;
+    }
+    var oe0 = ir(type, sr, { decay: 2, damping: 20000, lowCut: 20, highCut: 20000, mod: 1, diffusion: 0 }, 0.6), tMix0 = -1;
+    for (c = 0; c + W < oe0.L.length; c += Math.round(0.005 * sr)) {
+      var s0 = 0; for (k2 = c; k2 < c + W; k2++) s0 += oe0.L[k2] * oe0.L[k2];
+      var sd0 = Math.sqrt(s0 / W), c0 = 0; for (k2 = c; k2 < c + W; k2++) if (Math.abs(oe0.L[k2]) > sd0) c0++;
+      if (c0 / W / erfc1 >= 0.9) { tMix0 = c / sr + 0.01; break; }
+    }
+    ok(tMix > 0 && tMix < 0.2, type + ': echo density reaches 0.9 at ' + r2(tMix * 1000) + ' ms (diffusion 1); at diffusion 0: ' + (tMix0 > 0 ? r2(tMix0 * 1000) + ' ms' : 'not within 0.6 s'));
+    // DC: 0.5 for 2 s at mix 1: the wet output's mean over the last 0.5 s
+    var dc = new Float32Array(2 * sr); dc.fill(0.5);
+    var od2 = run(type, sr, dc, dc, { mix: 1, decay: 5, lowCut: 20 }), mean = 0;
+    for (i = 1.5 * sr; i < 2 * sr; i++) mean += od2.L[i] + od2.R[i];
+    mean /= sr;
+    ok(Math.abs(mean) < 1e-3, type + ': 0.5 DC in, wet mean over the last 0.5 s ' + mean.toExponential(2));
+    var x = noise(sr / 2, 0.5, 5), a1 = run(type, sr, x, x, { mod: 1 }), a2 = run(type, sr, x, x, { mod: 1 });
+    ok(same(a1.L, a2.L) && same(a1.R, a2.R), type + ': two runs are identical');
+    // stereo: decorrelated tail
+    var oc = ir(type, sr, { decay: 2, damping: 20000, lowCut: 20, highCut: 20000, mod: 1 }, 1.5), xl = 0, ll = 0, rr = 0;
+    for (i = Math.round(0.1 * sr); i < oc.L.length; i++) { xl += oc.L[i] * oc.R[i]; ll += oc.L[i] * oc.L[i]; rr += oc.R[i] * oc.R[i]; }
+    console.log('     ' + type + ': L/R correlation of the tail after 100 ms: ' + r3(xl / Math.sqrt(ll * rr)));
+  });
+})();
+
+// ------------------------------------------------------------------ 5. robustness
+console.log('5. every control at its ends with noise, silence, DC, a full-scale square and non-finite input');
+(function () {
+  var sr = 48000, n = QUICK ? 6144 : 24576, i;
+  var inputs = { noise: noise(n, 1, 9), silence: new Float32Array(n), dc: new Float32Array(n).fill(1), square: (function () { var a = new Float32Array(n); for (i = 0; i < n; i++) a[i] = (i % 96) < 48 ? 1 : -1; return a; })(),
+    nonfinite: (function () { var a = noise(n, 1, 13); for (i = 0; i < n; i += 97) a[i] = [NaN, Infinity, -Infinity, 1e30][(i / 97) % 4 | 0]; return a; })() };
+  ['comp', 'truepeak', 'plate', 'room'].forEach(function (type) {
+    var rows = FX.PARAMS[type], sets = [{}], lo = {}, hi = {};
+    rows.forEach(function (r) { var a = {}; a[r[0]] = r[1]; sets.push(a); var b = {}; b[r[0]] = r[2]; sets.push(b); lo[r[0]] = r[1]; hi[r[0]] = r[2]; });
+    sets.push(lo, hi, { NaN: 1, threshold: NaN, decay: Infinity, ceiling: -Infinity });
+    var bad = 0, worst = 0, runs = 0;
+    sets.forEach(function (P) {
+      Object.keys(inputs).forEach(function (k) {
+        var x = inputs[k], o = run(type, sr, x, x, P, type === 'comp' ? { key: [x, x] } : null);
+        runs++;
+        for (i = 0; i < n; i++) {
+          if (!isFinite(o.L[i]) || !isFinite(o.R[i])) { bad++; break; }
+          var m = Math.max(Math.abs(o.L[i]), Math.abs(o.R[i])); if (m > worst) worst = m;
+        }
+      });
+    });
+    var bound = type === 'comp' ? 1e30 : 1000;   // comp: make-up +24 dB on a 1e30 sample is finite and large by design
+    ok(bad === 0, type + ': ' + runs + ' runs (' + sets.length + ' settings x ' + Object.keys(inputs).length + ' inputs), every sample finite; largest |output| ' + (worst > 1e6 ? worst.toExponential(2) : r2(worst)));
+    if (type !== 'comp') ok(worst < bound, type + ': output bounded (largest |sample| ' + r2(worst) + ')');
+  });
+})();
+
+// ------------------------------------------------------------------ 6. node side on the fake context
+console.log('6. processors.js on a context without AudioWorklet (fake): fallback');
+(function () {
+  if (!Proc || !Fake) { ok(false, 'processors.js could not be loaded'); return; }
+  var c = new Fake(48000);
+  [['comp', 'compressor'], ['truepeak', 'limiter'], ['plate', 'reverb'], ['room', 'reverb']].forEach(function (pair) {
+    var p = Proc.create(c, pair[0], {});
+    ok(p.type === pair[0] && p.engine === 'fallback' && p.inner && p.inner.type === pair[1], pair[0] + ': engine ' + p.engine + ', wraps the existing ' + (p.inner && p.inner.type));
+    var okAll = true;
+    for (var k in p.spec) if (p.spec.hasOwnProperty(k)) {
+      var s = p.spec[k];
+      if (typeof s.value === 'number') okAll = p.set(k, s.max) && p.set(k, s.min, { at: 1, ramp: 0.5 }) && okAll;
+      else if (typeof s.value === 'boolean') okAll = p.set(k, !s.value) && okAll;
+    }
+    ok(okAll && p.input && p.output && p.input.connections.length > 0, pair[0] + ': every control accepted, input wired');
+    p.dispose();
+  });
+  var cp = Proc.create(c, 'comp', {}), src = c.createGain();
+  ok(!!cp.key && Proc.connectKey(cp, src) === true && src.connections.indexOf(cp.key) >= 0 && cp.params.extKey === true, 'connectKey(comp, node) wires the node to proc.key and turns extKey on');
+  var ch = Proc.chain(c, [{ type: 'comp', name: 'duck', key: 'kick', threshold: -30 }, 'filter']);
+  ok(ch.get('duck').keySource === 'kick' && ch.get('duck').keyTap === 'post', 'chain spec key: "kick" is kept as proc.keySource (tap post by default)');
+  var kickOut = c.createGain(), asked = [];
+  var nk = Proc.wireKeys(ch, function (name, tap) { asked.push(name + ':' + tap); return name === 'kick' ? kickOut : null; });
+  ok(nk === 1 && kickOut.connections.indexOf(ch.get('duck').key) >= 0 && asked.join() === 'kick:post', 'wireKeys resolves the source and connects it (' + asked.join() + ')');
+  ok(Proc.wireKeys(ch, function () { return kickOut; }) === 1 && kickOut.connections.filter(function (x) { return x === ch.get('duck').key; }).length === 1, 'wireKeys is idempotent (one connection after a second pass)');
+  ok(Proc.presets('comp').length >= 3 && Proc.presets('plate').length >= 2 && Proc.presets('room').length >= 2 && Proc.presets('truepeak').length >= 2, 'presets: comp ' + Proc.presets('comp').length + ', truepeak ' + Proc.presets('truepeak').length + ', plate ' + Proc.presets('plate').length + ', room ' + Proc.presets('room').length);
+  var allValid = true;
+  ['comp', 'truepeak', 'plate', 'room'].forEach(function (t) {
+    Proc.presets(t).forEach(function (pr) { var p = Proc.create(null, t); for (var k in pr.params) if (pr.params.hasOwnProperty(k)) { if (!p.set(k, pr.params[k]) || (typeof pr.params[k] === 'number' && p.params[k] !== pr.params[k])) { allValid = false; console.log('     preset ' + pr.name + ': ' + k + ' out of range or unknown'); } } });
+  });
+  ok(allValid, 'every preset value is a control of its type and within its range');
+})();
+
+console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
+process.exit(fails ? 1 : 0);

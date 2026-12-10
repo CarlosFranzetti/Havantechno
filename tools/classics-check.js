@@ -97,13 +97,14 @@ function loadProcs(sr) {
   return reg;
 }
 var PROCS = loadProcs(44100);
+var MDL_FNV = 3582143172;   // the default HVT-D bass line (section 6), see the row that reads it
 
 var FROZEN = {
   tb303: ['tune', 'wave', 'cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTime', 'level', 'tuneError', 'filterModel'],   // tuneError: A3 (T2, 2026-11-27); filterModel: B3 (Operator Crew B1, 2026-12-09)
   modeld: ['tune', 'glide', 'glideOn', 'modMix', 'modAmount', 'oscMod', 'filterMod', 'osc1Range', 'osc1Wave', 'osc2Range', 'osc2Wave', 'osc2Detune',
            'osc3Range', 'osc3Wave', 'osc3Detune', 'osc3Keys', 'mixOsc1', 'mixOsc2', 'mixOsc3', 'mixNoise', 'noiseType', 'mixFeedback',
            'cutoff', 'emphasis', 'contour', 'keyTrack1', 'keyTrack2', 'fAttack', 'fDecay', 'fSustain', 'attack', 'decay', 'sustain',
-           'decaySwitch', 'level', 'priority'],
+           'decaySwitch', 'level', 'priority', 'pitchWheel', 'mixOsc1On', 'mixOsc2On', 'mixOsc3On', 'mixNoiseOn', 'mixFeedbackOn', 'a440', 'mainOn'],   // the last eight: B3 for P2 (Studio Crew, 2026-12-10)
   juno: ['tune', 'bend', 'portamento', 'voiceMode', 'lfoRate', 'lfoDelay', 'lfoAuto', 'dcoLfo', 'pwm', 'pwmMode', 'pulse', 'saw', 'sub', 'noise', 'range',
          'hpf', 'cutoff', 'resonance', 'envAmt', 'vcfLfo', 'vcfKey', 'vcaMode', 'attack', 'decay', 'sustain', 'release', 'chorus', 'chorusNoise', 'level',
          'voiceTune', 'voiceCutoff', 'voiceEnv', 'driftTune', 'driftCutoff']   // the last five: A3 (T2, 2026-11-27)
@@ -234,6 +235,15 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
     ok(n1 - n0 === 3 && n2 === n1 && n3 - n2 === 3, 'Model D: three oscillators per voice; an overlapping note is legato (no new voice), a gap retriggers');
     md.panic();
     ok(md._live.length === 0, 'Model D panic clears _live');
+    // B3 (Studio Crew, 2026-12-10): the fallback takes P2's rows (wheel, rockers and main switch per note; no A-440 tone)
+    var fc4 = new RecCtx(), mf = C.create(fc4, 'modeld', { pitchWheel: 1, mixOsc1On: 0, mixOsc2On: 1, mixOsc3On: 1, mixNoiseOn: 0, mixFeedbackOn: 0, a440: 1, mainOn: 1, osc2Detune: 0 }), thr = false;
+    try { mf.trigger(1, { midi: 48, dur: 0.3, step: 0 }); mf.set('mainOn', 0); mf.set('pitchWheel', -1); mf.trigger(2, { midi: 48, dur: 0.3, step: 8 }); } catch (e) { thr = true; }
+    var fo4 = fc4.nodes.filter(function (n) { return n.type_ === 'osc'; }), fg4 = fc4.nodes.filter(function (n) { return n.type_ === 'gain'; });
+    var f1 = fo4[1].frequency.calls[0][1], f2 = fo4[4].frequency.calls[0][1];
+    var amps = fg4.filter(function (g) { return g.gain.calls.some(function (c) { return c[0] === 'linearRampToValueAtTime'; }); }).map(function (g) { return g.gain.calls.filter(function (c) { return c[0] === 'linearRampToValueAtTime'; })[0][1]; });
+    ok(!thr && mf.params.pitchWheel === -1 && mf.params.mainOn === 0 && near(f1, 440 * Math.pow(2, (55 - 69) / 12), 0.01) && near(f2, 440 * Math.pow(2, (41 - 69) / 12), 0.01),
+       'fallback: the new rows are accepted; the wheel moves the oscillators +7 / -7 st (' + f1.toFixed(2) + ', ' + f2.toFixed(2) + ' Hz)');
+    ok(amps.length === 2 && amps[0] > 0 && amps[1] === 0, 'fallback: mainOn 0 silences the next note (' + amps.map(function (a) { return a.toFixed(3); }).join(', ') + ')');
     var jc = new RecCtx(), ju = C.create(jc, 'juno');
     ok(ju.engine === 'fallback' && ju.params.saw === true && ju.params.range === 8 && ju.params.chorus === 1, 'juno builds the fallback; switches are booleans, range and chorus numbers');
     ok(ju.set('pulse', 1) && ju.params.pulse === true && ju.set('range', 16) && ju.params.range === 16 && ju.set('envAmt', -2) && ju.params.envAmt === -1, 'juno: booleans, selectors, envAmt clamps to -1..1');
@@ -365,6 +375,8 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   var m = CW.create(ctx, 'modeld', { osc3Wave: 'revsaw', noiseType: 'pink', priority: 'last' }), mn = ctx.worklets[ctx.worklets.length - 1], M = {};
   mn.parameters.forEach(function (p, k) { M[k] = p; });
   ok(m.engine === 'worklet' && mn.name === 'hvt-modeld' && M.osc3Wave.value === 1 && M.noiseType.value === 1 && mn.opts.processorOptions.seed > 0, 'modeld runs on its node; enumerations as indexes; a fixed noise seed');
+  ok(m.overload === 0 && typeof mn.port.onmessage === 'function' && (mn.port.onmessage({ data: { overload: 1 } }), m.overload === 1) && (mn.port.onmessage({ data: { overload: 0 } }), m.overload === 0),
+     'B3 (for P2): inst.overload starts at 0 and follows the processor\'s {overload} messages');
   m.trigger(1, { midi: 48, dur: 0.5, step: 0 });
   m.trigger(1.25, { midi: 55, dur: 0.1, step: 2 });                  // inside the first note: legato, returns to 48 at 1.35
   m.trigger(2, { midi: 50, dur: 0.1, step: 8 });                     // after a gap: retrigger
@@ -462,6 +474,32 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   var mdl = run('hvt-modeld', 4.5, mb, dm);
   ok(peakOf(hot, 0, hot.length) <= 0.9 && peakOf(def3, 0, def3.length) <= 0.9 && peakOf(hot, 0, hot.length) > 0.5, 'tb303 output: resonance 0.8 / envMod 0.7 / accent 0.7 with six accents peaks ' + peakOf(hot, 0, hot.length).toFixed(3) + ', defaults with accents ' + peakOf(def3, 0, def3.length).toFixed(3) + ' (<= 0.9)');
   ok(peakOf(mdl, 0, mdl.length) <= 0.9 && peakOf(mdl, 0, mdl.length) > 0.5, 'modeld output: the default patch\'s eighth-note bass line peaks ' + peakOf(mdl, 0, mdl.length).toFixed(3) + ' (<= 0.9)');
+  // B3 (Studio Crew, 2026-12-10): P2's rows on the processor. At their defaults the default patch is bit-identical to the
+  // engine before them (FNV 3582143172, sum of squares 12964.390967813852, computed with the 02:50 EST copy)
+  (function () {
+    var fnv = function (x) { var u = new Uint8Array(x.buffer, x.byteOffset, x.byteLength), h = 2166136261; for (var i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619) >>> 0; } return h; };
+    ok(fnv(mdl) === MDL_FNV, 'modeld: the default patch with the new rows at their defaults is bit-identical to before them (FNV ' + fnv(mdl) + ')');
+    var one = { mixOsc2: 0, mixOsc3: 0, cutoff: 8000, contour: 0, emphasis: 0, sustain: 1 }, ev1 = { trig: [[0.02, 1]], gate: [[0.02, 1]], pitch: [[0, 45]] };
+    var b0 = run('hvt-modeld', 0.3, ev1, one), b7 = run('hvt-modeld', 0.3, ev1, Object.assign({ bend: 7 }, one));
+    ok(near(b7.proc.dt1 / b0.proc.dt1, Math.pow(2, 7 / 12), 1e-6) && b7.proc.g === b0.proc.g, 'pitchWheel: bend 7 raises oscillator 1 by 7 st (' + (12 * Math.log2(b7.proc.dt1 / b0.proc.dt1)).toFixed(4) + ') and leaves the filter alone');
+    ok(near(C.values('modeld', 'pitchWheel', 1)[0][1], 7, 1e-12) && C.values('modeld', 'pitchWheel', -1)[0][0] === 'bend' && near(C.values('modeld', 'pitchWheel', -1)[0][1], -7, 1e-12), 'pitchWheel -1..1 writes bend -7..7 st (RM p.80)');
+    var m0 = run('hvt-modeld', 0.3, ev1, Object.assign({ mixOsc1On: 0 }, one));
+    ok(peakOf(b0, 2205, 13000) > 0.1 && peakOf(m0, 2205, 13000) < 1e-3, 'mixOsc1On 0 mutes oscillator 1 (' + peakOf(m0, 2205, 13000).toExponential(2) + ' against ' + peakOf(b0, 2205, 13000).toFixed(3) + ')');
+    var fbN = run('hvt-modeld', 0.3, ev1, Object.assign({ mixFeedback: 1, mixFeedbackOn: 0 }, one)), sameFb = true;
+    for (var q = 0; q < b0.length; q++) if (fbN[q] !== b0[q]) { sameFb = false; break; }
+    ok(sameFb, 'mixFeedbackOn 0 stops the feedback path: the output equals mixFeedback 0 sample for sample');
+    var mo = run('hvt-modeld', 0.3, { trig: [[0.02, 1]], gate: [[0.02, 1]], pitch: [[0, 45]], mainOn: [[0.15, 0]] }, one);
+    ok(peakOf(mo, 2205, 6000) > 0.1 && peakOf(mo, 0.15 * 44100 + 1400, 13000) < 1e-4, 'mainOn 0 mutes the output within 30 ms (5 ms smoothing)');
+    var tn = run('hvt-modeld', 0.5, {}, { a440: 1 }), zc = 0;
+    for (q = 0.1 * 44100; q < 0.5 * 44100; q++) if (tn[q - 1] < 0 && tn[q] >= 0) zc++;
+    ok(zc >= 175 && zc <= 177 && near(peakOf(tn, 4410, 22050), 0.25, 0.002), 'a440: a 440 Hz tone (' + zc + ' upward crossings in 0.4 s) at 0.25 peak with no note playing');
+    var tm = run('hvt-modeld', 0.5, {}, { a440: 1, mainOn: 0 });
+    ok(peakOf(tm, 2205, 22050) < 1e-6, 'a440 sits before the main switch: silent with mainOn 0');
+    var hot = { mixOsc1: 1, mixOsc2: 1, mixOsc3: 1, cutoff: 8000, contour: 0, emphasis: 0, sustain: 1 }, msg = [];
+    var ho = run('hvt-modeld', 0.3, ev1, hot); ho.proc.port = ho.proc.port || {};
+    ok(ho.proc.ovSent === 1, 'overload: three oscillators at 10 light the lamp');
+    ok(b0.proc.ovSent === 0 && fnv(run('hvt-modeld', 0.05, {}, {})) === fnv(new Float32Array(Math.ceil(0.05 * 44100))), 'overload: one oscillator at 10 does not; an idle processor is silent');
+  })();
 
   // B3 (Operator Crew B1, 2026-12-09): the second filter tier. filterModel 0 = draft (the filter above, unchanged), 1 = circuit
   function fnvOf(x) { var u = new Uint8Array(x.buffer, x.byteOffset, x.byteLength), h = 2166136261; for (var i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619) >>> 0; } return h; }

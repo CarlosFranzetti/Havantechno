@@ -83,7 +83,7 @@
 .cv-menu { max-height: 60vh; overflow: auto; }
 
 /* ---------- dialogs (settings, export) ---------- */
-.hvs-modal { position: fixed; inset: 0; z-index: 960; display: flex; align-items: center; justify-content: center; background: rgba(5, 5, 8, .78); }
+.hvs-modal { position: fixed; inset: 0; z-index: 960; display: flex; align-items: center; justify-content: center; background: var(--scrim); }
 .hvs-dlg { width: 620px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); display: flex; flex-direction: column; box-sizing: border-box; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 16px 48px rgba(0, 0, 0, .7); font: 500 12px/1.45 var(--font-ui); }
 .hvs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px 8px; }
 .hvs-title { margin: 0; font: 700 15px/1.2 var(--font-ui); letter-spacing: .02em; }
@@ -101,7 +101,7 @@
 .hvs-hint { margin: 3px 0 0; color: var(--dim); font-size: 11px; }
 .hvs-note { margin: 8px 0; padding: 6px 10px; border: 1px solid var(--line); border-left: 3px solid var(--dim); border-radius: var(--r-mod); color: var(--dim); }
 .hvs-status { min-height: 1.4em; margin: 8px 0 0; color: var(--fg); }
-.hvs-select, .hvs-num { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; min-height: 28px; box-sizing: border-box; padding: 2px 6px; max-width: 100%; }
+.hvs-select, .hvs-num { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line-ctl); border-radius: 4px; min-height: 28px; box-sizing: border-box; padding: 2px 6px; max-width: 100%; }
 .hvs-select { min-width: 220px; }
 .hvs-num { width: 72px; font-variant-numeric: tabular-nums; }
 .hvs-select:disabled, .hvs-num:disabled { opacity: .5; }
@@ -159,3 +159,7 @@ html[data-density="large"] .hvs-row { margin: 10px 0; }
 /* the Audio tab's buffer line and status sit under the controls column */
 .hvs-panel > .hvs-buffer, .hvs-panel > .hvs-status { margin-left: 162px; }
 @media (max-width: 760px) { .hvs-panel > .hvs-buffer, .hvs-panel > .hvs-status { margin-left: 0; } }
+
+/* ---------- Settings: Appearance tab (T1) ---------- */
+.hvs-preview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 12px 0 4px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-mod); color: var(--fg); font-family: var(--font-ui); }
+.hvs-pv-num { color: var(--dim); }

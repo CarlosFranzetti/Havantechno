@@ -1,0 +1,89 @@
+/* site.css (N1, Brand): the demo site's one stylesheet. Loaded after app/ui/theme.css and built on its tokens
+ * (--bg --panel --panel-raised --line --fg --dim --brand and the family inks). Dark only: theme.css defines one
+ * palette and no light one. No external fonts, scripts or trackers. 16 px gutters at phone width. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; font: 400 16px/1.6 var(--font-ui); color: var(--fg); background: var(--bg); overflow-wrap: break-word; }
+img, video { max-width: 100%; height: auto; display: block; }
+a { color: var(--fg); text-decoration-color: var(--brand); text-underline-offset: 3px; }
+a:hover { color: var(--brand); }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+code { background: var(--panel-raised); padding: .1em .35em; border-radius: var(--r-ctl); overflow-wrap: anywhere; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+.narrow { max-width: 720px; }
+
+/* header and footer */
+.top { border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-top: 12px; padding-bottom: 12px; }
+.top .brandlink { display: block; line-height: 0; }
+.top .brandlink img { height: 28px; width: auto; }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; }
+.top nav a { display: inline-block; padding: 8px 0; min-height: 40px; text-decoration: none; color: var(--dim); font-weight: 600; font-size: 14px; }
+.top nav a:hover, .top nav a[aria-current="page"] { color: var(--fg); }
+.top nav a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--brand); }
+footer { margin-top: 64px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+footer .wrap { padding-top: 24px; padding-bottom: 40px; display: grid; gap: 12px; }
+footer p { margin: 0; }
+
+/* type */
+h1 { font: 700 clamp(28px, 6vw, 44px)/1.15 var(--font-ui); margin: 0 0 16px; letter-spacing: -.01em; }
+h2 { font: 700 clamp(22px, 4vw, 28px)/1.25 var(--font-ui); margin: 0 0 16px; }
+h3 { font: 700 17px/1.35 var(--font-ui); margin: 0 0 4px; }
+p { margin: 0 0 16px; }
+.lede { font-size: clamp(17px, 2.6vw, 20px); color: var(--fg); max-width: 40em; }
+.dim { color: var(--dim); }
+section { padding-top: 48px; }
+.eyebrow { font: 600 12px/1.2 var(--font-ui); text-transform: uppercase; letter-spacing: .09em; color: var(--dim); margin: 0 0 8px; }
+.page-head { padding-top: 40px; }
+.page-head h1 { margin-bottom: 12px; }
+
+/* buttons */
+.btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; }
+.cta, .ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 22px; font: 700 15px/1.2 var(--font-ui);
+  letter-spacing: .03em; border-radius: var(--r-mod); text-decoration: none; }
+.cta { background: var(--brand); color: #16060d; }
+.cta:hover { filter: brightness(1.1); color: #16060d; }
+.ghost { color: var(--fg); border: 1px solid var(--line); background: var(--panel); }
+.ghost:hover { border-color: var(--dim); color: var(--fg); }
+
+/* notices */
+.note { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--brand); border-radius: var(--r-mod); padding: 14px 16px; margin: 0 0 16px; }
+.note p:last-child { margin-bottom: 0; }
+
+/* cards */
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--fam-ink); border-radius: var(--r-mod);
+  color: var(--fg); text-decoration: none; overflow: hidden; }
+a.card:hover { border-color: var(--dim); border-top-color: var(--fam-ink); color: var(--fg); }
+.card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; background: var(--bg); border-bottom: 1px solid var(--line); }
+.card .body { padding: 14px 16px 16px; display: grid; gap: 4px; }
+.card b { font: 700 17px/1.3 var(--font-mono); }
+.card span { color: var(--dim); font-size: 14px; line-height: 1.45; }
+.card .go { margin-top: 6px; color: var(--fam-ink); font: 700 13px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.card.feature { grid-column: 1 / -1; }
+@media (min-width: 720px) { .card.feature { flex-direction: row; } .card.feature img { width: 55%; aspect-ratio: auto; min-height: 260px; border-bottom: 0; border-right: 1px solid var(--line); } .card.feature .body { align-content: center; padding: 24px; } }
+
+.cols { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.list { margin: 0 0 16px; padding-left: 1.2em; }
+.list li { margin-bottom: 8px; }
+.links { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.links li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-mod); padding: 12px 16px; }
+.links li a { font-weight: 700; }
+.links li span { display: block; color: var(--dim); font-size: 14px; }
+.links li.soon { opacity: .75; border-style: dashed; }
+.tag { display: inline-block; margin-left: 8px; padding: 1px 8px; font: 700 11px/1.6 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); border: 1px solid var(--line); border-radius: 99px; vertical-align: middle; }
+
+/* credits */
+.credit { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-mod); padding: 14px 16px; margin: 0 0 12px; }
+.credit h3 { font: 600 15px/1.4 var(--font-ui); }
+.credit dl { margin: 8px 0 0; display: grid; gap: 6px; }
+.credit dt { font: 600 11px/1.2 var(--font-ui); text-transform: uppercase; letter-spacing: .07em; color: var(--dim); }
+.credit dd { margin: 0; font-size: 14px; line-height: 1.5; }
+
+/* video */
+video { width: 100%; background: #000; border: 1px solid var(--line); border-radius: var(--r-mod); }
+.timed { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.timed li { display: grid; grid-template-columns: 56px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.timed time { font: 600 14px/1.6 var(--font-mono); color: var(--brand); }
+.timed button { all: unset; cursor: pointer; font: 600 14px/1.6 var(--font-mono); color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }

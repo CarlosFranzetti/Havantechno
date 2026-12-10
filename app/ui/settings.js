@@ -2,11 +2,11 @@
  *
  *   Settings.get(key) -> value (the default when unset); Settings.get() -> a copy of every value
  *   Settings.set(key, value) -> bool          (validated; stored; emits 'change' {key, value, old})
- *   Settings.open(tab)                         ('audio' | 'view' | 'about'; the dialog, modal, Escape closes)
+ *   Settings.open(tab)                         ('audio' | 'appearance' | 'view' | 'about'; the dialog, modal, Escape closes)
  *   Settings.on('change', fn) / Settings.off('change', fn)
  *   Settings.close(), Settings.isOpen(), Settings.defaults(), Settings.keys()
  *   Settings.attach(host, {shell, toast})      (the Host the Audio tab reports on; app.js calls it at boot)
- *   Settings.apply()                           (density and zoom on <html>; called at load and on every change)
+ *   Settings.apply()                           (density and zoom on <html>, and the appearance through ui/appearance.js; called at load and on every change)
  *
  * Storage: localStorage 'hv.settings' (JSON, every access in try/catch) and, in Electron, the app-data file
  * 'settings.json' through RecutShell.readAppData / writeAppData (read once at load: the file wins).
@@ -32,7 +32,11 @@
     'view.zoom': 100,
     'view.meterDecay': 20,
     'view.peakHold': 1.5,
-    'view.deviceOpen': 'panel'
+    'view.deviceOpen': 'panel',
+    'view.theme': 'default',
+    'view.fontUi': 'system',
+    'view.fontMono': 'system',
+    'view.textSize': 'default'
   };
   var ONE_OF = {
     'audio.latencyHint': ['interactive', 'balanced', 'playback'],
@@ -41,7 +45,12 @@
     'export.sampleRate': RATES,
     'view.default': ['last', 'system', 'step', 'mixer', 'clips'],
     'view.density': ['compact', 'normal', 'large'],
-    'view.deviceOpen': ['panel', 'controls']
+    'view.deviceOpen': ['panel', 'controls'],
+    // the ids of ui/appearance.js (tools/themes-check.js proves the two lists agree)
+    'view.theme': ['system', 'default', 'light', 'contrast', 'tape', 'graphite', 'night'],
+    'view.fontUi': ['system', 'humanist', 'geometric', 'rounded', 'serif'],
+    'view.fontMono': ['system', 'code', 'typewriter'],
+    'view.textSize': ['small', 'default', 'large']
   };
   var RANGE = { 'export.tail': [0, 30], 'view.zoom': [80, 150], 'view.meterDecay': [3, 96], 'view.peakHold': [-1, 10] };
 
@@ -135,7 +144,7 @@
     return true;
   }
   function emit(e) {
-    if (/^view\.(density|zoom)$/.test(e.key)) apply();
+    if (/^view\.(density|zoom|theme|fontUi|fontMono|textSize)$/.test(e.key)) apply();
     listeners.slice().forEach(function (fn) { try { fn(e); } catch (x) { if (root.console) root.console.error('[Settings] listener', x); } });
   }
   function onFn(type, fn) { if (type === 'change' && isFn(fn)) listeners.push(fn); return Settings; }
@@ -148,6 +157,10 @@
     safe(function () { de.setAttribute('data-density', get('view.density')); });
     var z = get('view.zoom');
     safe(function () { if (de.style) de.style.zoom = z === 100 ? '' : String(z / 100); });
+    // theme, fonts and text size: ui/appearance.js owns the <html> attributes and tokens (it also ran in <head> before first paint)
+    safe(function () {
+      if (root.Appearance) root.Appearance.apply({ theme: get('view.theme'), fontUi: get('view.fontUi'), fontMono: get('view.fontMono'), textSize: get('view.textSize') });
+    });
   }
 
   // ------------------------------------------------------------------ attach and the host's audio calls
@@ -205,7 +218,7 @@
 
   // ------------------------------------------------------------------ the dialog
   var D = null;            // {overlay, dlg, tabs, panels, prevFocus, timer, tab}
-  var TABS = [{ id: 'audio', label: 'Audio' }, { id: 'view', label: 'View' }, { id: 'about', label: 'About' }];
+  var TABS = [{ id: 'audio', label: 'Audio' }, { id: 'appearance', label: 'Appearance' }, { id: 'view', label: 'View' }, { id: 'about', label: 'About' }];
   var uid = 0;
 
   function field(label, control, hint) {
@@ -348,6 +361,44 @@
     panel.appendChild(field('Tail (seconds)', tail, 'Rendered after the last bar so reverb and delay can ring out.'));
   }
 
+  // Appearance: each choice is stored and applied at once (apply() runs on the 'change' event)
+  var APPEARANCE_KEYS = ['view.theme', 'view.fontUi', 'view.fontMono', 'view.textSize'];
+  function appearanceLists() {
+    var A = root.Appearance || {};
+    function opts(list, fallback) { return (list || fallback).map(function (x) { return { value: x.id, label: x.label + (x.note ? ' - ' + x.note : '') }; }); }
+    var themes = [{ value: 'system', label: 'System - follows the operating system, dark or light' }].concat(opts(A.THEMES, [{ id: 'default', label: 'Recut dark' }]));
+    return {
+      themes: themes,
+      ui: opts(A.FONTS_UI, [{ id: 'system', label: 'System' }]),
+      mono: opts(A.FONTS_MONO, [{ id: 'system', label: 'System' }]),
+      size: opts(A.SIZES, [{ id: 'default', label: 'Default' }])
+    };
+  }
+  function buildAppearance(panel) {
+    var L = appearanceLists(), selects = [];
+    panel.appendChild(el('h3', 'hvs-h', 'Theme'));
+    selects.push(settingSelect('view.theme', L.themes, 'Theme', 'Colours of the toolbar, views, dialogs and the frames around device panels. The instrument panels keep their own look.'));
+    panel.appendChild(selects[0]);
+    panel.appendChild(el('h3', 'hvs-h', 'Type'));
+    selects.push(settingSelect('view.fontUi', L.ui, 'Interface font', 'Fonts already on this computer; none are downloaded.'));
+    selects.push(settingSelect('view.fontMono', L.mono, 'Numbers font', 'For values, positions and readouts.'));
+    selects.push(settingSelect('view.textSize', L.size, 'Text size', 'Scales the interface text; the layout adapts.'));
+    for (var i = 1; i < selects.length; i++) panel.appendChild(selects[i]);
+    var pv = el('div', 'hvs-preview', null, { 'aria-hidden': 'true' });
+    pv.appendChild(el('span', 'hvs-pv-ui', 'Kick  Bass  Pad  Sections'));
+    pv.appendChild(el('span', 'hvs-pv-num mono', '126.0 BPM   001.2.3   -6.0 dB'));
+    panel.appendChild(pv);
+    var row = el('div', 'hvs-row hvs-inline');
+    var reset = btn('', 'Reset appearance', 'Back to Recut dark, the system fonts and the default text size');
+    on(reset, 'click', function () {
+      APPEARANCE_KEYS.forEach(function (k) { set(k, DEFAULTS[k]); });
+      selects.forEach(function (r) { var c = r._control; if (c && c._paint) c._paint(get(c._key)); });
+    });
+    row.appendChild(reset);
+    panel.appendChild(row);
+    selects.forEach(function (r, i) { r._control._key = APPEARANCE_KEYS[i]; });
+  }
+
   function buildView(panel) {
     panel.appendChild(el('h3', 'hvs-h', 'Views'));
     panel.appendChild(settingSelect('view.default', [
@@ -425,7 +476,7 @@
       b.setAttribute('aria-selected', sel ? 'true' : 'false');
       b.setAttribute('tabindex', sel ? '0' : '-1');
       p.hidden = !sel;
-      if (sel && !p._built) { p._built = true; (t.id === 'audio' ? buildAudio : t.id === 'view' ? buildView : buildAbout)(p); }
+      if (sel && !p._built) { p._built = true; (t.id === 'audio' ? buildAudio : t.id === 'appearance' ? buildAppearance : t.id === 'view' ? buildView : buildAbout)(p); }
     });
   }
 

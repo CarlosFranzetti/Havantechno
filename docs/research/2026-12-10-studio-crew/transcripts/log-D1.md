@@ -51,3 +51,12 @@ events carry no `next`. Selfcheck section 17, 10 rows (B3's three plus seven): `
 exit 0, 155 s on the shared machine; the schedule hashes against the 8 December engine are unchanged. Only
 `classics.js` (B3) reads `next`, and no existing song has a tb303 track, so no existing render changes (by reading; not
 rendered). Told B3 on the channel at 02:42.
+
+## 2026-12-10 02:48 EST (07:48 UTC): the suite, then hand-back
+
+`RECUT_PYTHON=/root/.recut/venv/bin/python tools/run-checks.sh --fast` (exit 1): every check exit 0 (selfcheck 514,
+system-editor 123, import-view 126, synths 169, classics 186, the rest as printed) except three. drums-score exits 1 at its
+baseline (86 pass, 19 fail). panels-check fails "without the engine rows there are no mixer on/off rockers and no main or
+A-440 switch" (panels.js and classics.js, P2 and B3's, the HVT-D rows in flight). views-check fails "three tabs: Audio,
+View, About" in the Settings view (not my file; it passed at 182 on 8 December after my changes). Neither is in a file of
+mine; reported, not fixed. browser-check, export-check and importer-check are skipped by --fast.
