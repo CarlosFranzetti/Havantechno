@@ -519,7 +519,25 @@ async function section7() {
   ih2.commit();
   ok(steps === 3 && JSON.stringify(ih2.document().tracks[0].chain) === b0, 'add, move, remove are three undo steps; undoing all restores the chain');
 
-  // 7e. meters: comp and truepeak report gain reduction through Host.meter like the compressor
+  // 7e. the master's true-peak stage (ruling 15): off by default, absent from older files, on survives save and parse
+  var Pm = sb.Processors.master(new Fake(48000)), mtp = Pm.get('tp');
+  ok(Pm.procs.length === 7 && Pm.procs[6] === mtp && mtp.type === 'truepeak' && mtp.params.on === false && mtp.engine === 'off' && mtp.latency === 0, 'the master ends with tp, a truepeak stage, off by default (engine off, latency 0)');
+  ok(mtp.input.connections.length === 2 && !mtp.inner, 'off: no unit built inside, its input goes straight through (and to the bypass path)');
+  var oh = H.create({ context: new Fake(48000), doc: SD.load(duckDoc(null)) });
+  await oh.start();
+  var old1 = P.serialize(oh.document()), reo = P.parse(old1);
+  ok(!(oh.document().master && oh.document().master.tp) && !(reo.master && reo.master.tp) && oh.engine().master.get('tp').params.on === false, 'an older document has no tp: it loads, saves and parses without one, and the stage is off');
+  oh.loadDocument(reo);
+  ok(!(P.parse(P.serialize(oh.document())).master || {}).tp, 'reloaded and saved again: still no tp');
+  oh.setParam('master.tp.on', true); oh.setParam('master.tp.ceiling', -0.3);
+  ok(oh.document().master.tp.on === true && oh.document().master.tp.ceiling === -0.3 && oh.engine().master.get('tp').params.on === true && oh.engine().master.get('tp').engine === 'fallback', 'setParam master.tp.on true: stored in doc.master.tp, the stage is on (fallback limiter on the fake context)');
+  var tpj = P.parse(P.serialize(oh.document()));
+  oh.loadDocument(tpj);
+  var tpr = oh.engine().master.get('tp');
+  ok(tpj.master.tp.on === true && tpr.params.on === true && tpr.params.ceiling === -0.3, 'on survives Project serialize, parse and load (on ' + tpr.params.on + ', ceiling ' + tpr.params.ceiling + ')');
+  ok(!!oh.device('master:tp') && oh.device('master:tp').type === 'truepeak', 'the stage is a master device, master:tp, of type truepeak (the truepeak face draws it)');
+
+  // 7f. meters: comp and truepeak report gain reduction through Host.meter like the compressor
   var mh = H.create({ context: new Fake(48000), doc: SD.load({ v: 1, name: 'm', bpm: 120, swing: 0, progression: ['C'], sends: {}, sections: [{ name: 'a', bars: 1, play: {} }],
     tracks: [{ name: 'x', inst: 'bass', chain: [{ type: 'comp' }, { type: 'truepeak' }], variants: {} }] }) });
   await mh.start();
@@ -647,6 +665,37 @@ async function section8() {
     await pf.goto('http://127.0.0.1:' + server.address().port + '/__render_nowl.html');
     var mf = await monoLevels(pf);
     console.log('     not counted, the fallback (no worklets.js): engine ' + mf.comp.engine + '; comp ' + st(mf, 'comp') + ' dB, plate ' + st(mf, 'plate') + ', room ' + st(mf, 'room') + ', truepeak ' + st(mf, 'truepeak') + ' re no insert: the wrapped older units output stereo, and plain nodes cannot tell a mono input from a stereo one');
+
+    // ruling 15: the master chain with tp off and on (ceiling -1 dBTP) on a signal whose inter-sample peaks the
+    // limiter's sample clipper lets through: a 12 kHz sine at 45 degrees, raised until the clipper works
+    var mt = await page.evaluate(async function () {
+      var SR = 48000, N = SR;
+      async function one(on, click) {
+        var c = new OfflineAudioContext(2, N, SR); await Worklets.load(c);
+        var m = Processors.master(c);
+        // V4's master: glue and saturator bypassed, the limiter at the top with its sample clipper at -0.55 dBFS
+        m.get('glue').bypass(true); m.get('sat').bypass(true);
+        m.set('limiter.threshold', -1.5); m.set('limiter.ceiling', 0); m.set('limiter.clip', -0.55);
+        if (on) { m.set('tp.ceiling', -1); m.set('tp.on', true); }
+        var b = c.createBuffer(2, N, SR), L = b.getChannelData(0), R = b.getChannelData(1);
+        if (click) L[24000] = R[24000] = 0.05;
+        else for (var i = 0; i < N; i++) { L[i] = R[i] = 2 * Math.sin(2 * Math.PI * 12000 * i / SR + Math.PI / 4) * Math.min(1, i / 2400); }
+        var src = c.createBufferSource(); src.buffer = b; src.connect(m.input); m.output.connect(c.destination); src.start(0);
+        var out = await c.startRendering(), tp = m.get('tp');
+        return { L: Array.from(out.getChannelData(0)), R: Array.from(out.getChannelData(1)), engine: tp.engine, latency: tp.latency };
+      }
+      var r = { off: await one(false), on: await one(true) }, c0 = await one(false, true), c1 = await one(true, true);
+      function first(x) { var pk = 0, k; for (k = 0; k < x.length; k++) pk = Math.max(pk, Math.abs(x[k])); for (k = 0; k < x.length; k++) if (Math.abs(x[k]) > 0.5 * pk) return k; return -1; }
+      r.lag = first(c1.L) - first(c0.L);
+      return r;
+    });
+    var from = 12000, offTp = db(Math.max(TPM(Float32Array.from(mt.off.L), from), TPM(Float32Array.from(mt.off.R), from)));
+    var onTp = db(Math.max(TPM(Float32Array.from(mt.on.L), from), TPM(Float32Array.from(mt.on.R), from)));
+    var lagBest = mt.lag;      // a click at -26 dBFS through the chain with the stage off and on: first sample over half the peak
+    console.log('     master chain, 12 kHz sine at 45 degrees into the clipper: tp off ' + r3(offTp) + ' dBTP; tp on (ceiling -1) ' + r3(onTp) + ' dBTP, engine ' + mt.on.engine + ', reported latency ' + mt.on.latency + ' samples, measured lag ' + lagBest + ' samples (48 kHz)');
+    ok(offTp > -1 && mt.off.engine === 'off', 'without the stage the test signal overshoots -1 dBTP (' + r3(offTp) + ' dBTP)');
+    ok(onTp <= -1 + 1e-6 && mt.on.engine === 'worklet', 'with the stage on at -1 dBTP the output stays at or under the ceiling (' + r3(onTp) + ' dBTP, independent 16x meter)');
+    ok(lagBest === mt.on.latency, 'the stage delays the master by its reported latency (' + lagBest + ' samples)');
   } catch (e) {
     ok(false, 'offline render: ' + (e && e.message));
   } finally {

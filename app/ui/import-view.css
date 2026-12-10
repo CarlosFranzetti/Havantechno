@@ -129,6 +129,9 @@
 .iv-lane .iv-lane-a { height: 44px; display: block; }
 .iv-lane .iv-wave { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
 .iv-lane[data-heard="true"] { background: var(--panel-raised); }
+.iv-lane-shift { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.iv-lane .iv-b1 { font-size: 11px; padding: 1px 6px; letter-spacing: 0; }
+.iv-lane-msg { color: var(--dim); font-size: 11px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
 #frame .ap-btn[aria-disabled="true"] { opacity: .4; cursor: default; }
 
 /* the placement choice in the import dialog */

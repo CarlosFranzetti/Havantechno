@@ -545,6 +545,22 @@ function toast(t) { toasts.push(String(t)); }
     v.update();
     ok(r === true && lanes[0].style.display === '' && /mix\.wav/.test(lanes[0].textContent), 'real setReference: the lane appears with the file name (' + JSON.stringify(host.reference()) + ')');
     ok(byClass(lanes[0], 'se-ph')[0].style.left != null, 'lane playhead is set by the editor update');
+    // ruling 16 (Studio Crew D1, 10 December): bar 1 one beat earlier or later, from the reference row
+    var b1 = byClass(lanes[0], 'iv-b1'), later = b1.filter(function (b) { return /later/.test(b.getAttribute('aria-label') || ''); })[0], earlier = b1.filter(function (b) { return /earlier/.test(b.getAttribute('aria-label') || ''); })[0];
+    ok(b1.length === 2 && later && earlier && later.tagName === 'BUTTON' && earlier.tagName === 'BUTTON', 'the reference row has two labelled buttons that move bar 1 a beat (buttons, so Tab and Enter reach them)');
+    if (later && earlier && typeof host.shiftBarOne === 'function') {
+      var ed = host.editor(), u0 = ed._undo.length, o0 = host.reference().offset, beat = 60 / host.bpm();
+      later.fire('click', {}); v.update();
+      var msgEl = byClass(lanes[0], 'iv-lane-msg')[0];
+      ok(Math.abs(host.reference().offset - (o0 + beat)) < 1e-5 && ed._undo.length === u0 + 1 && /one beat later/.test(msgEl.textContent) && msgEl.getAttribute('role') === 'status',
+        'one press: the reference offset moves one beat later in the document, one undo step, and the status says so (' + o0 + ' -> ' + host.reference().offset + ' s)');
+      var pj = sb.Project.parse(sb.Project.serialize(host.document())), pd = pj.doc || pj;
+      ok(pd.reference && Math.abs(pd.reference.offset - (o0 + beat)) < 1e-5, 'the moved bar 1 survives a save and parse');
+      ed.undo(); host.commit(); v.update();
+      ok(host.reference().offset === o0, 'undo puts bar 1 back');
+      earlier.fire('click', {}); later.fire('click', {});
+      ok(Math.abs(host.reference().offset - o0) < 1e-9, 'earlier then later is back where it started');
+    } else ok(false, 'host.shiftBarOne is missing');
     return afterLane();
   });
   function afterLane() {

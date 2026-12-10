@@ -60,7 +60,7 @@ The 303's other controls (PITCH and TIME write modes, SLIDE, TIE) are in `machin
 1. Press **Import…** in the toolbar, or **Import audio…** on the start panel. If the current song has unsaved changes, the question "Replace this song?" appears first.
 2. Pick an audio file (WAV, mp3, m4a, flac and the like). The dialog "Import <file name>" opens.
 3. Press **Analyse the mix**. (If the dialog says "Stem separation: ready", you may press **Separate into stems** instead; that needs the local separator and is not available on the hosted page. If it says "not set up", press **Skip: analyse the mix**.)
-4. The stages run: Decode the audio, Separate stems (skipped), Estimate the tempo, Analyse each element, Build tracks, Save the project. A message says the analysis is under **Report**. The song's tempo and its first downbeat are set from the file; the whole file becomes one section; a track named `mix` carries the audio.
+4. The stages run: Decode the audio, Separate stems (skipped), Estimate the tempo, Analyse each element, Build tracks, Save the project. A message says the analysis is under **Report**. The song's tempo and its first downbeat are set from the file; the whole file becomes one section; a track named `mix` carries the audio. If the message says bar 1 is not settled and the bar lines sit a beat off the music, press **‹ beat** or **beat ›** on the **REFERENCE** row (one beat per press; Undo puts it back).
 
 ### 2. Listen A/B
 

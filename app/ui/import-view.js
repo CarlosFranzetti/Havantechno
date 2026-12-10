@@ -22,7 +22,7 @@
   // ------------------------------------------------------------------ helpers
   function isFn(f) { return typeof f === 'function'; }
   // the line the import message adds when instrument tracks were built beside the stems (ruling 11, 10 December)
-  var BAR_ONE_NOTE = 'Bar 1 is not settled: the tempo and beat are read, but which beat starts the bar is a guess, so patterns may sit a beat or more off. Recut has no control yet to move bar 1.';
+  var BAR_ONE_NOTE = 'Bar 1 is not settled: the tempo and beat are read, but which beat starts the bar is a guess, so patterns may sit a beat or more off. If it sounds off, move bar 1 with the \u2039 beat and beat \u203a buttons on the REFERENCE row.';
   function MUTED_NOTE(n) { return 'The ' + (n === 1 ? 'instrument track' : n + ' instrument tracks') + ' built from the stems ' + (n === 1 ? 'is' : 'are') + ' muted in the song, so it plays as the recording does; press M on a track to hear it (that unmutes it in the saved song too).'; }
   function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function safe(fn, dflt) { try { return fn(); } catch (e) { return dflt; } }
@@ -508,7 +508,25 @@
     var tag = el('span', 'iv-lane-tag', 'REFERENCE');
     var nm = el('span', 'iv-lane-name', '');
     var info = el('span', 'iv-lane-info', '');
-    l.appendChild(tag); l.appendChild(nm); l.appendChild(info);
+    // ruling 16 (Studio Crew D1, 10 December): move bar 1 a beat against the recording (host.shiftBarOne). The reference and
+    // the imported audio lanes move together; the instrument tracks the import built rotate with them
+    var shift = el('span', 'iv-lane-shift', null, { role: 'group', 'aria-label': 'Move bar 1' });
+    var early = btn('iv-b1', '\u2039 beat', 'Bar 1 one beat earlier in the recording'), late = btn('iv-b1', 'beat \u203a', 'Bar 1 one beat later in the recording');
+    var said = el('span', 'iv-lane-msg', '', { role: 'status', 'aria-live': 'polite' });
+    shift.appendChild(early); shift.appendChild(late);
+    l.appendChild(tag); l.appendChild(nm); l.appendChild(info); l.appendChild(shift); l.appendChild(said);
+    function doShift(n) {
+      if (!isFn(host.shiftBarOne)) { said.textContent = 'This engine cannot move bar 1 (host.shiftBarOne is missing).'; return; }
+      var r = safe(function () { return host.shiftBarOne(n); }, null);
+      if (!r || !r.ok) { said.textContent = (r && r.why) ? 'Bar 1 not moved: ' + r.why + '.' : 'Bar 1 not moved.'; return; }
+      var t = 'Bar 1 moved one beat ' + (n > 0 ? 'later' : 'earlier') + (typeof r.offset === 'number' ? ' (now ' + r2(r.offset) + ' s into the recording)' : '') + '; Undo puts it back.';
+      if (r.rotated.length) t += ' ' + r.rotated.length + ' instrument track' + (r.rotated.length === 1 ? '' : 's') + ' moved with it.';
+      if (r.left.length) t += ' Left alone (edited since the import, or from an earlier import): ' + r.left.join(', ') + '.';
+      said.textContent = t; said.title = t;
+      key = '';
+    }
+    on(early, 'click', function () { doShift(-1); });
+    on(late, 'click', function () { doShift(1); });
     var area = el('div', 'se-area iv-lane-a');
     var cv = el('canvas', 'iv-wave', null, { role: 'img', 'aria-label': 'Waveform of the reference' });
     var ph = el('div', 'se-ph');

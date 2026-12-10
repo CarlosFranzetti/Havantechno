@@ -1471,9 +1471,9 @@
         });
       });
     };
-    // said in the report and the finishing message when bar 1 is a guess. Recut has no control that moves the song's
-    // first bar by a beat (10 December): the engine can (the stems' clip offset, setReferenceParam('offset')), the page cannot
-    var BAR_ONE_NOTE = 'bar 1 is not settled: the tempo and the beat are read, but which beat starts the bar is a guess, so every pattern may sit one to three beats off. Recut has no control yet that moves bar 1 by a beat';
+    // said in the report and the finishing message when bar 1 is a guess; host.shiftBarOne (below) moves it, from the
+    // buttons on the reference row (ImportView.lane, ruling 16)
+    var BAR_ONE_NOTE = 'bar 1 is not settled: the tempo and the beat are read, but which beat starts the bar is a guess, so every pattern may sit one to three beats off; move it with the \u2039 beat and beat \u203a buttons on the REFERENCE row of the System Editor (one beat per press; Undo puts it back)';
     // ruling 16 (Studio Crew D1, 10 December): move the import's bar 1 by whole beats against its audio. beats: +1 puts
     // bar 1 one beat later in the recording, -1 one beat earlier. The reference's offset and every clip on the audio tracks
     // the import made (stems, the mix lane, the residual) move together, so the audio stays aligned with itself and only

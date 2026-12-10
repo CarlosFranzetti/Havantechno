@@ -848,6 +848,21 @@
           on(c, 'click', function () { S.openChips[dev.id] = !S.openChips[dev.id]; buildDeviceRow(document_()); });
           on(c, 'dblclick', function () { openWindow(dev.id); });
           chips.appendChild(c);
+          // a master unit that is off until switched on (the true-peak stage, master:tp, ruling 15): an On button beside its chip
+          if (grp.kind === 'master' && dev.spec && dev.spec.on && typeof dev.spec.on.value === 'boolean' && isFn(host.setParam)) {
+            var isOn = !!safe(function () { return host.getParam(dev.pathPrefix + '.on'); }, false);
+            var tb = make('button', 'se-btn se-insbtn', isOn ? 'On' : 'Off'); attr(tb, 'type', 'button'); attr(tb, 'aria-pressed', isOn);
+            attr(tb, 'aria-label', 'True-peak stage after the master limiter: ' + (isOn ? 'on' : 'off') + '. Switch ' + (isOn ? 'off' : 'on'));
+            attr(tb, 'title', 'The master\u2019s true-peak stage (after the limiter), saved with the song');
+            S.insCtl['tp:' + dev.id] = tb;
+            on(tb, 'click', function (e) {
+              if (e && e.stopPropagation) e.stopPropagation();
+              var now = !!safe(function () { return host.getParam(dev.pathPrefix + '.on'); }, false);
+              safe(function () { host.setParam(dev.pathPrefix + '.on', !now); });
+              S.refocus = 'tp:' + dev.id; buildDeviceRow(document_());
+            });
+            chips.appendChild(tb);
+          }
           if (S.openChips[dev.id]) {
             var ob = deviceBox(dev, dev.family);
             renderFace(dev, 'strip', ob.body, faces);

@@ -683,6 +683,15 @@ function insertTests() {
   ok(all.length > 0 && all.every(function (x) { return x.tagName === 'BUTTON' && x.attrs.type === 'button' && !!x.attrs['aria-label']; }), 'every insert control is a <button> with an aria-label (' + all.length + ')');
   var bars = devrow().find(function (x) { return hasClass(x, 'se-dbar') && x.attrs.role === 'toolbar'; });
   ok(bars.length >= 1 && bars.every(function (b) { return /insert on bass/.test(b.attrs['aria-label']); }), 'each insert bar is a toolbar labelled "<unit> insert on bass" (' + bars.length + ')');
+  // ruling 15: the master's true-peak stage has an Off/On button beside its chip
+  var tpb = btn(/^True-peak stage after the master limiter/)[0];
+  ok(!!tpb && tpb.textContent === 'Off' && tpb.attrs['aria-pressed'] === 'false' && tpb.tagName === 'BUTTON', 'the master tp chip has an Off button (aria-pressed false)');
+  tpb.fire('click');
+  tpb = btn(/^True-peak stage after the master limiter/)[0];
+  ok(host.getParam('master.tp.on') === true && host.document().master.tp.on === true && tpb.textContent === 'On' && tpb.attrs['aria-pressed'] === 'true', 'clicking it turns the stage on, stored in the document (master.tp.on)');
+  tpb.fire('click');
+  ok(host.getParam('master.tp.on') === false && btn(/^True-peak stage after the master limiter/)[0].textContent === 'Off', 'clicking again turns it off');
+  delete host.document().master.tp; host.commit();
   // back to the document the other checks expect
   while (host.editor()._undo.length > u0) host.editor().undo();
   host.commit();

@@ -394,3 +394,9 @@ M1 to D1: section reader ready; its rows pass (transcribe-check 89, exit 0). New
 
 **M1 → all** · 11:55 EST (16:55 UTC)
 M1: running tools/run-checks.sh --fast, niced.
+
+**E1 → coordinator** · 12:05 EST (17:05 UTC)
+E1 ruling 15 progress: stage in processors.js (master unit tp, off = one gain at 1, no worklet). fx-bench identity old-vs-current master chain: 0 of 192000 samples differ (bit-exact). Baseline mainA Host render before/after: 71 LSB, inside the render's own repeatability (before vs before 72 LSB, after vs after 72; it is not bit-repeatable in Chromium even unchunked). V4 with tp {on, ceiling -0.3}: mainA -0.49 dBTP, -9.148 LUFS (was -0.26, -9.143); mainB -0.48 dBTP, -9.055 LUFS (was +0.067, -9.041). Count pins changed as lent (+ selfcheck line 339, the devices list row: want.length + 1 and master:tp present; its list of expected units is unchanged). NEED one host.js line for the A/B alignment: measureLatency (line ~1115) measures a default master, so with tp on the song is 95 samples (48 kHz; 89 at 44.1) later than the reference. Proposed: in the ref start (line ~1176) 't += ref.latency;' -> 't += ref.latency + tpDelay();' with tpDelay() = (seq.master.get('tp') ? seq.master.get('tp').latency : 0) / ctx.sampleRate, also at line ~1174's fadeOutRef. May I, or will D1?
+
+**E1 → all** · 12:05 EST (17:05 UTC)
+E1: running the whole suite once (tools/run-checks.sh, not --fast); several minutes of Chromium.
