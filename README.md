@@ -52,7 +52,7 @@ You need **Git** and **Node.js** (the steps were run on Node 22). Nothing else i
 **On the web, locally.**
 
 ```bash
-git clone -b main https://github.com/CarlosFranzetti/havantechno.git
+git clone -b main https://github.com/CarlosFranzetti/Recut.git
 cd havantechno
 node tools/serve.js
 ```

@@ -154,3 +154,10 @@ Next pieces, within ruling 6 (S1 is the only agent running):
 - M1 and R1 wait for S1's whole-track stems.
 
 **Ruling 9.** For the key-routing piece only, E1 is lent two places in D1's files: in `app/engine/sequencer.js` the end of `addTrack` plus new functions `keySource` and `wireKeys`; in `app/engine/host.js` the function `reductionOf` plus one new Host method to set an insert's key. D1 does not edit those places while E1 has them, and E1 edits nothing else in those files. Both are told on the channel.
+
+## 2026-12-10 10:19 EST (15:19 UTC): the usage limit stopped five agents; the repository is Recut
+
+- At about 03:47 EST the account's five-hour usage limit was reached. S1, D1, E1, K7 and K8 stopped mid-work (the limit reset at 07:20 EST, 12:20 UTC). None had handed back; D1, E1, K7 and K8 had only just been started. Their transcripts are saved and each can be resumed with a message. S1's partial outputs are under `/tmp/claude-0/ref/out/` (outside the repository) and are unreviewed.
+- The owner renamed the repository to `CarlosFranzetti/Recut`, made `main` the default branch, merged `preview` into `main` on GitHub (pull request 9, `71ae167`), and wrote: "Add the repository CarlosFranzetti/Recut to this session. Remove all the other repositories".
+- Done by the coordinator: Recut attached to the session; the working copy (full history, the git-ignored `local/` and `tools/out/`) moved to `/home/user/recut` with its remote set to the new address; a link left at `/home/user/havantechno` so the paths in logs, briefs and `snapshot.sh` still resolve; the local clone of the other repository deleted after checking it was clean and had nothing unpushed. The session's own list of attached repositories cannot be shortened from inside the session (no tool does it); the coordinator uses only Recut.
+- The old address replaced in `README.md`, `app/package.json`, `index.html` and `site/*.html`; `CLAUDE.md` and `memory.md` say where the repository and working copy are. Rerun: `node tools/site-check.js` exit 0, `node tools/shell-files-check.js` exit 0. Records under `docs/research/` and `docs/archive/` keep the old name, as records.
