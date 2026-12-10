@@ -139,7 +139,7 @@ Press **Export**. Progress shows Rendering, Encoding, Saved or Skipped (silent).
 ## Saving and opening project files
 
 - **Save** (Ctrl or Cmd with S) writes `<name>.recut.json`. In the browser the file goes to the downloads folder and a message says so; in the desktop app a save dialog asks where.
-- **Open** (Ctrl or Cmd with O) reads a project file. Files that say `havantechno` inside still open. If the song has a missing audio file, a message offers **Re-add…**.
+- **Open** (Ctrl or Cmd with O) reads a project file. Project files written under the app's earlier name still open. If the song has a missing audio file, a message offers **Re-add…**.
 - **New**, **Open**, **Import…** and the demo ask first when the song has changes that are not saved in a file: the question "Replace this song?" offers **Save first**, **Replace** and **Cancel**.
 - The app also keeps your last session in the browser and restores it at start.
 - The desktop app can keep audio beside the document in a project folder (README; not confirmed in the interface).

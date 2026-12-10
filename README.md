@@ -13,8 +13,8 @@ it separates the song into stems, reads the tempo and the first downbeat, and pu
 own drum machines, synths and sampler, where you edit, mix and export. It runs in a web browser and as an Electron
 desktop app, in plain JavaScript with no build step, and it is written for the owner and a few friends, not for sale.
 
-The code is in `app/`. Recut was called Havantechno until 27 November 2026; since 10 December 2026 the name, the
-logo and the repository are all Recut, and the instruments are the RC machines. Projects and presets saved under the old name still open; new
+The code is in `app/`. The name, the
+logo and the repository are all Recut, and the instruments are the RC machines. Projects and presets saved under the app's earlier name still open; new
 files are written as `<name>.recut.json`.
 
 ![The System Editor playing the intro: section ruler, track rows, the kick's device chain](docs/screenshots/app-system-editor.png)

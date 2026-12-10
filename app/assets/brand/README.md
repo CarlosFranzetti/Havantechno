@@ -2,7 +2,7 @@
 
 The logo of the app. Original artwork, hand-written SVG: no font is embedded and no third-party image is used. Since
 10 December 2026 it is also the mark on the instrument panels and pages (`P.brand` in `app/ui/panels.js` draws it from the
-same path data), where the Havantechno wordmark used to be.
+same path data).
 
 **The mark** is a splice: four waveform bars, cut on a slant, the upper halves slipped up and the lower halves slipped
 down, so the record is taken apart along one line and put back together a little out of true. It is a single
