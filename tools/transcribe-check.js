@@ -185,6 +185,64 @@ function barBeats(t, off, bpm) { var beat = 60 / bpm; return ((((t - off) / beat
   ok(r.cells[16 * r.lead] && r.cells[16 * r.lead].note === 57 && r.cells[16 * r.lead].notes.length === 3, 'chords: a cell carries note (lowest) and notes');
 })();
 
+// ---------------------------------------------------------------- chords on a busy stem (a pad under a moving line, reverb, bleed)
+// What a separated 'other' stem looks like: a 3- or 4-note pad changing every two bars (held, or struck each beat), a top
+// line in eighths on chord tones an octave up, drums and a bass line bleeding in at -20 dB (RMS) and a reverb tail.
+function busyStem(o) {
+  var bpm = o.bpm || 125, sd = 15 / bpm, off = o.off || 0.15, bars = o.bars || 8, cb = 2, x = buf(off + bars * 16 * sd + 2), k, i;
+  var CH = [[57, 60, 64, 67], [53, 57, 60], [48, 55, 60, 64], [55, 59, 62]], truth = [], top = [];
+  function note(t0, t1, m, a, atk, rel) { voice(x, t0, t1 + rel, function () { return m; }, a, function (u, left) { return Math.min(1, u / atk) * (left < rel ? Math.exp(-(rel - left) / (rel / 4)) : 1); }); }
+  for (var c = 0; c * cb < bars; c++) {
+    var notes = CH[c % 4], s0 = c * cb * 16, s1 = Math.min(bars, (c + 1) * cb) * 16;
+    if (o.stab) for (var s = s0; s < s1; s += 4) notes.forEach(function (m) { note(off + s * sd, off + (s + 2.4) * sd, m, 0.07, 0.004, 0.08); });
+    else notes.forEach(function (m) { note(off + s0 * sd, off + s1 * sd - 0.01, m, 0.07, 0.06, 0.15); });
+    truth.push({ s0: s0, s1: s1, notes: notes });
+  }
+  for (k = 0; k < bars * 16; k += 2) { var cn = CH[Math.floor(k / 16 / cb) % 4], mt = cn[(k / 2 * 3 + (k >> 4)) % cn.length] + 12; note(off + k * sd, off + (k + 1.7) * sd, mt, 0.09, 0.003, 0.05); top.push({ s: k, m: mt }); }
+  var y = buf(x.length / SR);
+  for (k = 0; k < bars * 16; k++) {
+    var t = off + k * sd, i0 = Math.round(t * SR);
+    if (k % 4 === 0) kick(y, t, 0.9);
+    if (k % 2 === 0) hat(y, t, 0.5, 0.03);
+    if (k % 16 === 4 || k % 16 === 12) snare(y, t, 0.5);
+    if (k % 2 === 0) voice(y, t, t + 1.6 * sd, (function (mm) { return function () { return mm; }; })(CH[Math.floor(k / 16 / cb) % 4][0] - 24 + (k % 8 === 6 ? 12 : 0)), 1);
+  }
+  function rr(v) { var q = 0; for (var j = 0; j < v.length; j++) q += v[j] * v[j]; return Math.sqrt(q / v.length); }
+  var gb = rr(x) / rr(y) * Math.pow(10, -20 / 20);
+  for (i = 0; i < x.length; i++) x[i] += gb * y[i];
+  verb(x, 1.6, 0.35);
+  return { b: { data: x, sampleRate: SR }, truth: truth, top: top, bpm: bpm, off: off, bars: bars };
+}
+function chordScore(S, r) {   // read chords against the pad (a top-line note sounding at that step also counts as right)
+  var n = 0, notes = 0, right = 0, padRight = 0, padN = 0, wrongPc = 0, found = 0;
+  r.chords.forEach(function (c) {
+    var s = c.step - 16 * r.lead, P = S.truth.filter(function (q) { return s >= q.s0 && s < q.s1; })[0], T = S.top.filter(function (q) { return s >= q.s && s < q.s + 2; })[0];
+    if (!P) return;
+    n++; notes += c.notes.length; padN += P.notes.length;
+    c.notes.forEach(function (m) {
+      var inP = P.notes.indexOf(m) >= 0;
+      if (inP) padRight++;
+      if (inP || (T && T.m === m)) right++;
+      else if (!P.notes.some(function (q) { return (q - m) % 12 === 0; }) && !(T && (T.m - m) % 12 === 0)) wrongPc++;
+    });
+  });
+  S.truth.forEach(function (q) { if (r.chords.some(function (c) { return c.step - 16 * r.lead === q.s0; })) found++; });
+  return { chords: n, perBar: n / S.bars, notesPer: notes / Math.max(1, n), precision: right / Math.max(1, notes), padRecall: padRight / Math.max(1, padN), wrongPc: wrongPc, found: found, changes: S.truth.length };
+}
+(function () {
+  [{ name: 'held pad', o: {} }, { name: 'pad struck each beat', o: { stab: true } }].forEach(function (cs) {
+    var S = busyStem(cs.o), gg = { bpm: S.bpm, offset: S.off, swing: 0 };
+    var d = chordScore(S, A.chords.read(S.b, gg)), h = chordScore(S, A.chords.read(S.b, gg, { held: true }));
+    var line = ' (default: ' + d.chords + ' chords, ' + d.notesPer.toFixed(2) + ' notes, precision ' + d.precision.toFixed(2) + '; held: ' + h.chords + ', ' + h.notesPer.toFixed(2) + ', ' + h.precision.toFixed(2) + ', pad recall ' + h.padRecall.toFixed(2) + ', changes ' + h.found + '/' + h.changes + ')';
+    ok(d.perBar > 1.5 && d.precision < 0.92, 'chords, busy stem, ' + cs.name + ': the onset reader over-reads it, as on the real stems' + line);
+    ok(h.perBar <= 1.13 && h.found === h.changes, 'chords, busy stem, ' + cs.name + ': held mode finds every change and about one chord a bar' + line);
+    ok(h.precision >= 0.95 && h.padRecall >= 0.9 && h.wrongPc === 0 && h.notesPer <= 4, 'chords, busy stem, ' + cs.name + ': held mode reads the pad notes' + line);
+  });
+  var x = buf(0.1 + 8 * 2 + 1); [57, 60, 64].forEach(function (m) { voice(x, 0.1, 0.1 + 16, function () { return m; }, 0.1); });
+  var one = A.chords.read({ data: x, sampleRate: SR }, { bpm: 120, offset: 0.1, swing: 0 }, { held: true });
+  ok(one.stats.segments === 1 && one.chords.every(function (c) { return c.notes.join() === '57,60,64'; }), 'chords, held: one chord held for 8 bars is one segment, struck again each bar (' + one.stats.segments + ' segments, ' + one.chords.length + ' cells)');
+})();
+
 // ---------------------------------------------------------------- patterns and MIDI
 (function () {
   var cells = []; for (var k = 0; k < 64; k++) cells.push(null);
