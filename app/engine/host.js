@@ -1457,7 +1457,7 @@
             // with the stems on the timeline, the instrument tracks built from them come in muted in the document (ruling 11):
             // the song plays as the lanes do, nulls against the recording and does not add the two (it clipped on export)
             analysis.mutedTracks = wantRec && wantStems ? built.tracks.length : 0;
-            if (wantRec) built.tracks.forEach(function (t, i) { if (wantStems) t.muted = true; var tr = ed.addTrack(t); analysis.elements[i].track = tr ? tr.name : null; });
+            if (wantRec) built.tracks.forEach(function (t, i) { if (wantStems) t.muted = true; var tr = ed.addTrack(t); analysis.elements[i].track = tr ? tr.name : null; if (tr) analysis.elements[i].cellsKey = cellsKey(tr); });
             else { built.sections[0].play = {}; analysis.elements.forEach(function (e) { e.track = null; }); }
             ed.doc.sections.push(built.sections[0]);
             analysis.section = built.sections[0].name;
@@ -1474,6 +1474,68 @@
     // said in the report and the finishing message when bar 1 is a guess. Recut has no control that moves the song's
     // first bar by a beat (10 December): the engine can (the stems' clip offset, setReferenceParam('offset')), the page cannot
     var BAR_ONE_NOTE = 'bar 1 is not settled: the tempo and the beat are read, but which beat starts the bar is a guess, so every pattern may sit one to three beats off. Recut has no control yet that moves bar 1 by a beat';
+    // ruling 16 (Studio Crew D1, 10 December): move the import's bar 1 by whole beats against its audio. beats: +1 puts
+    // bar 1 one beat later in the recording, -1 one beat earlier. The reference's offset and every clip on the audio tracks
+    // the import made (stems, the mix lane, the residual) move together, so the audio stays aligned with itself and only
+    // the bar lines move. The instrument tracks the import built were read on the old bar lines: their steps rotate by the
+    // same beat (4 sixteenths a beat, wrapping within each variant) when they are as the import left them (a fingerprint
+    // taken at the import and after each shift); a track edited since, or from an import before this, is left alone and
+    // named. One undo step. -> {ok, beats, offset (s of the recording at bar 1), moved: [audio tracks], rotated: [tracks],
+    // left: [tracks], why} or {ok: false, why}.
+    host.shiftBarOne = function (beats) {
+      beats = Math.round(Number(beats));
+      if (!(beats === 1 || beats === -1)) return { ok: false, why: 'shift by one beat: +1 or -1' };
+      var doc = ed.doc, an = doc.analysis, r = refDoc(), names = [];
+      if (an && isArr(an.stems)) an.stems.forEach(function (x) { if (x && x.track) names.push(x.track); });
+      if (an && isArr(an.extra)) an.extra.forEach(function (x) { if (x && x.track) names.push(x.track); });
+      names = names.filter(function (n, i) { var t = ed.track(n); return names.indexOf(n) === i && t && isArr(t.clips) && t.clips.length; });
+      if (!r && !names.length) return { ok: false, why: 'there is no reference and no imported audio to move bar 1 against' };
+      var bpm = clamp(num(doc.bpm, 120), 20, 400), beat = 60 / bpm, bar = 4 * beat, d = beats * beat;
+      function rd(x) { return Math.round(x * 1e6) / 1e6; }
+      var rot = [], left = [];
+      if (an && isArr(an.elements)) an.elements.forEach(function (e) {
+        var t = e && e.track ? ed.track(e.track) : null;
+        if (!t || isAudioDef(t)) return;
+        if (e.cellsKey && e.cellsKey === cellsKey(t)) rot.push({ e: e, t: t }); else left.push(t.name);
+      });
+      ed.group(function () {
+        snapshot(ed);
+        if (r) r.offset = rd(num(r.offset, 0) + d);
+        names.forEach(function (n) {
+          ed.track(n).clips.forEach(function (c) {
+            // the recording's time at song time 0, a0 = offset - bar * barSeconds, moves by d; then back to bar >= 0, offset >= 0
+            var a0 = rd(num(c.offset, 0) - num(c.bar, 0) * bar + d), end = c.length > 0 ? num(c.offset, 0) + c.length : null;
+            if (a0 >= 0) { c.bar = 0; c.offset = a0; } else { c.bar = Math.round(-a0 / bar * 1e9) / 1e9; c.offset = 0; }
+            if (end != null) c.length = rd(Math.max(0.001, end - c.offset));
+          });
+        });
+        rot.forEach(function (x) {
+          var vs = x.t.variants || {};
+          Object.keys(vs).forEach(function (k) {
+            var cells = vs[k] && vs[k].cells; if (!isArr(cells) || !cells.length) return;
+            var n = cells.length, sh = ((4 * beats) % n + n) % n;
+            vs[k].cells = cells.slice(sh).concat(cells.slice(0, sh));
+          });
+          x.e.cellsKey = cellsKey(x.t);
+        });
+        if (an) {
+          if (an.bpm && typeof an.bpm.offset === 'number') an.bpm.offset = rd(an.bpm.offset + d);
+          an.barShift = (an.barShift || 0) + beats;
+          if (!an.barShift) delete an.barShift;
+        }
+      });
+      host.commit();
+      if (r && seq && seq.playing) startRef(seq._step, seq._next);
+      var out = { ok: true, beats: beats, offset: r ? r.offset : (an && an.bpm ? an.bpm.offset : null), moved: names, rotated: rot.map(function (x) { return x.t.name; }), left: left };
+      emit('barone', out);
+      return out;
+    };
+    // what an import left in a track's steps (a short string hash of its variants): a shift rotates only tracks that match
+    function cellsKey(t) {
+      var s = JSON.stringify(t && t.variants || {}), h = 5381;
+      for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+      return s.length + ':' + h.toString(36);
+    }
     function uniqueSection(base) { var n = base, k = 2; while (ed.section(n)) n = base + '_' + (k++); return n; }
     function sumOf(bs) {
       var b0 = bs[0], n = 0, i, j; bs.forEach(function (b) { n = Math.max(n, b.length); });

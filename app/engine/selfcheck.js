@@ -1718,7 +1718,47 @@ function section20() {
   });
 }
 
-section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(section18).then(section19).then(section20).then(function () {
+// ruling 16 (Studio Crew D1, 10 December): host.shiftBarOne moves bar 1 by a beat against the imported audio
+function section21() {
+  console.log('21. bar 1 moved by a beat');
+  var sb = sandbox(); load(sb); loadHost(sb); loadImport(sb);
+  var SD = sb.SongDoc, H = sb.Host, P = sb.Project;
+  var h0 = H.create({ doc: SD.blank() });
+  ok(h0.shiftBarOne(1).ok === false, 'a song with no reference and no imported audio has nothing to shift');
+  h0.dispose();
+  var ctx = new FakeContext(SR10), h = H.create({ context: ctx, doc: SD.blank() }), loop = synthLoop(125, 0.05, 4, SR10);
+  return h.start().then(function () {
+    return h.analyze([{ name: 'drums', buffer: fakeBuf(ctx, loop.L) }], { stemTracks: true, recreations: true, maxSeconds: 4 });
+  }).then(function (an) {
+    return h.setReference(an.stems[0].audio, { offset: an.bpm.offset }).then(function () { return an; });
+  }).then(function (an) {
+    var ed = h.editor(), s0 = JSON.stringify(h.document()), d0 = JSON.parse(s0), beat = 60 / h.document().bpm;
+    var lane = an.stems[0].track, inst = h.document().tracks.filter(function (t) { return t.type !== 'audio' && t.variants && t.variants.A && t.variants.A.cells; })[0];
+    var u0 = ed._undo.length, r1 = h.shiftBarOne(1), d1 = h.document(), c1 = ed.track(lane).clips[0], i1 = ed.track(inst.name);
+    ok(r1.ok && ed._undo.length === u0 + 1, 'one press is one undo step');
+    ok(Math.abs(d1.reference.offset - (d0.reference.offset + beat)) < 1e-5 && Math.abs((c1.offset - c1.bar * 4 * beat) - (d0.tracks.filter(function (t) { return t.name === lane; })[0].clips[0].offset + beat)) < 1e-5,
+      'one beat later: the reference and the stem lane move by one beat together (' + d0.reference.offset + ' -> ' + d1.reference.offset + ' s)');
+    var A0 = inst.variants.A.cells, A1 = i1.variants.A.cells;
+    ok(r1.rotated.indexOf(inst.name) >= 0 && JSON.stringify(A1) === JSON.stringify(A0.slice(4).concat(A0.slice(0, 4))), 'the instrument track the import built rotates by four sixteenths');
+    h.shiftBarOne(-1);
+    ok(JSON.stringify(h.document()) === s0, 'one beat later then one beat earlier leaves the document as it was (deep-equal)');
+    h.shiftBarOne(-1);
+    var cE = ed.track(lane).clips[0];
+    ok(cE.offset >= 0 && cE.bar >= 0 && Math.abs((cE.offset - cE.bar * 4 * beat) - (d0.tracks.filter(function (t) { return t.name === lane; })[0].clips[0].offset - beat)) < 1e-5, 'a beat earlier than the file start puts the clip later in the bar (offset ' + cE.offset + ', bar ' + cE.bar + ')');
+    ed.undo(); h.commit();
+    ok(JSON.stringify(h.document()) === s0, 'undo takes the shift back');
+    h.shiftBarOne(1);
+    var t2 = P.parse(P.serialize(h.document())), dd2 = t2.doc || t2, h2 = H.create({ doc: dd2 }), s2 = JSON.stringify(h2.document());
+    var r2 = h2.shiftBarOne(-1);
+    ok(Math.abs(dd2.reference.offset - (d0.reference.offset + beat)) < 1e-5 && r2.ok && r2.rotated.indexOf(inst.name) >= 0, 'the shift is saved with the song, and after a save and reopen the tracks still rotate');
+    h2.editor().setStep(inst.name, 'A', 0, { vel: 0.33 }); h2.commit();
+    var s3 = JSON.stringify(h2.document().tracks.filter(function (t) { return t.name === inst.name; })[0].variants), r3 = h2.shiftBarOne(1);
+    ok(r3.ok && r3.left.indexOf(inst.name) >= 0 && JSON.stringify(h2.document().tracks.filter(function (t) { return t.name === inst.name; })[0].variants) === s3, 'a track edited since the import is left alone and named');
+    void s2; h2.dispose(); h.dispose();
+  });
+}
+
+section5.then(section6).then(section7).then(section8).then(section9).then(section10).then(section11).then(section12).then(section13).then(section14).then(section15).then(section16).then(section17).then(section18).then(section19).then(section20).then(section21).then(function () {
   console.log(fails ? 'FAILED: ' + fails + ' of ' + checks + ' checks' : 'OK: ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 }, function (e) {
