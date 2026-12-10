@@ -263,7 +263,7 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   var sw = load(sandbox(true)), CW = sw.Classics, ctx = new WCtx();
   ok(CW.create(ctx, 'tb303').engine === 'fallback', 'before Worklets.load resolves, instruments use the fallback');
   var loaded = await sw.Worklets.load(ctx);
-  ok(loaded === true && sw.Worklets.ready(ctx) && ctx.modules.length === 1 && /worklets\/classics-processor\.js$/.test(ctx.modules[0]), 'load adds engine/worklets/classics-processor.js once; ready true');
+  ok(loaded === true && sw.Worklets.ready(ctx) && ctx.modules.length === 2 && /worklets\/classics-processor\.js$/.test(ctx.modules[0]) && /worklets\/fx-processor\.js$/.test(ctx.modules[1]), 'load adds engine/worklets/classics-processor.js and fx-processor.js once each; ready true');
   var t = CW.create(ctx, 'tb303', { cutoff: 700, wave: 'square' }), node = ctx.worklets[ctx.worklets.length - 1], W = {};
   node.parameters.forEach(function (p, k) { W[k] = p; });
   ok(t.engine === 'worklet' && node.name === 'hvt-tb303' && node.connections.indexOf(t.pre) >= 0, 'tb303 runs on one AudioWorkletNode connected to the instrument');

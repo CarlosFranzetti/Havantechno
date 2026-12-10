@@ -31,11 +31,17 @@
     var f = I.fold(v, { kind: kind, agree: o.agree });
     return f && f.bars && f.bars < v.bars ? { bars: f.bars, cells: f.cells } : null;
   }
-  function variantOf(cells, bars, kind, o) {
+  // lead: bars read before the grid's bar 1; when they are empty they are dropped (lead 0)
+  function variantOf(cells, bars, kind, o, lead) {
+    lead = lead || 0;
+    var empty = true; for (var e = 0; e < lead * STEPS; e++) if (cells[e]) { empty = false; break; }
+    if (lead && empty && bars > lead) { cells = cells.slice(lead * STEPS); bars -= lead; lead = 0; }
     var v = { bars: bars, cells: cells.slice(0, bars * STEPS) };
     while (v.cells.length < bars * STEPS) v.cells.push(null);
     var f = folded(v, kind, o);
-    return { v: f || v, folded: !!f };
+    // a partly filled lead bar (a pickup) can spoil the repeat: fold what follows it, if that repeats
+    if (!f && lead && bars > lead + 1) f = folded({ bars: bars - lead, cells: v.cells.slice(lead * STEPS) }, kind, o);
+    return { v: f || v, folded: !!f, lead: f ? 0 : lead };
   }
 
   // ------------------------------------------------------------ drums
@@ -48,9 +54,9 @@
       var cs = pieces[pc] || [], any = false;
       var cells = cs.map(function (c) { if (!c) return null; any = true; var o2 = { vel: round2(c.vel == null ? 0.85 : c.vel) }; if (c.acc) o2.acc = true; return o2; });
       if (!any) return;
-      var r = variantOf(cells, bars, 'drum', o), t = { name: (o.prefix || '') + pc, inst: V[pc] || (kit === 'tr808' ? 'bd808' : 'bd909'), kind: 'drum', gain: 0.8, piece: pc, variants: {} };
+      var r = variantOf(cells, bars, 'drum', o, dr.lead), t = { name: (o.prefix || '') + pc, inst: V[pc] || (kit === 'tr808' ? 'bd808' : 'bd909'), kind: 'drum', gain: 0.8, piece: pc, variants: {} };
       t.variants[o.variant || 'A'] = r.v;
-      if (!r.folded && dr.lead) t.lead = dr.lead;
+      if (r.lead) t.lead = r.lead;
       out.push(t);
     });
     return out;
@@ -67,10 +73,10 @@
       if (c.acc) o2.acc = true;
       return o2;
     });
-    var bars = res.bars || Math.max(1, Math.ceil(cells.length / STEPS)), r = variantOf(cells, bars, 'melody', o);
+    var bars = res.bars || Math.max(1, Math.ceil(cells.length / STEPS)), r = variantOf(cells, bars, 'melody', o, res.lead);
     var t = { name: o.name || 'bass', inst: o.inst || 'tb303', kind: 'melody', gain: 0.6, gate: 1, variants: {} };
     t.variants[o.variant || 'A'] = r.v;
-    if (!r.folded && res.lead) t.lead = res.lead;
+    if (r.lead) t.lead = r.lead;
     return t;
   }
   function chordTrack(res, o) {
@@ -81,10 +87,10 @@
       if (c.len > 1) o2.len = c.len;
       return o2;
     });
-    var bars = res.bars || Math.max(1, Math.ceil(cells.length / STEPS)), r = variantOf(cells, bars, 'melody', o);
+    var bars = res.bars || Math.max(1, Math.ceil(cells.length / STEPS)), r = variantOf(cells, bars, 'melody', o, res.lead);
     var t = { name: o.name || 'chords', inst: o.inst || 'juno', kind: 'melody', gain: 0.4, gate: 1, variants: {} };
     t.variants[o.variant || 'A'] = r.v;
-    if (!r.folded && res.lead) t.lead = res.lead;
+    if (r.lead) t.lead = r.lead;
     return t;
   }
 

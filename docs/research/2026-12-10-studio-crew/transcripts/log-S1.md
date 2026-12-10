@@ -39,3 +39,27 @@ HT-Demucs weights cached, ffmpeg /usr/bin/ffmpeg.
 - **First fault seen (that excerpt, mix mode):** the kick track (the mix's 0-150 Hz band) holds **one hit in 16 bars**
   (Importer.steps stats: onsets 1, kept 1) and its pattern confidence says **high**. My own onset count in the same band:
   148 onsets, 7.6 a bar. To be checked on the drums stem before it goes to D1 and M1.
+
+## 03:13 to 03:24 EST (08:13 to 08:24 UTC): timing, the stems path, the kick fault
+
+- **Separation timing** (`separate.py --model htdemucs`, the dialog's settings, `nice -n 15`, one job; load average 10
+  to 19 meanwhile, other agents' suites running): 10 s excerpt **517 s** wall (sidecar 506.5 s), residual -43.95 dB re
+  the mix; 30 s excerpt **743 s** (sidecar 739.6 s), residual -43.31 dB. Linear fit: about 400 s fixed (model load and
+  start under this load) plus about 11.3 s per second of audio. Estimates: Guidance whole about 80 min, Modus whole
+  about 94 min. Posted on the channel. Plan: Guidance whole first, then Modus's first 96 bars, then Modus whole if
+  time allows.
+- **Stems supplied** (`--stems`): the server is started with RECUT_PYTHON pointing at a file that does not exist, so
+  the dialog offers the drop zone; "Pick stem files…" is given drums, bass, other and vocals (the residual is not a stem
+  role: STEM_ROLES in import-view.js has four, so a supplied residual cannot go on the timeline). Test on the 10 s
+  excerpt: import 73.3 s, 128 BPM, offset 0.0398 s, 6 bars, four stem lanes and six instrument tracks (bass, other and
+  vocals as juno; kick bd909, snare cp909, hats ma808), reopened with all five files. The meter check failed only
+  because the bass stem is near silent in that excerpt (peak 0.0014): the check is now "the master and at least one
+  lane", the quiet lanes listed in the report.
+- **Fault: the kick track reads one hit.** On the 10 s drums stem: kick (0-150 Hz band) 1 hit in 6 bars, confidence
+  "high", where my onsets give 6.7 a bar; snare 44 hits (recall 0.96, precision 1.0 against my onsets), hats 49 hits
+  (recall 1.0, precision 0.91). importer.js run in Node with counters: of about 1720 flux frames all but one are under
+  the floor (0.08 times the largest frame), so one candidate survives; 0.5 s of silence before it still gives 1, a 200 ms
+  fade-in gives 0. Posted to D1 (importer.js) and M1, with the stem folder.
+- **Guidance whole, started 03:24 EST (08:24 UTC)**: `RECUT_PYTHON=/root/.recut/venv/bin/python nice -n 15 node
+  tools/import-run.js --file <Guidance mp3> --mode stems --out <outside>/guidance/import --root <outside>/guidance/serve-root
+  --export 32:48 --play 5` (the whole run niced, so serve.js's separate.py child is niced too).

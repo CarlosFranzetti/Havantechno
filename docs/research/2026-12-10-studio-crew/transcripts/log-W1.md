@@ -25,3 +25,36 @@ Owns `app/engine/drums.js` (808 voices; the 909 voices must stay sample-identica
 - Hats: with those filters the two-band hat (0.6x prior on the upper band) measured OH 32 to 40 % short; the service notes gate each hat with one transistor (Q27 OH, Q30 CH), so one VCA per hat. The peak-to-1/10 read on the beating sum is early (0.68 OH, 0.88 CH), so STRETCH is per hat: OH 1.47, CH 1.13 (was 1.48 both). OH 88 / 394 / 616 ms against 90 / 450 / 600, CH 48.6 against 50.
 - Scorer (for ruling): peaks rows marked info now report INFO (the ch808/oh808 metal-set rows were labelled INFO but scored FAIL).
 - cb808: envelope from the circuit B2 read (C9 shares into R82 + C34: tau 10.55 ms, to 0.32): fast part 0.68 (was 0.75 with io-808's 15 ms); long stage refit STRETCH.cb 2.2 -> 1.9: t10 50.4 ms against 50.
+
+## 2026-12-10 03:26 EST (08:26 UTC) bd808, Butterworth corners, levels, scorer fix, checks
+
+- bd808: attack shift 2.8x -> 2.34x (A2's SPICE run with the ~100k load that gives 56.8 Hz settled gave 132.8 Hz shortened); one 6 ms window on every hit, the extra 2x/4 ms window on accent removed (manual p. 5 and Werner describe the same Q43 switch on the same stem).
+- Butterworth corners (Q_BW = -3.01 dB) on the 808 filters meant as Q 0.707: bd808 click and TONE low-passes, ma808 high- and low-pass, tom noise low-pass. 909 untouched.
+- ma808: its linear fall now reaches 1/10 at DECAY (was at 0.9 x DECAY): t10 21.4 -> 23.9 ms against 25.
+- Levels: OUT808 re-trimmed so the accented RMS over 300 ms is unchanged for every voice whose structure changed (sd, ch, oh, cy, cb, toms, congas, ma); peaks move instead (table below).
+- drums-score: the autocorrelation now takes its 0.9 threshold from the largest local maximum. With the old rule the kick returned no period (a 56 Hz signal correlates 0.94 at the 1 ms minimum lag). For ruling.
+- Measured: drums-score new scorer + new engine 100 pass / 3 fail (the three 909 rows); new scorer + old engine (mirror of the tree in my scratchpad with the saved drums.js) 94 / 9; old scorer + new engine 95 / 10 (bd808 period n/a, ch/oh metal-set rows, mc808 high and hc808 x3 periods with the diode bend in the window).
+- 909 identity: `node tools/drums-bench.js --voices <eleven 909> --hash-only --against <before dump>`: all 22 renders identical (max difference 0). sd909 accented also flickers by 1.9e-8 between runs of unchanged code (seen 3 of 4 runs); allowance 1e-6, rs909 1e-4.
+- drums-check: 6 rows updated (each with its source in a comment), 10 new rows in section 11: 382, exit 0.
+- run-checks --fast (RECUT_PYTHON set): exit 1 from app/engine/selfcheck.js (2 of 537: "kick band: steps folded" and a separation progress line) and faces-check (58 definitions, wants 54). selfcheck fails the same two with the old drums.js (mirror run, exit 1); faces counts 27 drum voices, unchanged by me. Not mine. Every other check exit 0; drums-score 100/3, exit 1.
+
+Before and after (tools/drums-bench.js, vel 1, 44.1 kHz; "a -> b" where it changed):
+
+| voice | f at 0 ms / 40 ms (Hz) | t10 (ms) | peak normal / accent (dBFS) | accent ratio | RMS accent 300 ms (dBFS) | centroid 0-100 ms (Hz) |
+|---|---|---|---|---|---|---|
+| bd808 | 56.4 / 55.5 → 57.1 / 55.5 | 290.9 → 303.0 | -9.2 / -1.2 → -9.7 / -1.6 | 2.50 → 2.53 | -11.4 | 56 |
+| sd808 | 240.6 / 249.4 → 240.7 / 249.5 | 74.8 → 59.2 | -11.8 / -1.9 → -11.2 / -1.3 | 3.14 → 3.11 | -22.2 | 5403 → 6628 |
+| cp808 | - | 97.1 | -8.6 / -2.6 | 2.00 | -20.4 | 1562 |
+| ch808 | - | 49.3 → 48.6 | -8.1 / -2.1 → -10.4 / -4.4 | 2.00 | -27.7 | 10228 → 9463 |
+| oh808 | - | 437.8 → 394.0 | -8.2 / -2.2 → -11.3 / -5.2 | 2.00 | -19.1 | 8017 → 7565 |
+| cy808 | - | 780.9 → 790.0 | -8.4 / -2.4 → -9.9 / -3.9 | 2.00 | -19.2 | 2935 → 3801 |
+| cb808 | 800.6 / 800.4 → 800.4 / 802.5 | 53.3 → 50.4 | -11.7 / -1.0 → -10.8 / -0.1 | 3.43 | -24.0 → -23.9 | 2008 → 2009 |
+| lt808 | 98.0 / 95.9 → 92.8 / 90.5 | 180.1 → 181.1 | -11.7 / -1.0 → -12.4 / -1.7 | 3.43 | -16.7 | 962 → 236 |
+| mt808 | 158.4 / 147.3 → 143.2 / 135.9 | 116.9 → 116.1 | -11.7 / -0.5 → -12.4 / -1.1 | 3.67 | -18.1 | 1223 → 320 |
+| ht808 | 215.8 / 201.0 → 198.5 / 187.3 | 90.5 → 86.4 | -11.6 / -0.9 → -12.1 / -1.4 | 3.43 | -19.5 | 1352 → 396 |
+| lc808 | 215.8 / 196.7 → 198.3 / 186.5 | 164.9 → 162.7 | -11.6 / -0.9 → -12.2 / -1.5 | 3.43 | -17.3 | 1125 → 349 |
+| mc808 | 319.2 / 295.4 → 302.1 / 278.7 | 91.7 → 90.1 | -12.3 / -1.9 → -12.8 / -2.4 | 3.33 | -20.1 | 1816 → 555 |
+| hc808 | 462.3 / 439.1 → 436.2 / 398.9 | 82.5 → 76.9 | -12.0 / -1.3 → -12.6 / -1.9 | 3.43 | -20.5 | 2082 → 706 |
+| rs808 | 426.8 / - → 436.5 / - | 12.4 → 9.8 | -9.7 / -1.1 → -10.2 / -1.5 | 2.68 → 2.74 | -23.7 → -23.6 | 614 → 711 |
+| cl808 | 2523.6 / 2526.1 | 25.4 | -13.8 / -3.7 | 3.20 | -23.2 | 2527 |
+| ma808 | - | 21.4 → 23.9 | -12.4 / -8.0 | 1.67 | -32.7 → -32.2 | 7066 → 6912 |

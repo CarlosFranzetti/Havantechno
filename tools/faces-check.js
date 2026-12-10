@@ -81,12 +81,12 @@ var created = [];
 });
 
 var TYPES = ['kick', 'sub', 'bass', 'fm', 'stab', 'clap', 'hat_closed', 'hat_open', 'shaker', 'perc', 'lead', 'pad', 'riser', 'impact',
-  'filter', 'saturator', 'delay', 'reverb', 'eq3', 'compressor', 'limiter', 'sidechain', 'widener', 'chorus', 'channel', 'sampler', 'decorrelate'].concat(global.Drums.types());
+  'filter', 'saturator', 'delay', 'reverb', 'eq3', 'compressor', 'limiter', 'sidechain', 'widener', 'chorus', 'channel', 'sampler', 'decorrelate', 'comp', 'truepeak', 'plate', 'room'].concat(global.Drums.types());
 var DENS = ['chip', 'strip', 'face', 'window'];
-eq(TYPES.length, 54, 'type list is 15 instruments + 11 processor types + channel + 27 drum voices');
+eq(TYPES.length, 58, 'type list is 15 instruments + 15 processor types + channel + 27 drum voices');
 TYPES.forEach(function (t) { check(Faces.has(t), 'Faces.has(' + t + ')'); });
 check(!Faces.has('nonesuch'), 'Faces.has is false for an unknown type');
-eq(Faces.types().length, 54, 'exactly 54 definitions (15 instruments, 11 processor types, channel, 27 drum voices)');
+eq(Faces.types().length, 58, 'exactly 58 definitions (15 instruments, 15 processor types, channel, 27 drum voices)');
 
 // ---------------------------------------------------------------- host, with a spy on the writes
 var host = global.Host.create();

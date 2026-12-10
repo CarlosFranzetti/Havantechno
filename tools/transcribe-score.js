@@ -3,7 +3,8 @@
  * tools/transcribe-render.js. Measures the app's own instruments only, not real records.
  *
  *   node tools/transcribe-score.js [--dir tools/out/transcribe-truth] [--method baseline|new|both] [--only prefix,...]
- *                                  [--part grid,drums,notes,chords] [--json out.json] [--verbose]
+ *                                  [--part grid,drums,notes,chords] [--json out.json] [--verbose] [--true-grid]
+ *   DRUM_OPTS='{"adapt":10}' passes options to Analysis.drumSteps.read (for trying its settings; off by default).
  *
  * baseline: Importer.tempo / steps / notes (app/engine/importer.js, Dubplate Crew), unchanged.
  * new:      Analysis.grid / drumSteps / pitch / chords (this team's files).
@@ -14,7 +15,9 @@
  * Drums: per piece (kick, snare/clap, closed hat, open hat, tom, cymbal, other), an onset matches a truth hit of the same
  * piece within half a sixteenth; precision, recall, F and a confusion table (rows truth, columns read).
  * Notes: note F-measure, onset within a 32nd note, pitch equal to the semitone (within 50 cents), plus slides and accents
- * on the matched notes. The grid used is the method's own grid read from the mix (end to end) unless --true-grid.
+ * on the matched notes (modeld takes no accent, so its accents are not scored). Chords: note P/R/F over matched chord
+ * onsets, chord-onset F and exact chords. A reader that returns its own offset (lead bars) is scored from that offset.
+ * The grid used is the method's own grid read from the mix (end to end) unless --true-grid.
  */
 'use strict';
 var fs = require('fs'), path = require('path');

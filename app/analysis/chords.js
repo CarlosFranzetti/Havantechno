@@ -6,7 +6,7 @@
  *     {note: lowest, notes: [midi..], len, vel}: the SongDoc chord cell a poly synth (HVT-106, juno) plays.
  *   Method: onsets (Importer.onsets) snapped to the 16th grid are the chord changes; for each, one long FFT (zero padded to
  *   16384 points) over the stretch up to the next change (25 to 350 ms) gives spectral peaks; peaks near a semitone are
- *   note candidates; going up from the lowest, a candidate that sits on a harmonic (2nd to 8th) of a note already taken
+ *   note candidates; going up from the lowest, a candidate that sits on a harmonic (2nd to 16th) of a note already taken
  *   is that note's harmonic unless it is clearly louder than such a harmonic would be. A chord's length is where its level
  *   falls under 30 % of the level just after the attack, or the next change.
  *   What it cannot do: notes held across a change are read again at the change; two notes an octave apart where the upper
@@ -46,7 +46,7 @@
     cand.forEach(function (c) {
       if (c.mag < o.noteFloor) return;
       for (var i = 0; i < taken.length; i++) {
-        for (var h = 2; h <= 8; h++) {
+        for (var h = 2; h <= 16; h++) {
           var d = c.midi - taken[i].midi - 12 * Math.log(h) / Math.LN2;
           if (Math.abs(d) < 0.5 && c.mag < o.harmonicLoud * taken[i].mag / h) return;
         }

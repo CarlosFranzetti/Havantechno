@@ -1,15 +1,19 @@
 /* Recut analysis - drumsteps.js (M1, Import team, Studio Crew)
  * Global `Analysis.drumSteps`: a drum stem (or a drum loop) to steps per piece, on a grid.
  *
- *   Analysis.drumSteps.read(buffer, grid, o) -> {pieces: {kick, snare, chh, ohh, tom, cym, other: cells}, bars, hits, stats}
+ *   Analysis.drumSteps.read(buffer, grid, o) -> {pieces: {kick, snare, chh, ohh, tom, cym, other: cells}, bars, lead, offset, hits, stats}
  *     grid: {bpm, offset, swing} (Analysis.grid.read, or known); cells: bars*16 entries, null or {vel}; vel 0.1..1
  *     hits: [{step, t, piece, vel, why}] one per piece and step, for display and for checks
  *   Analysis.drumSteps.PIECES: the piece names; Analysis.drumSteps.VOICES: the HVT-909 / HVT-808 voice for each piece
  *
- * Method: each sixteenth of the grid is looked at around its time (swing included); six bands (30-90 Hz, 90-250, 250-1200,
- * 1.2-4 kHz, 4-8 kHz, 8-11 kHz) give a rise in dB, a level and a decay; each piece is a rule on those numbers, with the
- * thresholds scaled to the stem's own loudest hits so the level of the stem does not matter. Several pieces can sound on
- * one step. Rules, not a trained model: measured on the app's own 808, 909 and synth kits only (tools/transcribe-score.js).
+ * Method: each sixteenth of the grid is looked at around its time (swing included). Its attack spectrum (the rise in
+ * 24 log-spaced bands, 30 Hz to 11 kHz) is split by a small NMF into five templates started from kick, tom, snare, hat and
+ * other shapes (the templates adapt for 10 iterations, then hold); a template is named by the shape it started from, and a
+ * piece sounds on a step where its template carries enough of that step's attack. Hats are split into closed and open by
+ * their decay above 6 kHz (two groups found in the stem itself); a short bright hit with a fast rise can be a cymbal.
+ * Several pieces can sound on one step. No trained model: measured on the app's own 808, 909 and synth kits only
+ * (tools/transcribe-score.js), where the Guidance synth kick reads as snare and simultaneous open and closed hats as open.
+ * A bar 1 more than a 16th after the start is read from whole bars earlier: lead (bars) and offset say where cells start.
  * Requires Analysis.grid (grid.js).
  */
 (function () {

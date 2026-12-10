@@ -10,7 +10,10 @@
  *        reverb (generated impulse, or algo 'freeverb' on native nodes; seed makes the impulse repeatable),
  *        eq3, compressor, limiter, sidechain (ducker: proc.trigger(t); curve 'lin'|'db'),
  *        widener (mid/side; monoBelow keeps the low end mono), chorus (base delay; invert the right channel).
- * Helpers: Processors.chain(ctx, specs), Processors.channel(ctx), Processors.master(ctx).
+ *        comp, truepeak, plate, room (AudioWorklet units, worklets/fx-processor.js; a native fallback without it; see below).
+ * Helpers: Processors.chain(ctx, specs), Processors.channel(ctx), Processors.master(ctx); for the AudioWorklet units
+ *        Processors.connectKey(proc, node), Processors.wireKeys(chain, resolve) (a chain spec's key: '<track>') and
+ *        Processors.presets(type).
  * Nothing throws: without an AudioContext every unit is an inert object with the same API.
  * Every parameter added after the first version defaults to the old behaviour.
  */

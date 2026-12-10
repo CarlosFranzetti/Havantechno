@@ -10,3 +10,5 @@ Times from the machine clock. Source of each statement: read (document or file),
 - 03:00 EST. Palettes computed with a script (WCAG relative luminance) until every pair passed; the family ink, dim and wash colours per theme are generated from the default's hues with theme-specific lightness. The same arithmetic is in tools/themes-check.js.
 - 03:01 EST. One line added to app/index.html (script after the views.css link), announced to N1 on the channel; I1 and N1 added their own lines in the same head without a clash.
 - 03:03 EST. D1: the app now starts blank; ?demo=1 gives the demo song. tools/themes-browser-check.js uses ?demo=1.
+- 03:20 EST. Coordinator asked for the logo in Settings > About (inline SVG, mark in --brand, wordmark in --fg, name "Recut"): done. views-check tab rows updated for the four tabs.
+- 03:30 EST. Measured: tools/themes-check.js 46 ok; tools/themes-browser-check.js 409 ok (it failed once on byte equality while the whole suite ran beside it, so run it with the machine quiet); tools/browser-check.js 56 ok.

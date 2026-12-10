@@ -498,7 +498,9 @@ function pageProbe() {
       engine = kinds.includes('worklet') ? 'worklet' : (kinds.length ? kinds[0] : null);
     }
   } catch (e) { /* ignore */ }
-  return { handle: hh.name, engine: typeof engine === 'string' ? engine : null, hasHost: !!host };
+  let plain = false;
+  try { plain = typeof hh.h.plain === 'function' ? !!hh.h.plain() : !!hh.h.plain; } catch (e) { /* ignore */ }
+  return { handle: hh.name, engine: typeof engine === 'string' ? engine : null, hasHost: !!host, plain: plain };
 }
 function readLevel() {
   const w = window;
@@ -544,7 +546,8 @@ async function testBundle(b, opts) {
         r.info.handle = pr.handle; r.info.engine = pr.engine;
         if (!pr.handle) r.problems.push('no framework global with host() found on window (HVT303 today)');
         else if (pr.engine === 'worklet' || pr.engine === 'webaudio') { /* good: 'webaudio' is a page whose instruments are plain nodes by design (the drum machines) */ }
-        else if (pr.engine === 'fallback' || pr.engine === 'approx') r.problems.push('engine is the approximate fallback (' + pr.engine + ')');
+        else if ((pr.engine === 'fallback' || pr.engine === 'approx') && pr.plain) { r.info.engine = pr.engine + ', the plain Web Audio engine by the page\'s own choice'; }
+        else if (pr.engine === 'fallback' || pr.engine === 'approx') r.problems.push('engine is the approximate fallback (' + pr.engine + ') and the page did not choose it');
         else r.problems.push('engine kind unreadable or not worklet: ' + pr.engine);
         // sound: several meter reads over two seconds (the first read attaches the analyser and returns 0)
         const levels = [];

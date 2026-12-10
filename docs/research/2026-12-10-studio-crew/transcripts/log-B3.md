@@ -212,3 +212,13 @@ Rows in tools/classics-check.js: 198, exit 0. Mutation results, each on a scratc
 
 Nothing in this section was listened to, and nothing was compared with a real unit. A6's tables are SPICE with generic
 transistor models.
+
+## 2026-12-10 03:25 EST (08:25 UTC): suite and hand-back
+
+`tools/run-checks.sh --fast` (load average 16.3 at the start). Every check exits 0, including classics 198 and panels 275
+after P2's update, except four. None of the four is in a file I own:
+- selfcheck: 2 of 537, "kick band: steps folded".
+- faces: 58 definitions against 54.
+- views: the New-song rows, harness TypeError at line 722.
+- drums-score: 100 / 3, exit 1.
+I posted the D hand-back to the coordinator and the panel note to P2.

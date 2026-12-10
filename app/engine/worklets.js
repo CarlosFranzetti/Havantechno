@@ -15,7 +15,7 @@
   'use strict';
 
   var root = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : this);
-  var FILES = ['classics-processor.js'];
+  var FILES = ['classics-processor.js', 'fx-processor.js'];
 
   // resolve engine/worklets/ from this script's own URL (works over http and Electron's recut:// scheme)
   var baseUrl = 'engine/worklets/';

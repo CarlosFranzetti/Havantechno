@@ -164,7 +164,7 @@ function parseLine(line, state) {
     return { stage: 'separate', note: m[1] + ' done in ' + m[2] + ' s', done: state.stemsDone, total: state.stemsTotal || 3, line: line };
   }
   if (/^stems written to/.test(line)) return { stage: 'separate', note: 'stems written', line: line };
-  if (/^separate\.py:/.test(line)) return { stage: 'separate', note: line.slice(12), line: line };
+  if (/^separate\.py:/.test(line)) return { stage: 'separate', note: line.slice(12).trim(), line: line };
   // any other line (a library's warning, a hub's rate-limit notice) is kept for the error report but is not shown as
   // progress: the dialog showed a third-party line as a progress note on 8 December (Studio Crew D1)
   return { quiet: true, line: line };

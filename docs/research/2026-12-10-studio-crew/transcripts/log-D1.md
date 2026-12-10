@@ -98,3 +98,28 @@ not sent as progress. selfcheck section 19 (2 rows); shell-separate-check 97, ex
 drawn inline: the mark from app/assets/brand/recut-mark.svg in currentColor (the theme's --brand) and the lowercase
 wordmark from recut-logo.svg stroked in var(--fg), one svg, role img, aria-label Recut; 18 px high in the toolbar, 44 px on
 the start screen. browser-check row added; the phone row's wording now says "the logo".
+
+### 2026-12-10 03:33 EST (08:33 UTC): checks before the hand-back
+
+The final run-checks --fast (begun 03:11 EST, while E1's and W1's runs were going too) failed two selfcheck rows, both
+mine, both fixed:
+- section 19: separation.js gave " falling back to MDX-Net" with a leading space, because slice(12) kept the space after
+  "separate.py:"; it now trims.
+- 10c: the analysed kick folded from 9 bars, not 8. Its loop is 8 bars plus a 0.5 s tail, and the read now covers the
+  whole file. The expectation is now 9, and the row's message says what it got.
+
+Final runs:
+- selfcheck OK 537, exit 0
+- shell-separate-check OK 97, exit 0
+- importer-check OK 21, exit 0
+- browser-check RESULT PASS (56 checks), exit 0
+- in run-checks, my other files passed: system-editor-check 123, import-view-check 126
+- themes-browser-check OK 409, exit 0
+
+Failures that are not mine:
+- views-check, exit 1: the New-button group; the coordinator holds the patch.
+- faces-check, exit 1: 58 definitions where 54 are expected; E1's four units, and E1 sent the coordinator the lines.
+- drums-score, exit 1: PASS 100, FAIL 3, INFO 14 of 117 rows. Its baseline is now different from 86/19; that is W1's work.
+
+E1's three requests on the channel (sidechain keySource and wireKeys in sequencer.js, reductionOf in host.js) are not
+done. They are outside this paced piece and are left for the next one.

@@ -18,7 +18,7 @@
     ['Rise',    'Fm7 . . Fm7 . . Db . . Db . . Ebsus2 . Ebsus2 . Cm7 . . Cm7 . . Abmaj7 . . Abmaj7 . . Bbsus4 - - -']
   ];
   Solo.boot({
-    title: 'HVT-106', label: 'polyphonic synthesizer', device: 'juno', key: 'C', bpm: 122, bars: 2, kick: 'bd909', drive: false, global: 'HVT106',
+    title: 'HVT-106', label: 'polyphonic synthesizer', device: 'juno', key: 'C', bpm: 122, bars: 2, kick: 'bd909', drive: false, global: 'HVT106', engine: 'webaudio',
     tracks: [{ name: 'juno', type: 'juno', inst: 'juno', kind: 'melody', family: 'keys', gain: 0.8, params: {} }],
     patterns: PATTERNS.map(function (p) { return { name: p[0], variant: line(p[1]) }; }),
     presets: { patch: 'juno', pattern: 'juno' },

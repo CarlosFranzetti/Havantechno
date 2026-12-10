@@ -1156,8 +1156,9 @@ function section10() {
       ok(an.elements.every(function (e) { return e.track && names.indexOf(e.track) >= 0 && e.decisions && e.source && e.source.audio; }), 'every element has its track, its decisions and its audio (' + names.join(', ') + ')');
       ok(d.bpm === 125 && d.sections.length === 1 && d.sections[0].name === 'import' && names.every(function (n) { return d.sections[0].play[n] === 'A'; }), 'an empty document takes the tempo and one section playing every built track');
       var kt = d.tracks.filter(function (t) { return t.analysis.element === 'drums-kick'; })[0], bt = d.tracks.filter(function (t) { return t.analysis.element === 'bass'; })[0];
+      // the loop is 8 bars and a 0.5 s tail: since 10 December the read covers the whole file (9 bars), then folds
       var kc = kt.variants.A.cells.filter(Boolean).length;
-      ok(kt.kind === 'drum' && kt.analysis.pattern.method === 'steps' && kt.variants.A.bars === 1 && kc === 4 && kt.analysis.pattern.folded && kt.analysis.pattern.folded.from === 8, 'kick band: steps folded to one bar of four hits (' + kc + ')');
+      ok(kt.kind === 'drum' && kt.analysis.pattern.method === 'steps' && kt.variants.A.bars === 1 && kc === 4 && kt.analysis.pattern.folded && kt.analysis.pattern.folded.from === 9, 'kick band: steps folded to one bar of four hits (' + kc + ' hits, ' + kt.variants.A.bars + ' bar, method ' + kt.analysis.pattern.method + ', folded from ' + (kt.analysis.pattern.folded && kt.analysis.pattern.folded.from) + ')');
       ok(typeof kt.analysis.pattern.confidence === 'string' && typeof kt.analysis.pattern.p === 'number' && kt.analysis.recreation.confidence != null && kt.analysis.decisions, 'the track carries the analysis\'s confidences as data');
       ok(bt.kind === 'melody' && bt.analysis.pattern.method === 'notes' && bt.variants.A.cells.filter(Boolean).length >= 6, 'bass: notes (' + (bt.inst) + ', ' + bt.variants.A.cells.filter(Boolean).length + ' notes in ' + bt.variants.A.bars + ' bars)');
       ok(['decode', 'tempo', 'analyse', 'build'].every(function (s) { return stages.indexOf(s) >= 0; }), 'analyze reports decode, tempo, analyse and build');

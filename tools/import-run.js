@@ -32,6 +32,8 @@
  *                           repository, else the repository itself (files under tools/out/separation, git-ignored)
  *   --timeout-min M         give up on the import after M minutes (default 300)
  *   --port N                server port (default: a random free one)
+ * The import page is a Chromium this tool starts and drives over CDP; the driver detaches while the page uploads (a whole
+ * track's float WAV is too large for Playwright's protocol pipe) and attaches again when the server has stored the uploads.
  * Exit 0 when every check passes, 1 when a check fails, 2 on a harness error (the page, the server, a timeout).
  * Nothing here judges sound; nobody has listened to anything this tool produces. */
 'use strict';
@@ -96,13 +98,14 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
   else if (!env.RECUT_PYTHON) { var vp = path.join(require('os').homedir(), '.recut', 'venv', 'bin', 'python'); if (fs.existsSync(vp)) env.RECUT_PYTHON = vp; }
   var srv = cp.spawn(process.execPath, nodeArgs.concat([serveJs, String(port)]), { env: env, cwd: ROOT || REPO });
   var srvOut = '';
+  process.on('exit', function () { try { srv.kill(); } catch (e) {} try { if (chrome) chrome.kill(); } catch (e) {} });
   srv.stdout.on('data', function (c) { srvOut += c; }); srv.stderr.on('data', function (c) { srvOut += c; });
   await new Promise(function (r) { var iv = setInterval(function () { if (/Stem separation:/.test(srvOut) || srv.exitCode != null) { clearInterval(iv); r(); } }, 200); setTimeout(function () { clearInterval(iv); r(); }, 60000); });
   say('server (' + (ROOT ? 'shadow root ' + ROOT : 'repository') + '): ' + srvOut.trim().split('\n').join(' | '));
   var report = { tool: 'tools/import-run.js', file: file, fileBytes: fs.statSync(file).size, mode: MODE, stemsDir: STEMS ? path.resolve(STEMS) : null, place: PLACE, root: ROOT || REPO,
                  started: new Date().toISOString(), timings: {}, stages: {}, errors: [], warnings: [] };
   var browser = await pw.chromium.launch();
-  var exitCode = 0, saved = null, errors = report.errors;
+  var exitCode = 0, saved = null, errors = report.errors, chrome = null;
   function watch(page, tag) {
     page.on('pageerror', function (e) { errors.push(tag + ' pageerror: ' + String(e && e.message || e)); });
     page.on('console', function (m) { if (m.type() === 'error') errors.push(tag + ' console: ' + m.text() + ' @ ' + ((m.location() || {}).url || '?')); else if (m.type() === 'warning' && report.warnings.length < 80) report.warnings.push(tag + ': ' + m.text()); });
@@ -150,9 +153,26 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
   }
   try {
     // ---------------------------------------------------------------- 1. the import
-    var ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
-    var page = await ctx.newPage();
-    watch(page, 'import');
+    // The import page runs in a Chromium of this tool's own, driven over CDP. Playwright's driver is sent every request's
+    // body inside its protocol messages, and the float WAV the app uploads for separation (a 390 s file is 138 MB) is more
+    // than the driver can turn into one string (ERR_STRING_TOO_LONG, measured on 10 December): so the driver detaches
+    // while the page uploads, and attaches again once the server has stored the uploads. Nothing in the page changes.
+    var cdpPort = await freePort(), udir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'import-run-'));
+    chrome = cp.spawn(pw.chromium.executablePath(), ['--headless=new', '--no-sandbox', '--remote-debugging-port=' + cdpPort, '--user-data-dir=' + udir,
+      '--autoplay-policy=no-user-gesture-required', '--window-size=1440,900', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+    var attach = async function () {
+      for (var tries = 0; tries < 120; tries++) {
+        try {
+          var b = await pw.chromium.connectOverCDP('http://127.0.0.1:' + cdpPort);
+          var c = b.contexts()[0], pgs = c.pages(), pg = pgs.filter(function (q) { return /\/app\//.test(q.url()); })[0] || pgs[0] || await c.newPage();
+          await pg.setViewportSize({ width: 1440, height: 900 });
+          watch(pg, 'import');
+          return { b: b, c: c, page: pg };
+        } catch (e) { await new Promise(function (r) { setTimeout(r, 500); }); }
+      }
+      throw new Error('could not attach to the import browser over CDP');
+    };
+    var A = await attach(), page = A.page;
     await startApp(page);
     say('app started; audio context ' + await page.evaluate(function () { try { var c = RecutApp.host.context(); return c.state + ' ' + c.sampleRate + ' Hz'; } catch (e) { return '?'; } }));
     var both = await Promise.all([page.waitForEvent('filechooser'), page.click('button:text-is("Import…")')]);
@@ -164,8 +184,9 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
       await page.waitForSelector('.iv-dlg button:text-is("Analyse the mix"), .iv-dlg button:text-is("Skip: analyse the mix")', { timeout: 60000 });
       if (await page.$('.iv-dlg button:text-is("Skip: analyse the mix")')) label = 'Skip: analyse the mix';
     }
+    var list = [];
     if (STEMS) {
-      var list = stemFiles(path.resolve(STEMS));
+      list = stemFiles(path.resolve(STEMS));
       if (!list.length) throw new Error('no stem files (names with drums, bass, other or vocals) in ' + STEMS);
       await page.waitForSelector('.iv-dlg button:text-is("Pick stem files…")', { timeout: 60000 });
       var pick = await Promise.all([page.waitForEvent('filechooser'), page.click('.iv-dlg button:text-is("Pick stem files…")')]);
@@ -179,15 +200,36 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
     report.dialogLine = await page.evaluate(function () { var e = document.querySelector('.iv-sepstate'); return e ? e.textContent : null; });
     say('dialog: ' + report.dialogLine);
     await page.screenshot({ path: path.join(OUT, '1-dialog.png') });
-    var dlPromise = page.waitForEvent('download', { timeout: TIMEOUT });
+    var upDir = path.join(ROOT || REPO, 'tools', 'out', 'separation', 'uploads');
+    var upBefore = {}; try { fs.readdirSync(upDir).forEach(function (d) { upBefore[d] = true; }); } catch (e) {}
+    var projBefore = {}; fs.readdirSync(OUT).forEach(function (n) { projBefore[n] = true; });
+    // uploads the page makes: the file (sent to the separator, or kept as the reference's copy) and each supplied stem
+    var wantUploads = 1 + list.length;
     var tStart = Date.now();
     await page.click('.iv-dlg button:text-is("' + label + '")');
-    say('pressed "' + label + '"');
-    var lastNote = '', shot = false, stages = report.stages;
-    var poll = setInterval(function () {
-      page.evaluate(function () {
-        return { li: Array.from(document.querySelectorAll('.iv-stages li')).map(function (li) { return [li.getAttribute('data-state'), (li.querySelector('.iv-snote') || {}).textContent]; }), status: (document.querySelector('.iv-runstatus') || {}).textContent || '' };
-      }).then(function (n) {
+    say('pressed "' + label + '"; detaching until ' + wantUploads + ' upload(s) are stored');
+    await A.b.close();                                      // disconnects; the page and its work go on
+    var lastSizes = '', stableSince = Date.now(), upDeadline = Date.now() + 60 * 60000;
+    for (;;) {
+      await new Promise(function (r) { setTimeout(r, 2000); });
+      var ups = []; try { fs.readdirSync(upDir).forEach(function (d) { if (!upBefore[d]) fs.readdirSync(path.join(upDir, d)).forEach(function (n) { ups.push(path.join(upDir, d, n)); }); }); } catch (e) {}
+      var sizes = ups.map(function (f) { try { return fs.statSync(f).size; } catch (e) { return -1; } }).join(',');
+      if (sizes !== lastSizes) { lastSizes = sizes; stableSince = Date.now(); }
+      if (ups.length >= wantUploads && Date.now() - stableSince > 6000) break;
+      if (Date.now() > upDeadline) throw new Error('the uploads did not arrive at the server within an hour (' + ups.length + ' of ' + wantUploads + ')');
+    }
+    report.timings.uploadSeconds = round((Date.now() - tStart) / 1000, 1);
+    say('uploads stored (' + lastSizes + ' bytes) after ' + report.timings.uploadSeconds + ' s; attaching again');
+    A = await attach(); page = A.page;
+    var cdp = await A.b.newBrowserCDPSession();
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT, eventsEnabled: true });
+    var lastNote = '', shot = false, stages = report.stages, failText = null, deadline = tStart + TIMEOUT;
+    for (;;) {
+      var n = await page.evaluate(function () {
+        return { li: Array.from(document.querySelectorAll('.iv-stages li')).map(function (li) { return [li.getAttribute('data-state'), (li.querySelector('.iv-snote') || {}).textContent]; }), status: (document.querySelector('.iv-runstatus') || {}).textContent || '',
+                 err: !!document.querySelector('.iv-runstatus.iv-err'), modal: !!document.querySelector('.iv-modal') };
+      }).catch(function () { return null; });
+      if (n) {
         var ids = ['decode', 'separate', 'tempo', 'analyse', 'build', 'save'], sec = (Date.now() - tStart) / 1000;
         n.li.forEach(function (x, i) {
           var id = ids[i], s = stages[id] || (stages[id] = {});
@@ -196,19 +238,20 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
           s.state = x[0]; s.note = x[1];
         });
         var txt = n.li.map(function (x) { return x[0] + ':' + x[1]; }).join(' | ') + (n.status ? ' || ' + n.status : '');
-        // a percentage that changes every second is not worth a line each time; log when the stage states change, or each 10 %
+        // a percentage that changes every second is not worth a line each time: a line when the states change, or each 10 %
         var key = txt.replace(/(\d+)%/g, function (m, p) { return Math.floor(p / 10) * 10 + '%'; });
         if (key !== lastNote) { say('dialog: ' + txt); lastNote = key; }
-        if (!shot && Date.now() - tStart > 20000) { shot = true; page.screenshot({ path: path.join(OUT, '2-working.png') }).catch(function () {}); }
-      }, function () { /* busy */ });
-    }, 3000);
-    var failed = page.waitForSelector('.iv-runstatus.iv-err', { timeout: TIMEOUT }).then(function () { return page.textContent('.iv-runstatus.iv-err').catch(function () { return ''; }).then(function (t) { throw new Error('the dialog reported a failure: ' + t); }); }, function () { return new Promise(function () {}); });
-    var download = await Promise.race([dlPromise, failed]);
-    clearInterval(poll);
+        if (!shot && n.li.length) { shot = true; await page.screenshot({ path: path.join(OUT, '2-working.png') }).catch(function () {}); }
+        if (n.err) { failText = n.status; break; }
+      }
+      var got = fs.readdirSync(OUT).filter(function (x) { return !projBefore[x] && /\.json$/.test(x) && !/\.crdownload$/.test(x) && x !== 'report.json' && x !== 'analysis.json'; });
+      if (got.length && n && !n.modal) { saved = path.join(OUT, got[0]); break; }
+      if (Date.now() > deadline) throw new Error('the import did not finish within --timeout-min');
+      await new Promise(function (r) { setTimeout(r, 3000); });
+    }
+    if (failText != null) throw new Error('the dialog reported a failure: ' + failText);
     report.timings.importSeconds = round((Date.now() - tStart) / 1000, 1);
-    saved = path.join(OUT, download.suggestedFilename());
-    await download.saveAs(saved);
-    await page.waitForFunction(function () { return !document.querySelector('.iv-modal'); }, null, { timeout: 120000 });
+    var ctx = { close: function () { return A.b.close(); } };
     say('import finished in ' + report.timings.importSeconds + ' s; saved ' + saved);
     report.projectFile = saved;
     check('the import completes through the dialog and saves a project', true, report.timings.importSeconds + ' s');
@@ -234,8 +277,11 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
     report.meters = await meters(page, PLAY);
     await page.screenshot({ path: path.join(OUT, '4-playing.png') });
     say('meters, peak over ' + PLAY + ' s: ' + JSON.stringify(report.meters));
-    check('every audio lane and the master move on playback (peak > 0.01)', audioLanes.filter(function (n) { return n !== 'stem_vocals'; }).every(function (n) { return report.meters[n] > 0.01; }) && report.meters.master > 0.01,
-          audioLanes.map(function (n) { return n + ' ' + report.meters[n]; }).join(', ') + ', master ' + report.meters.master);
+    // a stem can be near silent in the first seconds (no bass in an intro), so the check is the master and at least one
+    // lane; the lanes under 0.01 are listed in the report, not failed
+    report.quietLanes = audioLanes.filter(function (n) { return !(report.meters[n] > 0.01); });
+    check('the master and at least one audio lane move on playback (peak > 0.01)', audioLanes.some(function (n) { return report.meters[n] > 0.01; }) && report.meters.master > 0.01,
+          audioLanes.map(function (n) { return n + ' ' + report.meters[n]; }).join(', ') + ', master ' + report.meters.master + (report.quietLanes.length ? '; quiet: ' + report.quietLanes.join(', ') : ''));
     var txt = fs.readFileSync(saved, 'utf8'), pj = JSON.parse(txt);
     var savedTracks = ((pj.song && pj.song.tracks) || []).map(function (t) { return t.name; });
     report.saved = { bytes: txt.length, app: pj.app, format: pj.format, tracks: savedTracks, audio: Object.keys((pj.song && pj.song.audio) || {}).map(function (k) { return { id: k, src: pj.song.audio[k].src }; }) };
@@ -308,6 +354,7 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 1));
   fs.writeFileSync(path.join(OUT, 'log.txt'), log.join('\n') + '\n\nerrors:\n' + errors.join('\n') + '\n\nwarnings:\n' + report.warnings.join('\n') + '\n\nserver:\n' + srvOut);
   await browser.close().catch(function () {});
+  if (chrome) chrome.kill();
   srv.kill();
   var fails = checks.filter(function (c) { return !c.ok; }).length;
   console.log((fails || exitCode ? 'FAILED: ' : 'OK: ') + (checks.length - fails) + ' of ' + checks.length + ' checks passed' + (exitCode ? ' (harness error)' : '') + '; report ' + path.join(OUT, 'report.json'));

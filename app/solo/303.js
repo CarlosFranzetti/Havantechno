@@ -11,7 +11,7 @@
     ['Run',     'D2 D2 F2 D2! A2~ D2 C3! D2 D2 F2 D2 A#1~ C2 D2! F2 E2~']
   ];
   var api = Solo.boot({
-    title: 'HVT-303', label: 'bass line', device: 'tb303', key: 'A', bpm: 126, kick: 'bd909', drive: true, global: 'HVT303',
+    title: 'HVT-303', label: 'bass line', device: 'tb303', key: 'A', bpm: 126, kick: 'bd909', drive: true, global: 'HVT303', engine: 'webaudio',
     tracks: [{ name: 'tb303', type: 'tb303', inst: 'tb303', kind: 'melody', family: 'bass', gain: 0.9, params: {} }],
     patterns: PATTERNS.map(function (p) { return { name: p[0], variant: p[1] }; }),
     presets: { patch: 'tb303', pattern: 'tb303' },

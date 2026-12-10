@@ -675,6 +675,12 @@ function partShell() {
   };
   load('ui/app.js');
   var App = sb.App, h = sb.RecutApp && sb.RecutApp.host;
+  function kickStep(i) {
+    var ed = h.editor(), sec = h.document().sections[0].name;
+    if (!ed.track('kick')) ed.group(function (e) { e.addTrack({ name: 'kick', inst: 'kick', kind: 'drum', family: 'drums', variants: { A: '................' } }); e.setPlay(sec, 'kick', 'A'); });
+    ed.setStepInSection(sec, 'kick', i, { vel: 0.9 }); h.commit();
+  }
+  function kickCell(i) { var t = h.document().tracks.filter(function (x) { return x.name === 'kick'; })[0]; return !!(t && t.variants.A && t.variants.A.cells[i]); }
   ok(App && h && typeof App.newSong === 'function' && typeof App.isDirty === 'function', 'app.js boots on the real Host and exposes newSong, isDirty');
   // start: without an AudioContext the gate offers to go on without audio; a second click starts the app
   sbtn.click();
@@ -687,7 +693,7 @@ function partShell() {
     var frame = fakeDoc.getElementById('frame');
     var btns = frame.find(function (n) { return n.tagName === 'BUTTON'; });
     var nb = btns.filter(function (b) { return b.getAttribute('data-action') === 'new'; })[0];
-    ok(nb && /kick and a bass/.test(nb.title) && hasClass(nb, 'ap-btn'), 'New button in the bar, with a tooltip and the bar\u2019s button class (focus ring)');
+    ok(nb && /empty project/.test(nb.title) && hasClass(nb, 'ap-btn'), 'New button in the bar, with a tooltip and the bar\u2019s button class (focus ring)');
     var rel = btns.filter(function (b) { return /held/.test(b.textContent); })[0];
     ok(rel && rel.textContent === 'Release held knobs (0)' && /by hand/.test(rel.title), 'held knobs: renamed, and the tooltip says what held means');
     var more = btns.filter(function (b) { return hasClass(b, 'ap-more'); })[0];
@@ -700,16 +706,15 @@ function partShell() {
     // the new song itself
     var nd = sb.SongDoc.load(App.newSongDocument());
     var steps = JSON.stringify(nd.tracks.map(function (t) { return t.variants; })).split('vel').length - 1;
-    ok(nd.tracks.map(function (t) { return t.name; }).join() === 'kick,bass' && nd.bpm === 126 && steps === 0 && nd.sections.length === 1 &&
-       nd.sections[0].play.kick === 'A' && nd.sections[0].play.bass === 'A', 'the new song: kick and bass, 126 BPM, one section playing empty pattern A on both');
-    ok(App.isDirty() === false, 'the demo at start counts as saved');
+    ok(nd.tracks.length === 0 && nd.bpm === 120 && steps === 0 && nd.sections.length === 1 && Object.keys(nd.sections[0].play).length === 0, 'the new song: the blank project (no tracks, one empty section, 120 BPM; Studio Crew D1)');
+    ok(App.isDirty() === false, 'the song at start counts as saved');
     // New without edits: no question
     return App.newSong();
   }).then(function (r) {
-    ok(r === true && !byClass(body, 'ap-modal').length && h.document().name === 'New song' && h.tracks().length === 2, 'New on an unedited song: no question, the new song is loaded');
+    ok(r === true && !byClass(body, 'ap-modal').length && h.document().name === 'Untitled' && h.tracks().length === 0, 'New on an unedited song: no question, the new song is loaded');
     ok(App.viewId() === 'system', 'New shows the System Editor');
-    // an edit: the question
-    h.editor().setStepInSection('loop', 'kick', 0, { vel: 0.9 }); h.commit();
+    // an edit: the question (the blank project has no track: add a kick the section plays, then set a step)
+    kickStep(0);
     ok(App.isDirty() === true, 'a step edit makes the song unsaved');
     var p = App.newSong();
     var dlg = byClass(body, 'ap-dlg')[0];
@@ -724,7 +729,7 @@ function partShell() {
     dlg.parentNode.fire('keydown', { key: 'Escape' });
     return p;
   }).then(function (r) {
-    ok(r === false && !byClass(body, 'ap-modal').length && h.document().tracks[0].variants.A.cells[0], 'Escape cancels: the edited song stays');
+    ok(r === false && !byClass(body, 'ap-modal').length && kickCell(0), 'Escape cancels: the edited song stays');
     // Save first with the desktop shell: the path in the toast, then the new song
     var p = App.newSong();
     var dlg = byClass(body, 'ap-dlg')[0];
@@ -732,24 +737,24 @@ function partShell() {
     return p;
   }).then(function (r) {
     var t = body.find(function (n) { return hasClass(n, 'ap-toast'); })[0];
-    ok(r === true && saves.length === 1 && h.document().tracks[0].variants.A.cells[0] == null, 'Save first saves, then makes the new song');
+    ok(r === true && saves.length === 1 && !kickCell(0), 'Save first saves, then makes the new song');
     // (the toast now says New song...; the save toast was shown first: check doSave's text directly)
     return App.save().then(function () { return t; });
   }).then(function (t) {
     ok(/^Saved to \/home\/u\/New song\.recut\.json/.test(t.textContent), 'desktop shell: the Save toast gives the path (' + t.textContent + ')');
     nextSave = null;
-    h.editor().setStepInSection('loop', 'kick', 2, { vel: 0.9 }); h.commit();
+    kickStep(2);
     var p = App.newSong();
     byAttr(byClass(body, 'ap-dlg')[0], 'data-choice', 'save')[0].click();
     return p.then(function (r) { return [r, t]; });
   }).then(function (rt) {
-    ok(rt[0] === false && h.document().tracks[0].variants.A.cells[2] && /not saved/.test(rt[1].textContent), 'desktop shell: a cancelled save dialog replaces nothing and says so');
+    ok(rt[0] === false && kickCell(2) && /not saved/.test(rt[1].textContent), 'desktop shell: a cancelled save dialog replaces nothing and says so');
     // Replace
     var p = App.newSong();
     byAttr(byClass(body, 'ap-dlg')[0], 'data-choice', 'replace')[0].click();
     return p;
   }).then(function (r) {
-    ok(r === true && !h.document().tracks[0].variants.A.cells[2] && App.isDirty() === false, 'Replace loads the new song; it counts as saved');
+    ok(r === true && !kickCell(2) && App.isDirty() === false, 'Replace loads the new song; it counts as saved');
     // a new instrument track with a panel opens its window once, on the panel; a track without a panel opens none
     opened.length = 0;
     h.editor().addTrack({ name: 'tb303', type: 'tb303', inst: 'tb303', family: 'bass', variants: { A: '................' } }); h.commit();
@@ -790,7 +795,7 @@ function partShell() {
     var src = fs.readFileSync(path.join(APP, 'ui/app.js'), 'utf8');
     ok(!/toast\([^)]*ui\/[a-z-]+\.js/.test(src) && !/return '[^']*ui\/[a-z-]+\.js/.test(src), 'no toast or reason in app.js names a ui/*.js file');
     // Space, Ctrl+Z and the view keys still go through handleKey
-    h.editor().setStepInSection('loop', 'kick', 4, { vel: 0.9 }); h.commit();
+    kickStep(4);
     var undoBefore = h.editor()._undo.length;
     ok(App.handleKey({ key: 'z', ctrl: true }) === true && h.editor()._undo.length === undoBefore - 1, 'Ctrl+Z still undoes');
     ok(App.handleKey({ key: ' ', code: 'Space' }) === true, 'Space is still the transport key');

@@ -154,6 +154,8 @@ Each window: title bar (family glyph, name · family, preset menu placeholder, b
 ### App (A6) — `app/ui/app.js`
 Builds the frame: control bar with the view switch (System Editor | Step View | Mixer drawer placeholder), mounts the current view, routes `host.on('step')` to the drawing loop, one `requestAnimationFrame` loop calling `view.update()` and `Windows.update()` at most 60 fps and the meters each frame, keyboard: Space play/pause, Tab switch view, V hide windows, Cmd/Ctrl+S save, Cmd/Ctrl+O open, Cmd/Ctrl+Z undo. Start gate: an overlay button "Start audio" calls `host.start()`. Autosave after edits (debounced 1.5 s) via `Project.autosave`.
 
+**Blank start (Studio Crew D1, 10 December 2026).** The app page starts on `SongDoc.blank()` (no tracks, one empty 8-bar section, 120 BPM, the delay and reverb returns kept); New gives the same project. `/app/?demo=1` starts on the demo song (`Song.document()`), as `Host.create()` with no document does; `App.openDemo()` loads it from the empty project's Start panel. Checks and tools that need the demo song open `?demo=1`.
+
 ### Shell (A6) — Electron
 `app/package.json` with `"main": "shell/main.js"`, `electron` as a devDependency, scripts `start`, `web` (`node ../tools/serve.js`). `main.js` creates the BrowserWindow for `index.html`, handles IPC for `openFile`, `saveFile`, `appDataPath`, `openDeviceWindow(id)` (child BrowserWindow, `parent` set, remembers bounds). `preload.js` exposes `RecutShell` through `contextBridge`. If `npm install` cannot download Electron in the sandbox, say so in the log and leave the code ready.
 

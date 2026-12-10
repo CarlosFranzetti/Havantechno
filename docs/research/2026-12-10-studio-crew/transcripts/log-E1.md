@@ -17,3 +17,79 @@ Decisions:
 - Fallback: when the worklet node cannot be built, each unit wraps the nearest existing processor (compressor, limiter with clipOn, reverb algo
   freeverb) and says so in proc.engine = 'fallback'.
 - Faces go into a new file app/ui/fxfaces.js (mine), because tools/faces-check.js asserts exactly 54 definitions from facedefs.js.
+
+## 2026-12-10 03:14 EST (08:14 UTC)
+Built and measured (all numbers from `node tools/fx-check.js`, exit 0, 85 checks; and `node tools/fx-bench.js --old <copy of the old processors.js>`, exit 0, 21 checks):
+
+- **Compressor (comp)**: static curve within 0.07 dB of the soft-knee law (Giannoulis, Massberg and Reiss 2012, from memory) at 9 levels;
+  attack 20 ms measured 19.98 ms to 63 %; release 200 ms measured 200 ms; program-dependent release (release x (1 + 3 s), s = a 1 s average
+  of "compressing by more than 1 dB") gives 132 ms after a 50 ms burst and 366 ms after a 2 s burst at release 100 ms; lookahead 5 ms =
+  240 samples, reported as proc.latency; detector high-pass 200 Hz removes a 40 Hz sine's 10 dB of reduction; external key on input 2:
+  a synthetic kick (52 + 210 e^(-t/24 ms) Hz, 60 ms decay) keyed into a 51.5 Hz saw at -12 dBFS, T -30, R 8, attack 2 ms, release 120 ms:
+  deepest -22.9 dB in the 10 to 20 ms window, back above -3 dB at 340 ms. Deterministic.
+- **True-peak limiter (truepeak)**: 4x detection with a 32-tap-per-phase Kaiser (beta 7) interpolator plus a parabola through each local
+  maximum of the 4x points; the gain is the sliding minimum of the requirement over lookahead + 16 samples, a one-pole release, then a
+  moving average over the lookahead (so the gain is down before the peak; every sample within +-8 of a peak gets the peak's gain);
+  an internal target 0.2 dB under the ceiling. Measured by an independent 16x meter (128 taps per phase, Blackman) on 10 torture signals at
+  ceilings -0.1, -1 and -3 dBTP: worst output -0.067 dB re the ceiling (full-scale naive square), the rest -0.11 to -0.2 dB.
+  Not counted, said plainly: full-band white noise (energy to Nyquist) at +12 dB comes out at +0.45 dB over the ceiling; I measured the
+  per-segment under-read of short interpolators on such noise at 1.2 to 2.4 dB (scratch tp2.js), so no 4x detector of this length can hold
+  it. Band-limited to 20 kHz the same noise is held (-0.19 dB). Latency 95 samples at 48 kHz (16 + 72 - 1 + 8). Below the ceiling the
+  output is the input delayed, sample for sample.
+- **Plate**: Dattorro's figure-eight tank. FROM MEMORY, UNVERIFIED (the paper's host was refused): input diffusers 142, 107, 379, 277
+  samples at 29761 Hz with 0.75, 0.75, 0.625, 0.625; tank allpasses 672 / 908 (decay diffusion 1 = 0.70, negative sign), delays 4453 / 4217,
+  allpasses 1800 / 2656 (decay diffusion 2 = decay + 0.15 clamped to 0.25..0.5), delays 3720 / 3163; excursion 16 samples; output taps
+  L: +266 +2974 (from the 4217 delay) -1913 (2656 allpass) +1996 (3163) -1990 (4453) -187 (1800 allpass) -1066 (3720);
+  R: +353 +3627 (4453) -1228 (1800 allpass) +2673 (3720) -2111 (4217) -335 (2656 allpass) -121 (3163),
+  output gain 0.6. My own choices: the LFO rates (0.83, 1.07 Hz), linear interpolation in the modulated allpasses, the decay as an RT60 in
+  seconds (gain per segment from its length), damping as the frequency where the RT halves (a one-pole pole solved per half), input
+  low cut and high cut as one-pole filters (the paper's "bandwidth" filter becomes high cut). Measured: RT60 at 1 kHz within 8.5 % of the
+  setting over 7 settings (0.5 to 8 s, size 0.5 to 2); damping 3 kHz halves the RT at 3 kHz (ratio 0.52); 44.1/48/96 kHz: 2.12/2.03/2.06 s
+  for 2 s; echo density >= 0.8 from 205 ms (diffusion 0: not within 0.8 s); DC in -> wet mean 2e-13; tail L/R correlation -0.01.
+- **Room**: 8-line FDN, lines 29.7 to 67.1 ms at size 1, orthonormal Hadamard, four input allpasses, four modulated lines (0.3 ms at mod 1),
+  per-line one-pole absorption with the DC gain from the RT and the pole chosen so the RT halves at the damping frequency (Jot's method).
+  RT60 within 4.5 % over 7 settings; damping ratio 0.58 at 3 kHz (band of Q 4 around it, so the measured value includes some of the longer
+  band below); 1.96/1.92/1.95 s at 44.1/48/96 kHz; echo density >= 0.8 from 70 ms (diffusion 0: 225 ms); DC mean 7e-13; correlation 0.01.
+- **Robustness**: every control at min and max one at a time, all at min, all at max and a non-finite parameter set, with noise, silence, DC,
+  a full-scale square and an input carrying NaN, +-Infinity and 1e30: every output sample finite in all 430 runs.
+- **Worklet path** (headless Chromium, the module added by hand): each unit's offline render equals the Node kernel bit for bit and itself;
+  the comp's key input ducks a saw by 21 dB; the meter message arrives. Create() options are written to the AudioParams directly (val),
+  so a unit starts at its settings (a first version glided from the defaults over 15 ms, found by this comparison).
+- **CPU** (fx-bench, 8 instances, 10 s at 48 kHz offline, best of 3, the machine shared with nine agents, so +-20 %): comp 0.7 to 0.8 %,
+  truepeak 1.5 to 1.9 %, plate 2.4 % (4.3 % before I removed per-sample closures), room 2.7 % of one core per instance.
+- **Existing units unchanged**: fx-bench identity renders every existing type (filter, saturator, delay x2, reverb ir x2, eq3, compressor,
+  limiter x2, sidechain with triggers, widener, chorus, decorrelate), the master chain and a three-unit chain from the old and the new
+  processors.js: 0 samples differ in each. Not comparable: reverb algo 'freeverb', which differs from ITSELF between two renders of the old
+  file (Chromium renders that native feedback graph non-deterministically); old against new differs by the same order. Also: two renders of
+  the default song with render.js differ from each other with the SAME code (up to 6 LSB in about 49 000 frames, snapshot test), so the
+  song renders cannot show bit-identity; that is why the proof is per unit. processors-check 92 OK; selfcheck 526 OK.
+
+## Design note for the Guidance team: what the sources ask of these units (read: docs/research/2026-10-24-ear-crew/REPORT.md section 3,
+V3-SPEC.md sections 2.1, 2.8, 3.7 and 4; nothing here has been rendered with the new units, nobody has listened)
+- **Sub ducking** (V3-SPEC 2.1, E1 final): the record's sub dips -5.5 dB at 10 ms, -11 at 20 ms, -15 at 40 to 44 ms, a -11.5 dB shelf at
+  80 to 120 ms, -3 dB at 177 ms, -1 dB at 265 ms after each kick. The existing trigger ducker already fits it at 0.98 dB rms (depth 0.78,
+  attack 0.01, hold 0.08, release 0.12, curve 'db'). A keyed comp follows the kick's real envelope instead; the shelf at 80 to 120 ms suggests
+  the record's ducker held while the kick body (cut at about 197 ms) was still above threshold, which a keyed comp with a short release
+  (about 0.08 to 0.12 s), a high ratio (8 or more) and a threshold that the kick's tail crosses at about 150 ms would reproduce. Next step:
+  fit threshold / ratio / release of comp keyed from the V3 kick against that curve (the same grid fit A9 ran for the ducker).
+- **Clap reverb** (V3-SPEC 2.8, 4.2): clap send 0.25; the reference clap reaches -20 dB in 89 ms dry; its tail and the noise bursts'
+  (send 0.35, "reverb tail about -8 dB at step 1 and -16 dB at step 5 of the next bar") need a decay in the 1 to 2 s range. The end tail
+  (3.7): RT60 by band 200 to 250 Hz 6.9 s, 313 Hz 6.5 s, 413 Hz 5.5 s, 1 to 2.5 kHz 4.6 s, 2.5 to 6 kHz 5.1 s, 8 kHz 1.2 s, L/R correlation
+  -0.02. The REPORT notes one damping lowpass cannot give that (the render rang 2.9 s at 500 Hz against 5.5, and 2.3 s at 8 kHz against 1.2).
+  Room or plate with decay about 6 s and damping about 4 to 5 kHz gives the halving above it by design; the 8 kHz value (1.2 s, a fifth)
+  needs high cut around 6 to 8 kHz as well. A three-band decay (separate low multiplier) is not built: the record's low band is LONGER
+  (6.9 s at 200 Hz) than the mids, which these units can only approach with decay set to the low value and damping placed in the mids.
+- **Master** (REPORT section 3, V3-SPEC 4.1): sample-peak ceiling -0.55 dBFS, crest 10.6 to 13.8 dB, no glue in the record's measured chain
+  (the V3 master bypasses glue and saturator; their native makeup gains reshaped the balance). truepeak at ceiling -0.55 holds the true peak
+  (the record's true peak is not stated in the sources I read; REPORT says the V3 render reached -0.10 dBTP with the clip). A glue comp
+  ('Glue 2:1', RMS, auto release) has no hidden makeup, so it can be tried again on the master with mix and makeup at known values; the
+  sources give no target for it beyond "only if a scored render improves" (LOG 00:54 ruling 2).
+
+## 2026-12-10 03:24 EST (08:24 UTC)
+Requests posted: B3 (worklets.js FILES gets 'fx-processor.js'; classics-check line 266 modules.length 2), D1 (sequencer key wiring with
+exact lines, host.js reductionOf for comp/truepeak, latency note), coordinator (faces-check TYPES and counts 54 -> 58; faces.js FAMILY rows).
+Suite (tools/run-checks.sh --fast, RECUT_PYTHON set): everything 0 except faces-check (the count, waiting on the request), views-check (New
+button / App.newSong rows, not effects) and drums-score (its baseline). A later selfcheck run showed 2 of 537 failing (kick band fold,
+separation progress lines): files in flight elsewhere, not processors.js (processors-check and fx-check pass on the same tree).
+Not done: the Guidance fits (keyed comp against the sub-duck curve; plate/room against the end tail), a three-band decay, a UI to add a
+keyed insert, delay compensation. Handing back.
