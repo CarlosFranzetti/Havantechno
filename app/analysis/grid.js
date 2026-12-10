@@ -122,48 +122,77 @@
     out.bpm = bpm;
     // the sixteenth lattice: the Importer's offset sits on a sixteenth (its fit uses even sixteenths); keep its phase mod a sixteenth
     var F = frames(m), base = ((t.offset % sd) + sd) % sd, nS = Math.floor((m.duration - base) / sd);
-    // ---- per sixteenth: band onsets and the pitched (chroma) onset
-    var S = [], k;
-    for (k = 0; k < nS; k++) {
-      var tk = base + k * sd;
-      S.push({ t: tk, low: riseAt(F.low, F, tk, sd), mid: riseAt(F.mid, F, tk, sd), high: riseAt(F.high, F, tk, sd) + riseAt(F.air, F, tk, sd),
-               ton: Math.max(0, tonalEnergy(F, tk, tk + 0.5 * sd) - tonalEnergy(F, tk - 0.5 * sd, tk - 0.02)) });
+    // ---- tempo octave: when many onsets sit halfway between the sixteenths of the read tempo, the sixteenth is too long
+    // (a 174 BPM line read at 87). Weighted by onset strength; the doubled tempo must stay under 200 BPM.
+    var hits = I.onsets(buf, { floor: 0.06, minPeak: 0.05 }), half = 0, whole = 0;
+    hits.forEach(function (hh) { var u = (hh.t - t.offset) / sd, fr = Math.abs(u - Math.round(u)); if (fr > 0.3) half += hh.strength; else if (fr < 0.15) whole += hh.strength; });
+    info.octave = { halfway: r3(half / Math.max(1e-9, half + whole)), onsets: hits.length };
+    if (!(o.bpm > 0) && half > 0.12 * (half + whole) && bpm * 2 <= 200) { bpm = bpm * 2; sd = sd / 2; P = 4 * sd; BAR = 4 * P; out.bpm = bpm; info.octave.doubled = true; }
+    // ---- per sixteenth: how likely each kind of onset is (0..1): kick (low band), snare (mid band), open hat or cymbal
+    // (air band that keeps ringing), pitched (chroma energy rising)
+    var F = frames(m), base = ((t.offset % sd) + sd) % sd, nS = Math.floor((m.duration - base) / sd), S = [], k;
+    function lv(arr, tk, a, c) { return meanAt(arr, F, tk, a, c); }
+    function db(x) { return 10 * Math.log(1e-12 + x) / Math.LN10; }
+    var mx = { low: 0, mid: 0, air: 0, ton: 0 };
+    for (k = 0; k < F.n; k++) { if (F.low[k] > mx.low) mx.low = F.low[k]; if (F.mid[k] > mx.mid) mx.mid = F.mid[k]; if (F.air[k] > mx.air) mx.air = F.air[k]; }
+    var ta = Math.min(0.05, 0.45 * sd), tb = Math.min(0.06, 0.5 * sd);
+    function pres(arr, tk, mxv) {
+      var after = lv(arr, tk, 0, tb), before = lv(arr, tk, -ta, -0.012), rise = db(after) - db(before);
+      return clamp(rise / 9, 0, 1) * clamp(db(after) - db(mxv) + 30, 0, 20) / 20;
     }
-    function norm(key) { var mx = 0; S.forEach(function (s) { if (s[key] > mx) mx = s[key]; }); S.forEach(function (s) { s[key + 'N'] = mx > 0 ? s[key] / mx : 0; }); return mx; }
-    var mxL = norm('low'), mxM = norm('mid'), mxH = norm('high'), mxT = norm('ton');
-    // ---- beat phase: which of the four sixteenths is the beat. Kicks and backbeats sit on beats, syncopated kicks and
-    // hats do not decide, so the mid band (snare, clap) and pitched onsets weigh as much as the low band.
+    for (k = 0; k < nS; k++) {
+      var tk = base + k * sd, ton0 = tonalEnergy(F, tk - 0.5 * sd, tk - 0.02), ton1 = tonalEnergy(F, tk, tk + 0.5 * sd);
+      var airP = pres(F.air, tk, mx.air), ring = db(lv(F.air, tk, 0.12, 0.2)) - db(lv(F.air, tk, 0.005, 0.03));
+      S.push({ t: tk, kick: pres(F.low, tk, mx.low), snare: pres(F.mid, tk, mx.mid), air: airP, open: airP * clamp((ring + 15) / 10, 0, 1),
+               ton: clamp((db(ton1) - db(ton0)) / 6, 0, 1), chroma: chromaMean(F, tk + 0.01, tk + sd - 0.01), tonal: ton1 });
+    }
+    var tonMax = 0; S.forEach(function (s) { if (s.tonal > tonMax) tonMax = s.tonal; });
+    S.forEach(function (s) { s.ton *= clamp(db(s.tonal) - db(tonMax) + 30, 0, 20) / 20; });
+    // ---- beat phase: kicks, backbeats and note starts sit on beats; an open hat sits off them
     var bq = [0, 0, 0, 0], q;
-    S.forEach(function (s, i) { bq[i % 4] += s.lowN + 1.5 * s.midN + s.tonN; });
-    var order = [0, 1, 2, 3].sort(function (a, c) { return bq[c] - bq[a]; }), bestQ = order[0];
+    S.forEach(function (s, i) { bq[i % 4] += s.kick + 1.5 * s.snare + 0.7 * s.ton - 1.0 * s.open; });
+    var order = [0, 1, 2, 3].sort(function (a, c) { return bq[c] - bq[a]; }), bestQ = order[0], spread = Math.max(1e-9, bq[order[0]] - Math.min.apply(null, bq));
     info.beatPhaseScores = bq.map(r3);
-    out.beatKnown = out.tempoKnown && bq[order[0]] > 1.15 * bq[order[1]];
+    out.beatKnown = out.tempoKnown && (bq[order[0]] - bq[order[1]]) > 0.15 * spread;
     if (!out.beatKnown && out.tempoKnown) out.why.push('beat phase: two sixteenths read alike as the beat (' + r3(bq[order[0]]) + ' and ' + r3(bq[order[1]]) + ')');
-    // ---- beats: features per beat
-    var beats = [];
-    for (k = bestQ; k < nS; k += 4) beats.push(k);
-    var hc = beats.map(function (kk) { var tk = S[kk].t; return chromaDist(chromaMean(F, tk - P + 0.03, tk - 0.03), chromaMean(F, tk + 0.03, tk + P - 0.03)) * Math.sqrt(tonalEnergy(F, tk, tk + P)); });
-    var hcMax = Math.max.apply(null, hc.concat([1e-12]));
-    var crash = beats.map(function (kk) { var tk = S[kk].t; return S[kk].highN * Math.sqrt(meanAt(F.air, F, tk, 0.25, 0.6) / Math.max(1e-12, meanAt(F.air, F, tk, 0, 0.05))); });
-    var crMax = Math.max.apply(null, crash.concat([1e-12]));
-    // the downbeat among the four beats: harmonic change, kick, crash on beat 1; backbeat on 2 and 4 (and not on 1 and 3)
-    var sc = [0, 0, 0, 0], parts = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], bi, d;
+    // ---- bar phase. For each of the four beats as beat 1, four cues, each scaled to its range over the four:
+    //  backbeat: snares on beats 2 and 4, not 1 and 3; change: a new chord on beat 1 (chroma distance between the beat
+    //  before and the beat after, weighted by how pitched the audio is); crash: the air band rising for half a second;
+    //  variation: where consecutive bars differ (a crash or a new chord at the start, a fill in the last beat).
+    var nb = Math.floor((nS - bestQ) / 4), beats = [];
+    for (k = 0; k < nb; k++) beats.push(bestQ + 4 * k);
+    var cue = { backbeat: [0, 0, 0, 0], change: [0, 0, 0, 0], crash: [0, 0, 0, 0], variation: [0, 0, 0, 0] }, d, bi;
+    var hc = beats.map(function (kk) { var tk = S[kk].t; return chromaDist(chromaMean(F, tk - P + 0.03, tk - 0.03), chromaMean(F, tk + 0.03, tk + P - 0.03)) * clamp(db(tonalEnergy(F, tk, tk + P)) - db(tonMax) + 30, 0, 30) / 30; });
+    var cr = beats.map(function (kk) { var tk = S[kk].t; return clamp((db(lv(F.air, tk, 0.05, 0.5)) - db(lv(F.air, tk, -0.5, -0.05)) - 3) / 6, 0, 1) * S[kk].air; });
+    function vec(s) { var v = [s.kick, s.snare, s.air, s.open, s.ton]; for (var c = 0; c < 12; c++) v.push(0.3 * s.chroma[c] * clamp(db(s.tonal) - db(tonMax) + 30, 0, 30) / 30); return v; }
+    var V = new Float64Array(nS);
+    for (k = 16; k < nS; k++) { var a1 = vec(S[k]), a0 = vec(S[k - 16]), dd = 0; for (var j = 0; j < a1.length; j++) dd += Math.abs(a1[j] - a0[j]); V[k] = dd; }
     for (d = 0; d < 4; d++) {
       for (bi = 0; bi < beats.length; bi++) {
         var pos = ((bi - d) % 4 + 4) % 4, s = S[beats[bi]];
-        var h = hc[bi] / hcMax, c = crash[bi] / crMax;
-        if (pos === 0) { parts[d][0] += h; parts[d][1] += s.lowN; parts[d][2] += c; }
-        parts[d][3] += (pos === 1 || pos === 3 ? 1 : -1) * s.midN;
+        cue.backbeat[d] += (pos === 1 || pos === 3 ? 1 : -1) * s.snare;
+        if (pos === 0) { cue.change[d] += hc[bi]; cue.crash[d] += cr[bi]; }
       }
-      var nb = Math.max(1, beats.length / 4);
-      sc[d] = (1.5 * parts[d][0] + 0.5 * parts[d][1] + 1.0 * parts[d][2] + 0.5 * parts[d][3]) / nb;
+      var st0 = bestQ + 4 * d;                                           // a candidate bar start, in sixteenths
+      for (k = 16; k < nS; k++) {
+        var p16 = ((k - st0) % 16 + 16) % 16;
+        cue.variation[d] += p16 === 0 ? 2 * V[k] : p16 >= 12 ? V[k] / 2 : p16 >= 2 && p16 <= 10 ? -V[k] / 4.5 : 0;
+      }
     }
-    var dOrder = [0, 1, 2, 3].sort(function (a, c) { return sc[c] - sc[a]; }), db = dOrder[0], margin = sc[dOrder[0]] - sc[dOrder[1]];
-    info.downbeatScores = sc.map(r3);
-    info.downbeatParts = parts.map(function (p) { return p.map(r3); });
-    out.downbeatKnown = out.beatKnown && beats.length >= 8 && margin >= (o.downbeatMargin == null ? 0.12 : o.downbeatMargin);
+    var W = { backbeat: 1, change: 1.2, crash: 1, variation: 1 }, sc = [0, 0, 0, 0], used = {};
+    Object.keys(cue).forEach(function (c) {
+      var v = cue[c], lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), scale = c === 'variation' || c === 'backbeat' ? Math.max(hi - lo, 1e-9) : Math.max(hi, 1e-9);
+      var rel = c === 'backbeat' ? (hi - lo) / Math.max(1, beats.length / 4) : c === 'variation' ? (hi - lo) / Math.max(1, nS / 16) : hi / Math.max(1, beats.length / 4);
+      used[c] = r3(rel);
+      if (rel < 0.08) return;                                            // a cue too weak to count
+      for (d = 0; d < 4; d++) sc[d] += W[c] * (v[d] - lo) / scale;
+    });
+    var dOrder = [0, 1, 2, 3].sort(function (a, c) { return sc[c] - sc[a]; }), db1 = dOrder[0], margin = sc[dOrder[0]] - sc[dOrder[1]];
+    info.downbeatScores = sc.map(r3); info.downbeatCues = {}; Object.keys(cue).forEach(function (c) { info.downbeatCues[c] = cue[c].map(r3); }); info.cueStrength = used;
     info.downbeatMargin = r3(margin);
+    out.downbeatKnown = out.beatKnown && beats.length >= 8 && margin >= (o.downbeatMargin == null ? 0.35 : o.downbeatMargin);
     if (out.beatKnown && !out.downbeatKnown) out.why.push('bar 1: beats ' + (dOrder[0] + 1) + ' and ' + (dOrder[1] + 1) + ' of the bar read alike (margin ' + r3(margin) + ')');
+    var db = db1;
     // offset: the earliest bar start at or after -1/4 beat
     var first = beats[db] != null ? S[beats[db]].t : base + bestQ * sd;
     var off = ((first % BAR) + BAR) % BAR;
@@ -171,7 +200,7 @@
     out.offset = r3(off) === 0 ? 0 : Math.round(off * 10000) / 10000;
     out.bars = Math.max(1, Math.ceil((m.duration - out.offset) / BAR - 0.3));
     // ---- swing: onsets near odd sixteenths, late against the even ones
-    var hits = I.onsets(buf, { floor: 0.06, minPeak: 0.05 }), ev = [], od = [];
+    var ev = [], od = [];
     hits.forEach(function (hh) {
       var u = (hh.t - out.offset) / sd, kk = Math.round(u - 0.15), dv = (hh.t - (out.offset + kk * sd)) / sd;
       if (dv < -0.3 || dv > 0.45) return;

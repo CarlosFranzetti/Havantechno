@@ -522,6 +522,161 @@
     }
   };
 
+  // ------------------------------------------------------------ effect units on AudioWorklet (Effects team, E1)
+  // comp, truepeak, plate, room: the DSP is app/engine/worklets/fx-processor.js (processors hvt-fx-*), which the context must have
+  // loaded (Worklets.load, once the module is in its list). Every control is a k-rate AudioParam of the same name, so set() with
+  // {at, ramp} automates it like the native units. Choices and switches are 0/1 on the node (detector 'peak' 0, 'rms' 1).
+  // When the node cannot be built (no AudioWorklet, module not loaded, the Node checks' fake context) the unit wraps the nearest
+  // existing processor instead and says so: proc.engine is 'worklet', 'fallback' or 'none' (no context), as the classic synths do.
+  //   comp      -> compressor (DynamicsCompressorNode: no lookahead, mix, detector choice, detector high-pass or external key)
+  //   truepeak  -> a gain (drive) then limiter (threshold ceiling - 1, clipOn at the ceiling: a sample-peak clip, not true peak)
+  //   plate     -> reverb algo 'freeverb' (size = decay time, damp = damping, hp = low cut; no high cut, size, diffusion, mod)
+  //   room      -> the same
+  // proc.key (comp only): a GainNode wired to the node's second input, the external key; Processors.connectKey(proc, node) or a
+  // chain spec's `key: '<track>'` with Processors.wireKeys(chain, resolve) feeds it, and turns extKey on.
+  // proc.node: {reduction: dB} on the worklet path (updated about every 1024 frames from the processor), the native compressor
+  // node on the fallback path, so a meter reading node.reduction works on both. proc.latency: samples of delay the unit adds.
+  var FX_SPECS = {
+    comp: { threshold: { min: -60, max: 0, value: -18, unit: 'dB' }, ratio: { min: 1, max: 20, value: 3 }, knee: { min: 0, max: 24, value: 6, unit: 'dB' },
+            attack: { min: 0, max: 0.25, value: 0.01, unit: 's' }, release: { min: 0.005, max: 2, value: 0.15, unit: 's' }, autoRelease: { value: false },
+            detector: { value: 'peak' }, lookahead: { min: 0, max: 0.01, value: 0, unit: 's' }, makeup: { min: -12, max: 24, value: 0, unit: 'dB' },
+            autoMakeup: { value: false }, mix: { min: 0, max: 1, value: 1 }, scHp: { min: 20, max: 500, value: 20, unit: 'Hz' }, extKey: { value: false } },
+    truepeak: { ceiling: { min: -12, max: 0, value: -1, unit: 'dBTP' }, release: { min: 0.001, max: 1, value: 0.1, unit: 's' },
+                lookahead: { min: 0.0005, max: 0.005, value: 0.0015, unit: 's' }, gain: { min: 0, max: 24, value: 0, unit: 'dB' } },
+    plate: { predelay: { min: 0, max: 0.25, value: 0.01, unit: 's' }, size: { min: 0.3, max: 2, value: 1 }, decay: { min: 0.2, max: 20, value: 2.5, unit: 's' },
+             damping: { min: 500, max: 20000, value: 8000, unit: 'Hz' }, diffusion: { min: 0, max: 1, value: 1 }, mod: { min: 0, max: 2, value: 1 },
+             lowCut: { min: 20, max: 1000, value: 80, unit: 'Hz' }, highCut: { min: 1000, max: 20000, value: 12000, unit: 'Hz' }, mix: { min: 0, max: 1, value: 0.25 } },
+    room: { predelay: { min: 0, max: 0.25, value: 0.005, unit: 's' }, size: { min: 0.3, max: 2, value: 1 }, decay: { min: 0.1, max: 20, value: 1.2, unit: 's' },
+            damping: { min: 500, max: 20000, value: 6000, unit: 'Hz' }, diffusion: { min: 0, max: 1, value: 1 }, mod: { min: 0, max: 2, value: 1 },
+            lowCut: { min: 20, max: 1000, value: 80, unit: 'Hz' }, highCut: { min: 1000, max: 20000, value: 14000, unit: 'Hz' }, mix: { min: 0, max: 1, value: 0.25 } }
+  };
+  var FX_NODE = { comp: 'hvt-fx-comp', truepeak: 'hvt-fx-truepeak', plate: 'hvt-fx-plate', room: 'hvt-fx-room' };
+  var fxWarned = false;
+  function fxNum(name, v) { return name === 'detector' ? (v === 'rms' ? 1 : 0) : (typeof v === 'boolean' ? (v ? 1 : 0) : v); }
+  function fxNode(ctx, type, P) {
+    var AWN = root.AudioWorkletNode;
+    if (typeof AWN !== 'function' || !ctx || !ctx.audioWorklet) return null;
+    try {
+      var pd = {};
+      for (var k in P) if (P.hasOwnProperty(k)) pd[k] = fxNum(k, P[k]);
+      return new AWN(ctx, FX_NODE[type], { numberOfInputs: type === 'comp' ? 2 : 1, numberOfOutputs: 1, outputChannelCount: [2],
+        channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers', parameterData: pd });
+    } catch (e) { return null; }
+  }
+  function fxLatency(type, P, sr) {
+    if (type === 'comp') return Math.round(P.lookahead * sr);
+    if (type === 'truepeak') return 8 + Math.max(1, Math.round(P.lookahead * sr)) - 1;
+    return 0;
+  }
+  // the fallback: parameters of the wrapped native unit from this unit's
+  function fxInnerParams(type, P) {
+    if (type === 'comp') return { threshold: P.threshold, ratio: P.ratio, knee: P.knee, attack: clamp(P.attack, 0, 1), release: clamp(P.release, 0.01, 1), makeup: P.makeup };
+    if (type === 'truepeak') return { threshold: clamp(P.ceiling - 1, -30, 0), release: clamp(P.release, 0.01, 1), ceiling: 0, clipOn: true, clip: P.ceiling };
+    return { algo: 'freeverb', size: clamp(P.decay, 0.2, 8), damp: P.damping, predelay: clamp(P.predelay, 0, 0.2), hp: clamp(P.lowCut, 20, 2000), mix: P.mix };
+  }
+  function fxBuild(type) {
+    return function (p) {
+      var ctx = p.ctx, P = p.params, node = fxNode(ctx, type, P);
+      p.latency = fxLatency(type, P, ctx.sampleRate || 48000);
+      if (type === 'comp') p.key = p.track(ctx.createGain());
+      if (node) {
+        p.engine = 'worklet';
+        p.track(node);
+        var meter = { reduction: 0 };
+        p.node = meter;
+        try { node.port.onmessage = function (e) { var d = e && e.data; if (d && d.type === 'meter') { meter.reduction = d.gr; p.latency = d.latency; } }; } catch (e) {}
+        p.input.connect(node, 0, 0);
+        if (p.key) p.key.connect(node, 0, 1);
+        node.connect(p._wet);
+        p.onParam = function (n, v, o) {
+          var prm = node.parameters && node.parameters.get(n);
+          if (!prm) return;
+          var x = fxNum(n, v);
+          if (typeof p.spec[n].value === 'number') auto(ctx, prm, x, o); else setV(prm, x, (o && typeof o.at === 'number') ? o.at : ctx.currentTime);
+          if (n === 'lookahead') p.latency = fxLatency(type, P, ctx.sampleRate || 48000);
+        };
+        var d0 = p.dispose; p.dispose = function () { try { node.port.postMessage('stop'); } catch (e) {} d0(); };
+        return;
+      }
+      p.engine = 'fallback';
+      p.latency = 0;
+      if (!fxWarned) { fxWarned = true; try { if (typeof console !== 'undefined' && console.warn) console.warn('[Processors] effect worklet not available on this context: ' + type + ' (and later units) use the nearest native processor'); } catch (e) {} }
+      var innerType = type === 'comp' ? 'compressor' : (type === 'truepeak' ? 'limiter' : 'reverb');
+      var inner = create(ctx, innerType, fxInnerParams(type, P)), drive = null;
+      p.inner = inner;
+      p.node = inner.node || null;
+      if (type === 'truepeak') { drive = p.track(ctx.createGain()); val(drive.gain, K.dbToGain(P.gain)); p.input.connect(drive); drive.connect(inner.input); }
+      else p.input.connect(inner.input);
+      inner.output.connect(p._wet);
+      p.onParam = function (n, v, o) {
+        if (n === 'gain' && drive) { auto(ctx, drive.gain, K.dbToGain(v), o); return; }
+        var ip = fxInnerParams(type, P);
+        for (var k in ip) if (ip.hasOwnProperty(k) && inner.params[k] !== ip[k]) inner.set(k, ip[k], o);
+      };
+      var d1 = p.dispose; p.dispose = function () { inner.dispose(); d1(); };
+    };
+  }
+  for (var fxt in FX_SPECS) if (FX_SPECS.hasOwnProperty(fxt)) BUILD[fxt] = { spec: FX_SPECS[fxt], build: fxBuild(fxt) };
+
+  // Factory presets for the effect units (original settings written for Recut). `key` names the track a chain spec would key
+  // the unit from; it is not a parameter.
+  var FX_PRESETS = {
+    comp: [
+      { name: 'Kick ducks bass', key: 'kick', params: { threshold: -30, ratio: 8, knee: 6, attack: 0.002, release: 0.12, detector: 'peak', lookahead: 0.002, mix: 1, extKey: true } },
+      { name: 'Glue 2:1', params: { threshold: -16, ratio: 2, knee: 10, attack: 0.03, release: 0.3, autoRelease: true, detector: 'rms', makeup: 1 } },
+      { name: 'Drum bus punch', params: { threshold: -20, ratio: 4, knee: 4, attack: 0.015, release: 0.08, makeup: 3, mix: 0.6 } },
+      { name: 'Vocal level', params: { threshold: -24, ratio: 3, knee: 8, attack: 0.005, release: 0.15, autoRelease: true, detector: 'rms', scHp: 100, makeup: 4 } },
+      { name: 'Parallel crush', params: { threshold: -40, ratio: 20, knee: 0, attack: 0.001, release: 0.05, makeup: 12, mix: 0.3 } }
+    ],
+    truepeak: [
+      { name: 'Master -1 dBTP', params: { ceiling: -1, release: 0.1, lookahead: 0.0015, gain: 0 } },
+      { name: 'Loud master +3 dB', params: { ceiling: -1, release: 0.15, lookahead: 0.002, gain: 3 } },
+      { name: 'Ceiling -0.55', params: { ceiling: -0.55, release: 0.08, lookahead: 0.0015, gain: 0 } }
+    ],
+    plate: [
+      { name: 'Vocal plate', params: { predelay: 0.03, size: 1, decay: 1.8, damping: 7000, diffusion: 0.85, mod: 1, lowCut: 150, highCut: 10000, mix: 0.2 } },
+      { name: 'Bright plate', params: { predelay: 0.01, size: 1.2, decay: 2.8, damping: 14000, diffusion: 1, mod: 0.7, lowCut: 200, highCut: 16000, mix: 0.25 } },
+      { name: 'Clap plate', params: { predelay: 0.005, size: 0.8, decay: 1.2, damping: 6000, diffusion: 1, mod: 0.5, lowCut: 300, highCut: 9000, mix: 0.25 } }
+    ],
+    room: [
+      { name: 'Short room', params: { predelay: 0.004, size: 0.6, decay: 0.5, damping: 5000, diffusion: 0.9, mod: 0.5, lowCut: 100, highCut: 12000, mix: 0.2 } },
+      { name: 'Hall', params: { predelay: 0.025, size: 1.6, decay: 3.5, damping: 5000, diffusion: 1, mod: 1, lowCut: 60, highCut: 12000, mix: 0.25 } },
+      { name: 'Long tail 6 s', params: { predelay: 0.02, size: 2, decay: 6, damping: 4000, diffusion: 1, mod: 1, lowCut: 80, highCut: 12000, mix: 0.3 } }
+    ]
+  };
+  function presets(type) {
+    return (FX_PRESETS[type] || []).map(function (e) {
+      var o = { name: e.name, type: type, params: {} };
+      for (var k in e.params) if (e.params.hasOwnProperty(k)) o.params[k] = e.params[k];
+      if (e.key) o.key = e.key;
+      return o;
+    });
+  }
+
+  // external key: feed `node` to a unit's key input (comp), and switch extKey on
+  function connectKey(proc, node) {
+    if (!proc || !proc.key || !node) return false;
+    if (proc._keyFrom === node) return true;
+    try { if (proc._keyFrom) proc._keyFrom.disconnect(proc.key); } catch (e) {}
+    try { node.connect(proc.key); } catch (e) { return false; }
+    proc._keyFrom = node;
+    if (proc.spec && proc.spec.extKey && !proc.params.extKey) proc.set('extKey', true);
+    return true;
+  }
+  // every unit of a chain whose spec named a key source: resolve(sourceName, tap) -> AudioNode or null. Idempotent.
+  function wireKeys(ch, resolve) {
+    var n = 0;
+    if (!ch || !ch.procs || typeof resolve !== 'function') return 0;
+    for (var i = 0; i < ch.procs.length; i++) {
+      var p = ch.procs[i];
+      if (!p.keySource || !p.key) continue;
+      var src = null;
+      try { src = resolve(p.keySource, p.keyTap || 'post'); } catch (e) { src = null; }
+      if (src && connectKey(p, src)) n++;
+    }
+    return n;
+  }
+
   // ------------------------------------------------------------ API
   var TYPES = [];
   for (var k in BUILD) if (BUILD.hasOwnProperty(k)) TYPES.push(k);
@@ -539,7 +694,9 @@
       def = { spec: {}, build: function (p) { p.input.connect(p._wet); } };
       type = 'unknown';
     }
-    return makeProc(ctx || null, type, copySpec(def.spec), opts, def.build);
+    var proc = makeProc(ctx || null, type, copySpec(def.spec), opts, def.build);
+    if (FX_SPECS.hasOwnProperty(type) && !proc.engine) { proc.engine = 'none'; proc.latency = 0; proc.key = proc.key || null; }
+    return proc;
   }
 
   // specs: [procObject | 'type' | {type, name, ...params} | ['type', {params}]] -> chain in series
@@ -556,6 +713,9 @@
         p = create(ctx, s.type, o); name = s.name || s.type;
       } else continue;
       p.name = name;
+      // a key source named in the spec (effect units with a key input): {type: 'comp', key: 'kick', keyTap: 'pre' | 'post'}
+      var ks = (s && s.type && !s.set) ? s : (Object.prototype.toString.call(s) === '[object Array]' ? s[1] : null);
+      if (ks && typeof ks.key === 'string' && ks.key) { p.keySource = ks.key; p.keyTap = ks.keyTap === 'pre' ? 'pre' : 'post'; }
       ch.procs.push(p);
       if (!ch.byName[name]) ch.byName[name] = p;
     }
@@ -617,5 +777,6 @@
   }
 
   root.Processors = { create: create, chain: chain, channel: channel, master: master, divSeconds: divSeconds,
+    connectKey: connectKey, wireKeys: wireKeys, presets: presets,
     types: function () { return TYPES.slice(); }, spec: function (t) { return BUILD[t] ? BUILD[t].spec : null; } };
 })();
