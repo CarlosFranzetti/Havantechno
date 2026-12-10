@@ -175,13 +175,13 @@
     // hats when it falls faster than 60 dB/s, else open
     var kickC = names.map(function (nm) { return nm.name; }).indexOf('kick');
     var hatC = names.map(function (nm) { return nm.name; }).indexOf('hat'), hatDec = [];
-    // a kick's click is not a hat: on a kick step a hat whose top band falls 1.5 times faster than the hats on other
-    // steps (median) is the click
+    // a kick's click is not a hat: on a kick step a hat whose top band falls 1.5 times faster than the fastest hats on
+    // other steps (their 90th percentile) is the click
     var kickAtt = kickC >= 0 ? tailOf[kickC] : -1;                                     // the attack template of a late-sub kick
     var kickOn = function (kk) { return kickC >= 0 && (act[kk][kickC] || (kickAtt >= 0 && act[kk][kickAtt])); }, freeDec = [];
     if (hatC >= 0) feats.forEach(function (f, kk) { if (act[kk][hatC] && !kickOn(kk) && f.decay > 0) freeDec.push(f.decay); });
     freeDec.sort(function (a, c3) { return a - c3; });
-    var clickDec = freeDec.length >= 4 ? 1.5 * freeDec[freeDec.length >> 1] : Infinity, isClick = function (f, kk) { return kickOn(kk) && f.decay > clickDec; };
+    var clickDec = freeDec.length >= 4 ? 1.5 * freeDec[Math.floor(0.9 * (freeDec.length - 1))] : Infinity, isClick = function (f, kk) { return kickOn(kk) && f.decay > clickDec; };
     stats.clickDecay = isFinite(clickDec) ? Math.round(clickDec) : null;
     if (hatC >= 0) feats.forEach(function (f, kk) { if (act[kk][hatC] && f.decay > 0 && !isClick(f, kk)) hatDec.push(Math.log(f.decay)); });
     var hatSplit = o.closedDecay || null;
