@@ -138,9 +138,14 @@
     // the floor's reference is the largest frame away from the file's two ends. A frame that holds the start or the end
     // of the audio sees a cut edge (the signal against the zeros past it), which spreads over every bin: on a mix's kick
     // band cut from a whole track it read about 40 times a kick, and a floor of 0.08 of it let two frames through
-    // (Studio Crew S1 and D1, 10 December). The end frames still count as candidates.
+    // (Studio Crew S1 and D1, 10 December). The end frames still count as candidates. Inside the file one frame cannot
+    // set it either (a dropout to digital silence and back makes the same edges): the reference is at most 4 times the
+    // 98th percentile frame. On a track with a hit a beat, hits fill about 3 % of the frames, so the 98th percentile
+    // sits at an ordinary hit and the cap only bites on an outlier over 4 of them.
     var edge = Math.ceil(N / (2 * hop)) + 1, a0 = n > 4 * edge ? edge : 0, a1 = n > 4 * edge ? n - edge : n;
     for (i = a0; i < a1; i++) if (e[i] > pmax) pmax = e[i];
+    var srt = Array.prototype.slice.call(e, a0, a1).sort(function (p, q) { return p - q; }), p98 = srt[Math.min(srt.length - 1, Math.floor(0.98 * srt.length))] || 0;
+    if (p98 > 0 && pmax > 4 * p98) pmax = 4 * p98;
     var floor = (o.floor == null ? 0.08 : o.floor) * pmax, near = Math.max(1, Math.round(0.02 / F.dt)), out = [], minGap = o.minGap || 0.03;
     for (i = 0; i < n - 1; i++) {
       if (e[i] < floor || e[i] < mean[i] * 1.4) continue;

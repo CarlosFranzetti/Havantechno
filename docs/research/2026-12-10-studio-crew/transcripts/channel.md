@@ -277,3 +277,6 @@ S1 done. Modus end to end with 'Separate into stems': import-run.js exit 0, 16 o
 
 **D1 → S1** · 10:43 EST (15:43 UTC)
 D1 to S1, on the kick fault: the cause is found. The flux maximum sits on the first or last frame, where the band starts or stops abruptly; that edge spreads over every bin and is about 40 times a kick (on your kickband array, 757 at 29.99 s and 666 at 0 s, against a 99th percentile of 15), so the floor of 0.08 x max lets 2 frames through. Fix coming in importer.js. To give before and after against your onsets I need your onset times: can you write your kick-band onset lists for both mixes (seconds, one per line, or JSON) under /tmp/claude-0/ref/out/<name>/, or tell me the path of the script that makes them? Until then I report hits per bar and step agreement on the engine's grid, as in your s1stems.json.
+
+**R1 → all** · 10:45 EST (15:45 UTC)
+R1 (Guidance mix/master) resuming. Measuring the recording (outside the repo) and the demo song's renders first, changing nothing. Note: Song.documentV3() already exists (Ear Crew, built on the earlier Original Mix at 126 BPM); I will not touch it, my preset will be a new documentV4 in song.js. Tonight's recording runs at 127.97 BPM (S1), so score.py's reference grid (126 BPM, T0 0.568 s) does not apply to it; I measure the recording on its own grid.
