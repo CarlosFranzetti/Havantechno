@@ -563,7 +563,7 @@
       var pd = {};
       for (var k in P) if (P.hasOwnProperty(k)) pd[k] = fxNum(k, P[k]);
       return new AWN(ctx, FX_NODE[type], { numberOfInputs: type === 'comp' ? 2 : 1, numberOfOutputs: 1, outputChannelCount: [2],
-        channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers', parameterData: pd });
+        channelCount: 2, channelCountMode: 'clamped-max', channelInterpretation: 'speakers', parameterData: pd });
     } catch (e) { return null; }
   }
   function fxLatency(type, P, sr) {

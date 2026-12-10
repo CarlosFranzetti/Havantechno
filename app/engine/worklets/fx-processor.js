@@ -454,7 +454,7 @@ var KERNELS = { comp: CompKernel, truepeak: TPKernel, plate: PlateKernel, room: 
 
 // ------------------------------------------------------------------ AudioWorklet wrappers
 if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 'function') {
-  var ZERO = new Float32Array(128);
+  var ZERO = new Float32Array(128), MONO_SCALE = Math.SQRT1_2;
   var makeProcessor = function (type) {
     var desc = PARAMS[type].map(function (r) { return { name: r[0], minValue: r[1], maxValue: r[2], defaultValue: r[3], automationRate: 'k-rate' }; });
     return class extends AudioWorkletProcessor {
@@ -484,6 +484,11 @@ if (typeof registerProcessor === 'function' && typeof AudioWorkletProcessor === 
           var key = inputs[1] || [], kL = key[0] || null, kR = key[1] || null;
           this.kernel.process(iL, iR, kL, kR, oL, oR, n, P);
         } else this.kernel.process(iL, iR, oL, oR, n, P);
+        // a mono main input (the node's channelCountMode is clamped-max, so a mono source arrives as one channel): the
+        // output is two channels, so it is scaled by 1/sqrt(2). The channel's StereoPanner applies its equal-power law
+        // (-3.01 dB at centre) to a mono input only; with this, a mono track has the same level at centre with or
+        // without the unit (ruling 13). Off centre, the panner then follows its stereo balance law.
+        if (inp.length === 1) for (i = 0; i < n; i++) { oL[i] *= MONO_SCALE; oR[i] *= MONO_SCALE; }
         for (i = 2; i < out.length; i++) out[i].set(oL);
         if (this.kernel.minGr < this.minGr) this.minGr = this.kernel.minGr;
         if (++this.count >= 8) {
