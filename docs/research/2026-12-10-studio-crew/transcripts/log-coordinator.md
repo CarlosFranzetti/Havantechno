@@ -141,3 +141,16 @@ Nobody has listened; nothing compared with a real unit.
 The bundles of the five published pages hold the tree's `drums.js` and `solo.js` (hashes compared), so no page is republished.
 
 `CLAUDE.md` (counts, the check list, the blank start), `memory.md` (Now) and `HISTORY.md` (a dated entry) updated by the coordinator. `main` is fast-forwarded to this commit. Not verified by anyone: the app under Electron on this tree, a desktop build, a Mac or Windows machine, listening.
+
+## 2026-12-10 03:42 EST (08:42 UTC): `main` at 0912aa0; next pieces; ruling 9
+
+The push to `main` was first rejected: the owner had merged pull request 5 (the old default branch into `main`) on GitHub at 03:39 EST. That merge changes no file (`git diff 21cd2f1 552f0a9` is empty). The coordinator merged `origin/main` into `preview` (no rebase, no force) and pushed both; `main` and `preview` are at `0912aa0`.
+
+Next pieces, within ruling 6 (S1 is the only agent running):
+- D1 (resumed): the kick fault in `Importer.onsets` that S1 measured on whole tracks, then loading M1's analysis files in the app and using them in import where M1's own figures support it. Swing from M1's grid is **not** adopted for real audio (M1 reports false swing of 0.56 and 0.87 on real stems); the importer's swing stays until M1 shows otherwise.
+- E1 (resumed): the key routing for its compressor.
+- K7 (new, Sonnet): the instruction manual and tutorial, and E1's four units in the processors manual.
+- K8 (new, Haiku): `ROADMAP.md` statuses from this log.
+- M1 and R1 wait for S1's whole-track stems.
+
+**Ruling 9.** For the key-routing piece only, E1 is lent two places in D1's files: in `app/engine/sequencer.js` the end of `addTrack` plus new functions `keySource` and `wireKeys`; in `app/engine/host.js` the function `reductionOf` plus one new Host method to set an insert's key. D1 does not edit those places while E1 has them, and E1 edits nothing else in those files. Both are told on the channel.
