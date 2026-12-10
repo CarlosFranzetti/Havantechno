@@ -14,7 +14,9 @@ Views: the **System Editor** (the voted layout) and the **Step View** (same fram
 
 ```
 engine/core.js  engine/programs.js  engine/synths.js  engine/drums.js  engine/sampled909.js  engine/assets.js  engine/worklets.js  engine/classics.js  engine/processors.js  engine/songdoc.js  engine/sequencer.js  engine/song.js
+analysis/dsp.js  analysis/features.js  analysis/decide.js  analysis/drumlib.js  analysis/report.js  analysis/grid.js  analysis/drumsteps.js  analysis/pitch.js  analysis/chords.js  analysis/patterns.js
 engine/host.js  engine/project.js
+engine/importer.js   (after project.js; grid, pitch and chords call Importer at run time, so they may load before it)
 ui/theme.css   ui/widgets.js  ui/faces.js  ui/facedefs.js  ui/windows.js  ui/system-editor.js  ui/step-view.js  ui/app.js
 ```
 Every file is an IIFE that reads `root = window` and publishes one global. Style: ES5-ish like the engine (`var`, `function`), `'use strict'`, no classes required, no imports. Nothing throws on a missing AudioContext.

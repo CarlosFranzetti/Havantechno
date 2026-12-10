@@ -540,6 +540,38 @@
     var ns = []; v.cells.forEach(function (c) { if (c && typeof c.note === 'number') ns.push(c.note); });
     return ns.length ? Math.round(median(ns)) : null;
   }
+  // a melodic element's pattern (Studio Crew D1, 10 December): M1's readers when they are loaded (app/analysis/pitch.js and
+  // chords.js), on the Importer's own grid (no swing: M1's grid.js swing reads false swing on real stems), else
+  // Importer.notes. What they add, measured by M1 on the app's renders (tools/transcribe-score.js): pitch.notes keeps
+  // Importer.notes' notes and checks each slide on a pitch track (modeld false slides 16-25 -> 0 per case, tb303 true
+  // slides 48 -> 45 of 48); chords.read reads a poly part as chords (juno: exact chords 22 to 24 of 24 where a mono line
+  // read 0). Nothing here is measured against a real recording's notes: there is no truth for those.
+  function onImporterGrid(r, bars) {
+    var lead = r.lead || 0, cells = r.cells.slice(lead * STEPS), n = bars * STEPS;
+    while (cells.length < n) cells.push(null);
+    cells.length = n;
+    return cells;
+  }
+  function readMelody(buf, m, go, poly, unver) {
+    var A = root.Analysis, g = { bpm: go.bpm, offset: go.offset, swing: 0 }, bars = go.bars > 0 ? go.bars : barsFor(m.duration, go.offset, go.bpm);
+    var barSec = 240 / go.bpm, lead = go.offset > barSec / 16 ? Math.ceil((go.offset - barSec / 16) / barSec) : 0, src = buf || { data: m.x, sampleRate: m.sr };
+    if (poly && A && A.chords && A.grid) {
+      try {
+        var c = A.chords.read(src, g, { bars: bars + lead }), cells = onImporterGrid(c, bars), voiced = 0, nn = 0;
+        cells.forEach(function (x) { if (x) { voiced += x.len || 1; nn++; } });
+        unver.push('chords read by Analysis.chords (no model; an octave doubling reads as one note, a held note is read again at each change)');
+        return { method: 'chords', pat: { bars: bars, cells: cells, stats: { notes: nn, voicedSteps: voiced, chords: c.stats.chords, onsets: c.stats.onsets } } };
+      } catch (e) { unver.push('the chord reader failed (' + (e && e.message) + '): a mono line was read instead'); }
+    }
+    if (poly) unver.push('several pitches sound at once: the pattern is a mono line read from a poly part (chords are not transcribed)');
+    if (!poly && A && A.pitch && A.grid) {
+      try {
+        var r = A.pitch.notes(src, g, { bars: bars + lead }), st = r.stats || {}, base = st.importer || {};
+        return { method: 'notes', pat: { bars: bars, cells: onImporterGrid(r, bars), stats: { notes: base.notes, voicedSteps: base.voicedSteps, onsets: base.onsets, slides: base.slides, accents: st.accents, slidesKept: st.slidesKept, slidesRemoved: st.slidesRemoved, slidesAdded: st.slidesAdded, reader: 'Analysis.pitch' } } };
+      } catch (e) { unver.push('the pitch reader failed (' + (e && e.message) + '): Importer.notes was used'); }
+    }
+    return { method: 'notes', pat: notes(m, go) };
+  }
   function patternConfidence(kind, st, tempoConf, bars) {
     var p;
     if (kind === 'melody') p = st.notes ? clamp(0.4 + 0.5 * Math.min(1, st.voicedSteps / Math.max(1, st.notes * 2)), 0, 0.9) : 0;
@@ -585,13 +617,14 @@
       if (m) pat = steps(m, go); else unver.push('no audio for the element: empty pattern');
     } else {
       kind = 'melody'; method = 'notes'; params = paramsFor(type, rec.params);
-      if (m) pat = notes(m, go); else unver.push('no audio for the element: empty pattern');
-      if (type === 'juno' || (el.decisions && el.decisions.monoPoly && el.decisions.monoPoly.value === 'poly')) unver.push('several pitches sound at once: the pattern is a mono line read from a poly part (chords are not transcribed)');
+      var poly = type === 'juno' || (el.decisions && el.decisions.monoPoly && el.decisions.monoPoly.value === 'poly');
+      if (m) { var rd = readMelody(buf, m, go, poly, unver); pat = rd.pat; method = rd.method; }
+      else unver.push('no audio for the element: empty pattern');
     }
     if (!pat) pat = { bars: o.bars, cells: emptyCells(o.bars * STEPS), stats: { onsets: 0, notes: 0 } };
     var variant = { bars: pat.bars, cells: pat.cells }, folded = null, lastBar = -1;
     for (var z = pat.cells.length - 1; z >= 0; z--) if (pat.cells[z]) { lastBar = Math.floor(z / STEPS); break; }
-    if (method === 'steps' || method === 'notes') {
+    if (method === 'steps' || method === 'notes' || method === 'chords') {
       var f = fold(variant, { kind: kind, agree: 0.9 });
       if (f) { folded = { bars: f.bars, agreement: f.agreement, from: pat.bars }; variant = { bars: f.bars, cells: f.cells }; }
     }

@@ -189,7 +189,7 @@ Measured by E1 (`tools/fx-check.js`, 85 checks, exit 0): the static curve is wit
 
 **The key.** The unit has a second input, the key. With extKey on, the detector reads that input and the gain it works out is applied to the main input; this is how a bass can be ducked by a kick. In the System Editor, select the track, add a comp with **+ Insert** and pick a track in the comp's **Key** menu (or **Self** for its own input). The choice is saved on the insert in the song as `key: '<track>'`, so it comes back when the project is opened, and the offline render uses it. The key is the source track after its inserts, fader and mute (post-fader), so muting the kick stops the ducking; a chain spec can ask for the instrument's output before its inserts with `keyTap: 'pre'` (not offered in the menu). A key naming a track that is missing, the comp's own track, or a post-fader key that would make a loop (two tracks keyed from each other) falls back to Self. E1 measured a render of a bass under a four-on-the-floor kick (threshold -40 dB, ratio 10, attack 1 ms, release 60 ms, the master's compressor and limiter bypassed): the bass was 16.9 dB lower 10 to 60 ms after each kick than half a beat later, and 0.0 dB lower with Key = Self. Nobody has listened to it.
 
-Factory presets (`Processors.presets('comp')`): Kick ducks bass (it names `kick` as its key), Glue 2:1, Drum bus punch, Vocal level, Parallel crush. Whether the interface lists them is not confirmed.
+On a mono track (most instruments are mono) the unit's stereo output is lowered by 3 dB so the track's level at centre pan is the same with or without the unit; off centre, the pan control then works as a balance between the two channels rather than the equal-power pan a mono track gets. Factory presets (`Processors.presets('comp')`): Kick ducks bass (it names `kick` as its key), Glue 2:1, Drum bus punch, Vocal level, Parallel crush. Whether the interface lists them is not confirmed.
 
 When no AudioWorklet can be built (the Node checks, a context without the module) the unit wraps the Compressor above and `proc.engine` says `fallback`. Then there is no lookahead, no mix, no detector choice and no key.
 
@@ -206,7 +206,7 @@ A limiter that works on the true peak, written as an AudioWorklet (`rc-fx-truepe
 
 The unit's latency is 16 + lookahead in samples - 1 + 8; E1 measured 95 samples at 48 kHz at the default. The detector aims 0.2 dB under the ceiling. E1 measured the output with an independent meter at 16 times oversampling on ten test signals at ceilings of -0.1, -1 and -3 dBTP: the worst case was 0.067 dB under the ceiling. E1 states what it does not hold: full-band white noise raised by 12 dB came out 0.45 dB over the ceiling, and no detector of this length can hold it (the same noise limited to 20 kHz is held).
 
-Factory presets: Master -1 dBTP, Loud master +3 dB, Ceiling -0.55. Without a worklet the unit wraps the Limiter above (threshold at the ceiling minus 1 dB, the clipper on at the ceiling), which clips on the sample peak, not the true peak; `proc.engine` says `fallback`.
+On a mono track the output is lowered by 3 dB after limiting, so the track's level at centre pan is the same with or without the unit; the track's peaks then sit about 3 dB under the ceiling. Off centre, the pan control works as a balance rather than the equal-power pan a mono track gets. Factory presets: Master -1 dBTP, Loud master +3 dB, Ceiling -0.55. Without a worklet the unit wraps the Limiter above (threshold at the ceiling minus 1 dB, the clipper on at the ceiling), which clips on the sample peak, not the true peak; `proc.engine` says `fallback`.
 
 ## Plate
 
@@ -224,7 +224,7 @@ A plate reverb in the figure-eight tank design of J. Dattorro (Journal of the Au
 | highCut | A one-pole low-pass on the input. | 1000 to 20000 Hz (12000) |
 | mix | Dry to wet. | 0 to 1 (0.25) |
 
-E1's measurements: the decay time came within 8.5 percent of the setting over seven settings from 0.5 to 8 s and sizes 0.5 to 2; a damping of 3 kHz made the decay at 3 kHz 0.52 of that at 1 kHz; a 2 s decay measured 2.12, 2.03 and 2.06 s at 44.1, 48 and 96 kHz. The unit reports no latency. The two LFO rates (0.83 and 1.07 Hz) are E1's choice. Factory presets: Vocal plate, Bright plate, Clap plate. Without a worklet the unit wraps the Reverb above in its `freeverb` mode, which has no high cut, size, diffusion or modulation.
+E1's measurements: the decay time came within 8.5 percent of the setting over seven settings from 0.5 to 8 s and sizes 0.5 to 2; a damping of 3 kHz made the decay at 3 kHz 0.52 of that at 1 kHz; a 2 s decay measured 2.12, 2.03 and 2.06 s at 44.1, 48 and 96 kHz. The unit reports no latency. On a mono track (most instruments are mono) the unit's stereo output is lowered by 3 dB so the track's level at centre pan is the same with or without the unit; off centre, the pan control then works as a balance between the two channels rather than the equal-power pan a mono track gets. The two LFO rates (0.83 and 1.07 Hz) are E1's choice. Factory presets: Vocal plate, Bright plate, Clap plate. Without a worklet the unit wraps the Reverb above in its `freeverb` mode, which has no high cut, size, diffusion or modulation.
 
 ## Room
 
@@ -242,7 +242,7 @@ A room reverb made of eight delay lines mixed by a Hadamard matrix (a feedback d
 | highCut | A one-pole low-pass on the input. | 1000 to 20000 Hz (14000) |
 | mix | Dry to wet. | 0 to 1 (0.25) |
 
-E1's measurements: the decay time came within 4.5 percent of the setting over seven settings; the damping ratio at 3 kHz was 0.58 (the measure includes some of the longer band below it); a 2 s decay measured 1.96, 1.92 and 1.95 s at 44.1, 48 and 96 kHz. Factory presets: Short room, Hall, Long tail 6 s. Without a worklet the unit falls back as Plate does.
+E1's measurements: the decay time came within 4.5 percent of the setting over seven settings; the damping ratio at 3 kHz was 0.58 (the measure includes some of the longer band below it); a 2 s decay measured 1.96, 1.92 and 1.95 s at 44.1, 48 and 96 kHz. On a mono track (most instruments are mono) the unit's stereo output is lowered by 3 dB so the track's level at centre pan is the same with or without the unit; off centre, the pan control then works as a balance between the two channels rather than the equal-power pan a mono track gets. Factory presets: Short room, Hall, Long tail 6 s. Without a worklet the unit falls back as Plate does.
 
 ## Notes for the four units
 

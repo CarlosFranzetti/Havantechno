@@ -243,3 +243,13 @@ Rerun by the coordinator on the tree holding D1's and E1's first steps: selfchec
 ## 2026-12-10 11:06 EST (16:06 UTC): the reruns promised above
 
 Rerun by the coordinator on the tree holding the saved mute and the insert controls: selfcheck 549, exit 0; import-view-check 126, exit 0; export-check 66, exit 0; views-check 188, exit 0 (system-editor-check 142, exit 0, from the entry above). The manual's three changed sentences about mute were read. As before, agents were editing while this ran; the whole suite is run again before `main` moves.
+
+## 2026-12-10 11:12 EST (16:12 UTC): E1 hands back ruling 13
+
+- **Done in the worklet path.** The four new units take a mono source as one channel (`channelCountMode: 'clamped-max'` on the node's input, in `processors.js`) and scale both outputs by 1/√2 when the input is mono (`fx-processor.js`). E1's row: a mono track with a unity comp is 0.000 dB from the same track with no insert (+3.010 dB before). The ducking figures did not move.
+- **Not done in the fallback**, E1's words: the plain-node fallback still steps +3.01 dB (truepeak +2.77), because plain nodes cannot tell a mono input from a stereo one. It runs only where AudioWorklet is missing.
+- **Truepeak on a mono track** limits and then scales, so peaks sit about 3 dB under the ceiling at centre. The manual says so.
+- **The older units, measured by E1, none changed:** on a mono track a compressor or limiter insert raises the level at centre by 3.01 dB, a delay by 2.92, a reverb by 3.23; filter, saturator and eq3 by 0. This is how every existing render already behaves, so it is recorded as a known behaviour and not changed in this round; it goes in the Studio Crew's report as an open question for the owner's ear.
+- **Device row:** the cut-off title in the earlier picture was a sideways scroll from focusing the Key button; after an insert control rebuilds the row, focus now returns without scrolling and the device box is brought into view.
+- Rerun by the coordinator: fx-check in full 126, exit 0; `tools/fx-bench.js` (which E1 did not rerun) 5, exit 0. Not looked at by the coordinator: E1's two new screenshots. Not verified by anyone: off-centre pan levels, inputs of more than two channels, Electron.
+- E1 has no piece running now. Three agents run: D1, R1, M1.

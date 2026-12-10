@@ -133,3 +133,28 @@ The 2.7 dB on a mono instrument, proved (scratchpad e1/monoprobe.js, OfflineAudi
 So the cause is the panner's mono law, not the comp. Every insert whose output is stereo (the four new units; I have not listed which existing ones are) does the same. Proposal posted on the channel; nothing changed.
 
 Checks: system-editor-check exit 0 (142), fx-check exit 0 (124), processors-check exit 0 (92), faces-check exit 0 (2663), selfcheck exit 0 (549, D1's rows included), info-check exit 0 (263), browser-check exit 0 (56).
+
+## 2026-12-10 11:11 EST (16:11 UTC): ruling 13, mono input at the four units; the device row's titles
+
+Changed:
+- `app/engine/processors.js`: the four units' AudioWorkletNode input is `channelCountMode: 'clamped-max'` (was 'explicit'), so a mono source reaches the processor as one channel (a stereo one as two, more than two clamped to two). Nothing else in the file.
+- `app/engine/worklets/fx-processor.js`: when the main input has one channel, both output channels are multiplied by 1/sqrt(2) after the kernel. The kernels are unchanged.
+- `app/ui/system-editor.js` (device row): after an insert control rebuilds the row, focus returns with preventScroll and the control's whole device box is scrolled into view (nearest).
+- `tools/fx-check.js` section 8: two rows and two printed lines (below). `docs/manual/processors/processors.md`: one line each in Comp, Truepeak, Plate and Room.
+
+Measured (fx-check section 8, Sequencer.render in Chromium, a mono bass track, master glue, saturator and limiter bypassed, level re the same track with no insert):
+- worklet: unity comp (ratio 1, threshold 0) 0.000 dB (was +3.010 dB before, monoprobe.js at 11:0x EST); plate and room at mix 0: 0.000 dB; truepeak at ceiling 0: -0.376 dB (it limits the unscaled bass, then the 3 dB scale; the track's peaks sit about 3 dB under the ceiling at centre, said in the manual). L - R 0.
+- fallback (page without worklets.js, so AudioWorkletNode cannot be built): comp +3.01, plate +3.01, room +3.01, truepeak +2.773 dB. Not fixed: the fallback is the older compressor, limiter and reverb, which themselves output stereo from a mono input (list below), and plain nodes cannot tell a mono input from a stereo one, so there is nothing to scale on. Printed by fx-check, not counted. The fallback runs only where AudioWorklet is missing (the Node checks; Chromium and Electron have it).
+- The ducking figures did not move: -15.14 dB (pre) and -16.90 dB (post) re mid-beat, Self +0.01 and +0.08 dB.
+
+Which units turn a mono signal stereo (scratchpad e1/mono2.js: a 220 Hz sine at 0.25 through the unit at its defaults, then a centred StereoPanner, against the unit's output folded to mono before the panner; 0 means the output stays mono). Changed none of the older ones:
+- filter 0, saturator 0, eq3 0: mono stays mono.
+- compressor +3.010, limiter +3.010: stereo copies of a mono input, the plain equal-power step.
+- delay +2.924, reverb +3.228 (freeverb mode in the fallback page +3.382): stereo output, the step plus their own decorrelated wet part.
+- chorus +1.807, widener +9.031, decorrelate +15.097: here the figure mixes the step with what folding a decorrelated or side-boosted pair to mono loses, so it is not the step alone.
+- the four new units in the worklet path read +3.010 to +3.216 on this measure (the measure asks whether the output is stereo, which it still is) while their track level step is 0.000 (above).
+So compressor and limiter (both in the master chain and as inserts) and delay, reverb, chorus, widener, decorrelate as inserts raise a mono track at centre by about 3 dB. This is for D1 and the coordinator; I changed nothing there.
+
+Device row titles: with RC-303 plus comp, plate and room, every box's title row sits below its bar (bar 580-608 px, title 613-647 px) and nothing is scrolled vertically. The comp title missing from walk-keymenu.png was horizontal: the row had scrolled so that the focused Key button (right-aligned in its bar) was in view, which cut off the box's left part with the title. Fixed as above; after picking the kick in the Key menu, the comp box is 386-860 px inside the chain's 8-860 px, title at 394 px (screenshot e1/walk-afterkey.png).
+
+Checks: fx-check exit 0 (126), processors-check exit 0 (92), system-editor-check exit 0 (142), selfcheck exit 0 (549), info-check exit 0 (263), browser-check exit 0 (56). fx-bench not rerun. Nobody has listened.

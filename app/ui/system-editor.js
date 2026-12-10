@@ -849,7 +849,16 @@
       S.devRowEl.appendChild(pin);
       S.dev = { faces: faces, pat: pat };
       // keyboard: after an insert control rebuilt the row, focus comes back to the same control (or "+ Insert")
-      if (S.refocus) { var rf = S.insCtl[S.refocus] || S.insCtl.add; S.refocus = null; if (rf && isFn(rf.focus)) safe(function () { rf.focus(); }); }
+      // without scrolling to the button itself: the bar is right-aligned, so that would cut off the unit's title on the
+      // left; the whole device box is brought into view instead
+      if (S.refocus) {
+        var rf = S.insCtl[S.refocus] || S.insCtl.add; S.refocus = null;
+        if (rf && isFn(rf.focus)) safe(function () {
+          rf.focus({ preventScroll: true });
+          var bx = rf; for (var k = 0; bx && k < 6 && !/(^|\s)se-dev(\s|$)/.test(String(bx.className || '')); k++) bx = bx.parentNode;
+          if (bx && isFn(bx.scrollIntoView)) bx.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+      }
     }
 
     // ---------------------------------------------------------------- inserts: add, move, remove, key (E1, ruling 12)

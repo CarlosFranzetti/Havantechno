@@ -113,7 +113,7 @@
     o = o || {};
     var I = root.Importer;
     if (!I || typeof I.tempo !== 'function') throw new Error('Analysis.grid: Importer (app/engine/importer.js) is not loaded');
-    var m = input(b), info = {}, out = { bpm: null, offset: null, swing: 0, swingMs: 0, tempoKnown: false, beatKnown: false, downbeatKnown: false, bars: 0, why: [], info: info };
+    var m = input(b), info = {}, out = { bpm: null, offset: null, swing: 0, swingMs: 0, tempoKnown: false, beatKnown: false, downbeatKnown: false, downbeatConfidence: 0, bars: 0, why: [], info: info };
     var buf = { data: m.x, sampleRate: m.sr };
     var t = I.tempo(buf);
     info.importer = { bpm: t.bpm, offset: t.offset, confidence: t.confidence, downbeatConfidence: t.downbeatConfidence, peakRatio: t.peakRatio, gridRmsMs: t.gridRmsMs, gridHits: t.gridHits };
@@ -208,9 +208,14 @@
     info.beatPhaseScores = bq.map(r3);
     // low or pitched onsets alone do not show where the beat is (an off-beat bass line reads as on the beat): the beat
     // is known only when there are bright percussive onsets too (snare, hats, a kick's click)
-    var bright = 0; S.forEach(function (s) { bright += s.snare + s.air + s.kick * s.hi; });
+    // each band's presence is relative to its own loudest moment, so a band that is nearly empty (a bass stem's top
+    // octaves) is weighed by how loud it gets against the loudest band (full weight within 25 dB, none below 45 dB)
+    var mxAll = Math.max(mx.low, mx.mid, mx.high, mx.air), wAir = clamp((db(mx.air) - db(mxAll) + 45) / 20, 0, 1), wHigh = clamp((db(mx.high) - db(mxAll) + 45) / 20, 0, 1);
+    var bright = 0; S.forEach(function (s) { bright += wAir * s.air + wHigh * (s.snare + s.kick * s.hi); });
+    info.bandWeights = { air: r3(wAir), high: r3(wHigh) };
     var percOk = bright > 0.05 * S.length;
-    info.beatBright = r3(bright / Math.max(1, S.length));
+    var lowSum = 0, airSum = 0, snSum = 0; S.forEach(function (s) { lowSum += s.kick; airSum += s.air; snSum += s.snare; }); info.beatAir = r3(airSum / Math.max(1, S.length)); info.beatSnare = r3(snSum / Math.max(1, S.length));
+    info.beatBright = r3(bright / Math.max(1, S.length)); info.beatLow = r3(lowSum / Math.max(1, S.length));
     out.beatKnown = out.tempoKnown && (bq[order[0]] - bq[order[1]]) > 0.25 * spread && percOk;
     if (!out.beatKnown && out.tempoKnown) out.why.push(!percOk ? 'beat phase: no kick or snare to place the beat (pitched onsets alone can sit off the beat)' : 'beat phase: two sixteenths read alike as the beat (' + r3(bq[order[0]]) + ' and ' + r3(bq[order[1]]) + ')');
     // ---- bar phase. For each of the four beats as beat 1, four cues, each scaled to its range over the four:
@@ -263,10 +268,16 @@
     // known: the cues that are clear agree (contrast summed at least 0.6, a single pair-only cue is not enough) and none
     // that is clear disagrees by more than a third of that
     var single = votes.filter(function (vt) { return vt.contrast >= 0.15 && !vt.pair && vt.pick === db1; }).length;
-    out.downbeatKnown = out.beatKnown && beats.length >= 8 && agree >= 0.6 && single >= 1 && against <= agree / 3;
+    var cuesKnown = beats.length >= 8 && agree >= 0.6 && single >= 1 && against <= agree / 3;
     info.downbeatAgree = r3(agree); info.downbeatAgainst = r3(against);
-    if (out.beatKnown && !out.downbeatKnown) out.why.push('bar 1: the cues do not agree on one beat (for ' + r3(agree) + ', against ' + r3(against) + '); beat ' + (db1 + 1) + ' of the four read is a guess');
-    var db = db1;
+    // counted evidence by beat (pitch changes, drum level jumps; downbeat() below), with a bass stem when given: settled
+    // evidence decides; evidence that leans to another beat makes bar 1 not known even when the cues above agree
+    var db = db1, dbe = beats.length ? downbeat({ bpm: bpm, offset: S[beats[0]].t }, { mix: m, bass: o.bass || null, drums: o.drums || null }, { F: F }) : null;
+    info.downbeatEvidence = dbe ? { beat: dbe.beat, settled: dbe.settled, confidence: dbe.confidence, blocked: dbe.blocked, cues: dbe.evidence } : null;
+    if (dbe && dbe.settled) { db = dbe.beat; out.downbeatKnown = out.beatKnown; out.downbeatConfidence = dbe.confidence; }
+    else if (dbe && dbe.blocked) { out.downbeatKnown = false; out.downbeatConfidence = dbe.confidence; if (dbe.beat != null) db = dbe.beat; }
+    else { out.downbeatKnown = out.beatKnown && cuesKnown; out.downbeatConfidence = out.downbeatKnown ? r3(clamp(agree / 2, 0.4, 0.8)) : (dbe ? dbe.confidence : 0); }
+    if (out.beatKnown && !out.downbeatKnown) out.why.push('bar 1: not settled (' + (dbe && dbe.why.length ? dbe.why.join('; ') : 'cues for ' + r3(agree) + ', against ' + r3(against)) + '); beat ' + (db + 1) + ' of the four read is a guess');
     // offset: the earliest bar start at or after -1/4 beat
     var first = beats[db] != null ? S[beats[db]].t : base + bestQ * sd;
     var off = ((first % BAR) + BAR) % BAR;
@@ -299,5 +310,72 @@
     return out;
   }
 
-  A.grid = { read: read, frames: frames, cellTime: cellTime, input: input, fft: fft, riseAt: riseAt, meanAt: meanAt, chromaMean: chromaMean };
+  // ------------------------------------------------------------ bar 1 from counted evidence by beat
+  // downbeat(grid, sources, o) -> {beat, offset, settled, confidence, blocked, evidence: {pitch: [4], drums: [4]}, why}
+  //   grid: {bpm, offset} with offset on a beat; sources: {bass, drums, mix} buffers (any; the Importer's forms).
+  //   beat: 0..3, the beat after grid.offset that starts the bar; offset: that bar start, the earliest at or after -1/4 beat.
+  //   Counted per beat position (mod 4): pitch changes (the bass stem's pitch, median per beat, against the beat
+  //   before; without a bass stem, a chroma change of the mix) and drum jumps (a beat 3 dB louder than the same beat a bar
+  //   before and 1.5 dB louder than the beat before: a section or a fill ending). A cue is decisive when its top count is
+  //   at least 4, twice the second and 40 % of all its counts. Settled: the decisive cues agree and no other cue with 12
+  //   or more counts leans to another beat (S1's reading of two real stems, 10 December 2026). confidence: 1 - the product
+  //   of (second + 1) / (top + 1) over the agreeing cues when settled; at most 0.3 otherwise.
+  function downbeat(g, src, o) {
+    o = o || {};
+    var beat = 60 / g.bpm, out = { beat: null, offset: null, settled: false, blocked: false, confidence: 0, evidence: {}, why: [] }, j;
+    function db(x) { return 10 * Math.log(1e-12 + x) / Math.LN10; }
+    function posOf(jj) { return ((jj % 4) + 4) % 4; }
+    var cues = [];
+    var main = src.mix ? (src.mix.x ? src.mix : input(src.mix)) : null;
+    // pitch changes
+    var bass = src.bass ? (src.bass.x ? src.bass : input(src.bass)) : null;
+    if (bass && A.pitch && typeof A.pitch.track === 'function') {
+      var tr = A.pitch.track({ data: bass.x, sampleRate: bass.sr }, { maxHz: 500 }), nB = Math.floor((bass.duration - g.offset) / beat), prevN = null, cp = [0, 0, 0, 0];
+      for (j = 0; j < nB; j++) {
+        var t0 = g.offset + j * beat + 0.03, t1 = g.offset + (j + 0.6) * beat, a0 = Math.max(0, Math.round((t0 - tr.t0) / tr.dt)), a1 = Math.min(tr.midi.length - 1, Math.round((t1 - tr.t0) / tr.dt)), v = [], tot = 0;
+        for (var i = a0; i <= a1; i++) { tot++; if (tr.midi[i] === tr.midi[i]) v.push(tr.midi[i]); }
+        var nn = v.length >= 0.3 * tot && v.length > 2 ? Math.round(median(v)) : null;
+        if (nn != null && prevN != null && nn !== prevN) cp[posOf(j)]++;
+        if (nn != null) prevN = nn;
+      }
+      cues.push({ name: 'bass pitch changes', counts: cp });
+    } else if (main) {
+      var Fm = o.F || frames(main), nM = Math.floor((main.duration - g.offset) / beat), cc = [0, 0, 0, 0], tmax = 0, cs = [], te = [];
+      for (j = 0; j < nM; j++) { var tj = g.offset + j * beat; cs.push(chromaMean(Fm, tj + 0.02, tj + beat - 0.02)); te.push(tonalEnergy(Fm, tj, tj + beat)); if (te[j] > tmax) tmax = te[j]; }
+      for (j = 1; j < nM; j++) if (db(te[j]) > db(tmax) - 25 && db(te[j - 1]) > db(tmax) - 25 && chromaDist(cs[j], cs[j - 1]) > 0.3) cc[posOf(j)]++;
+      cues.push({ name: 'harmonic changes', counts: cc });
+    }
+    // drum jumps
+    var dr = src.drums ? (src.drums.x ? src.drums : input(src.drums)) : main;
+    if (dr) {
+      var nD = Math.floor((dr.duration - g.offset) / beat), lev = [], cj = [0, 0, 0, 0];
+      for (j = 0; j < nD; j++) {
+        var s0 = Math.max(0, Math.round((g.offset + j * beat) * dr.sr)), s1 = Math.min(dr.x.length, Math.round((g.offset + (j + 1) * beat) * dr.sr)), e = 0;
+        for (var q = s0; q < s1; q++) e += dr.x[q] * dr.x[q];
+        lev.push(db(e / Math.max(1, s1 - s0)));
+      }
+      for (j = 4; j < nD; j++) if (lev[j] - lev[j - 4] > 3 && lev[j] - lev[j - 1] > 1.5) cj[posOf(j)]++;
+      cues.push({ name: 'drum jumps', counts: cj });
+    }
+    var picks = [], conf = 1, blocked = false;
+    cues.forEach(function (c) {
+      var ord = [0, 1, 2, 3].sort(function (x, y) { return c.counts[y] - c.counts[x]; }), a = c.counts[ord[0]], b = c.counts[ord[1]], T = c.counts[0] + c.counts[1] + c.counts[2] + c.counts[3];
+      c.top = ord[0]; c.total = T; c.decisive = a >= 4 && a >= 2 * b && a >= 0.4 * T; c.ratio = (b + 1) / (a + 1);
+      out.evidence[c.name] = c.counts.slice();
+      if (c.decisive) picks.push(c);
+    });
+    if (!picks.length) { out.why.push('no cue counts clearly more on one beat (' + cues.map(function (c) { return c.name + ' ' + c.counts.join(','); }).join('; ') + ')'); var best = cues.slice().sort(function (x, y) { return y.total - x.total; })[0]; out.beat = best && best.total ? best.top : null; out.confidence = 0; }
+    else {
+      var pick = picks[0].top, agreeAll = picks.every(function (c) { return c.top === pick; });
+      if (!agreeAll) { out.why.push('decisive cues point to different beats (' + picks.map(function (c) { return c.name + ' beat ' + (c.top + 1); }).join(', ') + ')'); blocked = true; }
+      cues.forEach(function (c) { if (!c.decisive && c.total >= 12 && c.top !== pick && c.counts[c.top] > c.counts[pick]) { blocked = true; out.why.push(c.name + ' lean to beat ' + (c.top + 1) + ' (' + c.counts.join(',') + '), not beat ' + (pick + 1)); } });
+      picks.forEach(function (c) { if (c.top === pick) conf *= c.ratio; });
+      out.beat = pick; out.blocked = blocked; out.settled = !blocked;
+      out.confidence = r3(blocked ? Math.min(0.3, 0.5 * (1 - conf)) : 1 - conf);
+    }
+    if (out.beat != null) { var BAR = 4 * beat, off = (((g.offset + out.beat * beat) % BAR) + BAR) % BAR; if (off > BAR - 0.25 * beat) off -= BAR; out.offset = Math.round(off * 10000) / 10000; }
+    return out;
+  }
+
+  A.grid = { read: read, downbeat: downbeat, frames: frames, cellTime: cellTime, input: input, fft: fft, riseAt: riseAt, meanAt: meanAt, chromaMean: chromaMean };
 })();

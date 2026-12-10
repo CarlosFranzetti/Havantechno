@@ -7,6 +7,7 @@
  *   Song.build(seq)              adds sends, tracks and the arrangement to a Sequencer
  *   Song.GUIDANCE                the plain data (edit patterns / sections here)
  *   Song.GUIDANCE_V2             the re-measured preset (kick tau/hold, drone sub, break split); documentV2() for SongDoc
+ *   Song.GUIDANCE_V4             the baseline's notes with a mix and master measured on the 10 December recording; documentV4()
  */
 (function () {
   'use strict';

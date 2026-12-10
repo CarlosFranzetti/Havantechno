@@ -409,6 +409,9 @@ function duckDoc(key, opts) {
   if (key) comp.key = key;
   if (opts.tap) comp.keyTap = opts.tap;
   if (opts.noComp) comp = null;
+  if (opts.unity === 'comp') comp = { type: 'comp', ratio: 1, threshold: 0 };
+  else if (opts.unity === 'plate' || opts.unity === 'room') comp = { type: opts.unity, mix: 0 };
+  else if (opts.unity === 'truepeak') comp = { type: 'truepeak', ceiling: 0 };
   return { v: 1, name: 'duck', bpm: 124, swing: 0, progression: ['C'], sends: {},
     sections: [{ name: 'a', bars: opts.bars || 4, play: { kick: 'A', bass: opts.noBass ? null : 'A' } }],
     tracks: [
@@ -544,6 +547,7 @@ async function section8() {
     var p = decodeURIComponent(req.url.split('?')[0]);
     var h = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cache-Control': 'no-store' };
     if (p === '/__render.html') { h['Content-Type'] = 'text/html; charset=utf-8'; res.writeHead(200, h); return res.end(RENDER_PAGE); }
+    if (p === '/__render_nowl.html') { h['Content-Type'] = 'text/html; charset=utf-8'; res.writeHead(200, h); return res.end(RENDER_PAGE.replace('<script src="/app/engine/worklets.js"></script>', '')); }
     var file = path.normalize(path.join(ROOT, p));
     if (file.indexOf(ROOT) !== 0) { res.writeHead(403, h); return res.end(); }
     fs.readFile(file, function (e, d) {
@@ -616,6 +620,33 @@ async function section8() {
     ok(Math.abs(d(out.selfPre)) <= 1.5, 'Key = Self, same settings: after-kick re mid-beat ' + d(out.selfPre) + ' dB (within 1.5 dB: not ducked)');
     ok(d(out.keyedPost) <= -10, 'post-fader key (the default): the bass is ducked after each kick by ' + d(out.keyedPost) + ' dB, at most -10 dB');
     ok(Math.abs(d(out.selfPost)) <= 1.5, 'post-fader, Key = Self: ' + d(out.selfPost) + ' dB (within 1.5 dB: not ducked)');
+
+    // ruling 13: a mono track (the bass instrument) has the same level at centre with or without a unity unit. Before the
+    // fix a unity comp raised it by 3.01 dB (the panner's equal-power law applies to a mono input only)
+    async function monoLevels(pg) {
+      return pg.evaluate(function (docs) {
+        function lv(x) { var s = 0; for (var i = 4800; i < x.length; i++) s += x[i] * x[i]; return 20 * Math.log10(Math.sqrt(s / (x.length - 4800))); }
+        var res = {}, names = Object.keys(docs);
+        return names.reduce(function (pr, n) {
+          return pr.then(function () {
+            var d = SongDoc.load(docs[n]), eng = '';
+            return Sequencer.render(function (s) { Song.build(s, d); if (s.ctx) { ['glue', 'sat', 'limiter'].forEach(function (u) { var x = s.master.get(u); if (x && x.bypass) x.bypass(true); }); var p = s.tracks.bass.chain.procs[0]; eng = p ? p.engine : 'none'; } }, { sampleRate: 48000, tail: 0.2 })
+              .then(function (b) { res[n] = { L: lv(b.getChannelData(0)), R: lv(b.getChannelData(1)), engine: eng }; });
+          });
+        }, Promise.resolve()).then(function () { return res; });
+      }, { none: duckDoc(null, { kickGain: 0, noComp: true, bars: 2 }), comp: duckDoc(null, { kickGain: 0, unity: 'comp', bars: 2 }),
+           plate: duckDoc(null, { kickGain: 0, unity: 'plate', bars: 2 }), room: duckDoc(null, { kickGain: 0, unity: 'room', bars: 2 }),
+           truepeak: duckDoc(null, { kickGain: 0, unity: 'truepeak', bars: 2 }) });
+    }
+    var mw = await monoLevels(page);
+    function st(r, k) { return r3(r[k].L - r.none.L); }
+    console.log('     mono bass, level re no insert (worklet): comp ' + st(mw, 'comp') + ' dB, plate (mix 0) ' + st(mw, 'plate') + ', room (mix 0) ' + st(mw, 'room') + ', truepeak (ceiling 0) ' + st(mw, 'truepeak') + '; L-R ' + r3(mw.comp.L - mw.comp.R));
+    ok(mw.comp.engine === 'worklet' && Math.abs(mw.comp.L - mw.none.L) <= 0.05 && Math.abs(mw.comp.R - mw.none.R) <= 0.05, 'a mono track with a unity comp (worklet) keeps its level at centre: ' + st(mw, 'comp') + ' dB (within 0.05; was +3.01 before ruling 13)');
+    ok(Math.abs(mw.plate.L - mw.none.L) <= 0.05 && Math.abs(mw.room.L - mw.none.L) <= 0.05, 'plate and room at mix 0 on a mono track: ' + st(mw, 'plate') + ' and ' + st(mw, 'room') + ' dB (within 0.05)');
+    var pf = await browser.newPage();
+    await pf.goto('http://127.0.0.1:' + server.address().port + '/__render_nowl.html');
+    var mf = await monoLevels(pf);
+    console.log('     not counted, the fallback (no worklets.js): engine ' + mf.comp.engine + '; comp ' + st(mf, 'comp') + ' dB, plate ' + st(mf, 'plate') + ', room ' + st(mf, 'room') + ', truepeak ' + st(mf, 'truepeak') + ' re no insert: the wrapped older units output stereo, and plain nodes cannot tell a mono input from a stereo one');
   } catch (e) {
     ok(false, 'offline render: ' + (e && e.message));
   } finally {
