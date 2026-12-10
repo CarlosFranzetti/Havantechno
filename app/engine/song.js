@@ -402,9 +402,9 @@
     // record with the master's clipper working (crest 7.6 dB); 0.47 puts them within about 1 LU with a crest near the record's
     for (var i = 0; i < d.tracks.length; i++) d.tracks[i].gain = Math.round(d.tracks[i].gain * 0.45 * 1000) / 1000;
     // the master: true peak -0.2 to -0.55 dBTP and a 9.9 dB crest in the record: no glue, no saturator, the limiter at the top.
-    // The master chain is shared (Processors.master): a document sets its values only, so V4 has no true-peak unit.
+    // The master's optional true-peak stage (tp, after the limiter; off in every other document) holds -0.3 dBTP (E1, ruling 15).
     d.master = { hp: { cutoff: 24 }, glue: { bypass: true }, sat: { bypass: true },
-                 limiter: { threshold: -1.5, release: 0.08, ceiling: 0, clipOn: true, clip: -0.55 } };
+                 limiter: { threshold: -1.5, release: 0.08, ceiling: 0, clipOn: true, clip: -0.55 }, tp: { on: true, ceiling: -0.3 } };
   })(GUIDANCE_V4);
 
   function build(seq, def) {
