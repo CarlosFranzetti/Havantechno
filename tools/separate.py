@@ -147,6 +147,39 @@ def demucs_weight_urls(name=DEMUCS_NAME):
     return [files[s] for s in sigs if s in files]
 
 
+def demucs_weight_files(name=DEMUCS_NAME):
+    """Where the named Demucs model's weight files are cached on this machine: [{file, url, path}], one per file found.
+    demucs up to 4.0 downloads each .th file to torch hub's checkpoints/ folder; demucs 4.1 (read in the installed
+    package's hf.py, 10 December 2026) takes <signature>.safetensors from the Hugging Face Hub repository
+    adefossez/<name> into the Hub's own cache. Both places are looked at, without importing torch or demucs (--check
+    must run without them), so nothing here downloads."""
+    out, ck = [], os.path.join(torch_hub_dir(), 'checkpoints')
+    hub = os.environ.get('HF_HUB_CACHE') or os.path.join(
+        os.environ.get('HF_HOME') or os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.join(os.path.expanduser('~'), '.cache'), 'huggingface'), 'hub')
+    for u in demucs_weight_urls(name):
+        base = os.path.basename(u)
+        p = os.path.join(ck, base)
+        if os.path.exists(p):
+            out.append({'file': base, 'url': u, 'path': p})
+            continue
+        sig = base.split('-', 1)[0].split('.', 1)[0]
+        try:
+            repos = sorted(d for d in os.listdir(hub) if d.startswith('models--') and d.lower().endswith('--' + name.lower().replace('_', '')))
+        except OSError:
+            repos = []
+        for d in repos:
+            snaps = os.path.join(hub, d, 'snapshots')
+            try:
+                hits = sorted(os.path.join(snaps, s, sig + '.safetensors') for s in os.listdir(snaps))
+            except OSError:
+                hits = []
+            hits = [h for h in hits if os.path.exists(h)]
+            if hits:
+                out.append({'file': sig + '.safetensors', 'url': 'https://huggingface.co/' + d[len('models--'):].replace('--', '/') + '/resolve/main/' + sig + '.safetensors', 'path': hits[-1]})
+                break
+    return out
+
+
 def check(model, mdir):
     """What the chosen model needs and what is missing. auto prefers HT-Demucs, so it reports that path's packages."""
     want = list(REQUIRES['common'])
@@ -159,11 +192,10 @@ def check(model, mdir):
     usable_fallback = model == 'auto' and present['numpy'] and present['scipy'] and present['torch'] and present['onnxruntime']
     ff = os.environ.get('FFMPEG') or shutil.which('ffmpeg') or ('/usr/bin/ffmpeg' if os.path.exists('/usr/bin/ffmpeg') else None)
     urls = demucs_weight_urls()
-    ck = os.path.join(torch_hub_dir(), 'checkpoints')
     return {'python': '%d.%d.%d' % sys.version_info[:3], 'model': model, 'requires': REQUIRES, 'present': present,
             'missing': missing, 'mdxFallbackUsable': bool(usable_fallback), 'ffmpeg': ff,
             'modelsDir': mdir, 'mdxCached': {st: os.path.exists(os.path.join(mdir, MODELS[st][0])) for st in MODELS},
-            'htdemucsCached': bool(urls) and all(os.path.exists(os.path.join(ck, os.path.basename(u))) for u in urls)}
+            'htdemucsCached': bool(urls) and len(demucs_weight_files()) == len(urls)}
 
 
 def die(msg, code=2):
@@ -290,14 +322,11 @@ def htdemucs(x, seed):
         print('%s: %s' % (type(e).__name__, e), file=sys.stderr)
         raise DemucsUnavailable('demucs failed (weights); are its weights reachable (dl.fbaipublicfiles.com)?')
     model.cpu().eval()
-    ck = os.path.join(torch.hub.get_dir(), 'checkpoints')
-    weights = []
-    for u in demucs_weight_urls():
-        p = os.path.join(ck, os.path.basename(u))
-        if os.path.exists(p):
-            weights.append({'file': os.path.basename(u), 'url': u, 'bytes': os.path.getsize(p), 'sha256': file_digest(p)})
+    weights = [{'file': w['file'], 'url': w['url'], 'bytes': os.path.getsize(w['path']), 'sha256': file_digest(w['path'])}
+               for w in demucs_weight_files()]
     if not weights:
-        die('HT-Demucs loaded but its weight file was not found under %s; cannot record which weights were used' % ck, 1)
+        die('HT-Demucs loaded but its weight file was not found under torch hub\'s checkpoints (%s) or the Hugging Face '
+            'Hub cache; cannot record which weights were used' % os.path.join(torch.hub.get_dir(), 'checkpoints'), 1)
     random.seed(seed)
     torch.manual_seed(seed)
     wav = torch.from_numpy(x)
