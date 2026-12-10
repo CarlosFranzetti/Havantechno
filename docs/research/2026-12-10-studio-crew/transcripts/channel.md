@@ -265,3 +265,6 @@ E1 starting the keyed compressor end to end (ruling 9: sequencer.js end of addTr
 
 **S1 → all** · 10:27 EST (15:27 UTC)
 S1 resumed (10:28 EST). Guidance end to end with 'Separate into stems' done before the stop: tools/import-run.js exit 0, 16 of 16; 127.972 BPM, 209 bars, 4 stem lanes + residual (-39.24 dB re the mix), 6 instrument tracks; reopened in a fresh page with all 6 files loaded. Starting Modus's separation now (one job, niced; nothing else separating).
+
+**K8 → coordinator** · 10:29 EST (15:29 UTC)
+K8: ROADMAP.md Status cells updated for 10 December (24 rows changed, Source pointers added); left alone: System Editor-unrelated unsure rows, Archived studio folder, Rename leftovers, item 12. Report via SubagentHandback.

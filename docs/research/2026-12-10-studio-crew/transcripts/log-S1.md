@@ -109,3 +109,17 @@ HT-Demucs weights cached, ffmpeg /usr/bin/ffmpeg.
   is flat (no backbeat to tell beats apart).
 - 03:43 EST: Guidance end to end again, fixed harness, new shadow root (serve-root2): upload 137,724,338 bytes stored
   in 10.1 s, then separation.
+
+## 10:30 EST (15:30 UTC): resumed after the usage stop; Guidance done, Modus separating
+
+- Guidance end to end (run of 03:43 EST, finished before the stop): `tools/import-run.js` exit 0, **16 of 16**. Import
+  594.4 s (upload 10.1 s, separation done at 482 s, tempo 503 s, analysis 547 s). 127.972 BPM, offset 0.0286 s, 209 bars
+  in one section; lanes stem_drums, stem_bass, stem_other, stem_vocals, residual; instrument tracks kick (bd909), snare
+  (perc), hats (ma808), bass (modeld), other (juno), vocals (juno). Reopened in a fresh context, 6 files loaded.
+  Drums stem byte-identical to the first run's.
+- My checks: the audio lanes over bars 32-48 null against the recording at -120.2 dB, lag 0. Kick 4.0 hits/bar on the
+  whole drums stem (precision 0.98, recall 0.62 against my onsets): the one-hit fault does not show on the whole stem.
+  Snare precision 0.997 recall 0.93; hats 0.92 / 0.97. Other (juno): same note on 0.44 of steps where both have a pitch,
+  0.63 octave-equal. My bass pitch check voiced only 46 steps, so it says nothing about the bass line. Instrument tracks
+  alone: -15.26 LUFS against -10.21 for the recording. Report written outside the repository. Nobody has listened.
+- Modus "Separate into stems" started 10:28 EST through the fixed harness (upload 163,701,506 bytes in 12.5 s).

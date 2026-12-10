@@ -2,7 +2,7 @@
 
 Processors are the effect units that sit on a track or on the master. A unit has an input, an output, a set of parameters and a bypass. They are written in `app/engine/processors.js` (the global `Processors`), and their faces (the controls in a device window) are in `app/ui/facedefs.js`. This file has one section per processor.
 
-The brief for this file said ten processors. `Processors.types()` returns eleven original units: filter, saturator, delay, reverb, eq3, compressor, limiter, sidechain, widener, chorus and decorrelate. All eleven are covered below. In the working tree on 10 December 2026 the list also holds four newer units from the Effects team (comp, truepeak, plate and room); they are unfinished and are described at the end, not documented here as present.
+The brief for this file said ten processors. `Processors.types()` returns eleven original units: filter, saturator, delay, reverb, eq3, compressor, limiter, sidechain, widener, chorus and decorrelate. All eleven are covered below. The list also holds four newer units from the Effects team (E1): comp, truepeak, plate and room. They are AudioWorklets and have their own sections after Decorrelate.
 
 None of these units is modelled on a maker's machine, so there are no maker's documents to read for them. Each section says what the unit is made from. Nobody has listened to these units against any other effect. Every figure below comes from the code (`Processors.create(null, type).spec` and the comments in `processors.js`) or from a transcript named in the section.
 
@@ -165,10 +165,97 @@ Turns a mono source into a stereo signal that is not mono: the left channel is t
 
 It is for noise voices: a delay of about 11 ms gives a left and right correlation near 0 because the noise's correlation time is much shorter. It is not for tonal input, because the delayed copy comb-filters. A widener cannot do this job, and a pan cannot separate a mono source.
 
+## Comp
+
+A feed-forward compressor with a soft knee, written as an AudioWorklet (`rc-fx-comp`, `app/engine/worklets/fx-processor.js`). It is a separate unit from Compressor above: it does not use the browser's compressor node, it has no hidden makeup gain, and it can look ahead and take an external key. The louder of the two channels drives the gain of both. A face in the device window shows it (`Faces.define('comp')`, four groups: threshold, timing, detector, out; the strip shows threshold, ratio and makeup).
+
+| Parameter | What it does | Range (default) |
+|---|---|---|
+| threshold | Level above which gain reduction starts. | -60 to 0 dB (-18) |
+| ratio | Reduction ratio. | 1 to 20 (3) |
+| knee | Width of the soft knee. | 0 to 24 dB (6) |
+| attack | How fast reduction comes in. | 0 to 0.25 s (0.01) |
+| release | How fast it lets go. | 0.005 to 2 s (0.15) |
+| autoRelease | Makes the release depend on the programme: the release is lengthened according to a one-second average of how much the signal has been compressing by more than 1 dB. | off (default) |
+| detector | What the level detector reads: the peak, or an RMS value (a window of 10 ms). | peak (default) or rms |
+| lookahead | Delays the audio so the gain can fall before a peak arrives. The unit reports this as its latency. | 0 to 0.01 s (0) |
+| makeup | Gain after the compressor. | -12 to 24 dB (0) |
+| autoMakeup | Adds half of the gain reduction that a 0 dB signal would get at the current threshold, ratio and knee. | off (default) |
+| mix | Dry to compressed, for parallel compression. | 0 to 1 (1) |
+| scHp | A high-pass filter on the detector's input only; the audio itself is not filtered. | 20 to 500 Hz (20) |
+| extKey | Reads the level from the key input instead of the unit's own input. | off (default) |
+
+Measured by E1 (`tools/fx-check.js`, 85 checks, exit 0): the static curve is within 0.07 dB of the soft-knee law at nine levels; attack 20 ms reached 63 percent in 19.98 ms; release 200 ms measured 200 ms; lookahead of 5 ms is 240 samples at 48 kHz.
+
+**The key.** The unit has a second input, the key. With extKey on, the detector reads that input and the gain it works out is applied to the main input; this is how a bass can be ducked by a kick. In the engine a chain spec can name a track as the key (`{type: 'comp', key: 'kick', keyTap: 'pre' | 'post'}`) and `Processors.wireKeys` connects it. **A keyed compressor cannot yet be given its key from the interface.** There is no control that picks the key track, and the sequencer and host calls that would wire it are being built now (D1, on 10 December 2026). Until that is handed back, extKey does nothing useful from the interface. Without a key the unit is an ordinary compressor on its own input.
+
+Factory presets (`Processors.presets('comp')`): Kick ducks bass (it names `kick` as its key), Glue 2:1, Drum bus punch, Vocal level, Parallel crush. Whether the interface lists them is not confirmed.
+
+When no AudioWorklet can be built (the Node checks, a context without the module) the unit wraps the Compressor above and `proc.engine` says `fallback`. Then there is no lookahead, no mix, no detector choice and no key.
+
+## Truepeak
+
+A limiter that works on the true peak, written as an AudioWorklet (`rc-fx-truepeak`). It raises the signal by gain, looks for peaks on a copy at four times the sample rate, and brings the gain down before each peak arrives, so the output stays under the ceiling. Below the ceiling the output is the input delayed, sample for sample. Face: `Faces.define('truepeak')`, groups level (gain, ceiling) and timing (release, lookahead).
+
+| Parameter | What it does | Range (default) |
+|---|---|---|
+| ceiling | The highest true peak the output may reach. | -12 to 0 dBTP (-1) |
+| release | How fast the gain recovers. | 0.001 to 1 s (0.1) |
+| lookahead | How far ahead the gain starts to fall. | 0.0005 to 0.005 s (0.0015) |
+| gain | Input gain before the limiter. | 0 to 24 dB (0) |
+
+The unit's latency is 16 + lookahead in samples - 1 + 8; E1 measured 95 samples at 48 kHz at the default. The detector aims 0.2 dB under the ceiling. E1 measured the output with an independent meter at 16 times oversampling on ten test signals at ceilings of -0.1, -1 and -3 dBTP: the worst case was 0.067 dB under the ceiling. E1 states what it does not hold: full-band white noise raised by 12 dB came out 0.45 dB over the ceiling, and no detector of this length can hold it (the same noise limited to 20 kHz is held).
+
+Factory presets: Master -1 dBTP, Loud master +3 dB, Ceiling -0.55. Without a worklet the unit wraps the Limiter above (threshold at the ceiling minus 1 dB, the clipper on at the ceiling), which clips on the sample peak, not the true peak; `proc.engine` says `fallback`.
+
+## Plate
+
+A plate reverb in the figure-eight tank design of J. Dattorro (Journal of the Audio Engineering Society 45(9), 1997), written as an AudioWorklet (`rc-fx-plate`). **The delay lengths, coefficients and output taps were written from memory: the paper could not be read from the development machine, so they are not checked against it.** The decay time, the damping and the filters are E1's own choices. Face: `Faces.define('plate')`, groups space, tone and mix; the strip shows decay, damping and mix.
+
+| Parameter | What it does | Range (default) |
+|---|---|---|
+| predelay | Delay before the reverb starts. | 0 to 0.25 s (0.01) |
+| size | Scales the tank's delay lengths. | 0.3 to 2 (1) |
+| decay | The time for the tail to fall by 60 dB (RT60), at frequencies below the damping. | 0.2 to 20 s (2.5) |
+| damping | The frequency at which the decay time is half of the decay setting. | 500 to 20000 Hz (8000) |
+| diffusion | How much the input and the tank smear the sound. | 0 to 1 (1) |
+| mod | Depth of the slow modulation inside the tank. | 0 to 2 (1) |
+| lowCut | A one-pole high-pass on the input. | 20 to 1000 Hz (80) |
+| highCut | A one-pole low-pass on the input. | 1000 to 20000 Hz (12000) |
+| mix | Dry to wet. | 0 to 1 (0.25) |
+
+E1's measurements: the decay time came within 8.5 percent of the setting over seven settings from 0.5 to 8 s and sizes 0.5 to 2; a damping of 3 kHz made the decay at 3 kHz 0.52 of that at 1 kHz; a 2 s decay measured 2.12, 2.03 and 2.06 s at 44.1, 48 and 96 kHz. The unit reports no latency. The two LFO rates (0.83 and 1.07 Hz) are E1's choice. Factory presets: Vocal plate, Bright plate, Clap plate. Without a worklet the unit wraps the Reverb above in its `freeverb` mode, which has no high cut, size, diffusion or modulation.
+
+## Room
+
+A room reverb made of eight delay lines mixed by a Hadamard matrix (a feedback delay network), written as an AudioWorklet (`rc-fx-room`). Each line has an absorption filter that sets the decay time at low frequencies and half of it at the damping frequency (the method of J. Jot). The lines run from 29.7 to 67.1 ms at size 1. It has the same controls as Plate and a different tank, and a face with the same groups (the strip shows decay, size and mix).
+
+| Parameter | What it does | Range (default) |
+|---|---|---|
+| predelay | Delay before the reverb starts. | 0 to 0.25 s (0.005) |
+| size | Scales the delay lines. | 0.3 to 2 (1) |
+| decay | The time for the tail to fall by 60 dB (RT60), at frequencies below the damping. | 0.1 to 20 s (1.2) |
+| damping | The frequency at which the decay time is half of the decay setting. | 500 to 20000 Hz (6000) |
+| diffusion | How much the input allpasses smear the sound. | 0 to 1 (1) |
+| mod | Depth of the modulation of four of the lines (0.3 ms at 1). | 0 to 2 (1) |
+| lowCut | A one-pole high-pass on the input. | 20 to 1000 Hz (80) |
+| highCut | A one-pole low-pass on the input. | 1000 to 20000 Hz (14000) |
+| mix | Dry to wet. | 0 to 1 (0.25) |
+
+E1's measurements: the decay time came within 4.5 percent of the setting over seven settings; the damping ratio at 3 kHz was 0.58 (the measure includes some of the longer band below it); a 2 s decay measured 1.96, 1.92 and 1.95 s at 44.1, 48 and 96 kHz. Factory presets: Short room, Hall, Long tail 6 s. Without a worklet the unit falls back as Plate does.
+
+## Notes for the four units
+
+- All four have only k-rate controls: a value is read once per 128-frame block, so an offline render is the same each time. The units draw no random numbers. A value that is not a finite number counts as the default or 0; E1 ran 430 runs with extreme settings and bad input and every output sample was finite.
+- Every control is an AudioParam of the same name, so a setting can be automated like those of the older units. Choices and switches are 0 or 1 on the node.
+- CPU, measured by E1 on a shared machine (plus or minus 20 percent), as a share of one core per instance: comp 0.7 to 0.8, truepeak 1.5 to 1.9, plate 2.4, room 2.7.
+- I found no control in the interface that adds one of these units to a track, a return or the master. They are in `Processors.types()`, have faces and presets, and a song document or chain spec can name them.
+- The existing eleven units were left as they were: E1 compared offline renders of each, the master chain and a three-unit chain from the old and the new `processors.js`, and 0 samples differed. The Reverb in its `freeverb` mode could not be compared (Chromium renders it differently from itself between two runs).
+
 ## Newer units not yet documented
 
-The Effects team (E1) is adding four units as AudioWorklets: `comp` (a compressor with an external key), `truepeak` (a true-peak limiter), `plate` and `room` (reverbs). They are in `app/engine/processors.js` in the working tree on 10 December 2026, are unfinished and have not been handed back, so they are not described here. When no worklet can be built each of them falls back to the nearest unit above. The eleven units above stay as they were: the Effects team's rule is that they are not changed and the existing renders stay identical (`docs/research/2026-12-10-studio-crew/transcripts/log-E1.md`).
+This heading is kept because the Info button finds the four units by it (`app/ui/info.js`, the map `PROCESSORS`). The four units are documented above, under Comp, Truepeak, Plate and Room.
 
 ## Sources
 
-Repository files used: `app/engine/processors.js` (specs and comments), `app/ui/facedefs.js` and `app/ui/faces.js` (the faces and their grouping: delay, reverb and chorus as time units; filter, EQ3 and saturator as tone units; widener and decorrelate as utility units), `docs/research/2026-12-10-studio-crew/transcripts/log-E1.md` and the channel (`channel.md`) of 10 December 2026. The measurements credited to A9 are those recorded in the comments of `processors.js` (Ear Crew, `docs/research/`).
+Repository files used: `app/engine/processors.js` (specs, presets and comments, including the four effect units), `app/engine/worklets/fx-processor.js`, `app/ui/facedefs.js` and `app/ui/faces.js` (the faces and their grouping: delay, reverb and chorus as time units; filter, EQ3 and saturator as tone units; widener and decorrelate as utility units), `docs/research/2026-12-10-studio-crew/transcripts/log-E1.md` and the channel (`channel.md`) of 10 December 2026. The measurements credited to A9 are those recorded in the comments of `processors.js` (Ear Crew, `docs/research/`).
