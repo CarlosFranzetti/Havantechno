@@ -123,3 +123,14 @@ HT-Demucs weights cached, ffmpeg /usr/bin/ffmpeg.
   0.63 octave-equal. My bass pitch check voiced only 46 steps, so it says nothing about the bass line. Instrument tracks
   alone: -15.26 LUFS against -10.21 for the recording. Report written outside the repository. Nobody has listened.
 - Modus "Separate into stems" started 10:28 EST through the fixed harness (upload 163,701,506 bytes in 12.5 s).
+
+## 10:42 EST (15:42 UTC): Modus done; hand-back
+
+- Modus end to end: `tools/import-run.js` exit 0, **16 of 16**; import 730.6 s (separation sidecar 623.7 s);
+  125.276 BPM, offset 0.0205 s, 243 bars, one section; same six instrument tracks as Guidance. Residual -36.27 dB re the
+  mix. My tempo: 125.256 (tempogram), 125.276 (kick grid on the drums stem). Downbeat not settled (bass changes by beat
+  mod 4: 0, 0, 51, 41; drum jumps 3, 1, 4, 36; engine confidence 0.01).
+- **The kick fault on the whole drums stem**: 1 hit in 243 bars, confidence "high" (my onsets 7.5 a bar). Snare precision
+  0.80 / recall 0.94; hats 0.50 / 1.0 (engine about twice my count). Other: same note 0.39. Audio lanes against my decode
+  -53.4 dB (48 kHz file, the browser's resampler). Instrument tracks alone -17.61 LUFS against -13.02.
+- Reports and project files are outside the repository. Nobody has listened.

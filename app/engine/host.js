@@ -1574,8 +1574,8 @@
     }
     function reductionOf(d) {
       if (!d || !d.ref || !d.ref.node) return null;
-      if (d.type === 'compressor' || d.type === 'limiter') {
-        var r = d.ref.node.reduction;
+      if (d.type === 'compressor' || d.type === 'limiter' || d.type === 'comp' || d.type === 'truepeak') {
+        var r = d.ref.node.reduction;                // comp, truepeak: dB (<= 0) from the worklet's meter message (E1)
         if (typeof r === 'number') return r;
         if (r && typeof r.value === 'number') return r.value;
         return null;
@@ -1586,6 +1586,21 @@
       }
       return null;
     }
+    // the key input of a track's insert (E1, ruling 9): index is the entry's place in the document's chain of that track;
+    // source is another track's name, or null / '' / 'self' for the insert's own input. tap: 'post' (default, after the
+    // source's fader and mute) or 'pre'. Stored on the entry as key (and keyTap when 'pre'), one undo step, rebuilt.
+    host.setKey = function (track, index, source, tap) {
+      var t = docTrack(ed.doc, track);
+      if (!t || !t.chain || !(index >= 0 && index < t.chain.length) || entryName(t.chain[index]) == null) return false;
+      if (source === 'self' || source === '') source = null;
+      if (source != null && (typeof source !== 'string' || source === track)) return false;
+      snapshot(ed);
+      var e = entryObject(t, index);
+      if (source == null) { delete e.key; delete e.keyTap; }
+      else { e.key = source; if (tap === 'pre') e.keyTap = 'pre'; else delete e.keyTap; }
+      host.commit();
+      return true;
+    };
     host.meter = function (id) {
       try {
         if (!live || !ctx) return { level: 0, peak: 0, reduction: null, correlation: null };

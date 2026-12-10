@@ -1024,7 +1024,7 @@
     function classicMenuItems() {
       return classicTypes().map(function (t) { return { label: CLASSIC_LABELS[t] || t, run: function () { addClassicTrack(t); } }; });
     }
-    function addKit(which) { return addDrumTracks(KITS[which].map(function (v) { return v + which; }), 'TR-' + which + ' kit'); }
+    function addKit(which) { return addDrumTracks(KITS[which].map(function (v) { return v + which; }), 'RC-' + which + ' kit'); }
     function voiceMenuItems() {
       return drumTypes().map(function (t) { return { label: voiceLabel(t), run: function () { addDrumTracks([t], t); } }; });
     }

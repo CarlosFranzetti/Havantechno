@@ -224,7 +224,50 @@
       seq.tracks[name] = tr;
       seq.order.push(name);
       seq._hitCount[name] = 0;
+      seq.wireKeys();                                      // E1, ruling 9: keys naming this track, or named by it
       return tr;
+    };
+    // ---------------------------------------------------------- key inputs (E1, ruling 9)
+    // the signal a keyed insert listens to: 'post' (default) is the source track's channel output, after its inserts,
+    // fader, pan and mute, so muting the kick stops it ducking the bass; 'pre' is the instrument's own output, before
+    // its inserts. null for a track that does not exist (the insert then keys from its own input).
+    seq.keySource = function (name, tap) {
+      var s = seq.tracks[name];
+      if (!s) return null;
+      if (tap === 'pre') return (s.inst && s.inst.out) || null;
+      return (s.channel && s.channel.output) || null;
+    };
+    // (re)wire every keyed insert of every track. Idempotent; called at the end of addTrack, so the order tracks are
+    // added in does not matter. A key on its own track, or a post-fader key that would close a loop (A keyed from B
+    // while B is keyed from A: Web Audio mutes a cycle with no delay in it), falls back to Self, in track order.
+    seq.wireKeys = function () {
+      if (!live) return 0;
+      var n = 0, edges = {}, i, j;
+      function reaches(a, b, seen) {                       // is there a post-fader key path a -> ... -> b?
+        if (a === b) return true;
+        if (seen[a]) return false; seen[a] = true;
+        var out = edges[a] || [];
+        for (var q = 0; q < out.length; q++) if (reaches(out[q], b, seen)) return true;
+        return false;
+      }
+      for (i = 0; i < seq.order.length; i++) {
+        var tname = seq.order[i], tr = seq.tracks[tname];
+        if (!tr || !tr.chain || !tr.chain.procs) continue;
+        for (j = 0; j < tr.chain.procs.length; j++) {
+          var p = tr.chain.procs[j];
+          if (!p || !p.keySource || !p.key) continue;
+          var src = p.keySource, tap = p.keyTap === 'pre' ? 'pre' : 'post', ok = src !== tname && !!seq.tracks[src];
+          if (ok && tap === 'post') {
+            if (reaches(tname, src, {})) ok = false;       // tname already feeds src: keying tname from src loops
+            else (edges[src] = edges[src] || []).push(tname);
+          }
+          p._keyOk = ok;
+        }
+        n += Processors.wireKeys(tr.chain, function (name, tp, proc) {
+          return proc && proc._keyOk === false ? null : seq.keySource(name, tp);
+        });
+      }
+      return n;
     };
 
     seq.setSend = function (track, send, level) {

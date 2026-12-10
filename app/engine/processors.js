@@ -668,7 +668,15 @@
     if (proc.spec && proc.spec.extKey && !proc.params.extKey) proc.set('extKey', true);
     return true;
   }
-  // every unit of a chain whose spec named a key source: resolve(sourceName, tap) -> AudioNode or null. Idempotent.
+  // back to Self: unplug the external key and switch extKey off, so the unit detects its own input
+  function clearKey(proc) {
+    if (!proc) return;
+    try { if (proc._keyFrom && proc.key) proc._keyFrom.disconnect(proc.key); } catch (e) {}
+    proc._keyFrom = null;
+    if (proc.spec && proc.spec.extKey && proc.params && proc.params.extKey) proc.set('extKey', false);
+  }
+  // every unit of a chain whose spec named a key source: resolve(sourceName, tap, proc) -> AudioNode or null. A null
+  // (a missing track, its own track, a loop) falls back to Self. Idempotent; returns the number of keys wired.
   function wireKeys(ch, resolve) {
     var n = 0;
     if (!ch || !ch.procs || typeof resolve !== 'function') return 0;
@@ -676,8 +684,9 @@
       var p = ch.procs[i];
       if (!p.keySource || !p.key) continue;
       var src = null;
-      try { src = resolve(p.keySource, p.keyTap || 'post'); } catch (e) { src = null; }
+      try { src = resolve(p.keySource, p.keyTap || 'post', p); } catch (e) { src = null; }
       if (src && connectKey(p, src)) n++;
+      else clearKey(p);
     }
     return n;
   }
@@ -785,6 +794,6 @@
   }
 
   root.Processors = { create: create, chain: chain, channel: channel, master: master, divSeconds: divSeconds,
-    connectKey: connectKey, wireKeys: wireKeys, presets: presets,
+    connectKey: connectKey, clearKey: clearKey, wireKeys: wireKeys, presets: presets,
     types: function () { return TYPES.slice(); }, spec: function (t) { return BUILD[t] ? BUILD[t].spec : null; } };
 })();
