@@ -1,0 +1,8 @@
+# K7 log (desk writer: manual and tutorial)
+
+## 2026-12-10 10:31 EST (15:31 UTC)
+Read: CLAUDE.md, memory.md, README.md, docs/manual/machines/README.md, rc-303.md, rc-909.md (headings and quick start), processors.md, app/CONTRACT.md (Blank start), app/ui/app.js (toolbar, keys, start, save, open, new, demo), system-editor.js (start panel, + track menu, device row), step-view.js, mixer-view.js, clip-view.js, import-view.js, export-dialog.js, settings.js, info.js, windows.js, appearance.js (labels), engine/songdoc.js (blank), engine/project.js (save, importTrack), engine/processors.js and worklets/fx-processor.js (comp, truepeak, plate, room), facedefs.js (faces of the four), log-E1.md.
+Not read: anything under local/, /home/user/AassMaster. The app was not run.
+Wrote: docs/manual/guide.md, tutorial.md, README.md; added Comp, Truepeak, Plate, Room and a notes section to processors/processors.md (the heading "Newer units not yet documented" is kept as a pointer, because ui/info.js maps the four units to it).
+Could not confirm: that a panel's step keys write the pattern into the section's play so the track sounds (tutorial route A step 3: a Sections check is given); the interface's use of the factory presets of the four units; project folders in the interface; the app run end to end.
+Labels that disagree with the rename: system-editor.js menu items still read "TR-808 kit", "TR-909 kit", "TR-909 kit (sampled)" and the kit track names are bd909 and so on; the guide and tutorial quote them and say so. info.js PROCESSORS still points the four units at "Newer units not yet documented". README.md says Settings has "Three tabs ... no theme or font options yet": the source has four tabs (Audio, Appearance, View, About).

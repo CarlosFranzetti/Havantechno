@@ -36,7 +36,7 @@ Version 0.2.0 (`app/package.json`). Each line names the file that implements it.
 - **Audio tracks and a sampler.** Audio clips on the grid, not time-stretched (`app/engine/audiotrack.js`). A sampler with single buffers and multi-sample programs, round robin, loops, choke groups, SFZ import and export, and automatic mapping from file names (`app/engine/synths.js`, `programs.js`).
 - **Instruments.** Five hardware-style instruments, each with a panel (`app/ui/panels.js`) and a page of its own (`app/solo/`). See "The instruments".
 - **Presets and patterns.** Factory and user patches, kits and patterns for every instrument, saved, loaded and copied as text (`app/engine/presets.js`).
-- **Settings.** Three tabs: Audio (output device, sample rate, latency, a test tone, export defaults), View, About (`app/ui/settings.js`). There are no theme or font options yet.
+- **Settings.** Four tabs: Audio (output device, sample rate, latency, a test tone, export defaults), Appearance (seven themes, interface and number fonts, text size), View, About (`app/ui/settings.js`, `app/ui/appearance.js`).
 - **Desktop shell.** Native dialogs, project folders and stem separation through Electron (`app/shell/`). Run on Linux only.
 
 Not working or not done: clips are not time-stretched, so a clip whose tempo differs from the song's drifts against the
@@ -62,7 +62,7 @@ Chrome or Edge (only Chromium has been tested). Click **Start audio** (browsers 
 **Play**. Click a section name in the ruler to jump. If port 8000 is taken, run `node tools/serve.js 8080`. Stop with
 Ctrl+C.
 
-In the System Editor press **+ track** to add a TR-808 or TR-909 kit (the 909 also as "sampled"), "Bass line synth
+In the System Editor press **+ track** to add an RC-808 or RC-909 kit (the 909 also as "sampled"), "Bass line synth
 (RC-303)", "Mono synth (RC-D)", "Poly synth (RC-106)" or a sampler track. Double-click a track's device to open its
 panel in a window. Space plays and pauses; Tab switches within a pair of views; Ctrl or Cmd with 1 to 4 picks a view;
 Ctrl or Cmd with Z undoes; Ctrl or Cmd with comma opens Settings.
@@ -190,7 +190,7 @@ docs/plans/                    the build plan, the roadmap and the strategy
 docs/research/                 Roundtable research: briefs, transcripts, discussion, votes, reports
 docs/archive/                  earlier context dumps and notes, word for word
 docs/screenshots/              screenshots used in this README
-docs/manual/                   the instruction manual and tutorial (to come)
+docs/manual/                   the instruction manual (`guide.md`), a tutorial, and a manual for each machine and for the processors
 legacy/dub-studio/   the first studio, archived and frozen
 index.html, vercel.json, hosted/   the hosting files (see docs/DEPLOY.md)
 local/                         not in the repository (git-ignored): the owner's own files, such as the 909 chip images

@@ -180,3 +180,10 @@ Run by the coordinator after these changes, before the whole suite: presets-chec
 One thing to say to the owner, from memory and not checked: "RC-808" is, as far as the coordinator recalls, also the name of a free software drum machine released around 2019 by former Roland engineers, and "RC-" is the prefix of Boss's loop pedals. Not verified.
 
 S1, K7 and K8 resumed after "Then continue everything"; D1 and E1 wait until the suite has passed on the renamed tree.
+
+## 2026-12-10 10:32 EST (15:32 UTC): K8 and K7 hand back
+
+- **K8 (Haiku), `ROADMAP.md`:** 24 Status cells rewritten with a pointer to this log. The coordinator read six of the changed rows against this log and found them faithful; the rest are not read line by line. K8 lists what it left alone as unsure (the 808 circuit models, the two import-dialog rows, the worklet true-peak row) and what has no row (the `Importer.onsets` kick fault, the Studio Crew's report).
+- **K7 (Sonnet), the manual:** `docs/manual/guide.md` (193 lines), `tutorial.md` (86), `README.md` (12), and the four new units in `processors/processors.md`. K7 did not run the app; every statement is from the source. Not read in full by the coordinator.
+- K7's findings, acted on by the coordinator: the "+ track" menu still said "TR-808 kit", "TR-909 kit" and "TR-909 kit (sampled)" (another maker's model names as our labels): now "RC-808 kit" and so on, in `system-editor.js`, its check, the READMEs, the contract, the guide and the tutorial. `info.js` points the four new units at their own headings. The Settings tooltip and two stale README lines (three tabs, manual "to come") corrected.
+- K7's findings, open: K7 found **no control in the interface that adds an insert to a track**; whether the RC-303 panel's step keys also set the section's play; whether the four units' factory presets are listed anywhere. These go to D1 and E1.

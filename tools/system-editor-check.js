@@ -501,19 +501,19 @@ function drumTests() {
   function undoN() { return host.editor()._undo.length; }
   var n0 = host.document().tracks.length, u0 = undoN(), expect808 = ['bd808', 'sd808', 'cp808', 'ch808', 'oh808', 'cb808', 'lt808', 'mt808', 'ht808'];
   plus().fire('click');
-  ok(item(/TR-808 kit/) && item(/TR-909 kit/) && item(/Drum voice/), 'the + track menu lists TR-808 kit, TR-909 kit and Drum voice...');
-  item(/TR-808 kit/).fire('click');
+  ok(item(/RC-808 kit/) && item(/RC-909 kit/) && item(/Drum voice/), 'the + track menu lists RC-808 kit, RC-909 kit and Drum voice...');
+  item(/RC-808 kit/).fire('click');
   var d = host.document(), added = d.tracks.slice(n0);
-  ok(added.length === 9 && added.map(function (t) { return t.type; }).join() === expect808.join(), 'TR-808 kit adds nine tracks with the core voice types (' + added.map(function (t) { return t.type; }).join(',') + ')');
+  ok(added.length === 9 && added.map(function (t) { return t.type; }).join() === expect808.join(), 'RC-808 kit adds nine tracks with the core voice types (' + added.map(function (t) { return t.type; }).join(',') + ')');
   ok(undoN() === u0 + 1, 'the 808 kit is one undo entry (+' + (undoN() - u0) + ')');
   ok(added.every(function (t) { return t.family === 'drums' && t.variants.A.cells.every(function (c) { return c === null; }); }), 'kit tracks are family drums with an empty pattern');
   var names = mountEl.find(function (x) { return x.attrs['data-track']; }).map(function (x) { return x.attrs['data-track']; });
   ok(names.indexOf('bd808') >= 0 && names.indexOf('bd808') <= 6 + 9 + 1 && mountEl.find(function (x) { return x.attrs['data-track'] === 'bd808'; })[0].attrs['data-fam'] === 'drums', 'kit rows render under DRUMS');
   host.editor().undo(); host.commit();
   ok(host.document().tracks.length === n0, 'one undo removes the whole kit');
-  var u1 = undoN(); plus().fire('click'); item(/TR-909 kit/).fire('click');
+  var u1 = undoN(); plus().fire('click'); item(/RC-909 kit/).fire('click');
   var a9 = host.document().tracks.slice(n0).map(function (t) { return t.type; });
-  ok(a9.join() === 'bd909,sd909,cp909,ch909,oh909,lt909,mt909,ht909,rs909,cr909,rd909' && undoN() === u1 + 1, 'TR-909 kit adds eleven tracks in one undo entry (' + a9.length + ')');
+  ok(a9.join() === 'bd909,sd909,cp909,ch909,oh909,lt909,mt909,ht909,rs909,cr909,rd909' && undoN() === u1 + 1, 'RC-909 kit adds eleven tracks in one undo entry (' + a9.length + ')');
   host.editor().undo(); host.commit();
   // single voice through the submenu
   var n1 = host.document().tracks.length, u2 = undoN();
@@ -527,7 +527,7 @@ function drumTests() {
   return Promise.resolve();
 }
 
-// ------------------------------------------------------------------ the sampled TR-909 kit (Pressing Crew G2; engine/sampled909.js, K1)
+// ------------------------------------------------------------------ the sampled RC-909 kit (Pressing Crew G2; engine/sampled909.js, K1)
 function sampledTests() {
   if (hostKind !== 'real Host.create()' || !sb.Drums) { console.log('  (sampled 909 cases skipped: need the real Host and Drums)'); return Promise.resolve(); }
   function plus() { return mountEl.find(function (x) { return hasClass(x, 'se-btn') && x.textContent === '+ track'; })[0]; }
@@ -536,15 +536,15 @@ function sampledTests() {
   function undoN() { return host.editor()._undo.length; }
   function close() { var m = mountEl.find(function (x) { return hasClass(x, 'se-menu'); })[0]; if (m) plus().fire('click'); }
   plus().fire('click');
-  var off = item(/TR-909 kit \(sampled\)/);
+  var off = item(/RC-909 kit \(sampled\)/);
   ok(off && off.disabled && /not on this page/.test(off.textContent), 'without sampled909.js the sampled kit is listed, disabled, with its reason (' + (off && off.textContent) + ')');
   close();
   load('engine/sampled909.js');
   ok(!!sb.Sampled909, 'sampled909.js loads');
   var n0 = host.document().tracks.length, u0 = undoN();
   plus().fire('click');
-  var on = item(/TR-909 kit \(sampled\)/);
-  ok(on && !on.disabled && item(/^TR-909 kit$/), '"TR-909 kit (sampled)" sits beside "TR-909 kit" and is enabled');
+  var on = item(/RC-909 kit \(sampled\)/);
+  ok(on && !on.disabled && item(/^RC-909 kit$/), '"RC-909 kit (sampled)" sits beside "RC-909 kit" and is enabled');
   on.fire('click');
   var a = host.document().tracks.slice(n0);
   ok(a.map(function (t) { return t.type; }).join() === 'bd909s,sd909s,cp909s,ch909s,oh909s,lt909s,mt909s,ht909s,rs909s,cr909s,rd909s' && a.every(function (t) { return t.inst === t.type && t.family === 'drums'; }) && undoN() === u0 + 1,

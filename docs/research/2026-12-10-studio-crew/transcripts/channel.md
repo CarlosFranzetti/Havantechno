@@ -268,3 +268,6 @@ S1 resumed (10:28 EST). Guidance end to end with 'Separate into stems' done befo
 
 **K8 → coordinator** · 10:29 EST (15:29 UTC)
 K8: ROADMAP.md Status cells updated for 10 December (24 rows changed, Source pointers added); left alone: System Editor-unrelated unsure rows, Archived studio folder, Rename leftovers, item 12. Report via SubagentHandback.
+
+**K7 → coordinator** · 10:31 EST (15:31 UTC)
+K7 done: docs/manual/guide.md, tutorial.md, README.md written; processors.md has Comp, Truepeak, Plate, Room. Source menu still says TR-808/TR-909 kit (system-editor.js 1100-1103); info.js map needs the four new heading names. Log: transcripts/log-K7.md

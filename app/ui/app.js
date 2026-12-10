@@ -832,7 +832,7 @@
     B.win.addEventListener('click', function () { toggleWinMenu(); });
     right.appendChild(B.win);
 
-    B.settings = button('', 'Settings', 'Settings: audio, view, about (Ctrl/Cmd+,)');
+    B.settings = button('', 'Settings', 'Settings: audio, appearance, view, about (Ctrl/Cmd+,)');
     B.settings.setAttribute('aria-haspopup', 'dialog');
     B.settings.addEventListener('click', function () { openSettings(); });
     right.appendChild(B.settings);

@@ -1097,10 +1097,10 @@
         } },
         { label: 'Sampler track from file\u2026', run: pickSampler },
         { label: 'Sampler track from folder\u2026', run: function () { pickProgramSource({ directory: true }); } },
-        { label: 'TR-808 kit', disabled: !drumTypes().length, run: function () { addKit('808'); } },
-        { label: 'TR-909 kit', disabled: !drumTypes().length, run: function () { addKit('909'); } },
-        { label: 'TR-909 kit (sampled)' + (sampledReason() ? ' \u2014 ' + sampledReason() : ''), disabled: !sampledTypes().length || !!sampledReason(),
-          run: function () { addDrumTracks(KITS['909'].map(function (v) { return v + '909s'; }), 'TR-909 kit (sampled)'); } },
+        { label: 'RC-808 kit', disabled: !drumTypes().length, run: function () { addKit('808'); } },
+        { label: 'RC-909 kit', disabled: !drumTypes().length, run: function () { addKit('909'); } },
+        { label: 'RC-909 kit (sampled)' + (sampledReason() ? ' \u2014 ' + sampledReason() : ''), disabled: !sampledTypes().length || !!sampledReason(),
+          run: function () { addDrumTracks(KITS['909'].map(function (v) { return v + '909s'; }), 'RC-909 kit (sampled)'); } },
         { label: 'Drum voice\u2026', disabled: !drumTypes().length, keepOpen: true }
       ].concat(classicMenuItems()).concat([
         { label: 'Import SFZ\u2026', run: function () { pickProgramSource({ accept: '.sfz,audio/*,' + ['wav', 'mp3', 'ogg', 'flac', 'aif', 'aiff'].map(function (e) { return '.' + e; }).join(',') }); } },

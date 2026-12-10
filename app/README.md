@@ -74,7 +74,7 @@ They compare numbers, not sound.
 | `ui/panels.js`, `ui/panels.css` | `Panels`: the hardware-style panels (RC-808, RC-909 with its voice source, RC-303, RC-D, RC-106) and the drum machines' pattern bank. |
 | `ui/system-editor.js`, `ui/step-view.js`, `ui/mixer-view.js`, `ui/clip-view.js` | The four views. `clip-view.js` is the Sections view. |
 | `ui/windows.js` | `Windows`: device windows (in-page on the web, child windows in Electron), link modes, tile, cascade, the Preset menu; opens on the panel or the controls as `Settings.get('view.deviceOpen')` says. |
-| `ui/export-dialog.js`, `ui/settings.js`, `ui/import-view.js`, `ui/views.css`, `ui/import-view.css` | `ExportDialog`, `Settings` (tabs audio, view, about), `ImportView` (the import dialog, the report, the reference lane). |
+| `ui/export-dialog.js`, `ui/settings.js`, `ui/import-view.js`, `ui/views.css`, `ui/import-view.css` | `ExportDialog`, `Settings` (tabs audio, appearance, view, about), `ImportView` (the import dialog, the report, the reference lane). |
 | `ui/app.js` | Frame, control bar, view switch, keys, the start gate, New, open, save, export, relink. |
 | `solo/solo.js` and the page files | `Solo.boot(opts)`: the framework of the instrument pages (the `sections` option is for the drum machines); one page per instrument. |
 | `shell/main.js`, `shell/preload.js`, `shell/files.js`, `shell/separation.js` | The Electron main process, the `RecutShell` bridge (dialogs, file reads, device windows, ROM import) and the stem-separation runner (also used by `tools/serve.js`). |
@@ -95,7 +95,7 @@ velocities to regions of one or more files (`doc.programs[id]`, plain JSON). Con
 
 `engine/drums.js` holds 27 voices: sixteen for the TR-808 (`bd808 sd808 cp808 ch808 oh808 cy808 cb808 lt808 mt808 ht808
 lc808 mc808 hc808 rs808 cl808 ma808`) and eleven for the TR-909 (`bd909 sd909 lt909 mt909 ht909 rs909 cp909 ch909 oh909
-cr909 rd909`). "+ track" offers a TR-808 kit (nine tracks), a TR-909 kit (eleven), a sampled TR-909 kit and a "Drum
+cr909 rd909`). "+ track" offers an RC-808 kit (nine tracks), an RC-909 kit (eleven), a sampled RC-909 kit and a "Drum
 voice…" submenu. Each parameter row in a voice's spec has a `basis`: `manual` (the service notes' tables), `paper` (the
 Werner papers, CC BY), `source` (constants read from andremichelle/tr-909, AGPL-3.0-or-later, cited by file and line in
 the code) or `prior` (a guess; the control shows a dotted ring).

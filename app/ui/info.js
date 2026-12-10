@@ -47,8 +47,8 @@
     filter: 'Filter', saturator: 'Saturator', delay: 'Delay', reverb: 'Reverb', eq3: 'EQ3', compressor: 'Compressor',
     limiter: 'Limiter', sidechain: 'Sidechain', widener: 'Widener', chorus: 'Chorus', decorrelate: 'Decorrelate',
     // the Effects team's four newer units: the manual names them in one section and says they are not yet documented
-    comp: 'Newer units not yet documented', truepeak: 'Newer units not yet documented',
-    plate: 'Newer units not yet documented', room: 'Newer units not yet documented'
+    comp: 'Comp', truepeak: 'Truepeak',
+    plate: 'Plate', room: 'Room'
   };
   var PROC_TITLE = { eq3: 'EQ3' };
 
