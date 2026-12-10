@@ -119,6 +119,7 @@
     '.se-dev[data-fam]{border-top:3px solid var(--fam-ink,var(--line,#262a32))}',
     '.se-dtitle{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim,#8a8f99);cursor:default;user-select:none}',
     '.se-dbody{padding:4px 6px 6px}',
+    '.se-dbar{display:flex;justify-content:flex-end;padding:4px 6px 0}',
     '.se-pin{display:flex;align-items:stretch;gap:6px;flex:0 0 auto;padding-left:8px;border-left:1px solid var(--line,#262a32)}',
     '.se-pgroup{display:flex;flex-direction:column;gap:4px;min-width:0}',
     '.se-pchips{display:flex;flex-wrap:wrap;gap:4px}',
@@ -175,6 +176,8 @@
     if (p === true) return 'A';
     return p || null;
   }
+  // the model names on the hardware-style panels, for the engine types that have one
+  var MODEL_NAME = { tb303: 'HVT-303', modeld: 'HVT-D', juno: 'HVT-106' };
   function isSamplerTrack(t) { return !!t && (t.type === 'sampler' || t.inst === 'sampler'); }
   function stripExt(n) { return String(n || '').replace(/\.[A-Za-z0-9]{1,5}$/, ''); }
   function famOf(name) { return FAMILY[name] || 'keys'; }
@@ -712,8 +715,9 @@
       }
       return false;
     }
-    function deviceBox(d, fam) {
+    function deviceBox(d, fam, head) {
       var box = make('div', 'se-dev'); attr(box, 'data-fam', fam || d.family || 'utility');
+      if (head) box.appendChild(head);
       var b = make('div', 'se-dbody');
       box.appendChild(b);
       on(box, 'dblclick', function (e) { if (inHead(e, box)) openWindow(d.id); });
@@ -773,7 +777,18 @@
       var pat = buildPattern(d, S.sel, faces);
       chain.appendChild(pat.box);
       orderedDevices(S.sel).forEach(function (dev) {
-        var db = deviceBox(dev, dev.family);
+        var bar = null;
+        // C1 finding 8: an instrument with a hardware-style panel gets a visible way to it (it was a double-click on
+        // the face head, with only a tooltip to say so)
+        var pk = dev.kind === 'instrument' && root.Panels && isFn(root.Panels.for) ? safe(function () { return root.Panels.for(dev, host); }, null) : null;
+        if (pk && root.Windows && isFn(root.Windows.open)) {
+          var ob = make('button', 'se-btn se-openpanel', 'Open panel');
+          bar = make('div', 'se-dbar');
+          attr(ob, 'type', 'button'); attr(ob, 'title', 'Open the ' + (MODEL_NAME[dev.inst || dev.type] || 'hardware-style') + ' panel in a window (or double-click the device head)');
+          on(ob, 'click', function () { safe(function () { root.Windows.open(dev.id, host, { view: 'panel' }); }); });
+          bar.appendChild(ob);
+        }
+        var db = deviceBox(dev, dev.family, bar);
         renderFace(dev, 'face', db.body, faces);
         chain.appendChild(db.box);
       });
@@ -982,20 +997,22 @@
     }
     // ---- classic synths (Classics, engine/classics.js): one mono track with an empty pattern; the panel edits its steps
     var CLASSIC_LABELS = { tb303: 'Bass line synth (HVT-303)', modeld: 'Mono synth (HVT-D)', juno: 'Poly synth (HVT-106)' };
+    var CLASSIC_KIND = { tb303: 'bass line synth', modeld: 'mono synth', juno: 'poly synth' };
     function classicTypes() { var C = root.Classics; return C && isFn(C.types) ? C.types() : []; }
     function addClassicTrack(type) {
       var ed = host.editor();
       if (!ed || !isFn(ed.addTrack)) { setStatus('This host cannot add tracks.'); return null; }
       if (classicTypes().indexOf(type) < 0) { setStatus('That synth is not available.'); return null; }
-      var name = type, n = 2, ok = false;
+      // C1 finding 8: the track is named by the model (HVT-303, HVT-303_2), not by the engine type (tb303)
+      var base = MODEL_NAME[type] || type, name = base, n = 2, ok = false;
       var run = function (e) {
-        while (e.track(name) || name === 'send' || name === 'master') name = type + '_' + (n++);
+        while (e.track(name) || name === 'send' || name === 'master') name = base + '_' + (n++);
         ok = !!e.addTrack({ name: name, type: type, inst: type, family: type === 'juno' ? 'keys' : 'bass', gain: 0.8, variants: { A: EMPTY_PATTERN } });
       };
       if (isFn(ed.group)) ed.group(run); else run(ed);
       if (!ok) return null;
       host.commit();
-      setStatus('Added ' + (CLASSIC_LABELS[type] || type) + ' as track ' + name + '. Open its window to edit the steps.');
+      setStatus('Added track ' + name + (CLASSIC_KIND[type] ? ' (' + CLASSIC_KIND[type] + ')' : '') + '. Open panel, above its device, edits the steps.');
       if (!disposed) select(name);
       return name;
     }

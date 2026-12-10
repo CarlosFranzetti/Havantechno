@@ -588,4 +588,44 @@ function inertTests() {
   return Promise.resolve();
 }
 
-samplerTests().then(programTests).then(drumTests).then(sampledTests).then(inertTests).then(finish, function (e) { console.log('FAIL: ' + e.message); process.exitCode = 1; });
+// Operator Crew D1, C1 findings 8 and 2: a classic synth from the + track menu is named by its model and its device
+// gets an Open panel button; the track list and the device row are two regions with a bar between them
+function classicTests() {
+  if (hostKind !== 'real Host.create()' || !sb.Classics) { console.log('  (classic synth cases skipped: need the real Host and Classics)'); return Promise.resolve(); }
+  function plus() { return mountEl.find(function (x) { return hasClass(x, 'se-btn') && x.textContent === '+ track'; })[0]; }
+  function item(re) { return mountEl.find(function (x) { return hasClass(x, 'se-menuitem') && re.test(x.textContent); })[0]; }
+  var keepP = sb.Panels, keepOpen = sb.Windows.open, keepSel = sb.Windows.onSelect, opened = [];
+  sb.Windows.onSelect = function () {};           // the real windows.js would draw a panel through the stub below
+  sb.Panels = { for: function (dev) { return dev && dev.type === 'tb303' ? 'hvt303' : null; } };
+  sb.Windows.open = function (id, h, o) { opened.push([id, h === host, o && o.view]); };
+  plus().fire('click');
+  var it = item(/HVT-303/);
+  ok(!!it, 'the + track menu offers the HVT-303');
+  it.fire('click');
+  var names = host.document().tracks.map(function (t) { return t.name; });
+  ok(names.indexOf('HVT-303') >= 0 && names.indexOf('tb303') < 0, 'a new 303 track is named by the model: HVT-303');
+  var st = mountEl.find(function (x) { return hasClass(x, 'se-status'); })[0];
+  ok(/^Added track HVT-303 \(bass line synth\)/.test(st.textContent), 'the status names the track and what it is (' + st.textContent + ')');
+  var btn = mountEl.find(function (x) { return hasClass(x, 'se-openpanel'); });
+  ok(btn.length === 1 && btn[0].textContent === 'Open panel', 'its device shows one Open panel button');
+  btn[0].fire('click');
+  ok(opened.length === 1 && opened[0][0] === 'track:HVT-303' && opened[0][1] && opened[0][2] === 'panel', 'Open panel opens the window on the panel view (' + JSON.stringify(opened) + ')');
+  plus().fire('click'); item(/HVT-303/).fire('click');
+  ok(host.document().tracks.some(function (t) { return t.name === 'HVT-303_2'; }), 'a second one is HVT-303_2');
+  view.select('kick');
+  ok(mountEl.find(function (x) { return hasClass(x, 'se-openpanel'); }).length === 0, 'a device with no panel has no Open panel button');
+  sb.Panels = keepP; sb.Windows.open = keepOpen; sb.Windows.onSelect = keepSel;
+  host.editor().undo(); host.commit(); host.editor().undo(); host.commit();
+  // finding 2: regions
+  var se = mountEl.find(function (x) { return hasClass(x, 'se'); })[0], kids = se.children.map(function (x) { return x.className; });
+  ok(kids.join('|') === 'se-tracks|se-split|se-devrow', 'the editor is the track list, a bar, then the device row (' + kids.join('|') + ')');
+  var bar = se.children[1];
+  ok(bar.attrs.role === 'separator' && bar.attrs.tabindex === '0' && bar.attrs['aria-valuenow'] === '40', 'the bar is a focusable separator at 40 %');
+  bar.fire('keydown', { key: 'ArrowUp', preventDefault: function () {} });
+  ok(bar.attrs['aria-valuenow'] === '45', 'ArrowUp gives the device row 5 % more');
+  bar.fire('dblclick');
+  ok(bar.attrs['aria-valuenow'] === '40', 'double-click puts it back at 40 %');
+  return Promise.resolve();
+}
+
+samplerTests().then(programTests).then(drumTests).then(sampledTests).then(inertTests).then(classicTests).then(finish, function (e) { console.log('FAIL: ' + e.message); process.exitCode = 1; });

@@ -198,7 +198,10 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
     i303.trigger(1 + 2 * st, { midi: 48, dur: d, step: 2, accent: true });
     var osc3 = count(ctx, 'osc'), o3 = ctx.nodes.filter(function (n) { return n.type_ === 'osc'; })[osc2 - 1];
     ok(osc1 === 1 && osc2 === 2 && osc3 === 2, 'a note slid into keeps the running voice (no new oscillator): ' + [osc1, osc2, osc3]);
-    ok(o3.frequency.calls.some(function (c) { return c[0] === 'setTargetAtTime' && near(c[1], 130.81, 0.1) && near(c[2], 1 + 2 * st, 1e-9) && near(c[3], 0.022, 1e-9); }), 'the slide glides the oscillator to the new pitch with tau 22 ms at slideTime 60 (P1 second pass)');
+    ok(o3.frequency.calls.some(function (c) { return c[0] === 'setValueAtTime' && near(c[1], 130.81, 0.1) && near(c[2], 1 + 2 * st, 1e-9); }) &&
+       o3.detune.calls.some(function (c) { return c[0] === 'setValueAtTime' && near(c[1], -1000, 1e-6) && near(c[2], 1 + 2 * st, 1e-9); }) &&
+       o3.detune.calls.some(function (c) { return c[0] === 'setTargetAtTime' && c[1] === 0 && near(c[2], 1 + 2 * st, 1e-9) && near(c[3], 0.022, 1e-9); }),
+       'B3 (wave 3): the fallback\'s slide is an RC in octaves from the present pitch (frequency steps to the new note, detune from -1000 ct to 0 with tau 22 ms at slideTime 60), as the worklet\'s and A2\'s slide.json');
     var g1 = ctx.nodes.filter(function (n) { return n.type_ === 'gain'; });
     ok(i303._live.length >= 2, 'notes are registered in _live (' + i303._live.length + ')');
     // accent: the accented note's level ramp and filter peak are higher (fresh instrument: two single notes)
@@ -272,6 +275,24 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   n2.parameters.forEach(function (p, k) { W2[k] = p; });
   t2.trigger(1, { midi: 36, dur: d, step: 0 }); t2.trigger(1 + st, { midi: 36, dur: d, step: 1, slide: true });
   ok(W2.gate.at(1 + 3 * st - 1e-4) === 1 && W2.gate.at(1 + 3 * st + 1e-4) === 0, 'a slide with no next note releases two steps after it starts (P1 ruling)');
+  // B3 (wave 3, 2026-12-09): B2's four requests (channel 19:38 EST), as the planner sees them. ev.next is the sequencer's
+  // (D1's) field: the MIDI note of the step that will play next, null for a rest
+  var t3 = CW.create(ctx, 'tb303'), n3 = ctx.worklets[ctx.worklets.length - 1], W3 = {}, G = 3.5 / 6;
+  n3.parameters.forEach(function (p, k) { W3[k] = p; });
+  t3.trigger(1, { midi: 36, dur: d, step: 0, slide: true, next: null });
+  t3.trigger(1 + 2 * st, { midi: 40, dur: d, step: 2 });
+  ok(W3.gate.at(1 + G * st - 1e-4) === 1 && W3.gate.at(1 + G * st + 1e-4) === 0 && W3.slide.at(1 + 2 * st) === 0, 'B3 (B2 request 1): a slide into a rest (ev.next null) is an ordinary note: the gate falls at 58.3 % of the step, the next note retriggers');
+  t3.trigger(2, { midi: 36, dur: d, step: 8, slide: true, next: 43 }); t3.trigger(2 + st, { midi: 43, dur: d, step: 9 });
+  ok(W3.gate.at(2 + G * st + 1e-3) === 1 && W3.gate.at(2 + st - 1e-4) === 1 && W3.slide.at(2 + st) === 1, 'B3: a slide with ev.next a pitch holds its gate and the next note is legato');
+  t3.trigger(3, { midi: 36, dur: 2 * st * 0.95 - 0.01, step: 16, slide: true, next: 48 }); t3.trigger(3 + 2 * st, { midi: 48, dur: d, step: 18 });
+  ok(W3.gate.at(3 + (1 + G) * st + 1e-3) === 1 && W3.gate.at(3 + 2 * st - 1e-4) === 1 && W3.pitch.at(3 + 1.5 * st) === 36 && W3.pitch.at(3 + 2 * st) === 48 && W3.slide.at(3 + 2 * st) === 1,
+     'B3 (B2 request 2): slide, tie, note: the gate is held through the tie, the pitch moves (and glides) only at the end of the tied group');
+  t3.trigger(4, { midi: 36, dur: 2 * st * 0.95 - 0.01, step: 24, slide: true, next: null });
+  ok(W3.gate.at(4 + (1 + G) * st - 1e-4) === 1 && W3.gate.at(4 + (1 + G) * st + 1e-4) === 0, 'B3 (B2 request 2): slide, tie, rest: released at 58.3 % of the tie\'s last step');
+  t3.trigger(5, { midi: 36, dur: d, step: 32, slide: true, next: 40 }); t3.trigger(5 + st, { midi: 40, dur: d, step: 33 });
+  ok(W3.slide.at(5 + st) === 1 && W3.gate.at(5 + st - 1e-4) === 1, 'B3 (B2 request 3): a slide on the last step glides into the first step when the pattern repeats (the trigger at the loop start is legato)');
+  t3.trigger(6, { midi: 36, dur: 3 * st * 0.95 - 0.01, step: 40, accent: true }); t3.trigger(6 + 4 * st, { midi: 36, dur: d, step: 44 });
+  ok(W3.acc.at(6 + 2.5 * st) === 1 && W3.acc.at(6 + 3.5 * st) === 1 && W3.acc.at(6 + 4 * st) === 0, 'B3 (B2 request 4): an accent is latched through its tie and the rest after it, until the next (unaccented) note');
   // scheduled knob writes, locks
   t.set('cutoff', 900, { at: 5 });
   ok(W.cutoff.calls.some(function (c) { return c[0] === 'set' && c[1] === 900 && c[2] === 5; }), 'set(name, v, {at}) is a setValueAtTime at that time');
@@ -372,7 +393,7 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   console.log('6. processors (stubbed AudioWorkletGlobalScope)');
   function run(name, seconds, events, consts, popts) {
     var Pc = loadProcs(44100)[name], desc = Pc.parameterDescriptors, proc = new Pc({ processorOptions: popts || { seed: 22051 } });
-    var N = Math.ceil(seconds * 44100), out = new Float32Array(N), outR = new Float32Array(N), cur = {}, evs = {};
+    var N = Math.ceil(seconds * 44100), out = new Float32Array(N), outR = new Float32Array(N), cur = {}, evs = {}, prb = popts && popts.probe ? [0, 1, 2, 3].map(function () { return new Float32Array(N); }) : null;
     desc.forEach(function (dd) { cur[dd.name] = (consts && dd.name in consts) ? consts[dd.name] : dd.defaultValue; evs[dd.name] = ((events || {})[dd.name] || []).slice(); });
     for (var b = 0; b < N; b += 128) {
       var P = {}, o = new Float32Array(128), o2 = new Float32Array(128);
@@ -383,10 +404,12 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
         for (var q = 0; q < 128; q++) { while (e.length && e[0][0] * 44100 <= b + q) cur[dd.name] = e.shift()[1]; a[q] = cur[dd.name]; }
         P[dd.name] = a;
       });
-      var alive = proc.process([], [[o, o2]], P);
+      var pr = prb ? [0, 1, 2, 3].map(function () { return new Float32Array(128); }) : null;
+      var alive = proc.process([], pr ? [[o, o2], pr] : [[o, o2]], P);
       out.set(o.subarray(0, Math.min(128, N - b)), b); outR.set(o2.subarray(0, Math.min(128, N - b)), b);
+      if (pr) for (var c = 0; c < 4; c++) prb[c].set(pr[c].subarray(0, Math.min(128, N - b)), b);
     }
-    out.alive = alive; out.proc = proc; out.R = outR;
+    out.alive = alive; out.proc = proc; out.R = outR; out.probe = prb;   // probe: cutoff Hz, oscillator Hz, VCA gain, accent wiper
     return out;
   }
   function peakOf(x, a, b) { var mm = 0; for (var q = a; q < b; q++) mm = Math.max(mm, Math.abs(x[q])); return mm; }
@@ -428,8 +451,10 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   var e8s = { trig: e8.trig, gate: e8.gate, pitch: e8.pitch, acc: e8.acc, slide: [] };
   for (q = 0; q < 32; q++) e8s.slide.push([0.05 + q * sd8, [4, 8, 12].indexOf(q % 16) >= 0 ? 1 : 0]);
   var dr0 = run('hvt-tb303', 4.3, e8s, {}), dr1 = run('hvt-tb303', 4.3, e8s, { filterModel: 0 });
-  ok(fnvOf(dr0) === 3592284978 && ssOf(dr0) === 1229.7142435146884 && peakOf(dr0, 0, dr0.length) === 0.7629093527793884 && fnvOf(dr1) === 3592284978,
-     'B3: the draft tier (the default, and filterModel 0) is bit-identical to the engine before B3 on a 4.3 s accent/slide pattern (FNV ' + fnvOf(dr0) + ', sum of squares ' + ssOf(dr0) + ')');
+  // wave 3 (B3, 2026-12-09): the accent sweep changed (log-B3.md "Changed behaviour": on this pattern the difference is -25.5 dB
+  // re the signal; the sum of squares was 1229.7142435146884, FNV 3592284978). The draft tier and filterModel 0 still agree.
+  ok(fnvOf(dr0) === 77618970 && ssOf(dr0) === 1227.372647365165 && fnvOf(dr1) === 77618970,
+     'B3: the draft tier (the default, and filterModel 0) on a 4.3 s accent/slide pattern: FNV ' + fnvOf(dr0) + ', sum of squares ' + ssOf(dr0) + ' (changed by wave 3\'s accent sweep only)');
   var c1 = run('hvt-tb303', 0.6, ev, { filterModel: 1 }), c2 = run('hvt-tb303', 0.6, ev, { filterModel: 1 }), sameC = true;
   for (q = 0; q < c1.length; q++) if (c1[q] !== c2[q]) { sameC = false; break; }
   ok(c1.every(isFinite) && peakOf(c1, 0, 4410) === 0 && peakOf(c1, 4410, 9000) > 0.05 && sameC, 'B3: the circuit tier is silent before the first trig, sounds after it, finite, identical on two runs');
@@ -446,6 +471,33 @@ var BASES = { manual: 1, paper: 1, source: 1, prior: 1 };
   Object.keys(e8).forEach(function (kq) { swE[kq] = e8[kq]; });
   var sw2 = run('hvt-tb303', 2.2, swE, { resonance: 0.9 });
   ok(sw2.every(isFinite) && peakOf(sw2, 0, sw2.length) < 1.2 && peakOf(sw2, 0, sw2.length) > 0.05 && sw1.every(isFinite), 'B3: switching the tier every 0.3 s while notes play stays finite and bounded (peak ' + peakOf(sw2, 0, sw2.length).toFixed(3) + ')');
+  // B3 (wave 3, 2026-12-09): the accent sweep against A2's accent-sweep.json (shape) and the circuit's routing (log-B3.md)
+  var e0 = { trig: [], gate: [], pitch: [], acc: [], slide: [] };
+  for (q = 0; q < 32; q++) { var t0q = 0.05 + q * sd8; e0.trig.push([t0q, q + 1]); e0.pitch.push([t0q, ln[q % 16]]); e0.acc.push([t0q, 0]); e0.gate.push([t0q, 1], [t0q + sd8 / 2, 0]); e0.slide.push([t0q, [4, 8, 12].indexOf(q % 16) >= 0 ? 1 : 0]); }
+  var na0 = run('hvt-tb303', 4.3, e0, {}), na1 = run('hvt-tb303', 4.3, e0, { filterModel: 1 });
+  ok(fnvOf(na0) === 3068591567 && fnvOf(na1) === 2338195226, 'B3 (wave 3): without accents both tiers are bit-identical to the engine before wave 3 (FNV ' + fnvOf(na0) + ', ' + fnvOf(na1) + ')');
+  var accRun = function (consts, accs, nSteps, st2) {      // one note per step, pitch 36; accs: per-step accent flags; returns the probe
+    var ea = { trig: [], gate: [], pitch: [[0, 36]], acc: [] }, sp = st2 || 0.125;
+    for (var z = 0; z < nSteps; z++) { var tz = 0.02 + z * sp; ea.trig.push([tz, z + 1]); ea.gate.push([tz, 1], [tz + 0.583 * sp, 0]); ea.acc.push([tz, accs[z] ? 1 : 0]); }
+    var r = run('hvt-tb303', 0.02 + (nSteps + 0.5) * sp, ea, consts, { probe: true }), pk = [];
+    for (z = 0; z < nSteps; z++) { var a0 = Math.round((0.02 + z * sp) * 44100), a1 = Math.round((0.02 + (z + 1) * sp) * 44100), mw = 0, mf = 0; for (var y = a0; y < a1; y++) { mw = Math.max(mw, r.probe[3][y]); mf = Math.max(mf, r.probe[0][y]); } pk.push({ w: mw, fc: mf }); }
+    return pk;
+  };
+  var lo4 = accRun({ cutoff: 400, envMod: 0, resonance: 0, accent: 1 }, [0, 1], 2), hi4 = accRun({ cutoff: 1600, envMod: 0, resonance: 0, accent: 1 }, [0, 1], 2);
+  var rLo = lo4[1].fc / lo4[0].fc, rHi = hi4[1].fc / hi4[0].fc;
+  ok(rLo > 1.2 && Math.abs(rHi / rLo - 1) < 0.01, 'B3 (wave 3): the accent sweep adds octaves (it enters the expo converter): the accented note\'s cutoff over the plain note\'s is the same at cutoff 400 and 1600 (' + rLo.toFixed(3) + ', ' + rHi.toFixed(3) + ')');
+  var cal = accRun({ cutoff: 500, envMod: 0.5, resonance: 0, accent: 1 }, [0, 1], 2, 60 / 126 / 4);
+  ok(Math.abs(cal[1].fc / 2485 - 1) < 0.01, 'B3 (wave 3): calibration kept: a single full accent at resonance 0, cutoff 500, envMod 0.5 peaks at ' + cal[1].fc.toFixed(0) + ' Hz (2485 before, within 1 %)');
+  var k5 = accRun({ resonance: 0, accent: 0.5 }, [1], 1), k1 = accRun({ resonance: 0, accent: 1 }, [1], 1);
+  ok(Math.abs((k5[0].w / k1[0].w) / 0.42 - 1) <= 0.1, 'B3 (wave 3): the accent knob law (VR7\'s source resistance and D24\'s drop): first wiper peak at knob 0.5 over knob 1 is ' + (k5[0].w / k1[0].w).toFixed(3) + ' (A2: 0.420, within 10 %)');
+  var alt0 = accRun({ resonance: 0, accent: 1 }, [1, 0, 1], 3);
+  ok(Math.abs((alt0[1].w / alt0[0].w) / 0.528 - 1) <= 0.1, 'B3 (wave 3): a plain step after an accent keeps ' + (alt0[1].w / alt0[0].w).toFixed(3) + ' of the first accent\'s wiper voltage at resonance 0 (A2: 0.528, within 10 %; the gang of VR4 is 50k)');
+  var run4 = accRun({ resonance: 0, accent: 1 }, [1, 1, 1, 1, 1], 5);
+  ok(run4[4].w / run4[0].w > 1.2 && run4[4].w / run4[0].w < 1.45, 'B3 (wave 3): consecutive accents build up: the fifth wiper peak is ' + (run4[4].w / run4[0].w).toFixed(3) + ' x the first at resonance 0 (A2: 1.319)');
+  // B2 request 4 in the processor: an accent stays latched through a rest (no trigger) and ends at the next unaccented note
+  var lat = run('hvt-tb303', 0.7, { trig: [[0.05, 1], [0.425, 2]], gate: [[0.05, 1], [0.123, 0], [0.425, 1], [0.5, 0]], acc: [[0.05, 1], [0.425, 0]], pitch: [[0, 36]] }, { accent: 0.8 }, { probe: true });
+  var latOut = peakOf(lat, Math.round(0.2 * 44100), Math.round(0.42 * 44100));
+  ok(latOut < 1e-6 && lat.proc.accentGain === 0, 'B3 (B2 request 4): no sound while the gate is low after an accented note (peak ' + latOut.toExponential(1) + '); the next, unaccented note clears the accent');
 
   // juno processor
   var je = { trig0: [[0.05, 1]], gate0: [[0.05, 1], [0.6, 0]], pitch0: [[0, 57]], trig1: [[0.05, 1]], gate1: [[0.05, 1], [0.6, 0]], pitch1: [[0, 61]] };
