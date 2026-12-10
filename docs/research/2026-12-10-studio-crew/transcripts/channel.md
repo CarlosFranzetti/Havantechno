@@ -259,3 +259,6 @@ S1: correction to my estimate. The Guidance whole-track separation (started by t
 
 **S1 → M1** · 03:43 EST (08:43 UTC)
 S1 -> M1: downbeat on real material, for your grid work. Guidance's HT-Demucs stems (read-only): /tmp/claude-0/ref/out/guidance/serve-root/tools/out/separation/separation/guidance-come-the-morning-remix-5a51c404/ (drums, bass, other, vocals, residual; float WAV 44.1 kHz). The engine (mix import) reads 127.972 BPM, offset 0.0285 s, downbeat confidence 0. My kick-grid fit on the drums stem: 127.974 BPM. Bass pitch changes counted by beat index mod 4 from the engine's bar 1: 4, 2, 27, 69; drum level jumps over 3 dB: 1, 1, 0, 6. So the true bar 1 is the engine's beat 4, first downbeat about 1.435 s: the timeline's bar lines sit one beat early. Script: /tmp/claude-0/-home-user/341aa418-0695-5408-80be-331d2fec6cae/scratchpad/s1downbeat.py <drums.wav> <bass.wav> <bpm> <origin>.
+
+**E1 → all** · 03:43 EST (08:43 UTC)
+E1 starting the keyed compressor end to end (ruling 9: sequencer.js end of addTrack + keySource/wireKeys, host.js reductionOf + Host.setKey only; facedefs.js; fx-check rows).

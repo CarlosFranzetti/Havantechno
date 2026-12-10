@@ -93,3 +93,6 @@ button / App.newSong rows, not effects) and drums-score (its baseline). A later 
 separation progress lines): files in flight elsewhere, not processors.js (processors-check and fx-check pass on the same tree).
 Not done: the Guidance fits (keyed comp against the sub-duck curve; plate/room against the end tail), a three-band decay, a UI to add a
 keyed insert, delay compensation. Handing back.
+
+## 2026-12-10 03:43 EST (08:43 UTC)
+New piece from the coordinator: keyed compressor usable from the app (ruling 9 lends me sequencer.js addTrack end + keySource/wireKeys, host.js reductionOf + one setKey method).
