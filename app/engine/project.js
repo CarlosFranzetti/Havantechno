@@ -453,6 +453,8 @@
                                  stemTracks: place !== 'recreations', recreations: place !== 'stems',
                                  // what the separator left out of the stems, as its own lane, so the lanes add up to the file
                                  extraAudio: residualSrc && stems && stems.length ? [{ name: 'residual', source: residualSrc }] : undefined,
+                                 // the file itself, for the section reader (the mix with the stems; Studio Crew D1, 10 December)
+                                 mix: stems && stems.length ? refId : undefined,
                                  source: { name: fname, duration: b ? b.duration : null, sampleRate: b ? b.sampleRate : null }, signal: sig });
     }).then(function (an) {
       gate();

@@ -1409,6 +1409,19 @@
           if (gridNote) unver.push(gridNote);
           (tp.notes || []).forEach(function (n) { unver.push(n); });
           if (tp.barOneSettled === false || (tp.barOneSettled == null && tp.downbeatConfidence < 0.3)) unver.push(BAR_ONE_NOTE);
+          // M1's sections (app/analysis/sections.js) on the mix with the stems, on this grid; the trust rules are in
+          // Importer.sectionsFrom (Studio Crew D1, 10 December)
+          var secRead = null;
+          if (A.sections && typeof A.sections.read === 'function' && typeof I.sectionsFrom === 'function') {
+            try {
+              var mixB = null, stemsIn = {}, nS = 0;
+              list.forEach(function (x) { if (x.name === 'mix') mixB = x.buf; else if (ROLES[x.name]) { stemsIn[x.name] = x.buf; nS++; } });
+              if (!mixB && o.mix != null) mixB = typeof o.mix === 'string' ? getBuffer(o.mix) : o.mix;
+              var secIn = nS ? { mix: mixB, stems: stemsIn } : mixB;
+              if (secIn) secRead = I.sectionsFrom(A.sections.read(secIn, { bpm: tp.bpm, offset: tp.offset }), 0);
+              if (secRead) secRead.notes.forEach(function (n) { unver.push(n); });
+            } catch (e) { secRead = null; unver.push('the section reader failed (' + ((e && e.message) || e) + '): one section'); }
+          }
           var bpmRec = { value: tp.bpm, confidence: tp.confidence, offset: tp.offset, downbeatConfidence: tp.downbeatConfidence, peakRatio: tp.peakRatio };
           if (tp.barOneSettled != null) { bpmRec.swing = tp.swing || 0; bpmRec.beatKnown = tp.beatKnown; bpmRec.downbeatKnown = tp.downbeatKnown; bpmRec.barOneSettled = tp.barOneSettled; bpmRec.importer = tp.importer; if (tp.grid) bpmRec.grid = tp.grid; }
           var analysis = cleanJson({ version: 1, source: src, bpm: bpmRec,
@@ -1424,7 +1437,8 @@
           var wantRec = o.recreations !== false, wantStems = !!o.stemTracks;
           var existing = ed.doc.tracks.map(function (t) { return t.name; }).filter(function (n) { return !oldTracks[n]; });
           var fresh = !existing.length;
-          var built = I.build(analysis, { buffers: bufs, existing: existing, section: fresh ? 'import' : uniqueSection('import') });
+          var built = I.build(analysis, { buffers: bufs, existing: existing, section: fresh ? 'import' : uniqueSection('import'), spans: secRead && !secRead.flat ? secRead.spans : null });
+          if (secRead) analysis.sectionRead = cleanJson({ kept: secRead.kept, left: secRead.left, crowded: secRead.crowded, flat: secRead.flat, spans: built.spans || null });
           ed.group(function () {
             snapshot(ed);
             Object.keys(oldTracks).forEach(function (n) { if (ed.track(n)) ed.removeTrack(n); });
@@ -1458,9 +1472,10 @@
             // the song plays as the lanes do, nulls against the recording and does not add the two (it clipped on export)
             analysis.mutedTracks = wantRec && wantStems ? built.tracks.length : 0;
             if (wantRec) built.tracks.forEach(function (t, i) { if (wantStems) t.muted = true; var tr = ed.addTrack(t); analysis.elements[i].track = tr ? tr.name : null; if (tr) analysis.elements[i].cellsKey = cellsKey(tr); });
-            else { built.sections[0].play = {}; analysis.elements.forEach(function (e) { e.track = null; }); }
-            ed.doc.sections.push(built.sections[0]);
+            else { built.sections.forEach(function (sc) { sc.play = {}; }); analysis.elements.forEach(function (e) { e.track = null; }); }
+            built.sections.forEach(function (sc) { if (ed.section(sc.name)) sc.name = uniqueSection(sc.name); ed.doc.sections.push(sc); });
             analysis.section = built.sections[0].name;
+            analysis.sections = built.sections.map(function (sc) { return sc.name; });
             analysis.elements.forEach(function (e) { delete e.bandKey; });
             ed.doc.analysis = analysis;
           });

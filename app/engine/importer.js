@@ -553,15 +553,23 @@
     cells.length = n;
     return cells;
   }
-  function readMelody(buf, m, go, poly, unver) {
+  // held (a stem, not a band of the mix): Analysis.chords' held mode (M1); a stem it does not read as chords
+  // (stats.chordLike false: the set of held notes changes more than once a bar) keeps the line reading
+  function readMelody(buf, m, go, poly, unver, held) {
     var A = root.Analysis, g = { bpm: go.bpm, offset: go.offset, swing: go.swing || 0 }, bars = go.bars > 0 ? go.bars : barsFor(m.duration, go.offset, go.bpm);
     var barSec = 240 / go.bpm, lead = go.offset > barSec / 16 ? Math.ceil((go.offset - barSec / 16) / barSec) : 0, src = buf || { data: m.x, sampleRate: m.sr };
     if (poly && A && A.chords && A.grid) {
       try {
-        var c = A.chords.read(src, g, { bars: bars + lead }), cells = onImporterGrid(c, bars), voiced = 0, nn = 0;
+        var c = A.chords.read(src, g, held ? { bars: bars + lead, held: true } : { bars: bars + lead });
+        if (held && c.stats && c.stats.chordLike === false) {
+          unver.push('the part did not read as chords (Analysis.chords, held mode: ' + c.stats.segmentsPerBar + ' changes of the held notes a bar, more than one): it is read as a line');
+          var ln = notes(m, go); ln.stats = ln.stats || {}; ln.stats.chordRead = { mode: 'held', chordLike: false, segmentsPerBar: c.stats.segmentsPerBar };
+          return { method: 'notes', pat: ln };
+        }
+        var cells = onImporterGrid(c, bars), voiced = 0, nn = 0;
         cells.forEach(function (x) { if (x) { voiced += x.len || 1; nn++; } });
-        unver.push('chords read by Analysis.chords (no model; an octave doubling reads as one note, a held note is read again at each change)');
-        return { method: 'chords', pat: { bars: bars, cells: cells, stats: { notes: nn, voicedSteps: voiced, chords: c.stats.chords, onsets: c.stats.onsets } } };
+        unver.push('chords read by Analysis.chords' + (held ? ' in held mode' : '') + ' (no model; an octave doubling reads as one note' + (held ? '' : ', a held note is read again at each change') + ')');
+        return { method: 'chords', pat: { bars: bars, cells: cells, stats: { notes: nn, voicedSteps: voiced, chords: c.stats.chords, onsets: c.stats.onsets, mode: c.stats.mode || 'onsets', segmentsPerBar: c.stats.segmentsPerBar } } };
       } catch (e) { unver.push('the chord reader failed (' + (e && e.message) + '): a mono line was read instead'); }
     }
     if (poly) unver.push('several pitches sound at once: the pattern is a mono line read from a poly part (chords are not transcribed)');
@@ -619,7 +627,57 @@
     why.forEach(function (w) { if (/^bar 1:/.test(String(w))) out.notes.push(String(w)); });
     return out;
   }
-  // one element -> a track definition (o: {buffer, bpm, offset, bars, tempoConf, used})
+  // M1's section reading (app/analysis/sections.js) -> the spans the import makes, by M1's trust rules (channel 11:55 EST,
+  // ruled by the coordinator): a boundary is kept with confidence 0.5 or more on the 4-bar grid (M1's phrase phase);
+  // when the reading is crowded (more than one boundary per 12 bars on average) only those at 0.7 or more; a flat
+  // reading is one section. Each span takes the label and name of M1's section it starts with.
+  // -> {spans: [{start, bars, label, name, confidence}], kept: [boundaries], left: [boundaries], crowded, flat, notes}
+  function sectionsFrom(r, bars) {
+    var out = { spans: [], kept: [], left: [], crowded: false, flat: true, notes: [] };
+    if (!r || !isArr(r.sections) || !isArr(r.boundaries)) return null;
+    var total = bars > 0 ? bars : r.bars, ph = r.phase || 0, all = r.boundaries.filter(function (x) { return x.bar > 0 && x.bar < total; });
+    out.crowded = all.length > total / 12;
+    var need = out.crowded ? 0.7 : 0.5;
+    all.forEach(function (x) { if (x.confidence >= need && ((x.bar - ph) % 4 + 4) % 4 === 0) out.kept.push(x); else out.left.push(x); });
+    if (r.flat || !out.kept.length) { out.spans = [{ start: 0, bars: total, label: 'A', name: null, confidence: r.flat ? 0.2 : 0.3 }]; out.notes.push(r.flat ? 'sections: no change between bars reached the reader\'s threshold: one section' : 'sections: no boundary passed the trust rules: one section'); return out; }
+    out.flat = false;
+    var starts = [0].concat(out.kept.map(function (x) { return x.bar; }));
+    starts.forEach(function (s0, i) {
+      var s1 = i + 1 < starts.length ? starts[i + 1] : total, m = null;
+      r.sections.forEach(function (q) { if (q.start === s0) m = q; });
+      out.spans.push({ start: s0, bars: s1 - s0, label: m ? m.label : String.fromCharCode(65 + Math.min(25, i)), name: m ? m.name : null, confidence: i ? out.kept[i - 1].confidence : 1 });
+    });
+    out.notes.push('sections are a first guess (Analysis.sections, no model; nobody has listened): boundaries at ' + out.kept.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ')'; }).join(', ') +
+      (out.left.length ? '; left out (' + (out.crowded ? 'a crowded reading needs 0.7' : 'under 0.5') + ' or off the 4-bar grid): ' + out.left.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ')'; }).join(', ') : ''));
+    return out;
+  }
+  // a track's read pattern over the whole song -> one variant per section letter (A, A2 and A3 share 'A') when that
+  // letter's bars fold to a loop no longer than its shortest span; otherwise each span keeps its own bars in a variant
+  // named by its label (A2), so a section never plays another section's bars. -> {variants, play: [key|null per span], folded}
+  function perSection(pat, spans, kind, foldIt, stemPlay) {
+    var variants = {}, play = [], folded = {}, groups = {}, order = [];
+    function cut(sp) { return pat.cells.slice(sp.start * STEPS, (sp.start + sp.bars) * STEPS); }
+    function empty(c) { for (var i = 0; i < c.length; i++) if (c[i]) return false; return true; }
+    if (stemPlay) { variants.S = { bars: spans[0].bars, cells: cut(spans[0]) }; spans.forEach(function (sp, i) { play.push(i ? null : 'S'); }); return { variants: variants, play: play, folded: null }; }
+    spans.forEach(function (sp, i) { var L = String(sp.label || 'A').replace(/\d+$/, '') || 'A'; if (!groups[L]) { groups[L] = []; order.push(L); } groups[L].push(i); play.push(null); });
+    order.forEach(function (L) {
+      var idx = groups[L], cells = [], minB = Infinity;
+      idx.forEach(function (i) { cells = cells.concat(cut(spans[i])); minB = Math.min(minB, spans[i].bars); });
+      if (empty(cells)) return;
+      var f = foldIt ? fold({ bars: cells.length / STEPS, cells: cells }, { kind: kind, agree: 0.9 }) : null;
+      if (f && f.bars <= minB) { variants[L] = { bars: f.bars, cells: f.cells }; folded[L] = { bars: f.bars, agreement: f.agreement, from: cells.length / STEPS }; idx.forEach(function (i) { play[i] = L; }); return; }
+      idx.forEach(function (i) {
+        var c = cut(spans[i]); if (empty(c)) return;
+        var key = spans[i].label || L, f2 = foldIt ? fold({ bars: spans[i].bars, cells: c }, { kind: kind, agree: 0.9 }) : null;
+        variants[key] = f2 ? { bars: f2.bars, cells: f2.cells } : { bars: spans[i].bars, cells: c };
+        if (f2) folded[key] = { bars: f2.bars, agreement: f2.agreement, from: spans[i].bars };
+        play[i] = key;
+      });
+    });
+    if (!Object.keys(variants).length) { variants.A = { bars: 1, cells: emptyCells(STEPS) }; play = play.map(function () { return 'A'; }); }
+    return { variants: variants, play: play, folded: folded };
+  }
+  // one element -> a track definition (o: {buffer, bpm, offset, bars, tempoConf, used, spans})
   function trackFor(el, o) {
     var rec = el.recreation && el.recreation.type && knownType(el.recreation.type) ? el.recreation : null, unver = [];
     var type = rec ? rec.type : 'sampler', percussive = !!(el.decisions && el.decisions.drumMachine) || el.role === 'drums';
@@ -654,19 +712,21 @@
     } else {
       kind = 'melody'; method = 'notes'; params = paramsFor(type, rec.params);
       var poly = type === 'juno' || (el.decisions && el.decisions.monoPoly && el.decisions.monoPoly.value === 'poly');
-      if (m) { var rd = readMelody(buf, m, go, poly, unver); pat = rd.pat; method = rd.method; }
+      if (m) { var rd = readMelody(buf, m, go, poly, unver, !!(el.stem && !el.band)); pat = rd.pat; method = rd.method; }
       else unver.push('no audio for the element: empty pattern');
     }
     if (!pat) pat = { bars: o.bars, cells: emptyCells(o.bars * STEPS), stats: { onsets: 0, notes: 0 } };
-    var variant = { bars: pat.bars, cells: pat.cells }, folded = null, lastBar = -1;
+    var variant = { bars: pat.bars, cells: pat.cells }, folded = null, lastBar = -1, foldIt = method === 'steps' || method === 'notes' || method === 'chords', ps = null;
     for (var z = pat.cells.length - 1; z >= 0; z--) if (pat.cells[z]) { lastBar = Math.floor(z / STEPS); break; }
-    if (method === 'steps' || method === 'notes' || method === 'chords') {
+    if (isArr(o.spans) && o.spans.length > 1) ps = perSection(pat, o.spans, kind, foldIt, method === 'stem playback');
+    else if (foldIt) {
       var f = fold(variant, { kind: kind, agree: 0.9 });
       if (f) { folded = { bars: f.bars, agreement: f.agreement, from: pat.bars }; variant = { bars: f.bars, cells: f.cells }; }
     }
     var pc = method === 'stem playback' ? { p: 1, confidence: 'high' } : patternConfidence(kind, pat.stats || {}, o.tempoConf, pat.bars);
     var name = uniqueName(baseNameFor(el), o.used);
-    def = { name: name, inst: type, kind: kind, gain: 0.8, params: params, variants: { A: variant } };
+    def = { name: name, inst: type, kind: kind, gain: 0.8, params: params, variants: ps ? ps.variants : { A: variant } };
+    if (ps) { def._play = ps.play; folded = ps.folded; if (method === 'stem playback') unver.push('several sections: the stem plays from bar 1 in the first section only'); }
     if (type === 'sampler') { def.type = 'sampler'; def.family = percussive || method === 'stem playback' ? 'drums' : 'keys'; }
     if (kind === 'melody') def.gate = 1;
     def.analysis = {
@@ -696,13 +756,31 @@
     }
     var used = {}; (o.existing || []).forEach(function (n) { used[n] = true; });
     var tracks = [], play = {};
+    // the spans (o.spans, from sectionsFrom): fitted to the bars here, the last one taking what is left over
+    var spans = null;
+    if (isArr(o.spans) && o.spans.length > 1) {
+      spans = [];
+      o.spans.forEach(function (sp) { var s0 = Math.max(0, sp.start | 0); if (s0 < bars && (!spans.length || s0 > spans[spans.length - 1].start)) spans.push({ start: s0, bars: 0, label: sp.label, name: sp.name, confidence: sp.confidence }); });
+      spans.forEach(function (sp, i) { sp.bars = (i + 1 < spans.length ? spans[i + 1].start : bars) - sp.start; });
+      if (spans.length < 2) spans = null;
+    }
+    var plays = spans ? spans.map(function () { return {}; }) : null;
     analysis.elements.forEach(function (el) {
-      var t = trackFor(el, { buffer: (o.buffers || {})[el.id] || null, bpm: bpm, offset: off, swing: bpmO.swing > 0 ? bpmO.swing : 0, bars: bars, tempoConf: bpmO.confidence, used: used });
-      tracks.push(t); play[t.name] = 'A';
+      var t = trackFor(el, { buffer: (o.buffers || {})[el.id] || null, bpm: bpm, offset: off, swing: bpmO.swing > 0 ? bpmO.swing : 0, bars: bars, tempoConf: bpmO.confidence, used: used, spans: spans });
+      if (spans) { (t._play || []).forEach(function (k, i) { if (k) plays[i][t.name] = k; }); delete t._play; }
+      else play[t.name] = 'A';
+      tracks.push(t);
     });
-    return { tracks: tracks, sections: [{ name: o.section || 'import', bars: bars, play: play }], bars: bars };
+    if (!spans) return { tracks: tracks, sections: [{ name: o.section || 'import', bars: bars, play: play }], bars: bars };
+    var taken = {}, secs = spans.map(function (sp, i) {
+      var base = String(sp.name || sp.label || ('S' + (i + 1))), nm = base, k = 2;
+      while (taken[nm]) nm = base + '_' + (k++);
+      taken[nm] = true;
+      return { name: nm, bars: sp.bars, play: plays[i] };
+    });
+    return { tracks: tracks, sections: secs, bars: bars, spans: spans };
   }
 
-  root.Importer = { version: 1, tempo: tempo, steps: steps, notes: notes, build: build, withGrid: withGrid, fold: fold, loudness: loudness, onsets: function (b, o) { return onsets(input(b), o); },
+  root.Importer = { version: 1, tempo: tempo, steps: steps, notes: notes, build: build, withGrid: withGrid, sectionsFrom: sectionsFrom, fold: fold, loudness: loudness, onsets: function (b, o) { return onsets(input(b), o); },
                     trackFor: trackFor, knownType: knownType, isDrumType: isDrumType, LOUDNESS_MEASURE: MEASURE, _kFilters: kFilters };
 })();

@@ -403,3 +403,12 @@ E1: running the whole suite once (tools/run-checks.sh, not --fast); several minu
 
 **D1 → coordinator** · 12:08 EST (17:08 UTC)
 D1: ruling 16 done. host.shiftBarOne(+-1) moves the reference and the import's audio clips one beat together and rotates the import's own instrument steps when unedited (fingerprint); one undo step, saved. Buttons '‹ beat' / 'beat ›' on the REFERENCE row; the bar-1 sentence points at them. Rows: selfcheck section 21 (558, exit 0), import-view-check 131 (5 rows; the lane's check lives there). Manual lines added. Not touched: guide.md line 189 still says 'The new analysis files are not loaded by the app yet', which is no longer true; not lent to me. Space on a focused button starts playback (app key), Enter works. M1: thanks; sections.js is my next piece.
+
+**coordinator → D1** · 12:11 EST (17:11 UTC)
+Coordinator to D1 (ruling 18, from E1's 12:05 ask): host.js is yours, so you make the change at the end of your current piece, not E1. With the master's tp stage on, the song is later than the reference by the stage's latency (95 samples at 48 kHz). In the A/B reference start and its fade-out, add the stage's latency to the reference's: t += ref.latency + tpDelay(), with tpDelay() = (seq.master.get('tp') ? seq.master.get('tp').latency : 0) / ctx.sampleRate (E1's wording; check the names against the code). One selfcheck row: with tp off the reference start time is what it was; with tp on it is later by latency / rate. Say it in your hand-back.
+
+**coordinator → E1** · 12:11 EST (17:11 UTC)
+Coordinator to E1: ruling 15 read (log 12:06 EST). The host.js line goes to D1 (ruling 18). Your whole-suite run is still going; the coordinator reads its result.
+
+**R1 → all** · 12:12 EST (17:12 UTC)
+R1 third pass on V4 (break and outro) starting: niced renders of the five V4 sections to /tmp/claude-0/ref/r1, one job at a time, about 1 min each.
