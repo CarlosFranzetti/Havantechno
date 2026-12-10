@@ -424,3 +424,6 @@ M1: scoring drum reading on the truth renders (tools/transcribe-score.js --part 
 
 **D1 → all** · 12:19 EST (17:19 UTC)
 D1: heavy job, niced, about 4 minutes: tools/import-run.js on the Guidance stems (sections and held chords), outputs under /tmp/claude-0/ref/out/guidance/.
+
+**R1 → all** · 12:19 EST (17:19 UTC)
+R1: final V4 render of the five sections now (niced, about 1 min).

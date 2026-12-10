@@ -390,10 +390,10 @@
     brk.set['sub.level'] = 0.03; brk.set['bass.level'] = 0.04; brk.set['stab.level'] = 0.35; brk.set['lead.level'] = 0.8;   // the record's break has almost no bass
     // pass 3: the low band between kicks was the bass (solo: -30.8 dB re the kick's peak at 300-450 ms; the kick's tail -36.3);
     // the 300 Hz-1 kHz band was the lead (rho 0.36) against the kick's mono mids
-    brk.set['kick.decay'] = 0.3; brk.set['kick.lc.mid'] = -12; brk.set['kick.lp.cutoff'] = 500;
+    brk.set['kick.decay'] = 0.3; brk.set['kick.lc.mid'] = -12;
     brk.set['stab.width.width'] = 1.0; brk.set['pad.width.width'] = 2.0; brk.set['lead.width.width'] = 0.8;   // the break's mids wide
     s[findSectionIndex(d, 'breakEnd')].set = { 'master.lp.cutoff': 20000, 'kick.level': 0.6, 'kick.lc.low': 0, 'clap.level': 0.6,
-                                               'sub.level': 1, 'bass.level': 1, 'stab.level': 1, 'lead.level': 1, 'kick.decay': 0.55, 'kick.lc.mid': 0, 'kick.lp.cutoff': 4000 };   // the baseline's break values again
+                                               'sub.level': 1, 'bass.level': 1, 'stab.level': 1, 'lead.level': 1, 'kick.decay': 0.55, 'kick.lc.mid': 0 };   // the baseline's break values again
     var mb = s[findSectionIndex(d, 'mainB')];
     mb.set['kick.lc.low'] = 0; mb.set['master.lp.cutoff'] = 20000; mb.set['sub.level'] = 1; mb.set['bass.level'] = 1; mb.set['stab.level'] = 1;
     mb.set['stab.width.width'] = 1.0; mb.set['pad.width.width'] = 0.8; mb.set['lead.width.width'] = 0.4; mb.set['lead.level'] = 0.7;

@@ -147,8 +147,9 @@
       if (c2 === c || energy[c2] <= energy[c]) continue;
       var cs = 0, na = 0, nb3 = 0; for (bb = 0; bb < nB; bb++) { cs += W[c][bb] * W[c2][bb]; na += W[c][bb] * W[c][bb]; nb3 += W[c2][bb] * W[c2][bb]; }
       if (cs / Math.sqrt(na * nb3 + 1e-24) < 0.25) continue;            // only a neighbour in the spectrum can be part of a sound
-      var nb2 = 0, both = 0; for (k = 0; k < act.length; k++) if (act[k][c]) { nb2++; if (act[k][c2]) both++; }
-      if (nb2 && both / nb2 >= 0.8 && (partOf[c] < 0 || energy[c2] > energy[partOf[c]])) partOf[c] = c2;
+      var nb2 = 0, both = 0, n2 = 0; for (k = 0; k < act.length; k++) { if (act[k][c2]) n2++; if (act[k][c]) { nb2++; if (act[k][c2]) both++; } }
+      // and it sounds on most of the louder one's steps too: a clap on every other kick is its own sound
+      if (nb2 && both / nb2 >= 0.8 && both / (n2 || 1) >= 0.6 && (partOf[c] < 0 || energy[c2] > energy[partOf[c]])) partOf[c] = c2;
     }
     stats.partOf = partOf;
     // a template that sounds mostly one or two steps AFTER another, and seldom with it, is that sound's tail (the sub of
@@ -195,6 +196,12 @@
       else hatSplit = Math.exp(hs[hs.length >> 1]) > 60 ? 1 : 1e9;              // one group: all closed, or all open
     }
     stats.hatSplit = hatSplit && Math.round(hatSplit);
+    var snareClick = [];
+    for (c = 0; c < K; c++) {
+      var onK = []; if (names[c].name === 'snare') for (k = 0; k < act.length; k++) if (act[k][c] && kickOn(k)) onK.push(H[k][c]);
+      onK.sort(function (a, c4) { return a - c4; });
+      snareClick.push(onK.length >= 4 ? onK[Math.floor(onK.length / 4)] : 0);
+    }
     var levs = {};
     feats.forEach(function (f, kk) {
       var tot = 0, part = [], any = false, got = {};
@@ -209,8 +216,11 @@
         if (p === 'hat' && isClick(f, kk)) continue;
         if (p === 'hat') p = f.decay > (hatSplit || 120) ? 'chh' : (f.decay < (o.cymDecay || 20) && f.hatRise >= 10) ? 'cym' : 'ohh';
         if ((p === 'tom' || p === 'other') && part[c] < 0.3 * tot) continue;   // a rare piece must carry the step
-        if (process.env && process.env.SDBG && p === 'snare') console.log('snare step', f.k % 16, 'share', (part[c] / tot).toFixed(2), 'H/max', (H[kk][c] / cmax[c]).toFixed(2), 'kick', kickOn(kk), 'hat', hatC >= 0 && act[kk][hatC]);
-        if (p === 'snare' && kickOn(kk) && part[c] < 0.2 * tot) continue;   // a kick's click is not a snare
+        // a kick's click is not a snare: on a kick step a snare that carries under a fifth of the step must stand out
+        // from what the snare template does on the kick's other steps (1.1 times their lower quartile)
+        if (p === 'snare' && kickOn(kk) && part[c] < 0.2 * tot && !(snareClick[c] > 0 && H[kk][c] >= 1.1 * snareClick[c])) continue;
+        // a hat's mids are not a snare: on a hat step a weak snare (under 0.3 of its loudest) carrying under a quarter
+        if (p === 'snare' && hatC >= 0 && act[kk][hatC] && !kickOn(kk) && H[kk][c] < 0.3 * cmax[c] && part[c] < 0.25 * tot) continue;
         var L = 20 * Math.log(H[kk][c] / (cmax[c] || 1)) / Math.LN10;
         if (got[p] != null && got[p] >= L) continue;
         got[p] = L;
