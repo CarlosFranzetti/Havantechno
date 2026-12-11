@@ -1382,7 +1382,7 @@
             var bassSt = list.filter(function (x) { return x.name === 'bass'; })[0];
             try { gr = A.grid.read(pick.buf, bassSt ? { bass: bassSt.buf } : {}); } catch (e) { gridNote = 'the grid reader failed (' + ((e && e.message) || e) + '): the Importer\'s tempo is used'; }
           } else if (A.grid) gridNote = 'no drums stem or mix to read the grid from: the Importer\'s tempo is used';
-          tp = I.withGrid(tp, gr);
+          tp = I.withGrid(tp, gr, { from: pick && pick.name === 'drums' ? 'drums' : 'mix' });
         }
         prog('tempo', 1, 1, tp.bpm + ' BPM (confidence ' + tp.confidence + ')');
         var unver = (o.unverified || []).slice(), elements = [], reps = [], bufs = {}, alone = list.length === 1;
@@ -1429,7 +1429,7 @@
             } catch (e) { secRead = null; unver.push('the section reader failed (' + ((e && e.message) || e) + '): one section'); }
           }
           var bpmRec = { value: tp.bpm, confidence: tp.confidence, offset: tp.offset, downbeatConfidence: tp.downbeatConfidence, peakRatio: tp.peakRatio };
-          if (tp.barOneSettled != null) { bpmRec.swing = tp.swing || 0; bpmRec.beatKnown = tp.beatKnown; bpmRec.downbeatKnown = tp.downbeatKnown; bpmRec.barOneSettled = tp.barOneSettled; bpmRec.importer = tp.importer; if (tp.grid) bpmRec.grid = tp.grid; }
+          if (tp.barOneSettled != null) { bpmRec.swing = tp.swing || 0; if (tp.shuffled) bpmRec.shuffled = true; bpmRec.beatKnown = tp.beatKnown; bpmRec.downbeatKnown = tp.downbeatKnown; bpmRec.barOneSettled = tp.barOneSettled; bpmRec.importer = tp.importer; if (tp.grid) bpmRec.grid = tp.grid; }
           var analysis = cleanJson({ version: 1, source: src, bpm: bpmRec,
             elements: elements, separator: o.separator || null, stems: list.map(function (x) { return { name: x.name, audio: x.id }; }), unverified: unver });
           prog('build', 0, 1, '');
@@ -1455,7 +1455,7 @@
             Object.keys(oldTracks).forEach(function (n) { if (ed.track(n)) ed.removeTrack(n); });
             if (fresh) {
               ed.doc.bpm = tp.bpm;
-              if (tp.swing > 0) ed.doc.swing = tp.swing;
+              if (tp.swing > 0) ed.doc.swing = Math.min(1, tp.swing);     // the sequencer plays swing 0 to 1
               ed.doc.sections = [];
             }
             // the stems themselves, as audio on the timeline: bar 0 is the file's first downbeat

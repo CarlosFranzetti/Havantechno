@@ -9,7 +9,8 @@
  *     whole: {drums: the whole drums stem}: its kick, snare and hats tracks take their steps from Analysis.drumSteps
  *     (ruling 20; Importer.steps on each band otherwise, and its count is kept in pattern.stats.importer); notes: lines
  *     for the report's unverified list (which reader read the drums, and how many steps of each piece)
- *   Importer.withGrid(tempo, gridRead) -> tempo with swing, beatKnown, downbeatKnown, barOneSettled (M1's grid rules)
+ *   Importer.withGrid(tempo, gridRead, {from: 'drums' | 'mix'}) -> tempo with swing, shuffled, beatKnown, downbeatKnown,
+ *     barOneSettled (M1's grid rules; ruling 21: a full shuffle is kept when it is read from the drums stem)
  *   Importer.loudness(buffer, {start, end}) -> {lufs, measure, blocks}        // ITU-R BS.1770-4 integrated loudness
  *   Importer.fold(variant, {agree, maxBars, kind}) -> {bars, cells, agreement} | null
  *
@@ -605,16 +606,24 @@
   // other (the caller picks the audio); (2) its bpm and beat phase are used only when g.beatKnown, else the Importer's
   // tempo stays; (3) its swing only when under 0.85 and no 'swing:' line in g.why; (4) its offset (bar 1) only when
   // g.downbeatKnown: otherwise the Importer's bar 1 is kept, moved to the grid's nearest beat when the beat is known.
-  // tp: Importer.tempo's result; g: Analysis.grid.read's (or null). -> a tempo object like tp plus swing, beatKnown,
-  // downbeatKnown, barOneSettled, grid {bpm, offset, swing, used: {tempo, swing, downbeat}}, notes [] (why lines).
-  function withGrid(tp, g) {
+  // tp: Importer.tempo's result; g: Analysis.grid.read's (or null); o.from: 'drums' when g was read from a drums stem
+  // (else the mix). -> a tempo object like tp plus swing, shuffled (true when a swing of 0.85 or more is kept),
+  // beatKnown, downbeatKnown, barOneSettled, grid {bpm, offset, swing, used: {tempo, swing, downbeat}}, notes [].
+  function withGrid(tp, g, o) {
+    o = o || {};
     var out = {}, k; for (k in tp) if (has(tp, k)) out[k] = tp[k];
     out.swing = 0; out.notes = [];
     out.importer = { bpm: tp.bpm, offset: tp.offset, confidence: tp.confidence };
     if (!g) { out.beatKnown = null; out.downbeatKnown = null; out.barOneSettled = !(tp.downbeatConfidence < 0.3); return out; }
     var why = isArr(g.why) ? g.why : [], swingWarn = why.some(function (w) { return /^swing:/.test(String(w)) && !/too few hits/.test(String(w)); });
     var useTempo = !!(g.beatKnown && g.bpm > 0), useBar = !!(useTempo && g.downbeatKnown && typeof g.offset === 'number');
-    var useSwing = !!(useTempo && g.swing > 0 && g.swing < 0.85 && !swingWarn);
+    // rule (3), as ruling 21 changed it (10 December, on M1's measurement of Modus: the odd sixteenths of its drums
+    // stem sit about a third of a sixteenth late, so the swing of 0.97 to 1 the grid reader gave was real, and dropping
+    // it rebuilt a shuffled record straight). From the drums stem (o.from 'drums') a swing up to 1.15 is kept, the
+    // reader's own "full shuffle, or triplets" line notwithstanding; any other swing warning still refuses it. From
+    // the mix alone the old rule stands: under 0.85 and no warning, since triplet hits of any part read the same there.
+    var fromDrums = o.from === 'drums', fullShuffleOnly = swingWarn && !why.some(function (w) { w = String(w); return /^swing:/.test(w) && !/too few hits/.test(w) && !/a full shuffle/.test(w); });
+    var useSwing = !!(useTempo && g.swing > 0 && (fromDrums ? g.swing <= 1.15 && (!swingWarn || fullShuffleOnly) : g.swing < 0.85 && !swingWarn));
     if (useTempo) {
       out.bpm = Math.round(g.bpm * 1000) / 1000;
       var beat = 60 / out.bpm, bar = 4 * beat;
@@ -627,8 +636,17 @@
         out.offset = Math.round(o2 * 10000) / 10000;
       }
     } else out.notes.push('the grid reader did not place the beat (' + (why[0] || 'no reason given') + '): the Importer\'s tempo is used');
-    if (useSwing) out.swing = Math.round(g.swing * 100) / 100;
-    else if (g.swing > 0) out.notes.push('swing ' + g.swing + ' read by the grid reader was not used (' + (g.swing >= 0.85 ? 'at or over 0.85' : swingWarn ? 'the reader warns about it' : 'the beat is not placed') + ')');
+    if (useSwing) {
+      out.swing = Math.round(g.swing * 100) / 100;
+      // how late, in words: swing s puts the odd sixteenths s x 0.33 of a sixteenth late (sequencer.js)
+      var lateMs = typeof g.swingMs === 'number' && g.swingMs > 0 ? g.swingMs : Math.round(out.swing * 0.33 * (15 / out.bpm) * 10000) / 10;
+      if (out.swing >= 0.85) {
+        out.shuffled = true;
+        out.notes.push('the record reads as shuffled: on the drums stem the off-beat sixteenths sit about ' + lateMs + ' ms late, ' + (Math.round(out.swing * 33) / 100) + ' of a sixteenth (swing ' + out.swing + '; 1 is a triplet shuffle). The song is set to ' +
+          (out.swing > 1 ? 'swing 1, the most the engine plays' : 'that swing') + ' and every pattern was read on the shuffled grid; if the record is straight with triplet hits, set the swing to 0');
+      } else out.notes.push('swing ' + out.swing + ' read ' + (fromDrums ? 'on the drums stem' : 'on the mix') + ' (the off-beat sixteenths about ' + lateMs + ' ms late) is used');
+    } else if (g.swing > 0) out.notes.push('swing ' + g.swing + ' read by the grid reader was not used (' +
+      (!useTempo ? 'the beat is not placed' : fromDrums ? (g.swing > 1.15 ? 'over 1.15' : 'the reader warns about it') : g.swing >= 0.85 ? 'at or over 0.85 on a reading from the mix alone: triplet hits on a straight grid read the same there, and a drums stem would settle it' : 'the reader warns about it') + ')');
     out.beatKnown = !!g.beatKnown; out.downbeatKnown = !!g.downbeatKnown; out.barOneSettled = useBar;
     out.downbeatConfidence = typeof g.downbeatConfidence === 'number' ? g.downbeatConfidence : tp.downbeatConfidence;
     out.grid = { bpm: g.bpm, offset: g.offset, swing: g.swing, used: { tempo: useTempo, swing: useSwing, downbeat: useBar } };

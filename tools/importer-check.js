@@ -220,8 +220,16 @@ function nodeChecks() {
   check('grid: bar 1 not settled keeps the Importer\'s bar 1 (on the grid\'s beat) and says why', cL.g.downbeatKnown === false && cL.w.barOneSettled === false && Math.abs(dL - Math.round(dL)) < 0.05 && Math.abs(dL) < 0.5 && cL.w.notes.some(function (w) { return /^bar 1: not settled/.test(w); }),
     'grid offset ' + cL.g.offset + ', Importer ' + cL.tp.offset + ', used ' + cL.w.offset + '; ' + cL.w.notes.join(' / '));
   var gS = { bpm: 122, off: 0.03, bars: 12, jump: 0, bar1: 0, change: 0, swing: 1.0 }, cS = gridCase(gS);
-  check('grid: a swing read at 0.85 or more (a full shuffle) is refused: the song stays straight', cS.g.swing >= 0.85 && cS.w.swing === 0 && cS.w.notes.some(function (w) { return /was not used/.test(w); }),
+  check('grid: a swing read at 0.85 or more (a full shuffle) on the mix alone is refused: the song stays straight, and the report says a drums stem would settle it', cS.g.swing >= 0.85 && cS.w.swing === 0 && !cS.w.shuffled && cS.w.notes.some(function (w) { return /was not used \(at or over 0\.85 on a reading from the mix alone/.test(w); }),
     'grid swing ' + cS.g.swing + ', used ' + cS.w.swing + '; ' + cS.w.notes.join(' / '));
+  // ruling 21: the same reading from a drums stem is kept (Modus: the swing was real), and the report says how much
+  var wSD = I.withGrid(cS.tp, cS.g, { from: 'drums' }), sdS = 15 / wSD.bpm;
+  check('grid: the same full shuffle read from the drums stem is kept (up to 1.15), and the report says the record reads as shuffled and by how much', wSD.swing === Math.round(cS.g.swing * 100) / 100 && wSD.swing >= 0.85 && wSD.shuffled === true && wSD.grid.used.swing === true &&
+    wSD.notes.some(function (w) { return /^the record reads as shuffled: on the drums stem the off-beat sixteenths sit about [0-9.]+ ms late, 0\.3[0-9]? of a sixteenth \(swing /.test(w); }),
+    'played ' + (1.0 * 0.33 * sdS * 1000).toFixed(1) + ' ms late; ' + wSD.notes.join(' / '));
+  var wOver = I.withGrid({ bpm: 125, offset: 0.1, confidence: 0.8, downbeatConfidence: 0.2 }, { bpm: 125, offset: 0.1, beatKnown: true, downbeatKnown: false, swing: 1.2, why: [] }, { from: 'drums' });
+  var wWarn = I.withGrid({ bpm: 125, offset: 0.1, confidence: 0.8, downbeatConfidence: 0.2 }, { bpm: 125, offset: 0.1, beatKnown: true, downbeatKnown: false, swing: 0.9, why: ['swing: the off-beat sixteenths sit near a third of the beat (40 ms late): a full shuffle, or triplet hits read on a straight grid', 'swing: something else the reader warns about'] }, { from: 'drums' });
+  check('grid: from the drums stem a swing over 1.15, or one the reader warns about for another reason, is still not used', wOver.swing === 0 && /over 1\.15/.test(wOver.notes.join(' ')) && wWarn.swing === 0 && /the reader warns about it/.test(wWarn.notes.join(' ')), wOver.notes.concat(wWarn.notes).join(' / '));
   var g4 = { bpm: 122, off: 0.03, bars: 12, jump: 0, bar1: 0, change: 0, swing: 0.4 }, c4 = gridCase(g4);
   check('grid: a swing of 0.4 with no warning is used', Math.abs(c4.w.swing - 0.4) <= 0.1, 'grid swing ' + c4.g.swing + ', used ' + c4.w.swing);
   var c0 = I.withGrid({ bpm: 125, offset: 0.1, confidence: 0.8, downbeatConfidence: 0.2 }, { bpm: 131, offset: 0.3, beatKnown: false, downbeatKnown: false, swing: 0.3, why: ['beat phase: two sixteenths read alike as the beat'] });
