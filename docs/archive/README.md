@@ -5,3 +5,5 @@ They are word-for-word copies. Do not edit them; corrections go in a new documen
 Paths inside them that say `studio/` mean the archived folder `olde Havantechno dub studio/`.
 Times in them are UTC until 2026-10-24 and Eastern Time after, as each entry says.
 `HISTORY.md` at the repository root is the digest: read it first, and come here for the original wording.
+
+`recut-conversation.md` is the coordinating session's own conversation from 11 November to 10 December 2026, exported by that session and added here on 10 December on the owner's word. It is word for word except for one change, stated at its top: the file names of the two reference recordings are replaced by "Guidance" and "Modus". It uses the names of its time (Havantechno, the HVT machines) and paths of the old container.
