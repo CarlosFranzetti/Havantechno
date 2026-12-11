@@ -101,6 +101,12 @@
       var eEnd = 0, nE = 0; for (q2 = i0 + Math.round((wEnd - 0.012) * esr); q2 < Math.min(hpE.length, i0 + Math.round(wEnd * esr)); q2++) { eEnd += hpE[q2]; nE++; }
       f.decay = (db(pk) - db(nE ? eEnd / nE : 0)) / (wEnd - 0.006);
       f.hatRise = Math.max(f.rise[HI], f.rise[AIR]);
+      // noise that outlasts the attack: the level of 4 to 11 kHz from 60 ms after the hit's rise until just before the next
+      // sixteenth (95 ms at most), re its own peak in the first 30 ms; null when a sixteenth is too short for the window
+      var lEnd = Math.min(0.095, G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k + 1) - best - 0.024);   // clear of the next step's rise
+      var lateP = lEnd - 0.06 >= 0.012 ? mean(B[HI], best, 0.06, lEnd) + mean(B[AIR], best, 0.06, lEnd) : null;
+      f.late = lateP == null ? null : db(lateP) - db(peak(B[HI], best, 0, Math.min(0.03, 0.4 * sd)) + peak(B[AIR], best, 0, Math.min(0.03, 0.4 * sd)));
+      f.lateAbs = lateP == null ? null : db(lateP) - db(bmax[HI] + bmax[AIR]);                    // re the loudest the stem gets up there
       feats.push(f);
     }
     stats.steps = feats.length;
@@ -210,9 +216,9 @@
       onK.sort(function (a, c4) { return a - c4; });
       snareClick.push(onK.length >= 4 ? onK[Math.floor(onK.length / 4)] : 0);
     }
-    var levs = {}, kickStep = {};
+    var levs = {}, kickStep = {}, gots = [], snPrev = null;
     feats.forEach(function (f, kk) {
-      var tot = 0, part = [], any = false, got = {};
+      var tot = 0, part = [], got = {};
       for (c = 0; c < K; c++) { var e3 = 0; for (bb = 0; bb < nB; bb++) e3 += H[kk][c] * W[c][bb]; part.push(e3); tot += e3; }
       if (f.flux < (o.minRise == null ? 3 : o.minRise)) return;                 // no hit on this step
       for (c = 0; c < K; c++) {
@@ -232,12 +238,43 @@
         if (p === 'snare' && kickOn(kk) && part[c] < 0.2 * tot && !(snareClick[c] > 0 && H[kk][c] >= 1.1 * snareClick[c])) continue;
         // a hat's mids are not a snare: on a hat step a weak snare (under 0.3 of its loudest) carrying under a quarter
         if (p === 'snare' && hatC >= 0 && act[kk][hatC] && !kickOn(kk) && H[kk][c] < 0.3 * cmax[c] && part[c] < 0.25 * tot) continue;
+        // a snare's noise rings into the next sixteenth: under half the snare before it, it is that snare's
+        // tail (alone, or under a hat that hits there), not a second snare
+        if (p === 'snare' && snPrev && snPrev.k === f.k - 1 && snPrev.c === c && H[kk][c] < 0.5 * snPrev.h && !o.noSnareTail) { stats.snareTails = (stats.snareTails || 0) + 1; continue; }
+        if (p === 'snare') snPrev = { k: f.k, c: c, h: H[kk][c] };
         var L = 20 * Math.log(H[kk][c] / (cmax[c] || 1)) / Math.LN10;
         if (got[p] != null && got[p] >= L) continue;
         got[p] = L;
+        if (p === 'snare') got._weakSnare = part[c] < 0.5 * tot;
       }
+      // a snare is a body and noise together (an 808's body sits where a tom does): a tom on a step where the snare
+      // template sounds too (0.07 of its loudest is enough here), with no kick there, is that snare's body
+      var snC = names.map(function (nm) { return nm.name; }).indexOf('snare');
+      if (got.tom != null && got.kick == null && snC >= 0 && H[kk][snC] >= 0.07 * cmax[snC] && part[snC] >= 0.03 * tot && !o.noBody) { if (got.snare == null || got.snare < got.tom) got.snare = got.tom; delete got.tom; delete got._weakSnare; stats.snareBodies = (stats.snareBodies || 0) + 1; }
       if (got.kick != null) kickStep[f.k] = 1;
-      Object.keys(got).forEach(function (p) { any = true; (levs[p] = levs[p] || []).push(got[p]); hits.push({ step: f.k, t: Math.round(f.t * 10000) / 10000, piece: p, lev: got[p] }); });
+      gots.push({ f: f, got: got });
+    });
+    // a clap or a snare under a kick's click: when the kick's own attack covers it (a loud broadband click), the two
+    // are one attack spectrum and the rules above see a kick. What is left is noise that goes on after the click. On
+    // the kick steps with no hat, that late level falls in two groups when only some kicks carry a clap (split at
+    // the widest empty space; the groups' means 8 dB and three times the spread inside them apart, 4 dB of empty space
+    // between them, the smaller with two steps and a tenth): the upper group has a snare, and a weak snare read on the lower group is the click.
+    var lateList = [], lateCut = null, lateTop = 0;
+    gots.forEach(function (q) { q.late = q.f.late != null && q.got.kick != null && q.got.chh == null && q.got.ohh == null && q.got.cym == null ? q.f.late : null; if (q.late != null) lateList.push(q.late); });
+    if (lateList.length >= 6 && !o.noLate) {
+      var ls = lateList.slice().sort(function (a, c5) { return a - c5; }), minG = Math.max(2, Math.floor(0.1 * ls.length)), bS = -1, bM = null, q4;
+      for (var li = minG; li <= ls.length - minG; li++) if (bS < 0 || ls[li] - ls[li - 1] > ls[bS] - ls[bS - 1]) bS = li;       // the widest empty space
+      var lVar = 0;
+      if (bS > 0) { bM = [0, 0]; for (q4 = 0; q4 < ls.length; q4++) bM[q4 < bS ? 0 : 1] += ls[q4] / (q4 < bS ? bS : ls.length - bS); for (q4 = 0; q4 < ls.length; q4++) { var d5 = ls[q4] - bM[q4 < bS ? 0 : 1]; lVar += d5 * d5 / ls.length; } }
+      if (bS > 0 && bM[1] - bM[0] >= 8 && bM[1] - bM[0] >= 3 * Math.sqrt(lVar) && ls[bS] - ls[bS - 1] >= 4) { lateCut = 0.5 * (ls[bS] + ls[bS - 1]); lateTop = ls[ls.length - 1]; stats.lateNoise = { low: Math.round(bM[0]), high: Math.round(bM[1]), steps: ls.length - bS, of: ls.length }; }
+    }
+    gots.forEach(function (q) {
+      var got = q.got, weak = got._weakSnare, any = false; delete got._weakSnare;
+      if (lateCut != null && q.late != null) {
+        if (q.late >= lateCut && got.snare == null) { got.snare = Math.max(-20, q.late - lateTop); stats.lateSnares = (stats.lateSnares || 0) + 1; }
+        else if (q.late < lateCut && got.snare != null && weak) { delete got.snare; stats.lateClicks = (stats.lateClicks || 0) + 1; }
+      }
+      Object.keys(got).forEach(function (p) { any = true; (levs[p] = levs[p] || []).push(got[p]); hits.push({ step: q.f.k, t: Math.round(q.f.t * 10000) / 10000, piece: p, lev: got[p] }); });
       if (any) stats.onsetSteps++;
     });
     // velocity: amplitude re the piece's loudest hit, 0.1..1
@@ -248,6 +285,7 @@
       delete h.lev;
     });
     PIECES.forEach(function (p) { stats[p] = hits.filter(function (h) { return h.piece === p; }).length; });
+    if (o.features) feats.forEach(function (f, kk) { f.H = H[kk].slice(); f.act = act[kk].slice(); });   // for checks and scratch work
     return { pieces: cells, bars: bars, lead: lead, offset: g.offset, hits: hits, stats: stats, features: o.features ? feats : undefined };
   }
 

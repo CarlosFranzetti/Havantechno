@@ -635,15 +635,18 @@
     mg.connect(p._wet);
     p.engine = 'fallback'; p.latency = 0; p.node = { reduction: 0, rho: null };
     var W = { lowWidth: wl, midWidth: wm, highWidth: wh }, D = { lowDecor: gl, midDecor: gm, highDecor: gh };
+    // the options given to create() are set exactly from the first sample (no glide), as on the worklet path
+    p._fxInit = true;
+    function A(prm, v, o) { if (p._fxInit) val(prm, v); else auto(ctx, prm, v, o); }
     p.onParam = function (n, v, o) {
-      if (W[n]) auto(ctx, W[n].gain, v, o);
-      else if (D[n]) auto(ctx, D[n].gain, Math.sqrt(Math.max(0, v)), o);
+      if (W[n]) A(W[n].gain, v, o);
+      else if (D[n]) A(D[n].gain, Math.sqrt(Math.max(0, v)), o);
       else if (n === 'xLow' || n === 'xHigh') {
         var a = P.xLow, b = Math.max(P.xHigh, P.xLow * 1.25), k;
-        auto(ctx, apLm.frequency, a, o); auto(ctx, apHm.frequency, b, o); auto(ctx, apHs.frequency, b, o);
-        for (k = 0; k < 2; k++) { auto(ctx, sl.list[k].frequency, a, o); auto(ctx, rest.list[k].frequency, a, o); auto(ctx, sm.list[k].frequency, b, o); auto(ctx, sh.list[k].frequency, b, o); }
-        for (k = 0; k < 4; k++) { auto(ctx, bl.list[k].frequency, a, o); auto(ctx, bmh.list[k].frequency, a, o); auto(ctx, bml.list[k].frequency, b, o); auto(ctx, bh.list[k].frequency, b, o); }
-      } else if (n === 'monoBelow') { auto(ctx, hpS.frequency, Math.max(v, 20), o); auto(ctx, sA.gain, v > 20.5 ? 0 : 1, o); auto(ctx, sB.gain, v > 20.5 ? 1 : 0, o); }
+        A(apLm.frequency, a, o); A(apHm.frequency, b, o); A(apHs.frequency, b, o);
+        for (k = 0; k < 2; k++) { A(sl.list[k].frequency, a, o); A(rest.list[k].frequency, a, o); A(sm.list[k].frequency, b, o); A(sh.list[k].frequency, b, o); }
+        for (k = 0; k < 4; k++) { A(bl.list[k].frequency, a, o); A(bmh.list[k].frequency, a, o); A(bml.list[k].frequency, b, o); A(bh.list[k].frequency, b, o); }
+      } else if (n === 'monoBelow') { A(hpS.frequency, Math.max(v, 20), o); A(sA.gain, v > 20.5 ? 0 : 1, o); A(sB.gain, v > 20.5 ? 1 : 0, o); }
     };
   }
   function fxBuild(type) {

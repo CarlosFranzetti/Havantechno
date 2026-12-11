@@ -11,13 +11,16 @@
  *                    the paper could not be read from this machine (the host was refused), so they are unverified against it.
  *   rc-fx-room      Room: an 8-line feedback delay network, Hadamard mixing, an absorption filter per line that sets the decay
  *                    time at low frequencies and half of it at the damping frequency (two-band per-line decay, Jot's method).
+ *   rc-fx-bandwidth Band width: stereo width and decorrelation in three bands (Linkwitz-Riley crossovers at xLow and xHigh).
+ *                    Only the side signal is changed, so the mono sum keeps its magnitude at every setting; a rho meter
+ *                    (the L/R correlation) per band. The design notes are above its kernel (BandKernel).
  *
  * All controls are k-rate AudioParams (read once per 128-frame block). Nothing here draws random numbers, so an offline render
  * equals itself. No non-finite value leaves a kernel: inputs that are not finite count as 0, and a kernel whose state turns
  * non-finite or grows past 1e6 resets and outputs silence for that block.
  * Latency: comp = lookahead (samples, rounded); truepeak = 16 + lookahead samples - 1 + 8 (the detector's interpolator plus the
- * lookahead); plate and room report 0 (the pre-delay is a control). Each processor posts {type:'meter', gr, latency} about
- * every 1024 frames (gr in dB, <= 0).
+ * lookahead); plate and room report 0 (the pre-delay is a control); bandwidth 0. Each processor posts {type:'meter', gr,
+ * latency} about every 1024 frames (gr in dB, <= 0); bandwidth adds rho: [low, mid, high] (a number, or null while silent).
  */
 'use strict';
 

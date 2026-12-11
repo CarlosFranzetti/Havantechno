@@ -81,9 +81,9 @@ var created = [];
 });
 
 var TYPES = ['kick', 'sub', 'bass', 'fm', 'stab', 'clap', 'hat_closed', 'hat_open', 'shaker', 'perc', 'lead', 'pad', 'riser', 'impact',
-  'filter', 'saturator', 'delay', 'reverb', 'eq3', 'compressor', 'limiter', 'sidechain', 'widener', 'chorus', 'channel', 'sampler', 'decorrelate', 'comp', 'truepeak', 'plate', 'room'].concat(global.Drums.types());
+  'filter', 'saturator', 'delay', 'reverb', 'eq3', 'compressor', 'limiter', 'sidechain', 'widener', 'chorus', 'channel', 'sampler', 'decorrelate', 'comp', 'truepeak', 'plate', 'room', 'bandwidth'].concat(global.Drums.types());
 var DENS = ['chip', 'strip', 'face', 'window'];
-eq(TYPES.length, 58, 'type list is 15 instruments + 15 processor types + channel + 27 drum voices');
+eq(TYPES.length, 59, 'type list is 15 instruments + 16 processor types + channel + 27 drum voices');
 TYPES.forEach(function (t) { check(Faces.has(t), 'Faces.has(' + t + ')'); });
 check(!Faces.has('nonesuch'), 'Faces.has is false for an unknown type');
 eq(Faces.types().length, 59, 'exactly 59 definitions (15 instruments, 16 processor types, channel, 27 drum voices)');

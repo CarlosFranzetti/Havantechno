@@ -2,7 +2,7 @@
 
 Processors are the effect units that sit on a track or on the master. A unit has an input, an output, a set of parameters and a bypass. They are written in `app/engine/processors.js` (the global `Processors`), and their faces (the controls in a device window) are in `app/ui/facedefs.js`. This file has one section per processor.
 
-The brief for this file said ten processors. `Processors.types()` returns eleven original units: filter, saturator, delay, reverb, eq3, compressor, limiter, sidechain, widener, chorus and decorrelate. All eleven are covered below. The list also holds four newer units from the Effects team (E1): comp, truepeak, plate and room. They are AudioWorklets and have their own sections after Decorrelate.
+The brief for this file said ten processors. `Processors.types()` returns eleven original units: filter, saturator, delay, reverb, eq3, compressor, limiter, sidechain, widener, chorus and decorrelate. All eleven are covered below. The list also holds five newer units from the Effects team (E1): comp, truepeak, plate, room and bandwidth. They are AudioWorklets and have their own sections after Decorrelate.
 
 None of these units is modelled on a maker's machine, so there are no maker's documents to read for them. Each section says what the unit is made from. Nobody has listened to these units against any other effect. Every figure below comes from the code (`Processors.create(null, type).spec` and the comments in `processors.js`) or from a transcript named in the section.
 
@@ -244,17 +244,44 @@ A room reverb made of eight delay lines mixed by a Hadamard matrix (a feedback d
 
 E1's measurements: the decay time came within 4.5 percent of the setting over seven settings; the damping ratio at 3 kHz was 0.58 (the measure includes some of the longer band below it); a 2 s decay measured 1.96, 1.92 and 1.95 s at 44.1, 48 and 96 kHz. On a mono track (most instruments are mono) the unit's stereo output is lowered by 3 dB so the track's level at centre pan is the same with or without the unit; off centre, the pan control then works as a balance between the two channels rather than the equal-power pan a mono track gets. Factory presets: Short room, Hall, Long tail 6 s. Without a worklet the unit falls back as Plate does.
 
-## Notes for the four units
+## Bandwidth
 
-- All four have only k-rate controls: a value is read once per 128-frame block, so an offline render is the same each time. The units draw no random numbers. A value that is not a finite number counts as the default or 0; E1 ran 430 runs with extreme settings and bad input and every output sample was finite.
+Stereo width and decorrelation in three frequency bands, written as an AudioWorklet (`rc-fx-bandwidth`). The Widener and Decorrelate above act on every frequency at once; this unit lets one band be widened, narrowed or spread without moving the others. It was built to R1's specification (section 11.3 of `R1-guidance-deconstruction.md`, the round of 10 December 2026) for one measure, the left and right correlation between 300 Hz and 1 kHz. Face: `Faces.define('bandwidth')`, groups low, mid, high and crossover; the strip shows midWidth, midDecor and highWidth. Nobody has listened to this unit; everything below is measured or read from the code.
+
+| Parameter | What it does | Range (default) |
+|---|---|---|
+| xLow | The crossover between the low and the mid band. | 80 to 1000 Hz (300) |
+| xHigh | The crossover between the mid and the high band. It is held at 1.25 times xLow or above. | 1000 to 10000 Hz (3000) |
+| lowWidth, midWidth, highWidth | The band's side gain: 0 is mono, 1 is unchanged, 2 is twice the side (as the Widener's width). | 0 to 3 (1) |
+| lowDecor, midDecor, highDecor | How much of a decorrelated copy of the band's mid signal is added to its side. | 0 to 1 (0) |
+| monoBelow | High-passes the side at this frequency (Butterworth), whatever the low band's width. 0 is off. | 0 to 500 Hz (0) |
+
+How it is made. The signal is split into mid, (L+R)/2, and side, (L-R)/2. Only the side is changed. The side goes through fourth-order Linkwitz-Riley crossovers into three bands, each multiplied by its width. The three bands sum to the side passed through an all-pass filter (the phase turns near each crossover, the level does not change), and the mid passes the same all-pass, so left and right stay in step. For decorrelation, the mid is split into the same three bands with steeper (eighth-order) filters, each band multiplied by the square root of its amount, and the sum is passed through a chain of 24 all-pass filters and added to the side. Because the copy goes into the side only, it cancels in the mono sum: it adds no comb filtering and no level in mono.
+
+What that gives:
+
+- **At the defaults the unit is flat but not a null.** The magnitude is flat within 0.1 dB from 20 Hz to 20 kHz (measured 0.000 dB), the correlation of a stereo signal is unchanged in every band (largest change measured 0.001) and a mono signal stays mono. The output is not the input sample for sample, because of the all-pass. R1's specification asked for a null at the defaults; the coordinator's ruling 19 allowed either a split that sums to the input or this, and E1 chose this: a split that sums exactly to the input has bands that overlap far too much (its high band at 3 kHz was 0.6 dB down at 1 kHz), so one band's control moved the others.
+- **The mono sum keeps its level at any setting.** L+R of the output is L+R of the defaults sample for sample (largest difference 4.5e-8 at three extreme settings and with the controls moving), and within 0.02 dB of the input's in every band.
+- **A mono input stays mono** at any width while every decorrelation amount is 0 (L equals R exactly). An amount above 0 makes it stereo.
+- **Decorrelation amount a** gives a centred source a correlation of (1 - a) / (1 + a) in that band: 0.5 gives one third, 1 gives 0. The stereo level of the band rises by 10 log10(1 + a) dB (3 dB at 1); the mono level does not. Measured on mono pink noise with midDecor 0.5 alone at 48 kHz: correlation 0.391 from 300 Hz to 1 kHz and 0.398 from 1 to 3 kHz, 0.982 from 3 to 10 kHz, 0.992 from 20 to 300 Hz; the stereo level of the mid band rose 1.6 dB.
+- **One band alone.** highWidth 0 made 10 to 20 kHz mono (correlation 1.000) and left 20 to 300 Hz at 0.740 and 300 Hz to 1 kHz at 0.728, where the input had them.
+- **No latency.** The unit reports 0, and an impulse starts coming out on the sample it went in. The low end is delayed by the crossovers' phase turn, as with any crossover of this kind.
+
+The face draws the three bands on a frequency axis: a solid bar for each width, a lighter bar above it for the decorrelation, the two crossovers as vertical lines, and under each band a dot on a scale from -1 to +1 for that band's correlation at the output over the last 300 ms (`proc.node.rho`, three numbers, or null while the band is silent). In a walk through the app in headless Chromium (the demo song's kick with midDecor 0.5 and highWidth 0.6) the meters read 1.00, 0.39 to 0.49 and 0.89 to 0.98 while it played.
+
+A song or a path addresses the controls by flat names, `<track>.<unit>.midDecor`, for example `pad.bandwidth.midDecor`; the specification's `pad.bw.mid.width` form is not used, because paths have three parts. On a mono track (most instruments are mono) the unit's stereo output is lowered by 3 dB so the track's level at centre pan is the same with or without the unit; off centre, the pan control then works as a balance between the two channels. Factory presets: Spread the mids, Mono lows, Narrow highs, Wide pad. Without a worklet the unit is built from plain filter nodes to the same design (`proc.engine` says `fallback`): rendered in Chromium against the worklet on the same noise at three settings, the largest difference was 98 dB under the input's peak. The fallback has no correlation meters, glides a changed control over about 15 ms where the worklet ramps over one block, and does not lower a mono track by 3 dB.
+
+## Notes for the five units
+
+- All five have only k-rate controls: a value is read once per 128-frame block, so an offline render is the same each time. The units draw no random numbers. A value that is not a finite number counts as the default or 0; E1 ran 430 runs with extreme settings and bad input on the first four and 110 on bandwidth, and every output sample was finite.
 - Every control is an AudioParam of the same name, so a setting can be automated like those of the older units. Choices and switches are 0 or 1 on the node.
-- CPU, measured by E1 on a shared machine (plus or minus 20 percent), as a share of one core per instance: comp 0.7 to 0.8, truepeak 1.5 to 1.9, plate 2.4, room 2.7.
-- I found no control in the interface that adds one of these units to a track, a return or the master. They are in `Processors.types()`, have faces and presets, and a song document or chain spec can name them.
+- CPU, measured by E1 on a shared machine (plus or minus 20 percent), as a share of one core per instance: comp 0.7 to 0.8, truepeak 1.5 to 1.9, plate 2.4, room 2.7, bandwidth 1.8 to 2.4 (the kernel alone, timed in Node at 48 kHz).
+- **+ Insert** after the last insert in the System Editor's device row adds one of these units to a track. They are in `Processors.types()`, have faces and presets, and a song document or chain spec can name them.
 - The existing eleven units were left as they were: E1 compared offline renders of each, the master chain and a three-unit chain from the old and the new `processors.js`, and 0 samples differed. The Reverb in its `freeverb` mode could not be compared (Chromium renders it differently from itself between two runs).
 
 ## Newer units not yet documented
 
-This heading is kept because the Info button finds the four units by it (`app/ui/info.js`, the map `PROCESSORS`). The four units are documented above, under Comp, Truepeak, Plate and Room.
+This heading is kept because the Info button once found the newer units by it. The five units are documented above, under Comp, Truepeak, Plate, Room and Bandwidth, and the Info button opens each unit's own section (`app/ui/info.js`, the map `PROCESSORS`).
 
 ## Sources
 

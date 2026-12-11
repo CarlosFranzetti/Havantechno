@@ -16,7 +16,11 @@
  *     normalised echo density, 20 ms windows), no DC, determinism
  *  5. robustness: every control at its ends (one at a time and all together) with noise, silence, DC, a full-scale square and
  *     non-finite input samples: every output sample finite and bounded
+ *  4b. bandwidth (ruling 19): flat magnitude and unchanged correlation at the defaults, R1's check, the mono sum at any
+ *     setting, mono in stays mono, one band alone, no latency, determinism
  *  6. node side (fake context): the four types build, fall back, report engine 'fallback', accept every control, wire the key
+ *  7. key routing and inserts in the engine (fake context); 8. offline renders in headless Chromium (the real worklets),
+ *     including the bandwidth worklet against its kernel and its plain-node fallback against the worklet
  */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
@@ -385,8 +389,9 @@ console.log('4b. bandwidth: three-band width and decorrelation (ruling 19)');
     var hi = run('bandwidth', sr, imp, imp, {}), H = fftR(hi.L, 0, 1 << 15), dev = 0, e;
     for (var k = Math.ceil(20 * (1 << 15) / sr); k <= Math.floor(20000 * (1 << 15) / sr); k++) dev = Math.max(dev, Math.abs(10 * Math.log10(H[0][k] * H[0][k] + H[1][k] * H[1][k])));
     var hs = run('bandwidth', sr, imp, new Float32Array(1 << 15), {}), Hs = fftR(hs.L, 0, 1 << 15), Hr = fftR(hs.R, 0, 1 << 15), devS = 0;
-    for (k = Math.ceil(20 * (1 << 15) / sr); k <= Math.floor(20000 * (1 << 15) / sr); k++) devS = Math.max(devS, Math.abs(10 * Math.log10(Hs[0][k] * Hs[0][k] + Hs[1][k] * Hs[1][k])), Math.abs(10 * Math.log10(Hr[0][k] * Hr[0][k] + Hr[1][k] * Hr[1][k] + 1e-30) - 10 * Math.log10(0)) > 1e9 ? 0 : 0);
-    ok(dev <= 0.1 && devS <= 0.1, 'defaults: the magnitude is flat within 0.1 dB from 20 Hz to 20 kHz, centre and one-sided input (largest ' + r3(Math.max(dev, devS)) + ' dB)' + tag);
+    for (k = Math.ceil(20 * (1 << 15) / sr); k <= Math.floor(20000 * (1 << 15) / sr); k++) devS = Math.max(devS, Math.abs(10 * Math.log10(Hs[0][k] * Hs[0][k] + Hs[1][k] * Hs[1][k])));
+    var leak = peakAbs(hs.R);          // one-sided input: the other side stays silent (the side bands sum to the mid's all-pass)
+    ok(dev <= 0.1 && devS <= 0.1 && leak < 1e-5, 'defaults (ruling 1, the second choice): the magnitude is flat within 0.1 dB from 20 Hz to 20 kHz, centre and one-sided input (largest ' + r3(Math.max(dev, devS)) + ' dB); a left-only impulse leaves the right silent (largest ' + leak.toExponential(1) + ')' + tag);
     var d0 = run('bandwidth', sr, xl, xr, {}), dm = run('bandwidth', sr, x, x, {}), md = bandMeasure(d0.L, d0.R, sr, BANDS), mi0 = bandMeasure(xl, xr, sr, BANDS), drho = 0, eM = 0;
     md.forEach(function (b, j) { drho = Math.max(drho, Math.abs(b.rho - mi0[j].rho)); });
     for (i = 0; i < n; i++) eM = Math.max(eM, Math.abs(dm.L[i] - dm.R[i]));
@@ -420,16 +425,31 @@ console.log('4b. bandwidth: three-band width and decorrelation (ruling 19)');
     var w0 = run('bandwidth', sr, xl, xr, { lowWidth: 0, midWidth: 0, highWidth: 0 }), w2 = run('bandwidth', sr, xl, xr, { lowWidth: 2, midWidth: 2, highWidth: 2 }), e0 = 0, e2 = 0;
     for (i = 0; i < n; i++) { e0 = Math.max(e0, Math.abs(w0.L[i] - w0.R[i])); e2 = Math.max(e2, Math.abs((w2.L[i] - w2.R[i]) - 2 * (d0.L[i] - d0.R[i]))); }
     ok(e0 === 0 && e2 < 1e-6, 'equal widths act on the whole side: 0 gives L = R exactly, 2 gives twice the side (largest error ' + e2.toExponential(1) + ')' + tag);
+    // not counted: how far the defaults are from the input sample for sample (they are not a null: the all-pass turns the phase)
+    var eN = 0, eI = 0; for (i = sr; i < n; i++) { eN += (d0.L[i] - xl[i]) * (d0.L[i] - xl[i]); eI += xl[i] * xl[i]; }
+    console.log('     not counted: the defaults against the input, sample for sample: ' + r2(10 * Math.log10(eN / eI)) + ' dB re the input (no null: the crossovers\' all-pass turns the phase; the magnitude row above is the one that holds)' + tag);
+    // 6. ruling 2 while the controls move: widths and amounts stepped every 50 ms (the kernel glides them over a block); the
+    // mono sum stays that of the defaults sample for sample
+    var mv = run('bandwidth', sr, xl, xr, {}, { paramsAt: function (t) { var q = Math.floor(t / 0.05) % 4; return [{ lowWidth: 3, midDecor: 1 }, { midWidth: 0, highDecor: 0.7 }, { highWidth: 2.5, lowDecor: 0.4, monoBelow: 300 }, {}][q]; } }), eMv = 0, big = 0;
+    for (i = 0; i < n; i++) { eMv = Math.max(eMv, Math.abs((mv.L[i] + mv.R[i]) - (d0.L[i] + d0.R[i]))); big = Math.max(big, Math.abs(mv.L[i]), Math.abs(mv.R[i])); }
+    ok(eMv < 1e-6 && big < 4, 'ruling 2 while the controls move (stepped every 50 ms): L+R is still that of the defaults sample for sample (largest difference ' + eMv.toExponential(1) + '), largest |sample| ' + r2(big) + tag);
+    // 7. no latency: an impulse comes out starting on the same sample, at every setting tried
+    var lat = [{}, { midDecor: 1, lowDecor: 1, highDecor: 1 }, { xLow: 80, xHigh: 10000, monoBelow: 500, lowWidth: 3 }].map(function (P) {
+      var im = new Float32Array(2048), z = new Float32Array(2048); im[700] = 1;
+      var q = run('bandwidth', sr, im, z, P), f = -1; for (var t = 0; t < 2048; t++) if (q.L[t] !== 0 || q.R[t] !== 0) { f = t; break; }
+      return { first: f, rep: q.latency };
+    });
+    ok(lat.every(function (v) { return v.first === 700 && v.rep === 0; }), 'ruling 4, no latency: an impulse at sample 700 starts coming out at sample ' + lat.map(function (v) { return v.first; }).join(', ') + ' (defaults, all decorrelation, extreme crossovers); reported latency ' + lat.map(function (v) { return v.rep; }).join(', ') + tag);
   });
-  // 6. one band's width: highWidth 0 narrows 10-20 kHz to mono and leaves 20-300 Hz as it was
+  // 8. one band's width: highWidth 0 narrows 10-20 kHz to mono and leaves 20-300 Hz as it was
   var sr = 48000, n = sr + (1 << 17) + 256, x = pink(n, 7), y = pink(n, 9), xl = new Float32Array(n), xr = new Float32Array(n), i;
   for (i = 0; i < n; i++) { xl[i] = x[i] + 0.4 * y[i]; xr[i] = x[i] - 0.4 * y[i]; }
   var hw = run('bandwidth', sr, xl, xr, { highWidth: 0 }), HB = [[20, 300], [300, 1000], [10000, 20000]], h0 = bandMeasure(hw.L, hw.R, sr, HB), hin = bandMeasure(xl, xr, sr, HB);
   ok(h0[2].rho > 0.999 && Math.abs(h0[0].rho - hin[0].rho) < 0.01 && Math.abs(h0[1].rho - hin[1].rho) < 0.02, 'one band alone: highWidth 0 makes 10-20 kHz mono (rho ' + r3(h0[2].rho) + ') and leaves 20-300 Hz at ' + r3(h0[0].rho) + ' (input ' + r3(hin[0].rho) + '), 300 Hz-1 kHz at ' + r3(h0[1].rho) + ' (input ' + r3(hin[1].rho) + ')');
-  // 7. determinism and latency 0
+  // 9. determinism and latency 0
   var r1 = run('bandwidth', sr, xl, xr, { midDecor: 0.5, highWidth: 0.5 }), r2_ = run('bandwidth', sr, xl, xr, { midDecor: 0.5, highWidth: 0.5 });
   ok(same(r1.L, r2_.L) && same(r1.R, r2_.R) && r1.latency === 0, 'two runs are identical; latency 0');
-  // 8. CPU per 128-frame block, not counted: the kernel against a mid/side widener written the same way in JS
+  // 10. CPU per 128-frame block, not counted: the kernel against a mid/side widener written the same way in JS
   var K = new FX.KERNELS.bandwidth(sr), P = FX.readParams('bandwidth', { midDecor: 0.5, highWidth: 0.6 }), bl = xl.slice(0, 128), br = xr.slice(0, 128), oL = new Float32Array(128), oR = new Float32Array(128), it = QUICK ? 2000 : 20000, t0, t1, j;
   t0 = process.hrtime.bigint(); for (j = 0; j < it; j++) K.process(bl, br, oL, oR, 128, P); t1 = process.hrtime.bigint();
   var usB = Number(t1 - t0) / 1e3 / it, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
@@ -657,6 +677,19 @@ async function section7() {
   if (dt && dt.ref && dt.ref.node) dt.ref.node.reduction = -1.25;
   var mc = mh.meter('track:x:comp'), mt = mh.meter('track:x:truepeak');
   ok(!!dc && !!dt && mc.reduction === -6.5 && mt.reduction === -1.25, 'Host.meter reduction for comp ' + mc.reduction + ' dB, truepeak ' + mt.reduction + ' dB (read from the unit node)');
+
+  // 7g. bandwidth as an insert (ruling 19): added from the Host, its controls by a three-part path, saved and reopened
+  var bh = H.create({ context: new Fake(48000), doc: SD.load(duckDoc(null, { noComp: true })) });
+  await bh.start();
+  var bi = bh.addInsert('bass', 'bandwidth'), bd = bh.device('track:bass:bandwidth');
+  ok(bi === 0 && !!bd && bd.type === 'bandwidth' && bd.ref && bd.ref.engine === 'fallback' && bd.ref.node && bd.ref.node.rho === null, 'addInsert(bass, bandwidth): a device track:bass:bandwidth of type bandwidth (fallback on the fake context, node.rho null)');
+  bh.setParam('bass.bandwidth.midDecor', 0.5); bh.setParam('bass.bandwidth.highWidth', 0.6); bh.setParam('bass.bandwidth.xHigh', 2500);
+  var be = bh.document().tracks[0].chain[0], bp = bh.engine().tracks.bass.chain.procs[0];
+  ok(be.midDecor === 0.5 && be.highWidth === 0.6 && be.xHigh === 2500 && bp.params.midDecor === 0.5 && bp.params.highWidth === 0.6 && bp.params.xHigh === 2500, 'the path bass.bandwidth.midDecor (and highWidth, xHigh) sets the unit and is stored on the insert');
+  var bj = P.parse(P.serialize(bh.document()));
+  bh.loadDocument(bj);
+  var bp2 = bh.engine().tracks.bass.chain.procs[0];
+  ok(bj.tracks[0].chain[0].type === 'bandwidth' && bp2.type === 'bandwidth' && bp2.params.midDecor === 0.5 && bp2.params.highWidth === 0.6 && bp2.params.xHigh === 2500 && bp2.params.lowWidth === 1, 'Project serialize, parse and load: the bandwidth insert comes back with its settings');
 }
 
 // ------------------------------------------------------------------ 8. offline render in headless Chromium: the bass is ducked
@@ -776,6 +809,55 @@ async function section8() {
     await pf.goto('http://127.0.0.1:' + server.address().port + '/__render_nowl.html');
     var mf = await monoLevels(pf);
     console.log('     not counted, the fallback (no worklets.js): engine ' + mf.comp.engine + '; comp ' + st(mf, 'comp') + ' dB, plate ' + st(mf, 'plate') + ', room ' + st(mf, 'room') + ', truepeak ' + st(mf, 'truepeak') + ' re no insert: the wrapped older units output stereo, and plain nodes cannot tell a mono input from a stereo one');
+
+    // ruling 19: the bandwidth unit in a real context. The worklet against the kernel run here in Node on the same input;
+    // the plain-node fallback (the page without worklets.js) against the worklet; mono input; latency; the rho meters
+    var BN = 24000, bxl = new Float32Array(BN), bxr = new Float32Array(BN), bn1 = noise(BN, 0.25, 21), bn2 = noise(BN, 0.25, 22), bi2;
+    for (bi2 = 0; bi2 < BN; bi2++) { bxl[bi2] = bn1[bi2] + 0.4 * bn2[bi2]; bxr[bi2] = bn1[bi2] - 0.4 * bn2[bi2]; }
+    var bimp = new Float32Array(BN); bimp[1000] = 1;
+    var BSETS = { defaults: {}, mids: { midDecor: 0.5 }, mixed: { xLow: 250, xHigh: 4000, lowWidth: 0, midWidth: 1.6, highWidth: 0.5, lowDecor: 0.2, midDecor: 0.6, highDecor: 0.3, monoBelow: 150 } };
+    async function bwRender(pg) {
+      return pg.evaluate(async function (a) {
+        async function one(L, R, P) {
+          var c = new OfflineAudioContext(2, L.length, 48000);
+          if (typeof Worklets !== 'undefined') await Worklets.load(c);
+          var p = Processors.create(c, 'bandwidth', P), b = c.createBuffer(R ? 2 : 1, L.length, 48000);
+          b.getChannelData(0).set(L); if (R) b.getChannelData(1).set(R);
+          var src = c.createBufferSource(); src.buffer = b; src.connect(p.input); p.output.connect(c.destination); src.start(0);
+          var out = await c.startRendering();
+          await new Promise(function (r) { setTimeout(r, 60); });          // the worklet's last meter message
+          return { L: Array.from(out.getChannelData(0)), R: Array.from(out.getChannelData(1)), engine: p.engine, latency: p.latency, rho: p.node ? p.node.rho : undefined };
+        }
+        var res = {};
+        for (var k in a.sets) res[k] = await one(a.L, a.R, a.sets[k]);
+        res.monoWidths = await one(a.L, null, { lowWidth: 3, midWidth: 0, highWidth: 2, monoBelow: 200 });
+        res.monoDecor = await one(a.L, null, { midDecor: 0.5 });
+        res.impulse = await one(a.imp, a.imp, {});
+        res.impulseDecor = await one(a.imp, null, { midDecor: 1, highDecor: 1 });
+        return res;
+      }, { L: Array.from(bxl), R: Array.from(bxr), imp: Array.from(bimp), sets: BSETS });
+    }
+    function maxDiff(a, b, c2, d2) { var m = 0; for (var q = 0; q < a.length; q++) m = Math.max(m, Math.abs(a[q] - b[q]), Math.abs(c2[q] - d2[q])); return m; }
+    function firstNz(r) { for (var q = 0; q < r.L.length; q++) if (r.L[q] !== 0 || r.R[q] !== 0) return q; return -1; }
+    function lrDiff(r) { var m = 0; for (var q = 0; q < r.L.length; q++) m = Math.max(m, Math.abs(r.L[q] - r.R[q])); return m; }
+    function rmsDb(x) { var e = 0; for (var q = 4800; q < x.length; q++) e += x[q] * x[q]; return 10 * Math.log10(e / (x.length - 4800) + 1e-30); }
+    var bwW = await bwRender(page), bwK = {}, eK = 0, sigPk = Math.max(peakAbs(bxl), peakAbs(bxr));
+    Object.keys(BSETS).forEach(function (k) { bwK[k] = run('bandwidth', 48000, bxl, bxr, BSETS[k]); eK = Math.max(eK, maxDiff(bwW[k].L, bwK[k].L, bwW[k].R, bwK[k].R)); });
+    ok(Object.keys(BSETS).every(function (k) { return bwW[k].engine === 'worklet'; }) && eK <= 1e-6, 'bandwidth in Chromium is the worklet, and its output is the kernel\'s on the same stereo noise at three settings (largest difference ' + eK.toExponential(1) + ', input peak ' + r3(sigPk) + ')');
+    var mwL = rmsDb(bwW.monoWidths.L) - rmsDb(bxl);
+    ok(lrDiff(bwW.monoWidths) === 0 && lrDiff(bwW.monoDecor) > 1e-3, 'ruling 3 in the worklet: a one-channel source stays mono (L = R exactly) with widths 3 / 0 / 2 and decorrelation 0; midDecor 0.5 makes it stereo (largest L-R ' + r3(lrDiff(bwW.monoDecor)) + ')');
+    ok(Math.abs(mwL + 3.0103) <= 0.05, 'ruling 13 holds for this unit too: a one-channel source comes out 3.01 dB down on each side (' + r3(mwL) + ' dB), so the track keeps its level at centre');
+    ok(firstNz(bwW.impulse) === 1000 && firstNz(bwW.impulseDecor) === 1000 && bwW.impulse.latency === 0 && bwW.mixed.latency === 0, 'ruling 4, no latency (worklet): an impulse at sample 1000 starts coming out at sample ' + firstNz(bwW.impulse) + ' (defaults) and ' + firstNz(bwW.impulseDecor) + ' (decorrelation on); reported latency ' + bwW.impulse.latency);
+    var rw = bwW.monoDecor.rho, rd = bwW.defaults.rho;
+    console.log('     rho meters after the render (low / mid / high): mono noise with midDecor 0.5 ' + (rw ? rw.map(function (v) { return v === null ? 'null' : r3(v); }).join(' / ') : rw) + '; the stereo noise at the defaults ' + (rd ? rd.map(function (v) { return v === null ? 'null' : r3(v); }).join(' / ') : rd));
+    ok(!!rw && typeof rw[1] === 'number' && Math.abs(rw[1] - 1 / 3) <= 0.1 && rw[0] > 0.9 && rw[2] > 0.9, 'the rho meters reach proc.node.rho from the worklet: mono noise with midDecor 0.5 reads ' + (rw ? r3(rw[1]) : rw) + ' in the mid band (1/3 expected, within 0.1) and over 0.9 in the other two');
+    var bwF = await bwRender(pf), eF = 0, eFk = {};
+    Object.keys(BSETS).forEach(function (k) { eFk[k] = maxDiff(bwF[k].L, bwW[k].L, bwF[k].R, bwW[k].R); eF = Math.max(eF, eFk[k]); });
+    console.log('     fallback against worklet, largest sample difference: ' + Object.keys(BSETS).map(function (k) { return k + ' ' + eFk[k].toExponential(1) + ' (' + r2(db(eFk[k] / sigPk)) + ' dB re the input peak)'; }).join(', '));
+    ok(Object.keys(BSETS).every(function (k) { return bwF[k].engine === 'fallback'; }) && eF <= sigPk * 1e-4, 'the plain-node fallback (page without worklets.js) matches the worklet on the same stereo noise at three settings within -80 dB of the input peak (largest ' + r2(db(eF / sigPk)) + ' dB)');
+    var mfL = rmsDb(bwF.monoWidths.L) - rmsDb(bxl);
+    ok(lrDiff(bwF.monoWidths) === 0 && lrDiff(bwF.monoDecor) > 1e-3 && firstNz(bwF.impulse) === 1000 && bwF.impulse.latency === 0 && bwF.defaults.rho === null, 'the fallback: a one-channel source stays mono with decorrelation 0 and becomes stereo with it, an impulse at sample 1000 starts at ' + firstNz(bwF.impulse) + ', latency 0, no meters (node.rho null)');
+    console.log('     not counted, the fallback on a one-channel source: ' + r3(mfL) + ' dB re the input on each side (the worklet: ' + r3(mwL) + '); plain nodes cannot tell a mono input from a stereo one, so the 3 dB step of ruling 13 is not corrected there');
 
     // ruling 15: the master chain with tp off and on (ceiling -1 dBTP) on a signal whose inter-sample peaks the
     // limiter's sample clipper lets through: a 12 kHz sine at 45 degrees, raised until the clipper works

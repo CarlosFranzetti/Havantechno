@@ -28,6 +28,11 @@
  *                           stay muted), the audio lanes only ("audio", instrument tracks muted) and the instrument
  *                           tracks only ("instruments", audio lanes muted); 24-bit WAVs, no tail. Mutes and saved
  *                           mutes are put back after each export
+ *   --no-levels             skip the level rows. By default, when the import matched the instrument tracks' levels to their
+ *                           stems (analysis.levels, ruling 17), each such track is exported alone over the bars the
+ *                           match used and must read within 1 LU of its stem (less the common trim the import reports;
+ *                           a clamped match is listed, not failed); and with --export the instruments export must not
+ *                           clip. report.levels holds the rows
  *   --root DIR              serve from DIR, a shadow of the repository (symbolic links to its files) whose tools/out is a
  *                           real folder: the upload, the stems and the separator's output land in DIR/tools/out, not in
  *                           the repository. Default: such a shadow in <out>/../.serve-root when --out is outside the
@@ -178,7 +183,8 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
       reference: h.reference ? h.reference() : null, master: d.master,
       analysis: an ? { bpm: an.bpm, source: an.source, separator: an.separator ? { model: an.separator.model, stems: an.separator.stems, residual: an.separator.residual, error: an.separator.error, service: an.separator.service } : null,
                        elements: (an.elements || []).map(function (e) { return { id: e.id, stem: e.stem, role: e.role, band: e.band, track: e.track, recreation: e.recreation ? { type: e.recreation.type, confidence: e.recreation.confidence } : null, excerpt: e.excerpt }; }),
-                       stems: an.stems, extra: an.extra || null, section: an.section, unverified: an.unverified } : null
+                       stems: an.stems, extra: an.extra || null, section: an.section, levels: an.levels || null, levelSeconds: an.levelSeconds == null ? null : an.levelSeconds, levelTrim: an.levelTrim || null,
+                       sectionRead: an.sectionRead || null, unverified: an.unverified } : null
     };
   }
   try {
@@ -340,6 +346,37 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
     say('reopened meters: ' + JSON.stringify(report.reopenedMeters));
     check('reopened: the master moves on playback', report.reopenedMeters.master > 0.01, report.reopenedMeters.master);
 
+    // ---------------------------------------------------------------- 2b. ruling 17: each built track against its own audio
+    // The import matched each instrument track's loudness to its stem (or band) over 8 bars and wrote the figures into
+    // analysis.levels. Here, in the reopened project, each of those tracks is exported alone over the same bars and its
+    // loudness (host.exportAudio's own figure) is held against the stem's: within 1 LU, after the common trim the import
+    // says it applied (analysis.levelTrim), unless the match was clamped. Skipped with --no-levels.
+    var LV = st.analysis && st.analysis.levels, trimDb = st.analysis && st.analysis.levelTrim && typeof st.analysis.levelTrim.db === 'number' ? st.analysis.levelTrim.db : 0;
+    if (LV && LV.length && process.argv.indexOf('--no-levels') < 0) {
+      report.levels = { seconds: st.analysis.levelSeconds, trim: st.analysis.levelTrim || null, tracks: [] };
+      say('level match at import: ' + st.analysis.levelSeconds + ' s for ' + LV.length + ' track(s)' + (trimDb ? ', common trim ' + trimDb + ' dB' : ''));
+      for (var li = 0; li < LV.length; li++) {
+        var rec = LV[li];
+        if (rec.silent || rec.from == null) { report.levels.tracks.push(rec); say('level of ' + rec.track + ': not matched (' + rec.silent + ')'); continue; }
+        var solo = await p2.evaluate(function (a) {
+          var h = RecutApp.host, names = h.document().tracks.map(function (t) { return t.name; }), was = {}, saved = {};
+          h.document().tracks.forEach(function (t) { was[t.name] = !!h.getParam(t.name + '.mute'); if (t.muted === true) saved[t.name] = true; });
+          function putBack() {
+            names.forEach(function (n) { if (!!h.getParam(n + '.mute') !== was[n]) h.mute(n, was[n]); });
+            var ed = h.editor(), lost = names.filter(function (n) { var t = ed.track(n); return saved[n] && t && t.muted !== true; });
+            if (lost.length) { ed.group(function () { lost.forEach(function (n) { ed.setMuted(n, true); }); }); h.commit(); }
+          }
+          names.forEach(function (n) { h.mute(n, n !== a.track); });
+          return h.exportAudio({ scope: { from: a.from, to: a.to }, what: 'mix', tailSeconds: 0 }).then(function (files) { var f = files[0]; putBack(); return { lufs: f.lufs, peakDb: f.peakDb, clipped: f.clipped }; }, function (e) { putBack(); throw e; });
+        }, { track: rec.track, from: rec.from, to: rec.to });
+        var row = { track: rec.track, bars: [rec.from, rec.to], gain: rec.gain, gainDb: rec.gainDb, stemLufs: rec.stemLufs, before: rec.trackLufs, afterAtImport: rec.after, clamped: rec.clamped == null ? null : rec.clamped,
+                    reopenedLufs: round(solo.lufs, 2), reopenedPeakDb: solo.peakDb, miss: round(solo.lufs - (rec.stemLufs + trimDb), 2) };
+        report.levels.tracks.push(row);
+        check('level of ' + rec.track + ': alone over bars ' + (rec.from + 1) + '-' + rec.to + ' it reads within 1 LU of its own audio' + (trimDb ? ' less the common trim' : '') + (rec.clamped != null ? ' (clamped: not required)' : ''),
+              rec.clamped != null || Math.abs(row.miss) <= 1, row);
+      }
+    }
+
     // ---------------------------------------------------------------- 3. export a span three ways
     if (EXPORT) {
       var ab = EXPORT.split(':').map(Number);
@@ -382,6 +419,7 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
         report.exports.push(info);
         say('export ' + tag + ': ' + info.seconds.toFixed(2) + ' s, peak ' + info.peakDb + ' dBFS, ' + round(info.lufs, 2) + ' LUFS, ' + info.renderSeconds + ' s wall');
         check('export ' + tag + ' rendered sound', info.peakDb > -60, info.peakDb);
+        if (tag === 'instruments' && LV && LV.length) check('export instruments: the built tracks together do not clip (ruling 17)', info.clipped === 0, { clipped: info.clipped, peakDb: info.peakDb });
         if (tag === 'all') check('export all: the tracks saved muted stay muted (the song as it plays)', report.savedMuted.every(function (n) { return info.heard.indexOf(n) < 0; }), { savedMuted: report.savedMuted, heard: info.heard });
         check('export ' + tag + ': the saved mutes are as before afterwards', JSON.stringify(info.savedAfter.slice().sort()) === JSON.stringify(report.savedMuted.slice().sort()), info.savedAfter);
       }
