@@ -50,14 +50,16 @@ async function app(page) {
 var view = function (page, name) { return page.click('button[aria-label^="' + name + '"]'); };
 var play = function (page) { return page.click('button[aria-label="Play"]'); };
 async function addTrack(page, item) { await page.click('button:has-text("+ track")'); await page.waitForTimeout(400); await page.click('button:text-is("' + item + '")'); await page.waitForTimeout(1500); }
+var unselect = function (page) { return page.evaluate(function () { window.getSelection().removeAllRanges(); }); }; // a double-click selects a word
 // open the device window of a track's instrument: select the row, then double-click the head of its device box
 async function openInstrument(page, track, viewName) {
   await page.locator('.se-row', { hasText: new RegExp('^' + track) }).first().locator('.se-name, .se-label, span').first().click({ timeout: 4000 }).catch(function () {});
   await page.waitForTimeout(500);
   var dev = page.locator('.se-chain .se-dev').nth(1);
   var bb = await dev.boundingBox();
-  await page.mouse.dblclick(bb.x + 60, bb.y + 14); await page.waitForTimeout(1200);
+  await page.mouse.dblclick(bb.x + 60, bb.y + 14); await page.waitForTimeout(1200); await unselect(page);
   if (viewName) { await page.locator('.wn-win button:text-is("' + viewName + '")').first().click({ timeout: 3000 }).catch(function () {}); await page.waitForTimeout(800); }
+  await page.waitForTimeout(6000); // the toast about the new window goes first
 }
 async function launch(page, section) { // Sections view: the launch button of one section (jumps there and loops it)
   await page.locator('button.cv-launch').nth(section).click(); await page.waitForTimeout(400);
@@ -77,17 +79,18 @@ async function renderRef(page) { // 32 bars of the demo song (mainA) as a WAV in
   fs.writeFileSync(file, Buffer.from(b64, 'base64'));
   return (refWav = file);
 }
-async function importRef(page) { // the Import dialog with the rendered file; waits for the import to land
+async function importRef(page) { // Import… with the rendered file, "Analyse the mix" where it asks about stems; waits for the import to land
   var file = await renderRef(page);
-  await page.click('#frame button:text-is("Import…")'); await page.waitForTimeout(600);
-  var again = page.locator('button:text-is("Replace"), button:text-is("Discard"), button:text-is("Continue")');
-  if (await again.count()) { await again.first().click(); await page.waitForTimeout(500); }
-  var input = page.locator('input[type=file]').first();
-  await input.setInputFiles(file); await page.waitForTimeout(800);
-  var go = page.locator('.iv-dialog button:text-is("Import"), dialog button:text-is("Import"), button:text-is("Import")');
-  if (await go.count()) await go.first().click();
-  await page.waitForFunction(function () { var t = document.body.textContent; return /Imported demo-bars/.test(t); }, null, { timeout: 240000 });
-  await page.waitForTimeout(1500);
+  var chooser = page.waitForEvent('filechooser', { timeout: 20000 });
+  await page.click('#frame button:text-is("Import…")');
+  var again = page.locator('button:text-is("Replace"), button:text-is("Discard"), button:text-is("Continue")'); // the demo song is unsaved
+  await page.waitForTimeout(600);
+  if (await again.count()) await again.first().click();
+  await (await chooser).setFiles(file);
+  var done = page.waitForFunction(function () { return /Imported demo-bars/.test(document.body.textContent); }, null, { timeout: 420000 });
+  var mix = page.locator('button:text-is("Analyse the mix"), button:text-is("Skip: analyse the mix")');
+  await Promise.race([mix.first().waitFor({ timeout: 120000 }).then(function () { return mix.first().click(); }).catch(function () {}), done]);
+  await done; await page.waitForTimeout(1500);
 }
 
 var SHOTS = [];
@@ -112,18 +115,18 @@ shot('app-track-menu', A, APP, 1, async function (p) { await app(p); await p.cli
 shot('app-device-window', A, APP, 1, async function (p) { // the sidechain on the kick, in its own window, Editor view
   await app(p);
   var dev = p.locator('.se-chain .se-dev[data-fam="dynamics"]').first(); await dev.scrollIntoViewIfNeeded();
-  var bb = await dev.boundingBox(); await p.mouse.dblclick(bb.x + 60, bb.y + 14); await p.waitForTimeout(1200);
+  var bb = await dev.boundingBox(); await p.mouse.dblclick(bb.x + 60, bb.y + 14); await p.waitForTimeout(1200); await unselect(p);
   await p.locator('.wn-win button:text-is("Editor")').first().click({ timeout: 3000 }).catch(function () {}); await p.waitForTimeout(800);
 });
-shot('app-808-kit', A, APP, 1, async function (p) { await app(p); await addTrack(p, 'TR-808 kit'); await openInstrument(p, 'bd808', 'Editor'); });
-shot('app-909-sampled', A, APP, 1, async function (p) { await app(p); await addTrack(p, 'TR-909 kit (sampled)'); await p.waitForTimeout(1500); await openInstrument(p, 'bd909s', 'Panel'); });
+shot('app-808-kit', A, APP, 1, async function (p) { await app(p); await addTrack(p, 'RC-808 kit'); await openInstrument(p, 'bd808', 'Editor'); });
+shot('app-909-sampled', A, APP, 1, async function (p) { await app(p); await addTrack(p, 'RC-909 kit (sampled)'); await p.waitForTimeout(1500); await openInstrument(p, 'bd909s', 'Panel'); });
 shot('app-presets', A, APP, 1, async function (p) {
   await app(p); await addTrack(p, 'Bass line synth (RC-303)'); await openInstrument(p, 'RC-303', 'Panel');
   await p.click('.wn-win .wn-preset'); await p.waitForTimeout(600);
 });
 shot('app-ab', A, APP, 1, async function (p) { // after an import: the reference lane, playing, the reference heard
   await app(p); await importRef(p); await p.keyboard.press('Escape'); await view(p, 'System Editor'); await play(p); await p.waitForTimeout(1500);
-  await p.click('button[aria-label^="Hear the reference"]'); await p.waitForTimeout(2500);
+  await p.click('button[aria-label^="Hear the reference"]'); await p.waitForTimeout(9000); // the import's toast goes first
 });
 shot('app-import-report', A, APP, 1, async function (p) { await app(p); await importRef(p); await p.click('#frame button:text-is("Report")'); await p.waitForTimeout(1200); });
 
@@ -169,7 +172,8 @@ shot('studio-rack', [1412, 471], APP, 1, async function (p) { await studio(p); r
         var sz = pngSize(file), same = sz[0] === s.size[0] && sz[1] === s.size[1];
         if (!same) bad++;
         console.log((same ? 'ok   ' : 'SIZE ') + s.name + '.png ' + sz.join('x') + (same ? '' : ' (listed ' + s.size.join('x') + ')') + (errs.length ? '  page errors: ' + errs.join(' | ') : ''));
-      } catch (e) { bad++; console.log('FAIL ' + s.name + '.png: ' + String(e && e.message || e).split('\n')[0]); }
+      } catch (e) { bad++; console.log('FAIL ' + s.name + '.png: ' + String(e && e.message || e).split('\n')[0]);
+        try { fs.mkdirSync(TMP, { recursive: true }); await page.screenshot({ path: path.join(TMP, s.name + '-failed.png') }); } catch (e2) { /* the page is gone */ } }
       await ctx.close();
     }
   } finally { await browser.close(); srv.close(); }

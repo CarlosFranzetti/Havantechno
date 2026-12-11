@@ -5,7 +5,10 @@
  *   Importer.tempo(buffer) -> {bpm, confidence, offset, downbeatConfidence, peakRatio}
  *   Importer.steps(buffer, {bpm, offset, bars}) -> {bars, cells, stats}       // onsets to sixteenths with velocity
  *   Importer.notes(buffer, {bpm, offset, bars}) -> {bars, cells, stats}       // mono pitch track: note, len, slide, acc
- *   Importer.build(analysis, {buffers, existing}) -> {tracks, sections, bars}
+ *   Importer.build(analysis, {buffers, existing, spans, whole}) -> {tracks, sections, bars, spans, notes}
+ *     whole: {drums: the whole drums stem}: its kick, snare and hats tracks take their steps from Analysis.drumSteps
+ *     (ruling 20; Importer.steps on each band otherwise, and its count is kept in pattern.stats.importer); notes: lines
+ *     for the report's unverified list (which reader read the drums, and how many steps of each piece)
  *   Importer.withGrid(tempo, gridRead) -> tempo with swing, beatKnown, downbeatKnown, barOneSettled (M1's grid rules)
  *   Importer.loudness(buffer, {start, end}) -> {lufs, measure, blocks}        // ITU-R BS.1770-4 integrated loudness
  *   Importer.fold(variant, {agree, maxBars, kind}) -> {bars, cells, agreement} | null

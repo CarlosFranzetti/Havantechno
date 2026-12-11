@@ -26,7 +26,10 @@
  * (stats.lateNoise, stats.lateSnares); a tom where the snare template sounds too is the body of a snare with little
  * noise (stats.snareBodies); a snare on the sixteenth after a snare, under half of it, is its ring (stats.snareTails).
  * A closed hat on the same step as an open hat or a cymbal is not read apart from it, and a closed hat under a
- * kick's click can be dropped with the click. No trained model: measured on the app's own 808, 909 and synth kits (tools/transcribe-score.js)
+ * kick's click can be dropped with the click. On a shuffled grid (swing near 1) a sixteenth's window and its long
+ * low-band window stop short of the next step, and the sound a tail follows must carry a quarter of its own step.
+ * A snare of white noise reads as a snare and an open hat (above 5 kHz it is one). On HT-Demucs stems of the app's
+ * kits (truth known) the open/closed split and the toms are poor (F 0.39 and 0.28): use bandTracks' single hats row. No trained model: measured on the app's own 808, 909 and synth kits (tools/transcribe-score.js)
  * and on synthetic cases in tools/transcribe-check.js; simultaneous open and closed hats still read as open.
  * A bar 1 more than a 16th after the start is read from whole bars earlier: lead (bars) and offset say where cells start.
  * Requires Analysis.grid (grid.js).

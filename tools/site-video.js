@@ -53,7 +53,7 @@ function serve() { // a plain static server on a free port (no COOP/COEP needed)
   }
   var wait = function (ms) { return page.waitForTimeout(ms); };
 
-  await page.goto(base + '/app/'); await wait(1500);
+  await page.goto(base + '/app/?demo=1'); await wait(1500);   // the demo song: a bare /app/ opens an empty project, and the captions speak of the demo arrangement
   await cap('ReCut in a browser. Audio starts after one click.'); await wait(2500);
   await page.click('#start-audio'); await wait(1200);
   await cap('Play: the built-in demo arrangement runs on the timeline.');
@@ -65,7 +65,13 @@ function serve() { // a plain static server on a free port (no COOP/COEP needed)
 
   await cap('Double-click the new track to open the RC-303\'s panel.');
   var opened = false;
-  try { await page.locator('text=/303/i').nth(5).dblclick({ timeout: 4000 }); opened = true; } catch (e) { errors.push('dblclick: ' + e.message); }
+  try { // the new track's row is selected, so its instrument is the second box of the device row: double-click that box's head
+    var dv = await page.locator('.se-chain .se-dev').nth(1).boundingBox();
+    await page.mouse.dblclick(dv.x + 60, dv.y + 14); await wait(600);
+    await page.evaluate(function () { window.getSelection().removeAllRanges(); });
+    opened = (await page.locator('.wn-win').count()) > 0;
+    if (!opened) errors.push('dblclick: no device window opened');
+  } catch (e) { errors.push('dblclick: ' + e.message); }
   await wait(2500);
 
   await cap('Turn a knob: drag it up or down; a label shows its value.');

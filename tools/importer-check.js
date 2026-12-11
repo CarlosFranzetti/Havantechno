@@ -543,7 +543,7 @@ async function levels() {
     check('levels: the built tracks were rendered together over the whole song, and what the import says of their peak holds when it is measured again (under -1 dBFS, no clipped sample)',
       !!res.trim && res.trim.from === 0 && res.trim.to >= 16 && typeof res.trim.peakDb === 'number' && res.together.peakDb <= -1 + 0.2 && res.together.clipped === 0 && Math.abs(res.together.peakDb - (res.trim.peakDb + res.trim.db)) <= 0.3,
       { trim: res.trim, again: res.together });
-    check('levels: the report says what was done in one line', res.unverified.some(function (u) { return /^levels matched to each track's own audio/.test(u) && /played together over the whole song/.test(u); }));
+    check('levels: the report says what was done in one line', res.unverified.some(function (u) { return /^levels matched to each track's own audio/.test(u) && /Played together over the whole song/.test(u) && /keep the balance of their stems/.test(u); }), res.unverified.filter(function (u) { return /^levels matched/.test(u); })[0]);
     var drumT = built.filter(function (t) { return /^drums-/.test(String(t.element)); });
     check('drums: with a drums stem the import reads kick, snare and hats with Analysis.drumSteps, and the report says so', drumT.length === 3 && drumT.every(function (t) { return t.reader === 'Analysis.drumSteps'; }) && res.unverified.some(function (u) { return /^drum steps of the drums stem: .*read by Analysis\.drumSteps/.test(u); }),
       drumT.map(function (t) { return t.name + ' ' + t.reader; }).join(', '));
