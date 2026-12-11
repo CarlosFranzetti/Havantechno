@@ -69,7 +69,7 @@ function manifest() {
   var t = fs.readFileSync(path.join(ROOT, 'app', 'ui', 'theme.css'), 'utf8');
   var bg = /--bg:\s*(#[0-9a-f]{6})/i.exec(t)[1], brand = /--brand:\s*(#[0-9a-f]{6})/i.exec(t)[1];
   return JSON.stringify({
-    name: 'Recut', short_name: 'Recut',
+    name: 'ReCut', short_name: 'ReCut',
     description: 'A remix program that takes a record apart and builds it again with its own instruments.',
     start_url: '../../../', scope: '../../../', display: 'standalone', background_color: bg, theme_color: bg,
     icons: [
@@ -114,7 +114,7 @@ function manifest() {
     put(path.join(BRAND, 'site.webmanifest'), Buffer.from(manifest()));
 
     // social preview: the dark logo on the ground, one line of text
-    var logo = fs.readFileSync(path.join(BRAND, 'recut-logo-dark.svg'), 'utf8').replace(/<svg /, '<svg width="760" height="201.6" ');
+    var logo = fs.readFileSync(path.join(BRAND, 'recut-logo-dark.svg'), 'utf8').replace(/<svg /, '<svg width="760" height="189.1" ');
     var social = '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:1280px;height:640px;background:' + GROUND + '}' +
       'body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px;font:500 34px/1.3 system-ui,"Segoe UI",sans-serif;color:#8a8aa0}' +
       '.bar{width:120px;height:4px;background:' + PINK + '}p{margin:0;text-align:center}b{color:#d8d8e6;font-weight:600}</style>' +

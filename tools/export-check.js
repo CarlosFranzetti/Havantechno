@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Recut - tools/export-check.js (Pressing Crew, V1)
+/* ReCut - tools/export-check.js (Pressing Crew, V1)
  * Audio export, audio tracks, bundles and audio options.
  *
  *   node tools/export-check.js            Node checks (no browser): WAV writers read back, clip editing and undo,

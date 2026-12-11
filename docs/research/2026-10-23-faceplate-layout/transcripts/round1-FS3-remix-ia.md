@@ -3,7 +3,7 @@ Agent model: Sonnet. Date: 2026-10-23.
 
 ## Scope
 
-What views Recut needs once the remix pipeline (PRD D2, D3) exists: source song to stems to MIDI and parameter data, loaded into the studio and recreated with a stock synth, a modified synth, or a new one. Specifically:
+What views ReCut needs once the remix pipeline (PRD D2, D3) exists: source song to stems to MIDI and parameter data, loaded into the studio and recreated with a stock synth, a modified synth, or a new one. Specifically:
 
 - a source-stems lane set,
 - a MIDI view per track (step grid or piano roll),
@@ -59,7 +59,7 @@ Pattern I draw from the table (my reading of the excerpts, not a quoted claim): 
 ### D. Tempo, beat and section data: how an imported track gets its grid
 
 - Logic Smart Tempo analyses imported audio into a tempo map. Hint Mode in the Smart Tempo Editor lets the user mark downbeats and beats where the analysis is wrong, and time signature changes can only be detected if the user adds hints. Beat markers can be dragged. In the Global Tracks tempo lane blue marks mapped ranges and orange marks unmapped ones. (search excerpt: https://support.apple.com/en-gw/102165; https://www.soundonsound.com/techniques/logic-pro-using-smart-tempo?amp)
-- Lesson for Recut: the analysis result is a proposal with a visible confidence state (blue or orange) and an edit tool, not a silent import. The pipeline's tempo, downbeat, key and section data (S5: 126 BPM, first downbeat 0.58 s, B major in the design spec; section detection "not found" in any tool S5 researched) should arrive the same way.
+- Lesson for ReCut: the analysis result is a proposal with a visible confidence state (blue or orange) and an edit tool, not a silent import. The pipeline's tempo, downbeat, key and section data (S5: 126 BPM, first downbeat 0.58 s, B major in the design spec; section detection "not found" in any tool S5 researched) should arrive the same way.
 - Section markers: I did not search Ableton locators or Logic markers; that is F-H5's topic.
 
 ### E. Step grid versus piano roll in the two DAWs
@@ -67,7 +67,7 @@ Pattern I draw from the table (my reading of the excerpts, not a quoted claim): 
 - Logic: the Step Sequencer edits a Pattern region, shown as an editor at the bottom of the window. With Drum Machine Designer, rows are individual kit pieces; with other instruments they are pitched notes; the assignment is shown in row headers on the left. (search excerpt: https://support.apple.com/en-ca/102117; https://www.audeobox.com/learn/logic-pro/logic-pro-step-sequencer/). The iPad guide says a pattern region can be separated so each row becomes its own one-row region ("Separate by Kit Piece"). (search excerpt: https://support.apple.com/guide/logicpro-ipad/lpip7bfae625/ipados) I did not find the Mac equivalent.
 - Ableton: my search for Clip View, fold and step-view switching returned nothing usable. The only related finding is the Sequencers pack, whose Rhythmic Steps device is "aimed towards use with Drum Racks", with per-step probability and swing. (search excerpt: https://www.ableton.com/en/packs/sequencers/) Not found: Live 12's own Clip View behaviour. F-S5 owns this topic.
 
-### F. What Recut already has (my reading of the repo)
+### F. What ReCut already has (my reading of the repo)
 
 - A song is `tracks` plus `sections`. Each track has `patterns`: named variations such as `A`, `B`, `C`, each a 16-character string like `'x...x...x...x...'` (`x`, `X`, `o` give accent and open-hat variants). Pitched tracks carry `melody`: per bar, per step, `{midi, len, vel}`. Chord tracks use a song-level `progression`. (verified: local file studio/song.js, studio/sequencer.js)
 - Each section lists `play`, a map from track to the variation it plays (for example `mainA` plays kick `A`, bass `A`, stab `A`, hat_closed `A`), plus `set` (parameter values), `ramp` (parameter sweeps over the section) and `fx` (riser and impact triggers). (verified: local file studio/song.js)
@@ -78,12 +78,12 @@ Pattern I draw from the table (my reading of the excerpts, not a quoted claim): 
 
 Not found: Ableton Live 12's Clip View and Drum Rack pad view; Ableton Convert Harmony text; Apple's own Stem Splitter page (all fetches failed); any documented A/B between a stem and its MIDI recreation in Ableton or Logic; Bitwig, Studio One, Moises, djay and Traktor layouts; how Serato or RipX show tempo and key.
 
-## What Recut could borrow
+## What ReCut could borrow
 
 Views needed (my design). Six screens plus two always-visible elements.
 
 1. Import and check: where the analysis bundle (stems as WAV, MIDI files, JSON of tempo, key and sections; S5's suggested offline hand-off) is loaded. Shows each result with a confidence state in the Smart Tempo style (borrowed from Logic): tempo, first downbeat, key, section edges. The user confirms or drags before anything lands in the studio.
-2. Plan: one table, one row per stem, columns: stem, the Recut tracks that recreate it, decision (Load, Modify, Create), status. Examples by S5's findings: drums to kick, clap, hat_closed, hat_open, shaker, perc, impact; bass to bass and sub (S5: no 4-stem model separates sub from kick, so sub is derived from the drums and bass stems); other to stab, lead, pad; vocals empty. This is a many-to-one map that neither DAW needed because they stop at the stem.
+2. Plan: one table, one row per stem, columns: stem, the ReCut tracks that recreate it, decision (Load, Modify, Create), status. Examples by S5's findings: drums to kick, clap, hat_closed, hat_open, shaker, perc, impact; bass to bass and sub (S5: no 4-stem model separates sub from kick, so sub is derived from the drums and bass stems); other to stab, lead, pad; vocals empty. This is a many-to-one map that neither DAW needed because they stop at the stem.
 3. Arrange (home screen): ruler with section markers, a Source group of stem lanes on top, Recreation tracks below, bottom detail panel.
 4. Notes editor: step grid or piano roll, with the stem and detected onsets drawn above.
 5. Device face: full-size panel for one device (look is F-S4's topic).
@@ -189,8 +189,8 @@ My one concrete suggestion for the layout: **Source over Recreation**. One Arran
 
 ## What would not fit (and why)
 
-- Serato's model (stems as four deck toggles with no timeline): Recut needs a timeline, because the recreation is built per section, and its stems are comparison references rather than performance controls. Borrow the colour-when-audible idea only.
-- RipX's "no MIDI/audio distinction" model: it edits audio notes directly. Recut's engine plays synths from patterns, so the recreation cannot be the stem edited in place. The note-blob look (notes drawn as audio) is borrowable for the Compare tab, the model is not.
+- Serato's model (stems as four deck toggles with no timeline): ReCut needs a timeline, because the recreation is built per section, and its stems are comparison references rather than performance controls. Borrow the colour-when-audible idea only.
+- RipX's "no MIDI/audio distinction" model: it edits audio notes directly. ReCut's engine plays synths from patterns, so the recreation cannot be the stem edited in place. The note-blob look (notes drawn as audio) is borrowable for the Compare tab, the model is not.
 - Logic's irreversible drum conversion: the pipeline output should stay re-runnable (keep the stem and the proposed MIDI beside the edited pattern). Not a layout point, but it constrains the Notes view (keep the "transcribed" notes as a ghost layer).
 - Per-stem sub: no 4-stem model gives a sub stem (S5), so a Source lane for sub cannot exist unless the Import step derives it. Do not draw a "sub" source lane in the first version; show "sub" as a track fed by the drums and bass stems.
 - A "fit" score: no source for how to compute it (S5 found no parameter-estimation tool). Do not design the chip around a number.

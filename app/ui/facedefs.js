@@ -1,4 +1,4 @@
-/* Recut app - ui/facedefs.js
+/* ReCut app - ui/facedefs.js
  * The 23 face definitions for Faces.define: 13 instruments, 10 processor types (filter, saturator, delay, reverb, eq3,
  * compressor, limiter, sidechain, widener, chorus) and the channel strip. (Later additions: fm, sampler, decorrelate, the drum
  * voices, and the effect units comp, truepeak, plate and room, E1, 10 December 2026.) Data plus one hero-graph function each.

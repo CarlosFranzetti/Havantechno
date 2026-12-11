@@ -323,7 +323,7 @@ P3's HPF recommendation: trust the Juno60 repository's table over Junox's own co
 
 **Source:** `BRIEF.md`; coordinator, 09:17, 13:14 and 13:26 EST; `P1-303.md`, 8; `P2-modeld.md`, 8 and 14.6; `P3-juno.md`, 8; `log-P4.md`.
 
-**The rule** (`BRIEF.md`): panels "follow the originals' layout, colour and control shapes. They carry no Roland, Moog or other maker's logo, wordmark or model badge. Each carries Recut's own wordmark and a plain model name: HVT-808, HVT-909, HVT-303, HVT-D, HVT-106." The coordinator's decision (2), 09:17 EST, cites PRD D16.
+**The rule** (`BRIEF.md`): panels "follow the originals' layout, colour and control shapes. They carry no Roland, Moog or other maker's logo, wordmark or model badge. Each carries ReCut's own wordmark and a plain model name: HVT-808, HVT-909, HVT-303, HVT-D, HVT-106." The coordinator's decision (2), 09:17 EST, cites PRD D16.
 
 **What each panel rests on.**
 - HVT-808: the owner's manual p. 2 (front-panel photo rendered at 200 dpi) and pp. 3-4. Knob cap colours: "an approximation of the original's coloured caps from the photo, not a measured colour".
@@ -332,7 +332,7 @@ P3's HPF recommendation: trust the Juno60 repository's table over Junox's own co
 - HVT-D: P2 section 8, first pass, "all PRIOR; no panel photograph or manual was seen"; 14.6 corrects it from the CA-72 panel README (walnut case, black textured face, fluted knobs with aluminium caps, wedge pointer selectors, blue and orange rockers, the decay and glide rockers on the controller block).
 - HVT-106: P3 section 8; the section order is from Youth106's README and Junox's UI, while shapes, colours and positions are "**prior** (memory of the hardware)"; the coloured strips are unverified.
 
-**Coordinator's looks** (13:14, 13:26, 13:54 EST): screenshots of the 808, 909, 303, D and 106 viewed; "Recut's mark only"; "No maker's mark on any of them". Open (13:26 EST): "the 303 and 106 layouts are from memory and P3's description, not a photo", and no reference image has been supplied. Scribe's note: the hardware's control legends (for example CUT OFF FREQ, ACCENT, the TR-808's capital and small-capital tile style) are followed; the records treat that as layout, not as marks.
+**Coordinator's looks** (13:14, 13:26, 13:54 EST): screenshots of the 808, 909, 303, D and 106 viewed; "ReCut's mark only"; "No maker's mark on any of them". Open (13:26 EST): "the 303 and 106 layouts are from memory and P3's description, not a photo", and no reference image has been supplied. Scribe's note: the hardware's control legends (for example CUT OFF FREQ, ACCENT, the TR-808's capital and small-capital tile style) are followed; the records treat that as layout, not as marks.
 
 **Manuals.** The 808 and 909 manuals are in the coordinator's scratchpad and "never copy them into the repo" (`BRIEF.md`).
 

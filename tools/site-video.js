@@ -54,7 +54,7 @@ function serve() { // a plain static server on a free port (no COOP/COEP needed)
   var wait = function (ms) { return page.waitForTimeout(ms); };
 
   await page.goto(base + '/app/'); await wait(1500);
-  await cap('Recut in a browser. Audio starts after one click.'); await wait(2500);
+  await cap('ReCut in a browser. Audio starts after one click.'); await wait(2500);
   await page.click('#start-audio'); await wait(1200);
   await cap('Play: the built-in demo arrangement runs on the timeline.');
   await page.click('button[aria-label="Play"]'); await wait(5000);
@@ -94,7 +94,7 @@ function serve() { // a plain static server on a free port (no COOP/COEP needed)
   await page.click('button:has-text("Export…")'); await wait(5500);
   await page.keyboard.press('Escape'); await wait(800);
 
-  await cap('This recording is silent. Nobody has listened to Recut yet.');
+  await cap('This recording is silent. Nobody has listened to ReCut yet.');
   await page.click('button[aria-label^="System Editor"]'); await wait(4500);
   if (caps.length) caps[caps.length - 1].end = (Date.now() - t0) / 1000;
   var dur = (Date.now() - t0) / 1000;

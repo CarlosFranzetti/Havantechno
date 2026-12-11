@@ -284,7 +284,7 @@
         title.textContent = tx;
         if (tail) { var sm = el('small', '', tail); title.appendChild(sm); }
         root_.setAttribute('aria-label', spoken);
-        if (root.document && c.embedded) doc.title = tx + (mdl ? ' (' + tail + ')' : '') + ' — Recut';
+        if (root.document && c.embedded) doc.title = tx + (mdl ? ' (' + tail + ')' : '') + ' — ReCut';
       }
       bRelink.hidden = !missingBuffer(h, d);
       var ik = c.panelKey || d.type, hasInfo = !!(root.Info && root.Info.has(ik));

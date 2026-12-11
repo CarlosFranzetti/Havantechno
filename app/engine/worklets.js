@@ -1,4 +1,4 @@
-/* Recut app engine - worklets.js
+/* ReCut app engine - worklets.js
  * Global `Worklets`: AudioWorklet module loading per context, shared by classics.js (tb303, modeld; later juno).
  *
  *   Worklets.load(ctx).then(function (ok) {});   // adds the processor module(s) once per context; ok false = fallback

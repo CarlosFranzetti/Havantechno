@@ -1,4 +1,4 @@
-/* Recut analysis - fit.js
+/* ReCut analysis - fit.js
  * Global `Analysis.fit`: fitting by synthesis (strategy step C1, Selector Crew T3, 27 November 2026). Given a short,
  * clean, solo excerpt and its events (onsets, pitches, lengths, velocities: from the truth on the app's own renders
  * here, from the Importer's notes later), it shortlists the app's instruments, renders each candidate on the same

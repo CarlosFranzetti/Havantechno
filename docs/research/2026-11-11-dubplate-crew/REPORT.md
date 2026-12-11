@@ -2,7 +2,7 @@
 
 Scribe's report, written 27 November 2026 (ET) from the crew's written records only: `BRIEF.md` and `transcripts/log-D1.md`, `log-D2.md`, `log-D3.md` and `log-coordinator.md`. No check was run and nothing was measured for this report. Where a figure was measured only by the agent that built the thing, this report says so; where the coordinator ran something itself, its log says so and this report repeats that. Nobody has listened to anything this crew built.
 
-The records use the app's name at the time, Recut (for example `RecutShell`). The app has since been renamed Recut; that rename is recorded in the Pressing Crew's coordinator log, not in this crew's folder.
+The records use the app's name at the time, ReCut (for example `RecutShell`). The app has since been renamed ReCut; that rename is recorded in the Pressing Crew's coordinator log, not in this crew's folder.
 
 ## 1. The question
 

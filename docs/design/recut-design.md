@@ -1,16 +1,16 @@
 ---
-title: Recut
+title: ReCut
 subtitle: The design and the creation process
 date: 10 December 2026
 ---
 
-## What Recut is and what exists today
+## What ReCut is and what exists today
 
-**What it is.** Recut is a remix program. It takes a record apart and builds it again with its own instruments. You give it a song: it separates the song into stems, reads the tempo and the first downbeat, and puts the stems on a timeline beside its own drum machines, synths and sampler, where you edit, mix and export. It runs in a web browser and as an Electron desktop app, in plain JavaScript with no build step. It is licensed AGPL-3.0-or-later and is written for its owner and a few friends, not for sale (`README.md`, `memory.md`, `prd.md` section 6c).
+**What it is.** ReCut is a remix program. It takes a record apart and builds it again with its own instruments. You give it a song: it separates the song into stems, reads the tempo and the first downbeat, and puts the stems on a timeline beside its own drum machines, synths and sampler, where you edit, mix and export. It runs in a web browser and as an Electron desktop app, in plain JavaScript with no build step. It is licensed AGPL-3.0-or-later and is written for its owner and a few friends, not for sale (`README.md`, `memory.md`, `prd.md` section 6c).
 
 **What it is for.** The direction the owner set on 8 November 2026 is the clearest statement: when a track is loaded, work out what elements it uses; for each, load the app's own recreation or suggest an existing plug-in; keep sampled elements as samples; save an imported track as a project at once; and always allow A/B between the original and the recreation (`prd.md` section 4c, `docs/plans/2026-11-09-roadmap.md`). The first target was a single electro track, "Guidance", at 126 BPM, which the first studio recreated with Web Audio (`docs/specs/2026-10-21-guidance-studio-design.md`).
 
-**A note on names.** Recut had an earlier name until 27 November 2026, and until 10 December 2026 the maker's mark on its instrument panels was still that name's wordmark and the instruments were called HVT-303, HVT-808, HVT-909, HVT-D and HVT-106. By the owner's word of 10 December everything now carries the Recut name and logo, and the instruments are the RC machines: RC-303, RC-808, RC-909, RC-D and RC-106 (`prd.md` section 6e). They are the same things under new names. Dated records in this repository, and therefore some passages below that quote them, keep the older names.
+**A note on names.** ReCut had an earlier name until 27 November 2026, and until 10 December 2026 the maker's mark on its instrument panels was still that name's wordmark and the instruments were called HVT-303, HVT-808, HVT-909, HVT-D and HVT-106. By the owner's word of 10 December everything now carries the ReCut name and logo, and the instruments are the RC machines: RC-303, RC-808, RC-909, RC-D and RC-106 (`prd.md` section 6e). They are the same things under new names. Dated records in this repository, and therefore some passages below that quote them, keep the older names.
 
 > **What nobody has done.** Nobody has listened to the app's sound with a view to judging it, and nothing has been compared with a real hardware unit. Every statement about sound in this document is a measurement made by a program, or a reading of a document, and nothing more (`memory.md`, `README.md`, `docs/manual/guide.md`). Two earlier listening events are on record and are not a judgement of today's sound: the owner listened to the archived studio's first full render against the original on 24 October 2026 and said it was not close (`docs/research/2026-10-24-ear-crew/REPORT.md`, as summarised in `HISTORY.md`); and the build plan says one of the builders heard one sample in its own run (`docs/plans/2026-10-23-desktop-build-plan.md`, milestone 5b status).
 
@@ -129,7 +129,7 @@ The layout was chosen by a vote in the Faceplate round of 23 October 2026: twelv
 - **Mixer.** One strip per track with pan, send knobs, mute, solo, a fader with a meter and the held peak; return strips; the master strip with the gain reduction of the glue compressor and limiter and the stereo correlation.
 - **Sections.** Tracks down the side, sections across the top; each cell shows the variant a track plays in that section.
 - **Device windows.** Double-clicking a device opens a floating window, which on the web is an in-page panel and in Electron is a child window. A window can show the hardware-style **Panel**, the designed **Editor** face, or a plain **Controls** list; it remembers its size and position. Link modes (Off, Single, Multi) decide whether a window follows the selected track.
-- **Hardware-style panels.** `app/ui/panels.js` draws each instrument after its hardware, "the way Arturia's and Roland Cloud's plugins do" (`prd.md` D16): the RC-808 and RC-909 as whole machines with step keys, and the RC-303, RC-D and RC-106. Layout, colour and control shapes follow the originals; no maker's logo or model badge appears; each panel carries the Recut logo and a plain model name.
+- **Hardware-style panels.** `app/ui/panels.js` draws each instrument after its hardware, "the way Arturia's and Roland Cloud's plugins do" (`prd.md` D16): the RC-808 and RC-909 as whole machines with step keys, and the RC-303, RC-D and RC-106. Layout, colour and control shapes follow the originals; no maker's logo or model badge appears; each panel carries the ReCut logo and a plain model name.
 - **Info.** An Info button in a device window opens a manual for that machine, written for this project, with links only to the makers' own hosts. The makers' manuals are not copied, because they are others' copyright (coordinator's ruling 2 of 10 December, `ROADMAP.md` phase 6).
 - **Settings and themes.** Four tabs: Audio (output device, sample rate, latency, a test tone, export defaults), Appearance (seven themes, interface and number fonts taken from the computer's own fonts, three text sizes), View and About (`docs/manual/guide.md`).
 
@@ -137,7 +137,7 @@ Design rules from the visual-system research, kept in the contract: state marker
 
 ### Import and analysis
 
-Import is the feature that makes Recut a remix tool. **`Project.importTrack`** decodes a file, optionally separates it into stems, estimates the tempo, analyses each element, builds the project and saves it at once, in the stages named in the dialog: decode, separate, tempo, analyse, build, save (`CONTRACT.md`, `docs/manual/guide.md`).
+Import is the feature that makes ReCut a remix tool. **`Project.importTrack`** decodes a file, optionally separates it into stems, estimates the tempo, analyses each element, builds the project and saves it at once, in the stages named in the dialog: decode, separate, tempo, analyse, build, save (`CONTRACT.md`, `docs/manual/guide.md`).
 
 - **Stems.** HT-Demucs is the default separator, run on the user's own computer through `tools/separate.py` (the desktop shell or the local server; not on a hosted page). On the Lab Crew's 16-bar render of the app's own material it scored SDR of 24.0, 17.7 and 19.4 dB on drums, bass and other, against 9.7, 7.5 and 15.9 dB for the fallback MDX-Net (`docs/research/2026-11-09-lab-crew/REPORT.md`). Stems are placed as audio tracks with a **residual** lane, the mix minus the sum of the stems, so that the tracks add up to the file; on 27 November the coordinator measured the residual at -24.4 dB for one import (`RESEARCH.md`).
 - **The reference lane and A/B.** The original stays on a reference lane that plays outside the master chain. A/B switches two gains on 10 ms ramps; a level match sets the reference gain from integrated loudness measured to ITU-R BS.1770-4 (`CONTRACT.md`).
@@ -204,14 +204,14 @@ The decisions are recorded in `prd.md` (sections 6b to 6e) and in the dated plan
 | 21 Nov | Strategy: separation is a commodity, identification and recreation are the product; one loop for instruments and detection: truth, model, bench, listen; open code where it exists, checked against a simulation of our own | The research of two crews (`docs/plans/2026-11-21-strategy.md`) |
 | 21 Nov | Model weights with non-commercial or missing licences are never committed or bundled; they are optional labelled downloads | Licence position of the strategy, section 4 (decided by the owner on 26 Nov, `prd.md` 6d row 4) |
 | 26 Nov | Version 0.2: audio out and in, projects that travel, views, settings, downloads, one page per instrument, presets; version 0.3: plug-ins | The owner's message of 26 November (`prd.md` 4e). No time-stretching in 0.2 |
-| 27 Nov | The name **Recut**; the owner's computer is a Mac with an Apple chip; automatic builds; the 909's ROM and sample sets included; RC-D note priority is a switch (lowest by default); RC-106 chorus realistic and switchable | `prd.md` 6d. The ROM images are to go into the repository only once it is private |
+| 27 Nov | The name **ReCut**; the owner's computer is a Mac with an Apple chip; automatic builds; the 909's ROM and sample sets included; RC-D note priority is a switch (lowest by default); RC-106 chorus realistic and switchable | `prd.md` 6d. The ROM images are to go into the repository only once it is private |
 | 8 Dec | Working branch `preview`; `main` receives only what the coordinator has verified | The owner's rule: "push to production the latest and to preview things that are not fully working" (`HISTORY.md`) |
 | 8 Dec | The 303's circuit filter tier ships as a switch, the older tier stays the default; nothing is taken from firmware | Closer to one simulation of the circuit, three to six times the cost, never compared with a real unit (coordinator's ruling, `HISTORY.md`) |
 | 10 Dec | Makers' manuals and brochures are not copied; each machine gets an Info panel with a manual written here and links to makers' own hosts | They are other people's copyright and the repository and pages are public; the owner may rule otherwise for a private copy (ruling 2, `ROADMAP.md`) |
 | 10 Dec | AU and VST hosting starts as a design; the owner is asked before any native code | Hosting needs native code; the recommended shape is a separate native process, in stages, effects first, VST3 first, no VST2 (`docs/plans/2026-12-10-plugin-hosting-design.md`, `RESEARCH.md`) |
 | 10 Dec | The app opens on a blank project | The owner asked for starting blank (`ROADMAP.md` phase 1c) |
 | 10 Dec | The 303, D and 106 pages default to the plain Web Audio engine, as the 909 page does | The owner's words about pages going silent; the cause of the silence was not found (`memory.md`, ruling 7) |
-| 10 Dec | **Everything is Recut; the instruments are the RC machines** (owner) | The owner renamed the repository and wrote "rebrand very thing with the new logo ... then update the graphics on all the machines to RC-Machines" (`prd.md` 6e). The coordinator read this as a new prefix for the five model names; the owner had not yet confirmed that reading |
+| 10 Dec | **Everything is ReCut; the instruments are the RC machines** (owner) | The owner renamed the repository and wrote "rebrand very thing with the new logo ... then update the graphics on all the machines to RC-Machines" (`prd.md` 6e). The coordinator read this as a new prefix for the five model names; the owner had not yet confirmed that reading |
 
 ### Why a few of these were taken
 
@@ -345,7 +345,7 @@ Stated plainly, as the sources state them.
 ### The repository
 
 ```
-README.md        what Recut is, how to run it, the checks, the layout
+README.md        what ReCut is, how to run it, the checks, the layout
 ROADMAP.md       what is to be done, in order, with status
 HISTORY.md       what has been done, by date
 RESEARCH.md      what is known and what is not, by subject

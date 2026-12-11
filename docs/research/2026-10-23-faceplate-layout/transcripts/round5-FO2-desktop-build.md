@@ -4,14 +4,14 @@ Agent model: Opus. Date: 2026-10-23.
 ## Scope
 
 The owner's new direction, as given in the coordinator's message and in `prd.md` D6:
-- Recut becomes a Mac or PC desktop DAW, "so it's more powerful".
+- ReCut becomes a Mac or PC desktop DAW, "so it's more powerful".
 - The voted Strip Bench layout stays, as the **System Editor** view.
 - Each piece of gear gets a **floating window** with its own look.
 - A **Step View** is added in which every step is editable.
 
 I cover four things: the shell options, the data model the Step View needs, a revised migration path, and how the face registry serves both the chain and the floating windows.
 
-Inputs: `REPORT.md`, my rounds 1 to 3, and the Gear Crew's `round1-O2-daw-possibilities.md` (for the plugin and licence facts it verified). I also re-read the code in `olde Recut dub studio/` (`studio/` is a symlink to it): `sequencer.js` (`parsePattern`, `parseMelody`, `schedule`) and the `kick` and `bass` triggers in `synths.js`.
+Inputs: `REPORT.md`, my rounds 1 to 3, and the Gear Crew's `round1-O2-daw-possibilities.md` (for the plugin and licence facts it verified). I also re-read the code in `olde ReCut dub studio/` (`studio/` is a symlink to it): `sequencer.js` (`parsePattern`, `parseMelody`, `schedule`) and the `kick` and `bass` triggers in `synths.js`.
 
 I ran 8 web searches (budget 8) and no page fetches. Every web fact below is marked `(search excerpt: <url>)`. Facts I take from another agent's file carry that file's grade. All day counts are **my judgement, rough, ±50%, for one developer who knows this code**.
 
@@ -144,7 +144,7 @@ All of it runs unchanged in Electron, and as HTML inside a JUCE or Electron webv
 - **Faces read from the `Host` mirror, not `dev.obj.params`.** This changes my round-1 sketch.
 - **Floating gear windows are new work.** A window manager handles open and close, positions saved per gear, keeping windows on top of the main window, and copying the CSS tokens into each child document.
 - **Plugin hosting moves out of the UI plan entirely.** It is an engine decision (section 1), not a face decision.
-- **Work goes in a new folder.** `olde Recut dub studio/` is frozen (CLAUDE.md).
+- **Work goes in a new folder.** `olde ReCut dub studio/` is frozen (CLAUDE.md).
 
 ### Build order now
 
@@ -233,6 +233,6 @@ Search excerpts (8 searches; no page was fetched):
 
 From another agent's file (grade as marked there): Gear Crew `docs/research/2026-10-23-plugin-gear/transcripts/round1-O2-daw-possibilities.md`, for the VST3 SDK and CLAP MIT licences, JUCE's AGPLv3/commercial licence, compiled plugins not running in a browser, and WAM allowing several GUIs per plugin.
 
-Repo files read: `REPORT.md`, `prd.md` (D6), `olde Recut dub studio/sequencer.js` (`parsePattern`, `parseMelody`, `schedule`) and `synths.js` (`BUILD.kick`, `BUILD.bass`, `vel`).
+Repo files read: `REPORT.md`, `prd.md` (D6), `olde ReCut dub studio/sequencer.js` (`parsePattern`, `parseMelody`, `schedule`) and `synths.js` (`BUILD.kick`, `BUILD.bass`, `vel`).
 
 Not reached: Chromium ASIO support, current JUCE prices, Web Audio parity between WKWebView and WebView2, Electron audio-device selection (`setSinkId`), and code-signing costs.

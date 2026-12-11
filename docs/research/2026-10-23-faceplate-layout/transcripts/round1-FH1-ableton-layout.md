@@ -10,7 +10,7 @@ Ableton Live's main window: the two main views (Session and Arrangement), how us
 
 - Web searches (11 of a planned 12; the 12th was not used to save the shared budget). Queries covered: view switching and the Tab key; Device View and its show/hide shortcuts; the Browser and Control Bar; Arrangement View, locators and the ruler; Clip View; the Mixer and its sections; Session View's grid; the Device View chain's signal direction; the stock themes; the Live 12 browser sidebar.
 - One WebFetch of the Live 12 manual page `https://www.ableton.com/en/live-manual/12/working-with-instruments-and-effects/` failed with `getaddrinfo ENOTFOUND www.ableton.com`. Every Ableton fact below therefore rests on a search excerpt, not on a fetched page. Each is marked as such.
-- The two Recut screenshots I could view: `/home/user/recut/docs/screenshots/studio-playing.png` and `/home/user/recut/docs/screenshots/studio-rack.png`. (The brief's relative path `../../screenshots/` resolves to `docs/screenshots/` from the transcripts folder.)
+- The two ReCut screenshots I could view: `/home/user/recut/docs/screenshots/studio-playing.png` and `/home/user/recut/docs/screenshots/studio-rack.png`. (The brief's relative path `../../screenshots/` resolves to `docs/screenshots/` from the transcripts folder.)
 
 What the current page looks like, from the screenshots:
 
@@ -141,24 +141,24 @@ Device View chain (the bottom panel, one selected track):
               (fold by double-click on title bar; drag title bar to reorder)
 ```
 
-## What Recut could borrow
+## What ReCut could borrow
 
 These are ideas only. The group should judge them against the other agents' findings.
 
-1. A top-level split between a grid view and a timeline view. Recut already has the grid (the 16-step rows, one per track) and the timeline (200 bars, nine sections, with the section buttons in the top strip). The section buttons could become a locator-style ruler above a timeline, with the existing grid as the Session-like view for the current section. This gives the 200-bar song a place to be seen whole, which the current card grid lacks.
+1. A top-level split between a grid view and a timeline view. ReCut already has the grid (the 16-step rows, one per track) and the timeline (200 bars, nine sections, with the section buttons in the top strip). The section buttons could become a locator-style ruler above a timeline, with the existing grid as the Session-like view for the current section. This gives the 200-bar song a place to be seen whole, which the current card grid lacks.
 2. A single bottom Device View, with the selected track's chain shown left to right as device faces in a row. This fits the way per-track inserts already work (signal runs through them in order). Each device gets its own face in a fixed-height panel. Folding a device by double-clicking its title bar gives a density control without a new view. Today every device is a long slider list in a card, so this is the largest change in what the user sees.
 3. A browser on the left that lists the 13 synths and 10 processors with Live 12's approach: filter chips (by family, by kind) at the top and one list below, instead of folders. This would also be the natural place for future stems and MIDI clips once the remix pipeline exists.
-4. A narrow track header in the grid. Live shows only the launch button and essential controls when a track is narrowed. For Recut this would be level, mute, solo and a mini 16-step row. Pan, sends and duck depth would move into the mixer or the device view.
+4. A narrow track header in the grid. Live shows only the launch button and essential controls when a track is narrowed. For ReCut this would be level, mute, solo and a mini 16-step row. Pan, sends and duck depth would move into the mixer or the device view.
 5. A mixer row (level, pan, sends, mute, solo) that is separate from the devices. Today the sends and level are mixed into each card. A mixer strip per track, with its own toggle as in Live, would clear the cards so that they can show only the device's own face.
 6. The Control Bar as one always-present strip, holding transport, BPM, swing, the bar and step readout, and the section switch, as it does in the current top bar. Keep it fixed in both views, but confirm the Live behaviour before copying it (see Recalled, not verified).
 
 ## What would not fit (and why)
 
-- Live's full Session View clip-launching workflow. Recut has a fixed 200-bar, nine-section arrangement and no live clip-launch use case yet. A scene grid for sections would be enough.
-- A separate Clip View next to Device View, with stacked detail panes. Recut's 16-step row is a small editor and does not need a second bottom panel yet. Stacked detail adds layout weight without a clear payoff at this size.
+- Live's full Session View clip-launching workflow. ReCut has a fixed 200-bar, nine-section arrangement and no live clip-launch use case yet. A scene grid for sections would be enough.
+- A separate Clip View next to Device View, with stacked detail panes. ReCut's 16-step row is a small editor and does not need a second bottom panel yet. Stacked detail adds layout weight without a clear payoff at this size.
 - Drag-to-reorder devices in the chain. The master chain order is fixed in the engine (EQ, highpass, lowpass, glue compressor, saturator, limiter, per the CLAUDE.md note). Free reordering would need engine changes. Reordering per-track inserts is possible but should wait for the audio gear work in the other group.
 - Live's dark-grey flat theme as the look. The look belongs to the visual-system agents. I only borrow structure here.
-- Live 12's Browser Packs and Cloud content. Recut has no content library to browse.
+- Live 12's Browser Packs and Cloud content. ReCut has no content library to browse.
 
 ## Build notes (plain HTML, CSS, SVG, JS, no build step)
 

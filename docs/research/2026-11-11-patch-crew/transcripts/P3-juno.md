@@ -171,7 +171,7 @@ Left to right, sections:
 8. **CHORUS**: OFF, I, II push buttons (two LEDs; both pressed gives I+II on the 60 only, not on the 106).
 9. **Patch memory area**: number buttons 1 to 8, bank buttons 1 to 8 with A/B halves, MANUAL, WRITE/SAVE, and a small display or LEDs (UNVERIFIED which). The window can show 1 to 8 / A, B patch buttons wired to patch slots in the Project.
 
-Colours (UNVERIFIED, prior): each section has a coloured line or strip over the sliders that ties its name to its sliders, in the same family used on other 1980s Roland panels (blue, orange, yellow, red, green stripes); push buttons are light grey with illuminated tops; slider caps are grey with a white index. Junox's UI uses LED variants white (pulse), yellow (saw) and orange (sub), which is Junox's own choice, not a statement about the hardware. Recut's wordmark plus the plain model name HVT-106 go where the maker's mark would be; the strip colours and button shapes can follow the hardware.
+Colours (UNVERIFIED, prior): each section has a coloured line or strip over the sliders that ties its name to its sliders, in the same family used on other 1980s Roland panels (blue, orange, yellow, red, green stripes); push buttons are light grey with illuminated tops; slider caps are grey with a white index. Junox's UI uses LED variants white (pulse), yellow (saw) and orange (sub), which is Junox's own choice, not a statement about the hardware. ReCut's wordmark plus the plain model name HVT-106 go where the maker's mark would be; the strip colours and button shapes can follow the hardware.
 
 ASCII layout (not to scale):
 

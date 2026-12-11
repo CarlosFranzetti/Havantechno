@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Import one audio file through Recut's real Import dialog, end to end, in headless Chromium (S1, Studio Crew,
+/* Import one audio file through ReCut's real Import dialog, end to end, in headless Chromium (S1, Studio Crew,
  * 2026-12-10; promoted from D1's scratch harness import-e2e.js of 8 December).
  *
  *   node tools/import-run.js --file <audio> --mode stems|mix --out <dir> [options]
@@ -30,9 +30,10 @@
  *                           mutes are put back after each export
  *   --no-levels             skip the level rows. By default, when the import matched the instrument tracks' levels to their
  *                           stems (analysis.levels, ruling 17), each such track is exported alone over the bars the
- *                           match used and must read within 1 LU of its stem (less the common trim the import reports;
- *                           a clamped match is listed, not failed); and with --export the instruments export must not
- *                           clip. report.levels holds the rows
+ *                           match used and must read what the import says it reads (within 0.5 LU) and within 1 LU of
+ *                           its stem, less what the import says every track came down by (analysis.levelTrim.totalDb);
+ *                           a track the import names as not keeping its place is held to the first only. With --export
+ *                           the instruments export must not clip. report.levels holds the rows
  *   --root DIR              serve from DIR, a shadow of the repository (symbolic links to its files) whose tools/out is a
  *                           real folder: the upload, the stems and the separator's output land in DIR/tools/out, not in
  *                           the repository. Default: such a shadow in <out>/../.serve-root when --out is outside the
@@ -353,10 +354,10 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
     // analysis.levels. Here, in the reopened project, each of those tracks is exported alone over the same bars and its
     // loudness (host.exportAudio's own figure) is held against the stem's: within 1 LU, after the common trim the import
     // says it applied (analysis.levelTrim), unless the match was clamped. Skipped with --no-levels.
-    var LV = st.analysis && st.analysis.levels, trimDb = st.analysis && st.analysis.levelTrim && typeof st.analysis.levelTrim.db === 'number' ? st.analysis.levelTrim.db : 0;
+    var LV = st.analysis && st.analysis.levels, trimDb = st.analysis && st.analysis.levelTrim ? (typeof st.analysis.levelTrim.totalDb === 'number' ? st.analysis.levelTrim.totalDb : (st.analysis.levelTrim.db || 0)) : 0;
     if (LV && LV.length && process.argv.indexOf('--no-levels') < 0) {
       report.levels = { seconds: st.analysis.levelSeconds, trim: st.analysis.levelTrim || null, tracks: [] };
-      say('level match at import: ' + st.analysis.levelSeconds + ' s for ' + LV.length + ' track(s)' + (trimDb ? ', common trim ' + trimDb + ' dB' : ''));
+      say('level match at import: ' + st.analysis.levelSeconds + ' s for ' + LV.length + ' track(s)' + (trimDb ? ', every track ' + trimDb + ' dB (balance ' + (st.analysis.levelTrim.balanceDb || 0) + ', peak ' + (st.analysis.levelTrim.db || 0) + ')' : ''));
       for (var li = 0; li < LV.length; li++) {
         var rec = LV[li];
         if (rec.silent || rec.from == null) { report.levels.tracks.push(rec); say('level of ' + rec.track + ': not matched (' + rec.silent + ')'); continue; }
@@ -371,11 +372,11 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
           names.forEach(function (n) { h.mute(n, n !== a.track); });
           return h.exportAudio({ scope: { from: a.from, to: a.to }, what: 'mix', tailSeconds: 0 }).then(function (files) { var f = files[0]; putBack(); return { lufs: f.lufs, peakDb: f.peakDb, clipped: f.clipped }; }, function (e) { putBack(); throw e; });
         }, { track: rec.track, from: rec.from, to: rec.to });
-        var row = { track: rec.track, bars: [rec.from, rec.to], gain: rec.gain, gainDb: rec.gainDb, stemLufs: rec.stemLufs, before: rec.trackLufs, afterAtImport: rec.after, clamped: rec.clamped == null ? null : rec.clamped,
+        var row = { track: rec.track, bars: [rec.from, rec.to], gain: rec.gain, gainDb: rec.gainDb, stemLufs: rec.stemLufs, before: rec.trackLufs, afterAtImport: rec.after, clamped: rec.clamped == null ? null : rec.clamped, under: rec.under == null ? null : rec.under,
                     reopenedLufs: round(solo.lufs, 2), reopenedPeakDb: solo.peakDb, miss: typeof solo.lufs === 'number' && isFinite(solo.lufs) ? round(solo.lufs - (rec.stemLufs + trimDb), 2) : null };
         report.levels.tracks.push(row);
-        check('level of ' + rec.track + ': alone over bars ' + (rec.from + 1) + '-' + rec.to + ' it reads within 1 LU of its own audio' + (trimDb ? ' less the common trim' : '') + (rec.clamped != null ? ' (clamped: not required)' : ''),
-              rec.clamped != null || (row.miss != null && Math.abs(row.miss) <= 1), row);
+        check('level of ' + rec.track + ': alone over bars ' + (rec.from + 1) + '-' + rec.to + ' it reads what the import says (within 0.5 LU)' + (rec.clamped != null ? ', which the import names as ' + rec.under + ' LU under its place' : ', within 1 LU of its own audio' + (trimDb ? ' less what every track came down by' : '')),
+              typeof solo.lufs === 'number' && Math.abs(solo.lufs - rec.after) <= 0.5 && (rec.clamped != null || (row.miss != null && Math.abs(row.miss) <= 1)), row);
       }
     }
 

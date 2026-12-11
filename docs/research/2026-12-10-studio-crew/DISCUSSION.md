@@ -146,7 +146,7 @@ The brief's team table was written before the rename of 10 December: where it sa
 
 **Coordinator:** The two recordings were copied outside the repository. In the repository they are named only Guidance and Modus. S1 (stem lead) was started. (log-coordinator.md, 03:02 EST)
 
-**S1 (channel):** Starting: the two recordings through Recut's own import, end to end, each to a project file with stems, kept outside the repository. A new harness drives the real Import dialog in headless Chromium. (channel.md, S1, 03:02 EST)
+**S1 (channel):** Starting: the two recordings through ReCut's own import, end to end, each to a project file with stems, kept outside the repository. A new harness drives the real Import dialog in headless Chromium. (channel.md, S1, 03:02 EST)
 
 **S1 (channel):** Separation timing: a 10 s excerpt took 517 s and a 30 s excerpt 743 s, under a load the machine had at the time. S1's estimate was about 80 minutes for the whole of Guidance and about 94 for Modus. (channel.md, S1, 03:23 EST)
 
@@ -250,27 +250,27 @@ The brief's team table was written before the rename of 10 December: where it sa
 
 **Still open:** Nothing recorded in the sources.
 
-## 15. Ruling 10: the rebrand to Recut and the RC machines (10:19 EST to 10:40 EST)
+## 15. Ruling 10: the rebrand to ReCut and the RC machines (10:19 EST to 10:40 EST)
 
-**Coordinator (log):** The owner renamed the repository to the Recut name, made main the default branch and merged the preview branch into main on GitHub. The owner then asked, in words the log quotes, for the renamed repository to be added to this session and the other repositories removed. The working copy was moved to the Recut path, with a link left at the old path. (log-coordinator.md, 10:19 EST)
+**Coordinator (log):** The owner renamed the repository to the ReCut name, made main the default branch and merged the preview branch into main on GitHub. The owner then asked, in words the log quotes, for the renamed repository to be added to this session and the other repositories removed. The working copy was moved to the ReCut path, with a link left at the old path. (log-coordinator.md, 10:19 EST)
 
 **Owner:** Quoted in the coordinator's log, after the owner declined the resumption: "This is recut it used to by havantepe rebrand very thing with the new logo and update all references to recut then update the graphics on all the machines to RC-Machines". (log-coordinator.md, 10:27 EST)
 
-**Coordinator (log):** Ruling 10, the coordinator's reading of the owner's words. The maker's mark is Recut with its logo, everywhere. The word RECUT no longer appears on a panel or a page. RC-Machines is read as a new prefix for the five model names: RC-303, RC-808, RC-909, RC-D and RC-106. The owner has not confirmed that reading. Dated records keep the old names, and the storage keys keep their prefix. (log-coordinator.md, 10:27 EST, ruling 10)
+**Coordinator (log):** Ruling 10, the coordinator's reading of the owner's words. The maker's mark is ReCut with its logo, everywhere. The word RECUT no longer appears on a panel or a page. RC-Machines is read as a new prefix for the five model names: RC-303, RC-808, RC-909, RC-D and RC-106. The owner has not confirmed that reading. Dated records keep the old names, and the storage keys keep their prefix. (log-coordinator.md, 10:27 EST, ruling 10)
 
-**Coordinator (log):** Done with no agent running: HVT became RC and hvt became rc in 68 living text files; the panel keys, the worklet processor names and the page globals changed. User presets saved under the old machine keys are read under the new ones. The panels draw the Recut logo at the places where the wordmark stood. Fifteen screenshots were retaken. (log-coordinator.md, 10:27 EST)
+**Coordinator (log):** Done with no agent running: HVT became RC and hvt became rc in 68 living text files; the panel keys, the worklet processor names and the page globals changed. User presets saved under the old machine keys are read under the new ones. The panels draw the ReCut logo at the places where the wordmark stood. Fifteen screenshots were retaken. (log-coordinator.md, 10:27 EST)
 
 **Coordinator (log):** To say to the owner, from memory and not checked: RC-808 is, as far as the coordinator recalls, also the name of a free software drum machine released around 2019, and the RC prefix is that of a loop pedal maker. Not verified. (log-coordinator.md, 10:27 EST)
 
 **Coordinator (log):** The suite was run on the renamed tree, and the five instrument pages were republished under their RC names: RC-303, RC-D, RC-106, RC-808 and RC-909. The published pages were not opened in a browser by the coordinator after that publish. (log-coordinator.md, 10:40 EST)
 
-**Decided:** Recut and its logo are the maker's mark everywhere. The five instruments are the RC machines. Dated records keep the old names.
+**Decided:** ReCut and its logo are the maker's mark everywhere. The five instruments are the RC machines. Dated records keep the old names.
 
 **Still open:** The owner has not confirmed the RC-Machines reading (memory.md says it was told to the owner and not yet confirmed). The coordinator's note on the RC-808 name was to be said to the owner, unchecked.
 
 ## 16. The archived studio's folder moves to legacy/dub-studio (10:27 EST)
 
-**Coordinator (log):** The folder olde Recut dub studio was moved to legacy/dub-studio/, with every living path that names it. Its files are unchanged. The path-protection hook names the new folder. (log-coordinator.md, 10:27 EST)
+**Coordinator (log):** The folder olde ReCut dub studio was moved to legacy/dub-studio/, with every living path that names it. Its files are unchanged. The path-protection hook names the new folder. (log-coordinator.md, 10:27 EST)
 
 **Coordinator (log):** This was done under ruling 4, with no agent running at the time. (log-coordinator.md, 10:27 EST)
 

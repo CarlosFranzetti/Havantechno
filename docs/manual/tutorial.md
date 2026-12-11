@@ -2,7 +2,7 @@
 
 Two short routes. Route A starts from nothing and builds a small beat and a bass line. Route B starts from a song you already have. Control labels are quoted as they appear on screen. The steps say what the controls do; they do not say how anything sounds, because nobody has listened to these instruments in a considered way. The full manual is `guide.md`.
 
-You need Recut open in Chrome or Edge (only Chromium has been tested): `node tools/serve.js`, then `http://localhost:8000/app/`.
+You need ReCut open in Chrome or Edge (only Chromium has been tested): `node tools/serve.js`, then `http://localhost:8000/app/`.
 
 ## Before either route
 

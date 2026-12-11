@@ -1,7 +1,7 @@
 # app/
 
-The Recut program: a remix DAW in plain JavaScript with no bundler. The same `app/index.html` runs in a browser and in
-Electron. For what Recut is and how to run it, read the root `README.md`. This file is for people changing the code. The
+The ReCut program: a remix DAW in plain JavaScript with no bundler. The same `app/index.html` runs in a browser and in
+Electron. For what ReCut is and how to run it, read the root `README.md`. This file is for people changing the code. The
 module contract (load order, one owner per file, the Host, Project, Widgets, Faces, Windows, SystemEditor and StepView
 interfaces) is `app/CONTRACT.md`; the decisions behind the app are in `prd.md` section 6b; the build plan is
 `docs/plans/2026-10-23-desktop-build-plan.md`. Version 0.2.0.
@@ -119,7 +119,7 @@ length and starts at the same bar. `tools/render.js` renders sections through a 
 
 - Sound. No instrument has been compared with a real unit by ear or with a recording; nobody has listened to the sampler, the `fm` instrument, the processors or the 909's sampled and ROM sources in a considered way. The drum scorer's baseline is 86 rows passing and 19 failing.
 - A real sample library has not been loaded into the sampler. Real pointer drags on the zone map, waveform handles and System Editor have been tested with simulated events only.
-- Electron on macOS and Windows, the native open and save dialogs, and `pickDirectory`, `readRoms`, `importRoms` and `makeDirectory` in Electron. Electron has run on Linux under Xvfb only, and the packaged build predates the rename to Recut.
+- Electron on macOS and Windows, the native open and save dialogs, and `pickDirectory`, `readRoms`, `importRoms` and `makeDirectory` in Electron. Electron has run on Linux under Xvfb only, and the packaged build predates the rename to ReCut.
 - A full 200-bar export; the build workflow (`docs/BUILD.md`).
 - The app on a phone: the toolbar folds below 760 px, and the instrument pages are the phone version.
 - Kits and patterns on a sampled 909 kit (`Presets.machineOf` knows the synthesized types only), and `assets.js` asks for the Rob Roy set when the manifest cannot be read.

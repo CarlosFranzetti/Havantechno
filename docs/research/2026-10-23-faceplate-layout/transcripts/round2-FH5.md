@@ -8,7 +8,7 @@ Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23. Read: all eleven ot
 - **F-S5:** "`kick: 'A'` appears on 9 lines of studio/song.js." I agree, and the count holds: all nine sections play kick `A`. That makes copy-on-write the only safe default for editing a variant (see Answers).
 - **F-O1:** "Main risk: vertical space. Timeline, lane pairs and a device strip ~180 px tall compete on a 900 px laptop screen." I agree, and it applies to my round-1 proposal as well, which stacked three bands. The matrix must use compact rows (13 rows at 24 px is about 312 px, my arithmetic), and the editor strip must stay short. I have kept the vertical budget in the suggestion below.
 - **F-S2:** "Strips over a Device Row." Its layout (compact track strips on top, a device row for the selected track, sends and master in a second area) is close to my round-1 Console Strip. I endorse that skeleton. My one difference is that the compact track list becomes the matrix rows, so the same rows carry the arrangement and the mixer controls.
-- **F-H1:** "A narrow track header in the grid. Live shows only the launch button and essential controls when a track is narrowed. For Recut this would be level, mute, solo and a mini 16-step row." I agree. It is the row header of the matrix, and it matches the Logic rule that track-header M/S and the channel strip stay linked (F-H2, F1 and F4).
+- **F-H1:** "A narrow track header in the grid. Live shows only the launch button and essential controls when a track is narrowed. For ReCut this would be level, mute, solo and a mini 16-step row." I agree. It is the row header of the matrix, and it matches the Logic rule that track-header M/S and the channel strip stay linked (F-H2, F1 and F4).
 
 ## Answers
 

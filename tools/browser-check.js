@@ -355,10 +355,10 @@ async function blankChecks(browser, base) {
     const d0 = await ev(() => { const d = RecutApp.host.document(); return { tracks: d.tracks.length, sections: d.sections.length, bars: d.sections[0] && d.sections[0].bars, bpm: d.bpm, dirty: App.isDirty() }; });
     if (d0.tracks === 0 && d0.sections === 1 && d0.bpm === 120 && d0.dirty === false) pass('blank: the app opens on an empty project', JSON.stringify(d0));
     else fail('blank: the app opens on an empty project', JSON.stringify(d0) + ' (owner D1, app.js and songdoc.js)');
-    // the logo, inline (Studio Crew D1, 10 December): toolbar and start screen, accessible name Recut, brand colour
+    // the logo, inline (Studio Crew D1, 10 December): toolbar and start screen, accessible name ReCut, brand colour
     const logo = await ev(() => { const t = document.querySelector('#frame .ap-mark svg'), s = document.querySelector('#start-overlay .hv-start-mark svg');
       return { bar: t ? t.getAttribute('aria-label') + ' ' + Math.round(t.getBoundingClientRect().height) + 'px' : null, start: s ? s.getAttribute('aria-label') : null, text: (document.querySelector('#frame .ap-mark') || {}).textContent || '', fill: t ? getComputedStyle(t.querySelector('path')).fill : null }; });
-    if (logo.bar === 'Recut 18px' && logo.start === 'Recut' && !/RECUT/.test(logo.text) && /rgb/.test(logo.fill || '')) pass('the logo is drawn inline in the toolbar and on the start screen', JSON.stringify(logo));
+    if (logo.bar === 'ReCut 18px' && logo.start === 'ReCut' && !/RECUT/.test(logo.text) && /rgb/.test(logo.fill || '')) pass('the logo is drawn inline in the toolbar and on the start screen', JSON.stringify(logo));
     else fail('the logo is drawn inline in the toolbar and on the start screen', JSON.stringify(logo));
     const offers = await ev(() => [...document.querySelectorAll('.se-start [data-start]')].map((b) => b.getAttribute('data-start') + (b.disabled ? ':off' : '') + '|' + b.textContent));
     if (Array.isArray(offers) && offers.join() === 'import|Import audio\u2026,machine|Add a machine,demo|Open the demo song') pass('blank: the empty timeline offers Import audio, Add a machine, Open the demo song', offers.join(', '));

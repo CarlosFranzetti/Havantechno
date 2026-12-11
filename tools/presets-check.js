@@ -220,7 +220,7 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
   ok(JSON.stringify(P.patterns.get('juno', pim.id).pattern) === JSON.stringify(P.patterns.get('juno', 'juno/chord-push').pattern), 'a pattern round-trips');
   function rejects(fn, re, label) { var msg = null; try { fn(); } catch (e) { msg = e.message; } ok(msg && re.test(msg), label + ' -> "' + msg + '"'); }
   rejects(function () { P.importText('this is not json'); }, /not valid JSON/, 'garbage is rejected');
-  rejects(function () { P.importText('{"a":1}'); }, /not from Recut/, 'foreign JSON is rejected');
+  rejects(function () { P.importText('{"a":1}'); }, /not from ReCut/, 'foreign JSON is rejected');
   var oldEx = JSON.parse(ex); oldEx.app = 'havantechno';
   var oldIm = P.importText(JSON.stringify(oldEx));
   ok(oldIm.type === 'tb303' && P.get('tb303', oldIm.id).params.cutoff === 480, 'text copied while the app was called Havantechno still imports');

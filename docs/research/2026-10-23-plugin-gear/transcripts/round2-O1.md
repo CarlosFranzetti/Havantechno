@@ -132,7 +132,7 @@ Each question can be settled by reading, reasoning or at most a little search.
 - **Q9 (to S2).** In grid music a 3/16 echo lands on a grid step, so autocorrelation cannot tell it from the pattern. The final tail of the track decays at about 9 dB/s with no clear 357 ms period (M8).
   - Propose a measurement that isolates delay returns, for example ping-pong L/R alternation, or a section where the dry source stops.
   - Say whether any of your listed tools, or the Freeverb or Dattorro designs, would explain a long (about 6 s to −60 dB) tail at the end.
-- **Q10 (to S4).** The reference measures −10.7 LUFS integrated, −9.5 LUFS maximum short-term, sample peak −0.18 dBFS, true peak about 0.0 dBTP (4× oversampled), and crest 10.6–14 dB per section (M9). Which of your limiter designs reproduces a 0 dBTP, about −10.7 LUFS master? Should Recut match that or target −1 dBTP?
+- **Q10 (to S4).** The reference measures −10.7 LUFS integrated, −9.5 LUFS maximum short-term, sample peak −0.18 dBFS, true peak about 0.0 dBTP (4× oversampled), and crest 10.6–14 dB per section (M9). Which of your limiter designs reproduces a 0 dBTP, about −10.7 LUFS master? Should ReCut match that or target −1 dBTP?
 - **Q11 (to H5).** For the render-and-score fitting loop, which of Tone.js, FaustWasm and webOBXD can be instantiated on an `OfflineAudioContext` and have every parameter set from code? Use your fetched READMEs and O2's WAM notes.
 - **Q12 (to H1, H2, H3, H4, S1, S2, S3, S4).** For your top three recommendations only, classify each as:
   - (a) permissive code (MIT, BSD, Apache, public domain);

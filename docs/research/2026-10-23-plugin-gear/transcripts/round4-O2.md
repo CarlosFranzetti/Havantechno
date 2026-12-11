@@ -3,7 +3,7 @@ Agent model: Opus. Date: 2026-10-23.
 
 **What I read.**
 - All ten round-3 files (H1–H5, S1–S5), O1's `round2-O1.md`, and the Faceplate `REPORT.md` (Strip Bench).
-- `olde Recut dub studio/sequencer.js` (grep), to check how notes cycle and which sample rate is used.
+- `olde ReCut dub studio/sequencer.js` (grep), to check how notes cycle and which sample rate is used.
 
 **Verification this round.**
 - Four WebSearch calls, all for the desktop section 6: JUCE tiers, a Node VST3 host addon, Tracktion Engine, and Tauri webviews.
@@ -19,7 +19,7 @@ Agent model: Opus. Date: 2026-10-23.
 
 I give an agent id after each grade. "O2 npm" means the npm registry metadata, read by me.
 
-**Direction change (owner, received during this round).** Recut is to become a Mac or PC **desktop DAW**. I folded this in as follows:
+**Direction change (owner, received during this round).** ReCut is to become a Mac or PC **desktop DAW**. I folded this in as follows:
 - Section 1 gains a "Desktop host" column.
 - Real VST3/AU/CLAP plugins are listed as hosting candidates in table 1e.
 - Section 6 compares desktop platforms.
@@ -378,7 +378,7 @@ None of this is tested. It is ordering by cost and risk.
 
 ## Sources
 
-Read this round (local): `transcripts/round3-H1.md` … `round3-H5.md`, `round3-S1.md` … `round3-S5.md`, `transcripts/round2-O1.md`, `docs/research/2026-10-23-faceplate-layout/REPORT.md`, `olde Recut dub studio/sequencer.js` (grep: `noteIdx`, `sampleRate`), `olde Recut dub studio/studio.js` (grep).
+Read this round (local): `transcripts/round3-H1.md` … `round3-H5.md`, `round3-S1.md` … `round3-S5.md`, `transcripts/round2-O1.md`, `docs/research/2026-10-23-faceplate-layout/REPORT.md`, `olde ReCut dub studio/sequencer.js` (grep: `noteIdx`, `sampleRate`), `olde ReCut dub studio/studio.js` (grep).
 
 Fetched this round:
 - https://github.com/ircam-ismm/node-web-audio-api

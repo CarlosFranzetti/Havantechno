@@ -1,4 +1,4 @@
-# Recut app: module contract (Build Crew, 2026-10-23)
+# ReCut app: module contract (Build Crew, 2026-10-23)
 
 Read this first. It is the agreement between the modules of the new app so that several people can build them at once. The coordinator owns this file; propose changes in your transcript log, do not edit it.
 

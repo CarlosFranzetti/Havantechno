@@ -367,7 +367,7 @@
   function appearanceLists() {
     var A = root.Appearance || {};
     function opts(list, fallback) { return (list || fallback).map(function (x) { return { value: x.id, label: x.label + (x.note ? ' - ' + x.note : '') }; }); }
-    var themes = [{ value: 'system', label: 'System - follows the operating system, dark or light' }].concat(opts(A.THEMES, [{ id: 'default', label: 'Recut dark' }]));
+    var themes = [{ value: 'system', label: 'System - follows the operating system, dark or light' }].concat(opts(A.THEMES, [{ id: 'default', label: 'ReCut dark' }]));
     return {
       themes: themes,
       ui: opts(A.FONTS_UI, [{ id: 'system', label: 'System' }]),
@@ -390,7 +390,7 @@
     pv.appendChild(el('span', 'hvs-pv-num mono', '126.0 BPM   001.2.3   -6.0 dB'));
     panel.appendChild(pv);
     var row = el('div', 'hvs-row hvs-inline');
-    var reset = btn('', 'Reset appearance', 'Back to Recut dark, the system fonts and the default text size');
+    var reset = btn('', 'Reset appearance', 'Back to ReCut dark, the system fonts and the default text size');
     on(reset, 'click', function () {
       APPEARANCE_KEYS.forEach(function (k) { set(k, DEFAULTS[k]); });
       selects.forEach(function (r) { var c = r._control; if (c && c._paint) c._paint(get(c._key)); });
@@ -429,12 +429,12 @@
     dl.appendChild(el('dt', null, 'Licence')); dl.appendChild(el('dd', null, 'GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)'));
     dl.appendChild(el('dt', null, 'Source')); dl.appendChild(el('dd', null, 'LICENSE and THIRD_PARTY.md sit at the top of the source folder.'));
     // the logo (app/assets/brand/recut-logo.svg): the mark in --brand, the lowercase wordmark in --fg, so each theme recolours it
-    var logo = el('div', 'hvs-logo', null, { role: 'img', 'aria-label': 'Recut' });
+    var logo = el('div', 'hvs-logo', null, { role: 'img', 'aria-label': 'ReCut' });
     safe(function () {
-      logo.innerHTML = '<svg viewBox="0 0 377 100" aria-hidden="true" focusable="false"><path fill="var(--brand)" d="M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z"/><g transform="translate(118 25)"><g fill="none" stroke="var(--fg)" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter"><path d="M5 0V50M5 26C5 11 14 4.5 30 4.5"/><path transform="translate(41 0)" d="M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37"/><path transform="translate(102 0)" d="M45 14C41 8 34 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C34 45.5 41 42 45 36"/><path transform="translate(163 0)" d="M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50"/><path transform="translate(224 0)" d="M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31"/></g></g></svg>';
+      logo.innerHTML = '<svg viewBox="0 0 402 100" aria-hidden="true" focusable="false"><path fill="var(--brand)" d="M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z"/><g transform="translate(118 25)"><g fill="none" stroke="var(--fg)" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter"><path d="M5 -14V50M5 -9.5H26C37 -9.5 44 -3 44 6.5C44 16 37 22.5 26 22.5H5M26 22.5L42.4 47.5"/><path transform="translate(60 0)" d="M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37"/><path transform="translate(121 0)" d="M51 3C46 -5 38 -9.5 29 -9.5C15 -9.5 5 2 5 18C5 34 15 45.5 29 45.5C38 45.5 46 41 51 33"/><path transform="translate(188 0)" d="M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50"/><path transform="translate(249 0)" d="M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31"/></g></g></svg>';
     });
     panel.appendChild(logo);
-    panel.appendChild(el('h3', 'hvs-h', 'Recut'));
+    panel.appendChild(el('h3', 'hvs-h', 'ReCut'));
     panel.appendChild(dl);
     function setVer(v) { ver.textContent = v; }
     var got = sh && isFn(sh.appVersion) ? safe(function () { return sh.appVersion(); }, null) : null;

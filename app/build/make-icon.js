@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* app/build/make-icon.js: draws the Recut app icon (original artwork, no third-party material) as a 1024 px PNG
+/* app/build/make-icon.js: draws the ReCut app icon (original artwork, no third-party material) as a 1024 px PNG
  * with headless Chromium (Playwright). The mark is the splice: four waveform bars cut on a slant and slipped apart,
  * in the brand pink (#ff5fa2) on the dark ground (#0b0b10). Same path data as app/assets/brand/recut-mark.svg.
  * electron-builder derives the .icns, .ico and Linux sizes from build/icon.png.

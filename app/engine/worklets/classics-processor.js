@@ -1,4 +1,4 @@
-/* Recut app engine - worklets/classics-processor.js (AudioWorkletGlobalScope)
+/* ReCut app engine - worklets/classics-processor.js (AudioWorkletGlobalScope)
  * Whole-voice processors for the classic monos (Patch Crew, P5): 'rc-tb303' and 'rc-modeld'.
  * Loaded by app/engine/worklets.js with audioWorklet.addModule; never loaded as a page script.
  *
@@ -21,7 +21,7 @@
  *   dfl_TB303OutputNetwork.h carry "SPDX-License-Identifier: AGPL-3.0-or-later" and "Copyright (C) 2026 David
  *   Lowenfels"): the 303 circuit filter tier (Diode303, Out303 and the T303C constants below). Ported to JavaScript;
  *   stage 1 is driven with the schematic's C18 = 18 nF where JC303 uses C26 / 2. This file is distributed under
- *   AGPL-3.0-or-later with the rest of Recut (see LICENSE).
+ *   AGPL-3.0-or-later with the rest of ReCut (see LICENSE).
  *
  * Permission notices of the ported sources:
  *   Open303 (MIT): Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

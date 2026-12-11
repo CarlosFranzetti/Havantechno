@@ -1,4 +1,4 @@
-/* Recut analysis - drumsteps.js (M1, Import team, Studio Crew)
+/* ReCut analysis - drumsteps.js (M1, Import team, Studio Crew)
  * Global `Analysis.drumSteps`: a drum stem (or a drum loop) to steps per piece, on a grid.
  *
  *   Analysis.drumSteps.read(buffer, grid, o) -> {pieces: {kick, snare, chh, ohh, tom, cym, other: cells}, bars, lead, offset, hits, stats}
@@ -83,14 +83,20 @@
       var t = G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k);
       if (t + 0.02 > m.duration) break;
       // the frame of the largest broadband rise within +-0.3 of a sixteenth is the hit's time
-      var best = t, bestR = -1, tt;
-      for (tt = t - 0.3 * sd; tt <= t + 0.3 * sd; tt += F.dt) {
+      // (on a swung grid the late side stops 0.45 of a sixteenth before the next step's place, so that a shuffled
+      // sixteenth's window does not reach the rise of the beat after it; on a straight grid that is past +-0.3 anyway)
+      var best = t, bestR = -1, tt, tHi = Math.max(t + 0.05 * sd, Math.min(t + 0.3 * sd, G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k + 1) - 0.45 * sd));
+      for (tt = t - 0.3 * sd; tt <= tHi; tt += F.dt) {
         var r = 0; for (j = 0; j < nb; j++) r += Math.max(0, db(mean(B[j], tt, 0, 0.012)) - db(mean(B[j], tt, -0.03, -0.008)));
         if (r > bestR) { bestR = r; best = tt; }
       }
+      // the long window of the low bands must not reach the next step's kick: on a shuffled sixteenth (the next step's
+      // place nearer than 0.8 of a sixteenth) it stops 30 ms before that place
+      var gapN = G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k + 1) - t, lowWin = Math.min(LOWWIN, 0.6 * sd);
+      if (gapN < 0.8 * sd) lowWin = Math.min(lowWin, Math.max(0.02, t + gapN - best - 0.03));
       var f = { k: k, t: best, rise: [], lev: [], ring: [], tail: [], spec: [], flux: bestR };
       for (j = 0; j < NB; j++) {
-        var lowB = LOG_EDGES[j + 1] <= LOWHZ, pa = peak(LB[j], best, 0, lowB ? Math.min(LOWWIN, 0.6 * sd) : Math.min(0.03, 0.4 * sd)), pb = mean(LB[j], best, -win, -0.01);
+        var lowB = LOG_EDGES[j + 1] <= LOWHZ, pa = peak(LB[j], best, 0, lowB ? lowWin : Math.min(0.03, 0.4 * sd)), pb = mean(LB[j], best, -win, -0.01);
         f.spec.push(Math.sqrt(Math.max(0, pa - pb)));
       }
       for (j = 0; j < nb; j++) {
@@ -154,10 +160,11 @@
     stats.templates = names;
     var cmax = []; for (c = 0; c < K; c++) { var mxh = 0; for (k = 0; k < R.length; k++) { var e2 = H[k][c]; if (e2 > mxh) mxh = e2; } cmax.push(mxh); }
     // which template is active on which step
-    var act = [];
+    var act = [], share = [];
     feats.forEach(function (f, kk) {
       var tot = 0, part = [];
       for (c = 0; c < K; c++) { var e4 = 0; for (bb = 0; bb < nB; bb++) e4 += H[kk][c] * W[c][bb]; part.push(e4); tot += e4; }
+      share.push(part.map(function (e5) { return tot > 0 ? e5 / tot : 0; }));
       act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && e5 >= 0.03 * tot && H[kk][cc] >= (cc === 3 ? (o.minActHat || o.minAct || 0.07) : (o.minAct || 0.15)) * cmax[cc]; }));
     });
     // a template that sounds almost only together with a louder one is part of that sound (a kick split in two):
@@ -185,7 +192,10 @@
       if (nAct < 4) continue;
       for (c2 = 0; c2 < K; c2++) {
         if (c2 === c || cent[c2] < cent[c] || cent[c2] > 2000) continue;               // a tail sits at or below the sound it follows
-        var fol = 0; for (k = 0; k < act.length; k++) if (act[k][c] && !act[k][c2] && ((k >= 1 && act[k - 1][c2]) || (k >= 2 && act[k - 2][c2] && act[k - 1][c] && !act[k - 1][c2]))) fol++;
+        // (the sound it follows must carry a quarter of its own step: a faint template on the step before every kick,
+        // under a hat there, is not that kick's attack)
+        var lead2 = function (q) { return q >= 0 && act[q][c2] && (o.noTailShare || share[q][c2] >= 0.25); };
+        var fol = 0; for (k = 0; k < act.length; k++) if (act[k][c] && !act[k][c2] && (lead2(k - 1) || (k >= 2 && lead2(k - 2) && act[k - 1][c] && !act[k - 1][c2]))) fol++;
         if (fol / nAct >= 0.5 && (tailOf[c] < 0 || energy[c2] > energy[tailOf[c]])) tailOf[c] = c2;
       }
     }

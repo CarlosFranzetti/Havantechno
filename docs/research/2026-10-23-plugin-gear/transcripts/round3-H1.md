@@ -1,7 +1,7 @@
 # H1: kick and sub-bass synthesis — round 3
 Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23.
 
-Method for this round: I read round2-O1.md, round2-O2.md and round1-S1-sidechain-compression.md in full. I ran no web searches (budget 4, none used). I read the code paths the answers depend on: `studio/song.js` lines 40–45 (kick, sub, bass tracks and duck list), `studio/synths.js` lines 80–85 (`envDecay`) and 157–213 (`BUILD.kick`, `BUILD.sub`), `studio/core.js` lines 13–14 (`expo`, `target`), and `studio/processors.js` lines 237–247 (`BUILD.sidechain`). `studio/` is the symlink to `olde Recut dub studio/`. Code facts below are marked (code read). Measurements are O1's, marked (O1 M#). Nothing was rendered.
+Method for this round: I read round2-O1.md, round2-O2.md and round1-S1-sidechain-compression.md in full. I ran no web searches (budget 4, none used). I read the code paths the answers depend on: `studio/song.js` lines 40–45 (kick, sub, bass tracks and duck list), `studio/synths.js` lines 80–85 (`envDecay`) and 157–213 (`BUILD.kick`, `BUILD.sub`), `studio/core.js` lines 13–14 (`expo`, `target`), and `studio/processors.js` lines 237–247 (`BUILD.sidechain`). `studio/` is the symlink to `olde ReCut dub studio/`. Code facts below are marked (code read). Measurements are O1's, marked (O1 M#). Nothing was rendered.
 
 ## Answers
 

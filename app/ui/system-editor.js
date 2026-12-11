@@ -1,4 +1,4 @@
-/* Recut app - ui/system-editor.js
+/* ReCut app - ui/system-editor.js
  * Global `SystemEditor`: the voted "Strip Bench" layout (REPORT.md section 3, amended).
  *
  *   var view = SystemEditor.mount(el, host);   // el = the area below the control bar (app.js owns the bar and view switch)

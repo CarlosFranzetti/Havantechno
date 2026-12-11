@@ -1,7 +1,7 @@
 # S5: round 3 — answers, revisions, partner comments (stems and transcription)
 Agent model: Sonnet. Date: 2026-10-23.
 
-What I read: `round2-O1.md` and `round2-O2.md` in full (O2's long file via grep for every "S5" and every question addressed to me, then the question and decision sections in full), my own round-1 file, and H5's round-1 file. I also read `prd.md`, `future.md`, and the pattern and melody notation in `olde Recut dub studio/song.js` (`studio/` is a symlink to that folder) so the bundle below maps onto what the sequencer accepts.
+What I read: `round2-O1.md` and `round2-O2.md` in full (O2's long file via grep for every "S5" and every question addressed to me, then the question and decision sections in full), my own round-1 file, and H5's round-1 file. I also read `prd.md`, `future.md`, and the pattern and melody notation in `olde ReCut dub studio/song.js` (`studio/` is a symlink to that folder) so the bundle below maps onto what the sequencer accepts.
 
 Search budget this round: 4 searches, all used (librosa segmentation, librosa pyin, LarsNet, madmom downbeat output). I also fetched pages already named in round 1 or linked from fetched pages. Marks: `(verified: URL, fetched)` means I read the page this round or in round 1; `(verified: URL, search text)` means the search summary stated it and I did not read the page; `(unverified)` means no source showed it. I ran none of the pipeline below. It is a design built from documented tools and from O1's measurement method. Nothing here is a result.
 
@@ -255,4 +255,4 @@ Seen in search results only (fact taken from the search summary):
 - https://meyda.js.org/
 - https://cdn.jsdelivr.net/npm/web-audio-beat-detector@8.2.37/README.md
 
-Local files read: `docs/research/2026-10-23-plugin-gear/BRIEF.md`, `transcripts/round1-S5-stems-transcription.md`, `transcripts/round1-H5-lead-fx-browser-synths.md`, `transcripts/round2-O1.md`, `transcripts/round2-O2.md`, `docs/superpowers/specs/2026-10-21-guidance-studio-design.md`, `prd.md`, `future.md`, `olde Recut dub studio/song.js`, `olde Recut dub studio/sequencer.js` (grep only).
+Local files read: `docs/research/2026-10-23-plugin-gear/BRIEF.md`, `transcripts/round1-S5-stems-transcription.md`, `transcripts/round1-H5-lead-fx-browser-synths.md`, `transcripts/round2-O1.md`, `transcripts/round2-O2.md`, `docs/superpowers/specs/2026-10-21-guidance-studio-design.md`, `prd.md`, `future.md`, `olde ReCut dub studio/song.js`, `olde ReCut dub studio/sequencer.js` (grep only).

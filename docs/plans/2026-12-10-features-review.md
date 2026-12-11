@@ -14,7 +14,7 @@ Written on 10 December 2026 by F2 (Studio Crew), from the code in `app/ui/`, `ap
 
 ---
 
-## Part 1. What Recut has today
+## Part 1. What ReCut has today
 
 An inventory taken from the code. Each row names the file that implements it. I did not use `README.md` or older reports as a source for a row; where `ROADMAP.md` or C1's review (`docs/research/2026-12-08-operator-crew/transcripts/C1-ux-review.md`) say something that the code does not bear out, it is stated in the findings below.
 
@@ -136,7 +136,7 @@ Things to correct or finish in what exists, ranked by how soon a user of the thr
 
 ---
 
-## Part 2. What a DAW of this kind needs and Recut lacks
+## Part 2. What a DAW of this kind needs and ReCut lacks
 
 Compared against the four workflows the owner named. For each gap: what it is, why it matters here, what it touches (files and the contract in `app/CONTRACT.md`), a size (guess), and what it depends on. The contract's owners are in its table; the engine files named below (`host.js`, `songdoc.js`, `sequencer.js`, `project.js`) are D1's, and any contract change goes through the coordinator.
 

@@ -3,11 +3,11 @@ Agent model: Haiku 5.5. Date: 2026-10-23.
 
 ## Scope
 
-How Ableton Live and Logic Pro give each built-in effect its own panel: which element gets a graph, which gets knobs, how sidechain controls are shown, and what colour accents are used. Then, for Recut's 10 processors, which display element each one deserves, using only parameters that already exist in `studio/processors.js`.
+How Ableton Live and Logic Pro give each built-in effect its own panel: which element gets a graph, which gets knobs, how sidechain controls are shown, and what colour accents are used. Then, for ReCut's 10 processors, which display element each one deserves, using only parameters that already exist in `studio/processors.js`.
 
 Coverage: the 5 Ableton devices and 5 Logic devices named in the BRIEF were searched. Many specifics are missing (see "Not found"). Web search budget: 12 of 12 used. Two page fetches were tried and failed (DNS lookup refused for help.apple.com and www.musictech.net), so every web fact below rests on a search excerpt. Nothing is marked "verified".
 
-Note for the coordinator: CLAUDE.md in the repo root now gives the studio path as `olde Recut dub studio/`. The files I read are at `studio/processors.js` (`/home/user/recut/studio/processors.js`). I did not check which path is current.
+Note for the coordinator: CLAUDE.md in the repo root now gives the studio path as `olde ReCut dub studio/`. The files I read are at `studio/processors.js` (`/home/user/recut/studio/processors.js`). I did not check which path is current.
 
 ## What I looked at
 
@@ -85,7 +85,7 @@ Note for the coordinator: CLAUDE.md in the repo root now gives the studio path a
 - Reverbs get an output or IR display (ChromaVerb's curve overlay, Hybrid Reverb's IR zoom).
 - Sidechain is a collapsible sub-panel with its own filter. It is not a separate device.
 
-### Recut: display proposal per processor (parameters only)
+### ReCut: display proposal per processor (parameters only)
 
 | Processor | Params in spec | Display element | Knobs left on the face | Live or static |
 |---|---|---|---|---|
@@ -112,7 +112,7 @@ gain
 
 Widener note: a live correlation or vectorscope display cannot be built from `width` alone. It needs an AnalyserNode reading the output, which is not a parameter. So the widener's "correlation display" from the BRIEF is not achievable under the parameters-only rule. The static width diagram above is the parameter-only version.
 
-## What Recut could borrow
+## What ReCut could borrow
 
 - Logic's Channel EQ analyser pattern: a live curve over the static curve, same scale, dB range you can drag. Good for eq3 later. Needs a live read, see Questions.
 - Echo's tunnel idea for delay: repeats as rings or ticks, with spacing equal to the delay time. It fits `time`/`division`/`feedback` directly.
@@ -122,7 +122,7 @@ Widener note: a live correlation or vectorscope display cannot be built from `wi
 
 ## What would not fit (and why)
 
-- Logic's per-circuit skins: Recut's compressor has one algorithm (DynamicsCompressorNode). There is no circuit selector to skin.
+- Logic's per-circuit skins: ReCut's compressor has one algorithm (DynamicsCompressorNode). There is no circuit selector to skin.
 - Hybrid Reverb's IR zoom and import: the reverb is generated (`K.impulse`), not loaded from a file.
 - Sidechain EQ (Ableton): the sidechain has no filter parameter, so it cannot show one.
 - Tape Delay wow and flutter, Roar routing modes: no matching parameters.
@@ -142,7 +142,7 @@ Widener note: a live correlation or vectorscope display cannot be built from `wi
 - Ableton's device view generally uses a neutral dark-grey panel with small coloured accents. I did not confirm the colours or which devices use them.
 - Ableton's EQ Eight draws a curve with draggable band nodes. Auto Filter has a filter-response graph. Utility has a width control and a gain control. None of this was confirmed by a source.
 - Logic's classic plug-ins are skeuomorphic, with brushed-metal or wood-look faces. Not confirmed for Compressor in particular.
-- The reverb decay mapping in the Recut table (size and decay to an envelope) is my own proposal, not a DAW convention.
+- The reverb decay mapping in the ReCut table (size and decay to an envelope) is my own proposal, not a DAW convention.
 
 ## Questions for the group
 

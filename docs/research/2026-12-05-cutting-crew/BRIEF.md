@@ -30,7 +30,7 @@ checkout, restore, reset or clean in the shared tree (a `git worktree` in your s
 ## Metadata (ID3), every file
 - `title`   the title given to you in your task, exactly.
 - `artist`  `Los`
-- `album`   `Recut renders`
+- `album`   `ReCut renders`
 - `date`    the year-month-day the audio was rendered (not today, for an old render).
 - `track`   the number given to you, as `N/13`.
 - `comment` the description: plain sentences, at most 600 characters, no line breaks. It says what the file is, when it

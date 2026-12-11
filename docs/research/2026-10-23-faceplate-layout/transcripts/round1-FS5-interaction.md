@@ -3,7 +3,7 @@ Agent model: Sonnet. Date: 2026-10-23.
 
 ## Scope
 
-How a user touches the studio: knob and slider conventions (drag, fine control, reset, typed values), how Live and Logic display automation and modulation, the step grid versus the piano roll, touch support in browser DAWs, and then concrete interaction rules for Recut. I did not cover layout, visual style or implementation of the knob widget itself (F-S2 and F-S4 own those); where my rules need a widget feature I say so.
+How a user touches the studio: knob and slider conventions (drag, fine control, reset, typed values), how Live and Logic display automation and modulation, the step grid versus the piano roll, touch support in browser DAWs, and then concrete interaction rules for ReCut. I did not cover layout, visual style or implementation of the knob widget itself (F-S2 and F-S4 own those); where my rules need a widget feature I say so.
 
 Evidence labels follow the BRIEF. Most Ableton and Logic facts below rest on search excerpts, because no page fetch was made. Facts about this repo are read from local files and marked `(verified: <path>)`.
 
@@ -61,7 +61,7 @@ Evidence labels follow the BRIEF. Most Ableton and Logic facts below rest on sea
 2. Browser DAWs: Soundtrap is reported to run in the browser on iPads and Android tablets (search excerpt: https://symposium.music.org/volume-59-no-1/technology-and-online-resource-reviews-1752877061/soundtrap-a-browser-based-digital-audio-workstation). BandLab's phone app is the touch-first product and the browser Mix Editor is the fuller editor with a piano roll (search excerpt: https://www.audeobox.com/learn/bandlab/bandlab-mobile-vs-desktop/). A directory page claims Soundtrap has multi-touch support, but it is a directory summary, not a primary source (unverified).
 3. Not found: any source on pinch-zoom, two-finger scroll or other gestures inside a browser DAW's piano roll, and anything on Amped Studio or Audiotool touch behaviour.
 
-## What Recut could borrow
+## What ReCut could borrow
 
 Proposed interaction rules. Each rule says where it comes from.
 
@@ -114,7 +114,7 @@ Proposed interaction rules. Each rule says where it comes from.
 
 ## What would not fit (and why)
 
-- Logic's five automation modes (Read, Touch, Latch, Write, Trim, Relative; C6). They suit recording a performance. Recut's arrangement is data written as `set` and `ramp`, not a recorded stream, so a mode menu would invite confusion. Take the vocabulary (touch, latch, trim) for explanation only.
+- Logic's five automation modes (Read, Touch, Latch, Write, Trim, Relative; C6). They suit recording a performance. ReCut's arrangement is data written as `set` and `ramp`, not a recorded stream, so a mode menu would invite confusion. Take the vocabulary (touch, latch, trim) for explanation only.
 - Live's separate Aut and Mod envelope buttons (C1). There is no modulation layer in the engine; only `set` and `ramp`. Keep "modulation" out of the UI until the engine has it.
 - Velocity per step with 127 values or gate as a percentage (D2). The notation has three levels and no gate per step. Offering more would be lost on save.
 - A full piano roll on every track. Drums and fixed-pitch tracks are rhythm only, and chord tracks take pitch from the progression, so the roll would show one row with nothing to edit.

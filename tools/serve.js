@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Static server for the Recut repo root.
+/* Static server for the ReCut repo root.
  * Sends Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp
  * so that SharedArrayBuffer is available. Usage: node tools/serve.js [port]   (PORT env also works)
  * Default port 8000. Prints the app URL.
@@ -193,7 +193,7 @@ server.on('error', function (e) {
 });
 
 server.listen(PORT, function () {
-  console.log('Recut static server, root ' + ROOT);
+  console.log('ReCut static server, root ' + ROOT);
   console.log('App: http://localhost:' + PORT + '/app/index.html');
   checkSeparator().then(function (st) { console.log('Stem separation: ' + (st.ready ? 'ready, ' : 'not set up. ') + st.why); });
 });

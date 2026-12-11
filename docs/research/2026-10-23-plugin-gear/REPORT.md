@@ -1,4 +1,4 @@
-# Gear Crew report: what gear recreates a source track inside Recut
+# Gear Crew report: what gear recreates a source track inside ReCut
 
 Coordinator: the Fable session. Written 2026-10-23 17:12:06 UTC. Process: Roundtable (see `../README.md`). Every claim below comes from a transcript in `transcripts/` and carries that file's verification grade. The agents could rarely open a web page from the research sandbox (DNS and proxy failures), so most product facts rest on search-result excerpts and are marked so in the transcripts; the numbers about the reference track come from numpy measurements O1 ran on the MP3, with the method stated per row in `transcripts/round4-O1.md`. Nothing here was verified by listening.
 

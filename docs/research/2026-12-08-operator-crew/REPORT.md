@@ -2,7 +2,7 @@
 
 Scribe's report (K10, Studio Crew; saved to this file by the coordinator, who checked ten of its figures against the records and corrected one), written 10 December 2026 (ET) from the round's written records only: `BRIEF.md`, `transcripts/log-A1.md` to `log-A8.md`, `log-B1.md`, `log-B2.md`, `log-B3.md`, `log-C1.md`, `log-D1.md`, `log-F1.md`, `log-L1.md`, `log-P2.md`, `log-U1.md` to `log-U4.md`, `log-coordinator.md`, the research transcripts `A1` to `A8`, `C1-ux-review.md`, and the channel (`channel.md`, read in part). For what happened after the round: `HISTORY.md`, `memory.md`, `ROADMAP.md` and the Studio Crew's `log-coordinator.md`, read in part. No check was run and nothing was measured for this report. Figures are given as "the log reports"; what the coordinator reran itself is kept apart from what only an agent measured.
 
-Names: the round predates the rename of 10 December and its records use Recut, HVT-303, HVT-D, HVT-106, HVT-808 and HVT-909. This report uses those names. Since 10 December the instruments are called RC-303, RC-D, RC-106, RC-808 and RC-909 (CLAUDE.md, memory.md).
+Names: the round predates the rename of 10 December and its records use ReCut, HVT-303, HVT-D, HVT-106, HVT-808 and HVT-909. This report uses those names. Since 10 December the instruments are called RC-303, RC-D, RC-106, RC-808 and RC-909 (CLAUDE.md, memory.md).
 
 Stated plainly, as the records state it: nobody has listened to any of it, and nothing was compared with a real unit. No transcript or log of the round says otherwise. The ngspice tables are built from generic transistor models, not from measurements of a unit.
 

@@ -7,7 +7,7 @@ Apple Logic Pro for Mac, main window: Tracks area, Inspector and its two channel
 
 Version caveat: most Apple search excerpts come from the Logic Pro 10.1 help (2019-era), the 9.1.6 manual, and the iPad guide. Menu names and placement may differ in current Logic. Where a fact is iPad-only or from an older version, the text says so.
 
-Fetch caveat: both page fetches failed in this sandbox (`getaddrinfo ENOTFOUND support.apple.com`). Every Logic fact below therefore rests on a search excerpt, marked `(search excerpt: <url>)`, or is `(unverified)`. Facts about the Recut page were read from the local screenshots and are marked `(verified: local screenshot ...)`.
+Fetch caveat: both page fetches failed in this sandbox (`getaddrinfo ENOTFOUND support.apple.com`). Every Logic fact below therefore rests on a search excerpt, marked `(search excerpt: <url>)`, or is `(unverified)`. Facts about the ReCut page were read from the local screenshots and are marked `(verified: local screenshot ...)`.
 
 Search budget: 12 web searches used (the plan's maximum), 2 failed page fetches. Not reached: the Mac Score Editor and Audio File editor (no excerpt found), whether the Mac Mixer sits below the Tracks area as a pane (not confirmed), the current Mac visual style (no search covered it), and the exact default Smart Controls knob count (not found).
 
@@ -65,7 +65,7 @@ Sketch A. Logic main window, contents from the excerpts above. Exact positions o
 - Step Sequencer on Mac (Apple support article): start with a Software Instrument or External MIDI track and open the Step Sequencer from the Editors button. A pattern region is made by Control-clicking an empty part of the Tracks area and choosing Create Pattern Region. Rows are kit pieces, notes, or automation data. Step rate, playback mode and pattern length are pop-up menus. If a region is shorter than the pattern, not every step plays. (search excerpt: https://support.apple.com/HT211026)
 - Score Editor and Audio File editor on Mac: not found (no excerpt).
 
-Key point for Recut: in Logic the step pattern is a region on the timeline. The 16-step grid is an editor opened from that region, not a card in a page of identical cards.
+Key point for ReCut: in Logic the step pattern is a region on the timeline. The 16-step grid is an editor opened from that region, not a card in a page of identical cards.
 
 ### F4. The Mixer is a set of channel strips, opened separately
 
@@ -134,14 +134,14 @@ Sketch B. Logic Mixer, contents from the excerpts above. The placement is unveri
 
 - No search returned anything about Logic's current visual style, its depth, or the look of plug-in skins. The contrast "flatter main window vs skinned plug-in panels" is recalled, not verified. See the Recalled section.
 
-### F10. The Recut page today (verified: local screenshots)
+### F10. The ReCut page today (verified: local screenshots)
 
 - `studio-playing.png`: a top bar with the title, Pause and Stop, BPM, swing, a "bar 42 · step 9 · mainA" readout, and export buttons. Below it, a row of nine section chips (intro 16, intro2 8, build 16, mainA 32, mainA2 32, break 24, breakEnd 8, mainB 48, outro 16, adding to 200 bars) and a "loop section" checkbox. Below that, 13 identical cards in a 4-wide grid (kick, sub, bass, stab, clap, hat_open, hat_closed, shaker, perc, lead, pad, riser, impact). Each card has a name, M and S buttons, a 16-step row with lit steps, and five sliders (level, pan, send delay, send reverb, duck depth). Each card ends with a "synth parameters" disclosure. Bass shows "inserts: eq" and stab shows "inserts: width". There is no timeline, no ruler, no marker track and no separate mixer.
 - `studio-rack.png`: a panel titled "processors: sends and master" with eight cards (send delay, send reverb, master eq, master hp, master lp, master glue, master sat, master limiter). Each has sliders with numeric readouts, and some have a bypass button. These are the same kind of slider list as the Controls view in F5, without the device artwork.
 
 Mapping to Logic, in one line each: the track cards are a Mixer strip plus a pattern editor plus an Inspector, all in one card. The processor cards are Controls views with no Editor view.
 
-## What Recut could borrow
+## What ReCut could borrow
 
 1. Split the single grid into areas with one job each, as in Logic. Keep a top control bar (transport, BPM, swing, position readout, section jump). Add a Tracks area: one lane per track across the 200-bar arrangement, with the 16-step pattern as a pattern region on the lane. Add a Mixer view for level, pan, sends, mute and solo. Add an Editors pane at the bottom that shows the editor for the current selection. This is the main structural lesson.
 2. Make the step pattern a region, and open its 16-step grid in the Editors pane (the Step Sequencer model in F3). The lane shows where the pattern plays. The pane shows what it plays. This removes the need for the M/S and 16-step row to share a card with five sliders.
@@ -154,8 +154,8 @@ Mapping to Logic, in one line each: the track cards are a Mixer strip plus a pat
 
 - Floating device windows. Logic's floating plug-in windows need drag, z-order and focus handling. Logic itself offers Smart Controls to avoid window clutter (F5). With 23 devices and a plain-JS page, the cost is high and the benefit is low. Use one editor slot instead.
 - Logic's full docking model (Library, Inspector and Editors each hidden or shown from the control bar, undocked windows). A few toggles are fine. A full docking system is too much for a page with no framework.
-- The full Piano Roll and Score Editor. Recut has no MIDI regions yet. These are for the later MIDI stage of the remix pipeline, not for the first layout.
-- The complete Live Loops grid with free clip launching. Recut's sections are a fixed 200-bar arrangement, so free launching is not needed yet.
+- The full Piano Roll and Score Editor. ReCut has no MIDI regions yet. These are for the later MIDI stage of the remix pipeline, not for the first layout.
+- The complete Live Loops grid with free clip launching. ReCut's sections are a fixed 200-bar arrangement, so free launching is not needed yet.
 - Heavy skeuomorphism across the whole page. Logic's plug-in panels look skinned (recalled, unverified). Putting that depth on the main window would fight the flat dark theme the studio already has. Use depth only inside a device face.
 - Identical equal cards for everything. This is the current problem. Logic does not use it, because Logic's track list, Mixer strips and editors are all different shapes.
 

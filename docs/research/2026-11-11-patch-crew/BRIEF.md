@@ -11,7 +11,7 @@ Roundtable group of the Soundsystem, opened 2026-11-11 ET by the coordinator. Th
 
 ## Ground rules for the design
 
-- **Looks, not marks.** Panels follow the originals' layout, colour and control shapes. They carry no Roland, Moog or other maker's logo, wordmark or model badge. Each carries Recut's own wordmark and a plain model name: HVT-808, HVT-909, HVT-303, HVT-D, HVT-106.
+- **Looks, not marks.** Panels follow the originals' layout, colour and control shapes. They carry no Roland, Moog or other maker's logo, wordmark or model badge. Each carries ReCut's own wordmark and a plain model name: HVT-808, HVT-909, HVT-303, HVT-D, HVT-106.
 - **Sound first, from sources.** Every value in a spec is tagged manual, paper, source or prior, as the Box Crew did. Code may be ported from GPL-3.0, AGPL-3.0 or MIT projects with attribution in THIRD_PARTY.md (the repo is AGPL-3.0-or-later); quote each licence line you rely on.
 - **The engine's conventions hold**: spec entries `{min, max, value, unit}`, `create(ctx, type, opts)` returning an instrument with `trigger(t, ev)`, `set/get`, `panic`, `dispose`, every voice in `inst._live`, nothing throws without an AudioContext, parameter locks through `inst.params`. Events carry `midi`, `dur`, `vel`, `accent`, `slide` (new: a step cell's `slide: true` reaches the instrument as `ev.slide`), `step`, `hit`.
 - **A ladder filter needs sample-level feedback**, which Web Audio's BiquadFilterNode cannot give. P5 decides the architecture (an AudioWorklet filter or whole-voice worklets driven by AudioParam automation so offline renders stay deterministic, with a plain-node fallback for the Node checks' fake context) and builds the shared infrastructure once for all three synths.

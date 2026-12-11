@@ -96,7 +96,7 @@ not sent as progress. selfcheck section 19 (2 rows); shell-separate-check 97, ex
 
 **Logo.** The text mark RECUT in the toolbar (app.js) and on the start screen (app/index.html line 48) is now the logo
 drawn inline: the mark from app/assets/brand/recut-mark.svg in currentColor (the theme's --brand) and the lowercase
-wordmark from recut-logo.svg stroked in var(--fg), one svg, role img, aria-label Recut; 18 px high in the toolbar, 44 px on
+wordmark from recut-logo.svg stroked in var(--fg), one svg, role img, aria-label ReCut; 18 px high in the toolbar, 44 px on
 the start screen. browser-check row added; the phone row's wording now says "the logo".
 
 ### 2026-12-10 03:33 EST (08:33 UTC): checks before the hand-back
@@ -292,7 +292,7 @@ Grid, by M1's four rules (channel 11:28 EST, ruled by the coordinator):
 - app/engine/host.js (analyze, not E1's places): Analysis.grid.read on the drums stem, or the lone mix, with the bass stem
   for bar 1; never on bass or other. analysis.bpm records swing, beatKnown, downbeatKnown, barOneSettled, the Importer's
   own reading and the grid's. A fresh import sets doc.swing only when the swing is used. When bar 1 is not settled the
-  report's unverified list says so, and that Recut has no control yet that moves bar 1.
+  report's unverified list says so, and that ReCut has no control yet that moves bar 1.
 - app/ui/import-view.js: the finishing message says the same in one sentence. No check row covers that sentence.
 - Finding: no control in the app shifts the song's first bar by a beat. The engine can (the stems' clip offset,
   host.setReferenceParam('offset')), but no page offers it. None built.

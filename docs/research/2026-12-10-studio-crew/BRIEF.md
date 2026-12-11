@@ -24,7 +24,7 @@ The Studio Crew is the first round run as **teams**: each team has a lead (Opus 
 
 | File | What it is | Fed from |
 |---|---|---|
-| `README.md` | What Recut is, how to run it, where everything is | rewritten |
+| `README.md` | What ReCut is, how to run it, where everything is | rewritten |
 | `ROADMAP.md` | What is to be done, in order, with status | `future.md`, the plans' status sections, `memory.md` Next, the owner's message of 10 December |
 | `HISTORY.md` | What has been done, by date | `context.md`, `context history.md`, the older part of `memory.md`, the crews' reports, the git log |
 | `RESEARCH.md` | What we know and hold, by subject, with pointers into `docs/research/`; what is unread or missing | the crews' transcripts and reports |

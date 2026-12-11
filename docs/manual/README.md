@@ -1,6 +1,6 @@
-# Recut manual
+# ReCut manual
 
-The manual for Recut, written from what the app does today. Nobody has listened to the instruments in a considered way, and none has been compared with a real unit, so these pages describe controls, not sound.
+The manual for ReCut, written from what the app does today. Nobody has listened to the instruments in a considered way, and none has been compared with a real unit, so these pages describe controls, not sound.
 
 | File | What it is |
 |---|---|

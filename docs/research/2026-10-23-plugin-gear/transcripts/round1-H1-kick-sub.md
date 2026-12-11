@@ -92,7 +92,7 @@ Commercial items (KICK 2 and KICK 3, Hexinverter BD9, BD909, SubKick): useful fo
 ## Questions for the Opus agents
 
 - **O1:** Does the reference kick have a fast attack frequency jump separate from the 130 Hz to 43 Hz sweep? The 808 literature separates the two. If yes, which published model should be the basis for copying?
-- **O2:** Which licence will Recut ship under? The answer decides whether AGPL kick code can be read for ideas or ported, and whether Tone.js can be a direct dependency.
+- **O2:** Which licence will ReCut ship under? The answer decides whether AGPL kick code can be read for ideas or ported, and whether Tone.js can be a direct dependency.
 
 ## Sources
 

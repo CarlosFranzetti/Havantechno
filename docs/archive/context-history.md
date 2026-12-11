@@ -12,13 +12,13 @@ What a dump is: a written summary of the state of the work, the decisions and wh
 
 ### Repos
 
-- **Recut** (`/home/user/recut`, remote `CarlosFranzetti/Recut`), branch `claude/song-synths-sequencer-processors-e79zyb`, head `5dd3665`. Holds only the studio and its docs.
+- **ReCut** (`/home/user/recut`, remote `CarlosFranzetti/Recut`), branch `claude/song-synths-sequencer-processors-e79zyb`, head `5dd3665`. Holds only the studio and its docs.
 - **AassMaster** (`/home/user/AassMaster`, remote `CarlosFranzetti/AassMaster`), same branch name, head `5f4419f`. Holds only the game. The two were separated on 2026-10-23 after being mixed; neither history was rewritten.
 
-### Recut layout
+### ReCut layout
 
-- `olde Recut dub studio/`: the Web Audio studio, archived as it stood on 2026-10-23 (moved from `studio/`). 13 synths, 10 processors, 16-step sequencer, 200-bar arrangement, WAV export. Self-check: `node "olde Recut dub studio/selfcheck.js"`, 161 checks pass.
-- A local-only symlink `studio → olde Recut dub studio` exists in the working copy (excluded via `.git/info/exclude`) so running research agents can still read the old path. Remove it when Faceplate round 1 finishes.
+- `olde ReCut dub studio/`: the Web Audio studio, archived as it stood on 2026-10-23 (moved from `studio/`). 13 synths, 10 processors, 16-step sequencer, 200-bar arrangement, WAV export. Self-check: `node "olde ReCut dub studio/selfcheck.js"`, 161 checks pass.
+- A local-only symlink `studio → olde ReCut dub studio` exists in the working copy (excluded via `.git/info/exclude`) so running research agents can still read the old path. Remove it when Faceplate round 1 finishes.
 - Docs: `README.md`, `CLAUDE.md`, `prd.md` (with section 4b, direction D1 to D4), `future.md`, `memory.md`, `context.md`, this file, `docs/screenshots/` (studio-playing.png, studio-rack.png), `docs/superpowers/specs/2026-10-21-guidance-studio-design.md`.
 
 ### Roundtable (the research process)
@@ -58,7 +58,7 @@ Covers the owner's updates 1 to 7 after Dump 1: "can I see what the agents have 
 
 ### Repos
 
-- **Recut** (`/home/user/recut`, remote `CarlosFranzetti/Recut`, branch `claude/song-synths-sequencer-processors-e79zyb`). Head at this dump: `46190a5`. Everything below lives here.
+- **ReCut** (`/home/user/recut`, remote `CarlosFranzetti/Recut`, branch `claude/song-synths-sequencer-processors-e79zyb`). Head at this dump: `46190a5`. Everything below lives here.
 - **AassMaster** untouched since Dump 1 (head `5f4419f`), game only.
 
 ### Research closed since Dump 1
@@ -119,11 +119,11 @@ B0 bar stays a TODO; sub attack reading right; lowpass restore at 136; choke wit
 
 ### Branch change (2026-10-24, owner's instruction)
 
-"Let's leave AassMaster and all commits should now be pushed to the main branch in Recut." The remote had no `main`; it was created from `6224ca0` (the tip of `claude/song-synths-sequencer-processors-e79zyb`, same history) and pushed. All further commits go to `main`. AassMaster is not touched again. GitHub still lists the old branch as the repository's default; changing that is a repository setting the owner makes on GitHub.
+"Let's leave AassMaster and all commits should now be pushed to the main branch in ReCut." The remote had no `main`; it was created from `6224ca0` (the tip of `claude/song-synths-sequencer-processors-e79zyb`, same history) and pushed. All further commits go to `main`. AassMaster is not touched again. GitHub still lists the old branch as the repository's default; changing that is a repository setting the owner makes on GitHub.
 
 ## Dump 4 at 2026-10-24 04:26 EDT (2026-10-24 08:26:51 UTC)
 
-Six owner updates since Dump 3: "what repos are we in"; "leave AassMaster, all commits to main in Recut"; "let's also listen to the app"; "make an artifact"; the original track uploaded with "I want it to sound very close to the original ... all the sounds accounted for"; "what's the status with usage / change the time to EST". Times are now Eastern (CLAUDE.md rule).
+Six owner updates since Dump 3: "what repos are we in"; "leave AassMaster, all commits to main in ReCut"; "let's also listen to the app"; "make an artifact"; the original track uploaded with "I want it to sound very close to the original ... all the sounds accounted for"; "what's the status with usage / change the time to EST". Times are now Eastern (CLAUDE.md rule).
 
 ### Repo and branch
 
@@ -147,7 +147,7 @@ Owner updates since Dump 4: "get out of AassMaster" (folder removal needs a pers
 
 ### Repo
 
-`CarlosFranzetti/Recut`, branch main (the owner merged the old branch via PRs #1 and #2 with no file change; rebased on top). Session environment: a personal "Recut" environment (created with the owner's approval) allowing the research hosts, GitHub, Hugging Face, the Demucs weights, Roland support, Zenodo, DAFx, the 909 manual mirror, LinuxSampler, ManualsLib. Lesson: agents' WebFetch bypasses the proxy (ENOTFOUND); curl in Bash goes through it. reverb.com, Equipboard, Roland, ManualsLib and network-909.de are bot-walled or unresolvable even so.
+`CarlosFranzetti/Recut`, branch main (the owner merged the old branch via PRs #1 and #2 with no file change; rebased on top). Session environment: a personal "ReCut" environment (created with the owner's approval) allowing the research hosts, GitHub, Hugging Face, the Demucs weights, Roland support, Zenodo, DAFx, the 909 manual mirror, LinuxSampler, ManualsLib. Lesson: agents' WebFetch bypasses the proxy (ENOTFOUND); curl in Bash goes through it. reverb.com, Equipboard, Roland, ManualsLib and network-909.de are bot-walled or unresolvable even so.
 
 ### Documents
 
@@ -214,7 +214,7 @@ Owner updates since Dump 6: "Let's workshop a new name"; "Let's focus on the 303
 - **Research round of 21 November:** Stem Crew and Circuit Crew reports; `docs/plans/2026-11-21-strategy.md` (stages A to D).
 - **Showroom Crew:** a page per instrument under `app/solo/` on one framework (`solo.js`), step sequencers on all five panels, a presets engine (`app/engine/presets.js`: patches, kits, patterns, copy and paste as text), a bundler for publishing (`tools/solo-bundle.js`). Five pages published for the owner.
 - **Pressing Crew, version 0.2.0:** audio export (mix, stems, chosen tracks; bit depths; sample rates), audio tracks and clips, project bundles, Mixer and Sections views, Settings, an export dialog; electron-builder packaging and a GitHub workflow (never run); the HVT-D's note priority; the Juno's bucket-brigade chorus; the 909's accent fixed; the Rob Roy sampled 909 (`app/engine/sampled909.js`, `app/assets/tr909-robroy/`); ROM-driven hats and cymbals (`Drums.loadRom`), an asset manifest and `Assets.ready`; a source switch on the 909's panel; the mid-song render mismatch traced to frame rounding and one random stream, and fixed. Research for 0.3 (plug-in hosting: a separate native process slaved to the audio clock).
-- **Renamed to Recut on 27 November** (the owner's choice): the app's title, bridge (`RecutShell`), file formats (`.recut.json`), scheme and application id; Recut stays as the maker's mark on the instruments and as the repository's name; files written under the old name still open.
+- **Renamed to ReCut on 27 November** (the owner's choice): the app's title, bridge (`RecutShell`), file formats (`.recut.json`), scheme and application id; ReCut stays as the maker's mark on the instruments and as the repository's name; files written under the old name still open.
 - **Documents:** memory.md rewritten as a living file, prd.md sections 4e and 6d, future.md, README rewritten for the owner, a transcript PDF delivered on 26 November.
 
 ### Checks at this dump (coordinator's runs, exit 0 unless noted)

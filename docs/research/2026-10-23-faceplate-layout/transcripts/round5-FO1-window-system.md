@@ -5,7 +5,7 @@ Agent model: Opus. Date: 2026-10-23.
 
 The owner changed direction after the vote:
 
-- Recut becomes a Mac or PC desktop DAW, not browser-only.
+- ReCut becomes a Mac or PC desktop DAW, not browser-only.
 - The voted layout, Strip Bench (`REPORT.md` section 3), is kept and is now called the **System Editor** view.
 - The owner wants more layout options "more like Logic", with **each piece of gear in its own floating window with its own look**.
 - The owner wants a **Step View**, similar in shape to the System Editor, where every step of the sequencer can be modified.

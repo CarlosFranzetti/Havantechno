@@ -278,6 +278,27 @@ function drumCase(o) {
      'drums: with bar 1 two bars into the file, fromBarOne leaves the lead bars out (lead ' + plain.lead + ' without it; ' + late.bars + ' bars from bar 1 with it)');
 })();
 
+// A shuffled bar (11 December; one recording's odd sixteenths fall a third of a sixteenth late): kicks on the beats, hats
+// on the off eighths and on the sixteenth before each beat, played 0.333 of a sixteenth late, read on a grid with swing 1.
+// At 100 BPM the kick was read on the shuffled sixteenth before it (32 of 32) and not on the beat: a faint template under
+// the hat there was taken for the kick's attack, the kick for its tail.
+(function () {
+  [100, 125].forEach(function (bpm) {
+    var sd = 15 / bpm, off = 0.1, bars = 8, x = buf(off + bars * 16 * sd + 1), T = { kick: [], hat: [] }, k;
+    function add(t, dur, fn) { var i0 = Math.round(t * SR); for (var i = 0; i < dur * SR && i0 + i < x.length; i++) x[i0 + i] += fn(i / SR); }
+    for (k = 0; k < bars * 16; k++) {
+      var st = k % 16, t = off + k * sd + (k % 2 ? 0.333 * sd : 0);
+      if (st % 4 === 0) { (function () { var ph = 0; add(t, 0.5, function (u) { ph += 2 * Math.PI * (50 + 170 * Math.exp(-u / 0.03)) / SR; return 0.9 * Math.sin(ph) * Math.exp(-u / 0.25) * Math.min(1, u / 0.001) + 0.4 * rnd() * Math.exp(-u / 0.003); }); })(); T.kick.push(k); }
+      if (st % 4 === 2 || st % 4 === 3) { (function () { var p = 0, q = 0; add(t, 0.3, function (u) { var n = rnd(), h = n - p; p = n; var h2 = h - q; q = h; return 0.3 * h2 * 0.5 * Math.exp(-u / 0.03) * Math.min(1, u / 0.0005); }); })(); T.hat.push(k); }
+    }
+    var r = A.drumSteps.read({ data: x, sampleRate: SR }, { bpm: bpm, offset: off, swing: 1 }), got = { kick: [], hat: [] };
+    r.hits.forEach(function (h) { var q = h.step - 16 * r.lead; if (h.piece === 'kick') got.kick.push(q); else if (/hh|cym/.test(h.piece)) got.hat.push(q); });
+    var line = ['kick', 'hat'].map(function (v) { var tp = got[v].filter(function (q) { return T[v].indexOf(q) >= 0; }).length; return v + ' ' + tp + ' right of ' + got[v].length + ' read, ' + T[v].length + ' true'; }).join('; ');
+    var good = ['kick', 'hat'].every(function (v) { var tp = got[v].filter(function (q) { return T[v].indexOf(q) >= 0; }).length; return tp >= 0.95 * T[v].length && tp >= 0.95 * got[v].length; });
+    ok(good, 'drums, a full shuffle at ' + bpm + ' BPM read with swing 1: kicks on the beats and hats on their sixteenths, no kick on the sixteenth before a beat (' + line + ')');
+  });
+})();
+
 // ---------------------------------------------------------------- chords
 (function () {
   var bpm = 120, sd = 15 / bpm, off = 0.2, x = buf(off + 32 * sd + 0.5);

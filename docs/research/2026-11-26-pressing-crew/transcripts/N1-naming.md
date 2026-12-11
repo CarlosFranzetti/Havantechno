@@ -21,7 +21,7 @@ Read this first: I cannot check trademarks or domain availability reliably, and 
 12. Skank. The offbeat guitar chop; short but a rude word in some contexts. Likely drop.
 
 ### (b) What the app does (take apart, rebuild, copy, trace)
-13. Recut. Cut the record again; a recut is also a reworked edit.
+13. ReCut. Cut the record again; a recut is also a reworked edit.
 14. Teardown. Hardware term for taking a product apart to see how it is made.
 15. Facsimile. An exact copy; honest about the goal of the rebuild.
 16. Retrace. Go back over the lines; stem separation followed by transcription.
@@ -44,14 +44,14 @@ Read this first: I cannot check trademarks or domain availability reliably, and 
 29. Replika. Respelling of replica; looks like a typo and likely collides with a known AI app (not checked).
 30. Dubcopy. Plain compound: dub and copy. Weak, generic.
 
-The nine first-round names are numbers 1 to 6, 13, 14, 15 (Version, Dubplate, Rewind, Selector, Havana Dub, HVT, Recut, Teardown, Facsimile).
+The nine first-round names are numbers 1 to 6, 13, 14, 15 (Version, Dubplate, Rewind, Selector, Havana Dub, HVT, ReCut, Teardown, Facsimile).
 
 ## 2. Clash checks (14 names)
 
 Each line: what the search summary reported. All SNIPPET unless stated.
 
 1. Dubplate (query: "Dubplate" audio software). SNIPPET: Airwindows DubPlate, a mastering-style plugin (CLAP, AU, VST3, LV2 and standalone), described by its maker as emulating a lacquer dubplate; a follow-up DubPlate2 page exists. Direct clash in the same industry, in the same spelling. Worst of the set.
-2. Recut (query: "Recut" DAW plugin). Nothing found in 1 search. The results mentioned ReCycle (Reason Studios, a loop slicer) and a plugin called Rewind, neither the same. From general knowledge, not checked: "recut" is a film and video editing term, so expect noise in search results.
+2. ReCut (query: "ReCut" DAW plugin). Nothing found in 1 search. The results mentioned ReCycle (Reason Studios, a loop slicer) and a plugin called Rewind, neither the same. From general knowledge, not checked: "recut" is a film and video editing term, so expect noise in search results.
 3. Teardown (query: "Teardown" audio software music). SNIPPET: the video game Teardown by Tuxedo Labs (a voxel destruction game on Steam), plus a sound designer's page about that game's audio. No audio software of that name found. The game is well known, so searches and store listings would be crowded.
 4. Facsimile (query: "Facsimile" audio software DAW plugin). Nothing found in 1 search.
 5. Acetate (query: "Acetate" audio software DAW plugin). SNIPPET: Acetate, a standalone desktop mastering app aimed at techno and house producers and DJs (listing seen on AlternativeTo; one source only, maker not named in the summary, price given as $63). Same audience and same genre as this app. Serious clash.
@@ -67,13 +67,13 @@ Each line: what the search summary reported. All SNIPPET unless stated.
 
 Not searched: Version, HVT, Havana Dub. Version is the most generic word in software; I would expect it to be unsearchable and unprotectable. I did not check it.
 
-Summary of how bad the common words are: Rewind has three audio products; Matrix has at least three; Dubplate, Lacquer and Acetate each have one in the same trade (Acetate even targets techno producers). Teardown has a famous game. The rarer or foreign words (Trazo, Stemma, Recut, Facsimile, Retrace, Stamper, Dubwise) returned nothing in one search, which means little for Recut and Retrace (common English words) and more for Trazo and Stemma.
+Summary of how bad the common words are: Rewind has three audio products; Matrix has at least three; Dubplate, Lacquer and Acetate each have one in the same trade (Acetate even targets techno producers). Teardown has a famous game. The rarer or foreign words (Trazo, Stemma, ReCut, Facsimile, Retrace, Stamper, Dubwise) returned nothing in one search, which means little for ReCut and Retrace (common English words) and more for Trazo and Stemma.
 
 ## 3. Shortlist of 5, ranked
 
 Naming rule used below: model prefix is three letters plus the existing number (today HVT-303); the extension is the project file.
 
-### 1. Recut
+### 1. ReCut
 - Reason: says what the app does (cut the record again), is dub-adjacent (a recut is a version), and is short and easy to say in Spanish.
 - Clash: nothing found in 1 search. Worst risk is not software but search noise from the film and video sense of "recut" (general knowledge, not checked).
 - Extension: `.recut`. Prefix: `RCT-303`, `RCT-808`, `RCT-106`.
@@ -113,7 +113,7 @@ Close runner-up: Dubwise. It keeps the dub link and found nothing in 1 search, b
 - Teardown: a famous game with the same name; also reads as hardware repair.
 - HVT: keep as the company mark and prefix, not as the app's name (three letters, no meaning to anyone outside).
 - Havana Dub: keep as a label or crew name, too long to be the app's name.
-- Keep in play: Recut and Facsimile.
+- Keep in play: ReCut and Facsimile.
 
 Also drop from my own list: Acetate and Lacquer (direct same-trade clashes), Matrix (crowded), Skank (reads badly), Replika (likely clash, unchecked).
 
@@ -122,7 +122,7 @@ Also drop from my own list: Acetate and Lacquer (direct same-trade clashes), Mat
 - Domains and social handles: not checked. Do not assume .com, .app, a GitHub organisation or a package name is free.
 - Mobile app stores, Steam and package registries (npm, PyPI, crates.io): not searched.
 - Web search covers only what the search engine returned; it is US-only and returned summaries, not pages. I did not open any page, so every finding is a SNIPPET and may be wrong or out of date (for example, Acetate's maker and date are unknown to me).
-- One query per name. A name with "nothing found" could still have a product the query missed, in particular Recut, Retrace and Facsimile, which are common words.
-- Meanings in other languages beyond Spanish and English: not checked (Stemma, Trazo and Recut may mean something rude or odd elsewhere).
+- One query per name. A name with "nothing found" could still have a product the query missed, in particular ReCut, Retrace and Facsimile, which are common words.
+- Meanings in other languages beyond Spanish and English: not checked (Stemma, Trazo and ReCut may mean something rude or odd elsewhere).
 - Version, HVT, Havana Dub, Riddim, Siren, Stepper, Lathe, Mother, Tracer, Unpick, Reissue, Testpress, Soundclash, Dubcopy, Replika: no clash search at all.
 - Pronunciation in Spanish: my judgement, not tested with speakers.

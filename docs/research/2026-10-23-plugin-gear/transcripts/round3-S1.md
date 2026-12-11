@@ -1,7 +1,7 @@
 # S1: sidechain, compression and glue — round 3
 Agent model: Sonnet. Date: 2026-10-23.
 
-What I read for this round: `round2-O1.md` and `round2-O2.md` in full, `round1-H1-kick-sub.md` in full, the `BUILD.sidechain` and `BUILD.compressor` code in `studio/processors.js`, and the Guidance track definitions in `studio/song.js` (the studio folder is now "olde Recut dub studio/"; `studio/` still resolves).
+What I read for this round: `round2-O1.md` and `round2-O2.md` in full, `round1-H1-kick-sub.md` in full, the `BUILD.sidechain` and `BUILD.compressor` code in `studio/processors.js`, and the Guidance track definitions in `studio/song.js` (the studio folder is now "olde ReCut dub studio/"; `studio/` still resolves).
 
 Searches this round: 2 of the allowed 4. Pages opened: none. I used the Context7 index of the Web Audio specification for the ramp formula (marked below). The Giannoulis/Massberg/Reiss and Faust results are search-result text only.
 

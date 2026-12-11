@@ -1,4 +1,4 @@
-# Deploying Recut to Vercel
+# Deploying ReCut to Vercel
 
 Written by F1 (Operator Crew), 8 December 2026 ET. Vercel's documentation was read through the documentation search tool (vercel.com/docs, "vercel.json", "vercel-ignore", "git-configuration"); nothing here was run on Vercel.
 

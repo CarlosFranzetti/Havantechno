@@ -6,12 +6,12 @@ Agent model: Haiku 5.5. Date: 2026-10-23.
 
 - Read `round2-O1.md`, `round2-O2.md` and `round1-S2-delay-reverb.md` in full.
 - Web: one WebSearch (limit four). WebFetch of the GitHub pages for webOBXD, webdx7, the Pro-54 patch folder and youth106, plus the junox and Juno60 pages from round 1. The fetch of `https://webaudio.github.io/web-audio-api/` failed (DNS) in this session, so I did not re-check the spec text; O2 read it in round 2.
-- Code: I read the archived studio at `/home/user/recut/olde Recut dub studio/` (the folder the coordinator named). I did not separately check the `studio/` symlink. The archived folder is frozen under its CLAUDE.md, so every change below is a proposal for a new folder.
+- Code: I read the archived studio at `/home/user/recut/olde ReCut dub studio/` (the folder the coordinator named). I did not separately check the `studio/` symlink. The archived folder is frozen under its CLAUDE.md, so every change below is a proposal for a new folder.
 - A numpy model of the stab's L/R correlation in 300 Hz to 2 kHz, built from the studio's stab geometry and a Juno-style chorus. It is my model, not a render of the studio. Scripts are in the session scratchpad, not the repo: `/tmp/claude-0/-home-user/341aa418-0695-5408-80be-331d2fec6cae/scratchpad/h3_stab_sim.py`, `h3_sweep.py`, `h3_robust.py`. Assumptions are in section 4.
 
 ## Facts from code (read this round)
 
-- `olde Recut dub studio/song.js` lines 48 to 50: the stab track has `pan: 0`, `params: { cutoff: 1500, env: 2400, decay: 0.17, release: 0.09, detune: 11, spread: 0.5, hp: 180 }`, `chain: [widener width 1.1]`, `sends: { delay: 0.15, reverb: 0.1 }`. No chorus on the stab. The song overrides the synth defaults in `synths.js` (default spread 0.7, detune 10). My round-1 file used the synth defaults; the song uses spread 0.5.
+- `olde ReCut dub studio/song.js` lines 48 to 50: the stab track has `pan: 0`, `params: { cutoff: 1500, env: 2400, decay: 0.17, release: 0.09, detune: 11, spread: 0.5, hp: 180 }`, `chain: [widener width 1.1]`, `sends: { delay: 0.15, reverb: 0.1 }`. No chorus on the stab. The song overrides the synth defaults in `synths.js` (default spread 0.7, detune 10). My round-1 file used the synth defaults; the song uses spread 0.5.
 - `processors.js` lines 259 to 271, `BUILD.widener`: mid/side. Mid is `(L+R)/2`, side is `(L-R)/2`, and the side is multiplied by `width` (default 1; the song uses 1.1).
 - `processors.js` lines 278 to 292, `BUILD.chorus`: rate 0.05 to 10 Hz (default 0.8, sine), depth 0 to 0.01 s (default 0.003), mix 0 to 1 (default 0.4). The two delays are fixed at 14 ms and 21 ms, modulated in opposite senses. No song track uses it.
 - `processors.js` lines 119 to 150, `BUILD.delay`: input goes input → hp → lp → delay line. The feedback gains take their input from the delay outputs, so the tone and hp filters sit outside the loop. S2's finding is confirmed. Ping-pong sets the input gain of the right line to 0.
@@ -113,7 +113,7 @@ Where S2 and I must agree, and what I would correct.
 - **WAM versions.** Not settled for webOBXD or webdx7 from the repo root. Needs the WAM folder (webOBXD) and the source imports (webdx7).
 - **Pro-54 licence.** Not found.
 - **Model assumptions.** Equal-power pan law: the MDN search snippet says StereoPannerNode uses "a low-cost equal-power panning algorithm"; the spec's exact gain formula was not checked (fetch failed). Oscillators start at phase 0. No filter sweep, no envelope on the filter, no reverb, no delay. One chord set family at octave 4, and a 0.35 s window. The numbers vary with phase and window, so the table is a direction, not a value. A render with P1 (run M1 to M9 on the studio render) is the real test.
-- **Placement.** Every change in section 2 belongs in a new folder. The archived `olde Recut dub studio/` is frozen under its CLAUDE.md.
+- **Placement.** Every change in section 2 belongs in a new folder. The archived `olde ReCut dub studio/` is frozen under its CLAUDE.md.
 
 ## Recalled, not verified
 
@@ -152,4 +152,4 @@ Search result this round (snippet only):
 
 Attempted, failed (DNS): https://webaudio.github.io/web-audio-api/ (read by O2 in round 2).
 
-Local files read: `round2-O1.md`, `round2-O2.md`, `round1-S2-delay-reverb.md`, `round1-H3-stab-pad.md`; in `olde Recut dub studio/`: `song.js`, `synths.js`, `processors.js`, `core.js`.
+Local files read: `round2-O1.md`, `round2-O2.md`, `round1-S2-delay-reverb.md`, `round1-H3-stab-pad.md`; in `olde ReCut dub studio/`: `song.js`, `synths.js`, `processors.js`, `core.js`.

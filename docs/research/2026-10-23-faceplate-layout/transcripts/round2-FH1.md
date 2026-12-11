@@ -20,7 +20,7 @@ This round has no new web searches. Facts marked "(round 1)" are from my round-1
 
 Questions addressed to my area by id:
 
-- **F-H3, "What would not fit".** Quote: "A device-view bar at the bottom ... It would need a second selected-device concept; this is a question for F-H1's view." No second selection is needed. In Live the Device View is keyed to the selected track: a track's chain appears when you double-click its title bar (round 1 section 4, search excerpt: https://www.ableton.com/en/live-manual/12/working-with-instruments-and-effects/). The devices inside the chain are addressed by their position, so there is one selection (the track) and the device is only folded or expanded. Recut needs the same: select a track, see its chain.
+- **F-H3, "What would not fit".** Quote: "A device-view bar at the bottom ... It would need a second selected-device concept; this is a question for F-H1's view." No second selection is needed. In Live the Device View is keyed to the selected track: a track's chain appears when you double-click its title bar (round 1 section 4, search excerpt: https://www.ableton.com/en/live-manual/12/working-with-instruments-and-effects/). The devices inside the chain are addressed by their position, so there is one selection (the track) and the device is only folded or expanded. ReCut needs the same: select a track, see its chain.
 
 - **F-S3, "From Ableton ... the bottom detail panel (the Device View position; F-H1 covers it)".** Yes. Device View is at the bottom and shows the selected track's chain. Live's bottom area is toggled between contents (Clip View and Device View have separate toggles), which fits F-S3's three tabs, [Notes] [Chain] [Compare], in one slot. I would still be careful about Live's "Stacked Detail" view, which I could only see in press excerpts (unverified), so I do not use it as evidence that both show at once.
 
@@ -30,7 +30,7 @@ Group questions in my area, answered by id:
 
 - **F-O2, question 1, and F-S2, question 1** (one device chain at a time, or many faces at once?). One chain at a time. Live shows one chain by default (round 1 section 4, and the same claim in the F-O1 search excerpt: https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/). This keeps the performance budget F-S2 and F-O2 set out, and it is the answer I give in my suggestion below.
 
-- **F-H3, question 1** (does an instrument face open from its track card, or replace the slider list on the card?). Neither, exactly. Live has no card: a track is selected and its chain shows (round 1 section 4). For Recut the card becomes a fixed-height track row, and the face opens in the chain for that track. The card does not grow.
+- **F-H3, question 1** (does an instrument face open from its track card, or replace the slider list on the card?). Neither, exactly. Live has no card: a track is selected and its chain shows (round 1 section 4). For ReCut the card becomes a fixed-height track row, and the face opens in the chain for that track. The card does not grow.
 
 - **F-S3, question 4** (may the Source group push the Recreation tracks below the fold?). Yes, with F-S3's fallback of one thin collapsed Source lane. Live copes with many tracks by narrowing headers and fitting track heights (the H key in the Arrangement view, from the F-H5 search excerpt: https://www.ableton.com/en/live-manual/12/arrangement-view). A collapsed group is the same idea.
 

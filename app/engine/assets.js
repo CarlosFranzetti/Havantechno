@@ -1,4 +1,4 @@
-/* Recut app engine - assets.js
+/* ReCut app engine - assets.js
  * Global `Assets`: the asset manifest and the one call a page or the Host awaits before starting, so that the 909's
  * recorded voices are in place from the first hit. Pressing Crew, G1.
  *

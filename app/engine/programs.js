@@ -1,4 +1,4 @@
-/* Recut engine - programs.js
+/* ReCut engine - programs.js
  * Global `Programs`: sampler programs as plain data (Kontakt-class zones). Pure: no AudioContext, runs in Node.
  *
  *   Programs.normalize(program)                         -> program with every region field filled in

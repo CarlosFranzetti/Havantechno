@@ -1,6 +1,6 @@
 # H4: Hats, clap, shaker and percussion — round 3
 Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23.
-Folder used: `olde Recut dub studio/` (the archived studio; `studio/` is a symlink to it). Code paths below use the real folder name.
+Folder used: `olde ReCut dub studio/` (the archived studio; `studio/` is a symlink to it). Code paths below use the real folder name.
 
 **Research this round.** Four WebSearch calls, the most this round allowed. No page fetches were tried. Round 1's fetch failures (DNS and egress policy 403) were not retried. Every "verified" tag below means a search excerpt from that URL supported the claim. `(unverified)` means the excerpt's page was not identified, or the claim is from memory, a forum, or a vendor's marketing text I could not read in full. Verification tags follow the BRIEF.
 
@@ -17,7 +17,7 @@ Questions addressed to H4 in `round2-O1.md` and `round2-O2.md`, by number. I che
 - **The 200–800 Hz figure is not an 808 hat figure.** Cherry Audio's documentation gives roughly 200–800 Hz for the four-or-six-square-wave approach, and in this round's search the same page is read as applying "to Roland-style cymbals in general, not specifically to the 808 hats" (verified: https://docs.cherryaudio.com/misfit-audio/transistor-808-hats, excerpt). My round-1 file said "cymbal", but O1 read it as a hat figure. I withdraw any reading of it as an 808 hat frequency. A search for the 808 hat oscillator frequencies returned nothing usable: "not found" (verified: https://r2.gear4music.com/media/48/487019/download_487019.pdf reports measured variation between original 808s, but gives no Hz values, excerpt).
 - **Roland's 909 cymbals are sampled in both Roland excerpts.** The disagreement is only about the 909 hat (see round 1). So "909-style cymbal" is settled as sampled, and the open hat question is about the hat only.
 
-**What the studio's hat actually produces.** In `olde Recut dub studio/synths.js`, the metal part is six squares at ratios 0.62 to 1.73 times `ring` (default 1500 Hz, so about 930 to 2600 Hz), through a bandpass at Q 4 and then `hp2`, a highpass at `tone * 0.5` (3500 Hz for the open hat in `song.js`). The noise part is a highpass at `tone` (7000 Hz for the open hat). So the studio's bank sits about twice as high as the Cherry span, and the bandpass at 1.5 kHz picks out the ring.
+**What the studio's hat actually produces.** In `olde ReCut dub studio/synths.js`, the metal part is six squares at ratios 0.62 to 1.73 times `ring` (default 1500 Hz, so about 930 to 2600 Hz), through a bandpass at Q 4 and then `hp2`, a highpass at `tone * 0.5` (3500 Hz for the open hat in `song.js`). The noise part is a highpass at `tone` (7000 Hz for the open hat). So the studio's bank sits about twice as high as the Cherry span, and the bandpass at 1.5 kHz picks out the ring.
 
 **On `hp2`.** O1 says `hp2` "kills" the 1.5 kHz ring. My arithmetic says it attenuates it, by about 15 dB at 1.5 kHz, if the highpass were Butterworth (Q 0.707). Web Audio reads that Q in dB for highpass, not linear (per O2 item 14, verified: https://webaudio.github.io/web-audio-api/). So the real figure, with Q 0.7 dB, needs a render. "Attenuated by roughly 15 dB, exact value unmeasured" is the honest reading.
 

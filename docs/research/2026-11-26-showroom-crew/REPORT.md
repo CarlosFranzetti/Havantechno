@@ -2,7 +2,7 @@
 
 Scribe's report, written 27 November 2026 (ET) from the crew's written records only: `BRIEF.md` and `transcripts/log-W1.md`, `log-W2.md`, `log-W3.md`, `log-W4.md`, `log-G2.md` and `log-coordinator.md`. No check was run and nothing was measured for this report. What the coordinator ran itself is kept apart from what only an agent measured. Nobody has listened to any page, and no instrument has been compared with a real machine.
 
-G2 worked for both this crew and the Pressing Crew in a second wave; its log is in this folder. The app was renamed Recut on 27 November; the instrument pages keep the RECUT wordmark and their HVT names (log-coordinator.md, 02:02 EST). Names in the agents' logs predate the rename.
+G2 worked for both this crew and the Pressing Crew in a second wave; its log is in this folder. The app was renamed ReCut on 27 November; the instrument pages keep the RECUT wordmark and their HVT names (log-coordinator.md, 02:02 EST). Names in the agents' logs predate the rename.
 
 ## 1. The question
 

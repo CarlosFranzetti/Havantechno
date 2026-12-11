@@ -19,7 +19,7 @@ L1 (logo): a mark of four waveform bars cut on a slant and slipped apart, a lowe
 H1 (index): the transcript index of `docs/research/README.md` regenerated, 184 files; three counts checked by H1 against `wc -l`. Its list of statements the repository no longer bears out, to be applied when the documents are updated at the end of the round:
 - `CLAUDE.md`: selfcheck count (475 written, 481 run); the crew list lacks the Operator Crew; the check list lacks `tools/separate-check.js`.
 - `README.md`: the Roundtable table lacks the Selector, Cutting and Operator crews.
-- `app/README.md`: two statements that `THIRD_PARTY.md` lists no entries (it has eleven rows; the Freeverb and mulberry32 rows A11 once suggested are still absent); `core.js` called byte-identical to the archive (it differs in the header line and one chord-table entry); "Next, as one change: the rename to Recut" (done on 27 November); dated check tables whose counts have moved (selfcheck 481, classics 151, presets 1908, shell-separate 97, drums 372, system-editor 105, faces 2499, analysis 26).
+- `app/README.md`: two statements that `THIRD_PARTY.md` lists no entries (it has eleven rows; the Freeverb and mulberry32 rows A11 once suggested are still absent); `core.js` called byte-identical to the archive (it differs in the header line and one chord-table entry); "Next, as one change: the rename to ReCut" (done on 27 November); dated check tables whose counts have moved (selfcheck 481, classics 151, presets 1908, shell-separate 97, drums 372, system-editor 105, faces 2499, analysis 26).
 H1 also saw `tools/panels-check.js` and `tools/solo-check.js` exit 1 at that moment: B2's files, mid-edit.
 
 ## 2026-12-08 19:38 EST (00:38 UTC) — A1 handed back (the 303's documents)

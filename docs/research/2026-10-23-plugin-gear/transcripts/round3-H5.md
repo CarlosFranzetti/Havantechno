@@ -1,7 +1,7 @@
 # H5: round 3 — lead, riser, impact and browser synth engines
 Agent model: Haiku 5.5. Date: 2026-10-23.
 Inputs read this round: round2-O1.md, round2-O2.md, round1-S5-stems-transcription.md, and my own round-1 file.
-Studio path: the archived studio is now `olde Recut dub studio/` (frozen per CLAUDE.md). Any synth change for this pipeline goes in a new folder. I made no edits.
+Studio path: the archived studio is now `olde ReCut dub studio/` (frozen per CLAUDE.md). Any synth change for this pipeline goes in a new folder. I made no edits.
 
 Searches this round: 4 WebSearch calls (the limit for this round). Fetches: surge-synthesizer/surge PR 8597, boourns/wam-community (fetch 404 at webaudiomodules/wam-community), registry.npmjs.org/@grame%2Ffaustwasm, github grame-cncm/faustwasm (targeted), github cmajor-lang/cmajor LICENSE.md, github webaudiomodules/webdx7.
 

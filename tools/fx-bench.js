@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Recut - tools/fx-bench.js (Effects team, E1): the effect units in headless Chromium.
+/* ReCut - tools/fx-bench.js (Effects team, E1): the effect units in headless Chromium.
  *
  * Usage:  node tools/fx-bench.js [--old <path to an earlier processors.js>] [--only identity,worklet,cpu] [--seconds 10]
  * Env:    PLAYWRIGHT_PATH (default /opt/node22/lib/node_modules/playwright), CHROMIUM_PATH (default /opt/pw-browsers/chromium)

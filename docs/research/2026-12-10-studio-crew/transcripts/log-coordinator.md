@@ -49,7 +49,7 @@
 - Not done: the snare's noise path, cowbell, clap, maracas, accent, the diodes and decay networks, the six metal oscillators, four of the toms and congas (no values on record).
 - Nothing has been compared with a real unit, and nobody has listened.
 
-**Dispatched:** W1 (Opus), the 808's engine: the sixteen voices against A2's tables and B2's readings, the failing rows of drums-score classified and the engine's own errors fixed with sources, the 909's voices proven unchanged. F2 (Sonnet), documents only: `docs/plans/2026-12-10-features-review.md` (what Recut has, what it lacks for the blank-start, record and live workflows, which machines and processors to add, a proposal for the blank start).
+**Dispatched:** W1 (Opus), the 808's engine: the sixteen voices against A2's tables and B2's readings, the failing rows of drums-score classified and the engine's own errors fixed with sources, the 909's voices proven unchanged. F2 (Sonnet), documents only: `docs/plans/2026-12-10-features-review.md` (what ReCut has, what it lacks for the blank-start, record and live workflows, which machines and processors to add, a proposal for the blank start).
 
 ## 2026-12-10 02:57 EST (07:57 UTC): D1 (engine lead) handed back and verified; K6 (machine manuals) handed back; ruling 5 on links
 
@@ -98,7 +98,7 @@
 
 **F2.** `docs/plans/2026-12-10-features-review.md` (395 lines) written; the coordinator has read F2's report, not yet the document. Its finding on a zero-section document (the System Editor fails to mount) went to D1 on the channel for the blank start. Its ranked lists feed the next rounds: section editing, a persistent audio store in the browser, insert and send editing, a clip editing interface, transport (seek, loop range, metronome), then the pad sampler and audio recording.
 
-**Repository rename.** The owner asked for it. `PATCH /repos/.../Recut` with the name Recut was refused by this session's proxy ("Repository settings writes are not permitted through this proxy"). Not worked around: the owner was told how to rename it in GitHub's settings. The addresses in README, `index.html`, `site/*.html` and `app/package.json` change after the rename (old addresses redirect in the meantime).
+**Repository rename.** The owner asked for it. `PATCH /repos/.../ReCut` with the name ReCut was refused by this session's proxy ("Repository settings writes are not permitted through this proxy"). Not worked around: the owner was told how to rename it in GitHub's settings. The addresses in README, `index.html`, `site/*.html` and `app/package.json` change after the rename (old addresses redirect in the meantime).
 
 **Logo, from the owner's "incorporate the logo globally".** D1 was asked to put the mark and wordmark in the app's toolbar and start screen; T1 in the Settings About tab. The instrument pages wait for G1.
 
@@ -155,24 +155,24 @@ Next pieces, within ruling 6 (S1 is the only agent running):
 
 **Ruling 9.** For the key-routing piece only, E1 is lent two places in D1's files: in `app/engine/sequencer.js` the end of `addTrack` plus new functions `keySource` and `wireKeys`; in `app/engine/host.js` the function `reductionOf` plus one new Host method to set an insert's key. D1 does not edit those places while E1 has them, and E1 edits nothing else in those files. Both are told on the channel.
 
-## 2026-12-10 10:19 EST (15:19 UTC): the usage limit stopped five agents; the repository is Recut
+## 2026-12-10 10:19 EST (15:19 UTC): the usage limit stopped five agents; the repository is ReCut
 
 - At about 03:47 EST the account's five-hour usage limit was reached. S1, D1, E1, K7 and K8 stopped mid-work (the limit reset at 07:20 EST, 12:20 UTC). None had handed back; D1, E1, K7 and K8 had only just been started. Their transcripts are saved and each can be resumed with a message. S1's partial outputs are under `/tmp/claude-0/ref/out/` (outside the repository) and are unreviewed.
 - The owner renamed the repository to `CarlosFranzetti/Recut`, made `main` the default branch, merged `preview` into `main` on GitHub (pull request 9, `71ae167`), and wrote: "Add the repository CarlosFranzetti/Recut to this session. Remove all the other repositories".
-- Done by the coordinator: Recut attached to the session; the working copy (full history, the git-ignored `local/` and `tools/out/`) moved to `/home/user/recut` with its remote set to the new address; a link left at `/home/user/recut` so the paths in logs, briefs and `snapshot.sh` still resolve; the local clone of the other repository deleted after checking it was clean and had nothing unpushed. The session's own list of attached repositories cannot be shortened from inside the session (no tool does it); the coordinator uses only Recut.
+- Done by the coordinator: ReCut attached to the session; the working copy (full history, the git-ignored `local/` and `tools/out/`) moved to `/home/user/recut` with its remote set to the new address; a link left at `/home/user/recut` so the paths in logs, briefs and `snapshot.sh` still resolve; the local clone of the other repository deleted after checking it was clean and had nothing unpushed. The session's own list of attached repositories cannot be shortened from inside the session (no tool does it); the coordinator uses only ReCut.
 - The old address replaced in `README.md`, `app/package.json`, `index.html` and `site/*.html`; `CLAUDE.md` and `memory.md` say where the repository and working copy are. Rerun: `node tools/site-check.js` exit 0, `node tools/shell-files-check.js` exit 0. Records under `docs/research/` and `docs/archive/` keep the old name, as records.
 
 ## 2026-12-10 10:27 EST (15:27 UTC): the owner's rebrand; ruling 10
 
 The owner declined the resumption of the stopped agents, then wrote: "This is recut it used to by havantepe rebrand very thing with the new logo and update all references to recut then update the graphics on all the machines to RC-Machines", and then: "Then continue everything".
 
-**Ruling 10 (the coordinator's reading of the owner's words; recorded in `prd.md` section 6e).** The maker's mark is Recut with its logo, everywhere; the word RECUT no longer appears on a panel or page. "RC-Machines" is read as a new prefix for the five model names: RC-303, RC-808, RC-909, RC-D, RC-106. The owner has not confirmed that reading; it is said to the owner in the report. Dated records keep the old names: `docs/research/`, `docs/archive/`, `docs/plans/`, `docs/specs/`, earlier entries of `HISTORY.md`. Code that opens files saved under the old name stays. Storage keys keep `hv.`. This replaces the standing rule "RECUT wordmark + HVT model names".
+**Ruling 10 (the coordinator's reading of the owner's words; recorded in `prd.md` section 6e).** The maker's mark is ReCut with its logo, everywhere; the word RECUT no longer appears on a panel or page. "RC-Machines" is read as a new prefix for the five model names: RC-303, RC-808, RC-909, RC-D, RC-106. The owner has not confirmed that reading; it is said to the owner in the report. Dated records keep the old names: `docs/research/`, `docs/archive/`, `docs/plans/`, `docs/specs/`, earlier entries of `HISTORY.md`. Code that opens files saved under the old name stays. Storage keys keep `hv.`. This replaces the standing rule "RECUT wordmark + HVT model names".
 
 Done by the coordinator, with no agent running:
-- `olde Recut dub studio/` moved to `legacy/dub-studio/` with every living path that names it (ruling 4); its files are unchanged. The path-protection hook names the new folder.
+- `olde ReCut dub studio/` moved to `legacy/dub-studio/` with every living path that names it (ruling 4); its files are unchanged. The path-protection hook names the new folder.
 - HVT became RC and hvt became rc in 68 living text files: model names, panel keys (`rc303`, `rc808`, `rc909`, `rcd`, `rc106`), worklet processor names (`rc-tb303`, `rc-modeld`, `rc-juno`, `rc-fx-*`), page globals, checks. The five machine manuals are `docs/manual/machines/rc-*.md`. Track types did not change, so project files are unaffected. User presets stored under the old machine keys `hvt808` and `hvt909` are read under the new ones (`app/engine/presets.js`, one new check row).
-- Panels: `P.brand` in `app/ui/panels.js` draws the Recut logo (mark and wordmark from the path data of `app/assets/brand/recut-logo.svg`) at the seven places the wordmark stood, in the panel's pink and its ink. The instrument pages' header and start button carry the inline logo (`app/solo/solo.js`, `303.html`, `solo.css`).
-- The sentences that described Recut as the maker's mark rewritten in `README.md`, `CLAUDE.md`, `memory.md`, `ROADMAP.md`, `THIRD_PARTY.md`, `prd.md`, the brand README, two machine manuals, `index.html`, `site/*.html`; "Recut contributors" in the package and builder files.
+- Panels: `P.brand` in `app/ui/panels.js` draws the ReCut logo (mark and wordmark from the path data of `app/assets/brand/recut-logo.svg`) at the seven places the wordmark stood, in the panel's pink and its ink. The instrument pages' header and start button carry the inline logo (`app/solo/solo.js`, `303.html`, `solo.css`).
+- The sentences that described ReCut as the maker's mark rewritten in `README.md`, `CLAUDE.md`, `memory.md`, `ROADMAP.md`, `THIRD_PARTY.md`, `prd.md`, the brand README, two machine manuals, `index.html`, `site/*.html`; "ReCut contributors" in the package and builder files.
 - The fifteen screenshots of the instrument pages and panels in `docs/screenshots/` retaken (scratch script, no page errors); the coordinator looked at the 303 page and the 909, D, 106 and 808 panels.
 
 Run by the coordinator after these changes, before the whole suite: presets-check 1909, panels-check 275, selfcheck 537, the archived studio's selfcheck 161 (from its new folder), synths-check 169, processors-check 92, all exit 0.
@@ -393,11 +393,11 @@ The second run finished: the one failing row is D1's half-written ruling-18 row 
 
 ## 2026-12-10 13:20 EST (18:20 UTC): the owner moves to a new session; hand-over
 
-- The owner wrote (after the session's worker was restarted again and E1, M1 and D1 had been stopped by the usage limit a second time): "I want to start a new cloud environment with only Recut can you zip eveything up and send this whole chat somewhere as a md and a pdf and tell me how to import it".
+- The owner wrote (after the session's worker was restarted again and E1, M1 and D1 had been stopped by the usage limit a second time): "I want to start a new cloud environment with only ReCut can you zip eveything up and send this whole chat somewhere as a md and a pdf and tell me how to import it".
 - No agent is running. None was resumed: a new session cannot carry their conversations, so their state is left in their logs, the channel and this log, and `memory.md` now opens with a hand-over section saying what each was in the middle of.
 - The tree at `fdd48e6`, checked by the coordinator: selfcheck 565, fx-check --quick 141, processors 92, importer 41, import-view 131, transcribe 117, analysis 26, faces 2665, presets 1909, system-editor 145, views 188, export 66, shell-files 227, each exit 0; info-check exit 1, one row (E1's unfinished `bandwidth` unit has no manual heading yet). The checks that open Chromium were not run. `main` stays at `4b1010b`.
 - Read from GitHub: the default branch is `main`, the repository is public. So the conversation's export, the recordings, `local/` and the import results go to the owner as files and not into the repository.
-- The cloud environment this session runs in is already named "Recut" (personal, a list of allowed hosts, no setup script). The fresh container needs `tools/setup-separation.sh` and ngspice.
+- The cloud environment this session runs in is already named "ReCut" (personal, a list of allowed hosts, no setup script). The fresh container needs `tools/setup-separation.sh` and ngspice.
 - Rulings 14 to 20 are not yet in `DISCUSSION.md`, and the Studio Crew has no report: both are left for the next session, with `HISTORY.md`'s entry for 10 December afternoon and the stale counts in `README.md`, `app/README.md` and `CLAUDE.md`.
 
 ## 2026-12-10 13:21 EST (18:21 UTC): a correction to the entry above

@@ -3,7 +3,7 @@ Agent model: Opus. Date: 2026-10-23.
 
 ## Scope
 
-The platform, not the gear: whether a browser DAW can host third-party devices, how MIDI and parameter data get in and out, what Web Audio can and cannot do on a site with no build step, what other DAWs already ship for stems and remixing, and how each device can get its own panel. Everything is measured against the code in `studio/` (the BRIEF's path. During this round CLAUDE.md was changed to point at a copy in `olde Recut dub studio/`. I read `studio/`) (read for this report: `sequencer.js`, `processors.js`, `studio.js`, `core.js` `defineParams`, the top of `song.js`) and the design spec.
+The platform, not the gear: whether a browser DAW can host third-party devices, how MIDI and parameter data get in and out, what Web Audio can and cannot do on a site with no build step, what other DAWs already ship for stems and remixing, and how each device can get its own panel. Everything is measured against the code in `studio/` (the BRIEF's path. During this round CLAUDE.md was changed to point at a copy in `olde ReCut dub studio/`. I read `studio/`) (read for this report: `sequencer.js`, `processors.js`, `studio.js`, `core.js` `defineParams`, the top of `song.js`) and the design spec.
 
 **How this was researched, and its limits (read this first).**
 - I made 12 WebSearch calls. After that the search budget shared by the team (200 calls per turn) was used up, and every later search was refused. I did not work around this.
@@ -27,9 +27,9 @@ From the design spec's findings table, read for platform needs rather than sound
 
 ### Findings
 
-| Name | Vendor / maintainer | Licence | Formats | Relevance to Recut | Verified source |
+| Name | Vendor / maintainer | Licence | Formats | Relevance to ReCut | Verified source |
 |---|---|---|---|---|---|
-| Web Audio Modules 2.0 (WAM2) API | WebAudioModules Working Group | MIT (npm `license` field) | Web (ES module + AudioWorklet) | The only browser plugin standard found. Its plugin interface maps almost one to one onto Recut's device contract (see below). | (verified: https://github.com/webaudiomodules/api); (verified, npm registry: https://registry.npmjs.org/@webaudiomodules%2Fapi), latest 2.0.0-alpha.6, published 2023-03-06 |
+| Web Audio Modules 2.0 (WAM2) API | WebAudioModules Working Group | MIT (npm `license` field) | Web (ES module + AudioWorklet) | The only browser plugin standard found. Its plugin interface maps almost one to one onto ReCut's device contract (see below). | (verified: https://github.com/webaudiomodules/api); (verified, npm registry: https://registry.npmjs.org/@webaudiomodules%2Fapi), latest 2.0.0-alpha.6, published 2023-03-06 |
 | WAM2 SDK | WebAudioModules Working Group | MIT | Web | Host and plugin helpers: `initializeWamHost`, `initializeWamEnv`, `initializeWamGroup`, `addFunctionModule`, `WebAudioModule`, `WamNode`, ring buffers. | (verified: https://github.com/webaudiomodules/sdk); (verified, npm registry: https://registry.npmjs.org/@webaudiomodules%2Fsdk), 0.0.12, 2024-07-26 |
 | wam-community | boourns (collection) | No licence field on npm; the repo page shows none | Web (prebuilt WAMs) | A prebuilt plugin collection with a JSON index. Its `plugins.json` files list 58 entries (details below). | (verified: https://github.com/boourns/wam-community); (verified: https://github.com/boourns/wam-community/blob/main/plugins/burns-audio/plugins.json); (verified: https://github.com/boourns/wam-community/blob/main/plugins/wimmics/plugins.json) |
 | Faust → WAM2 (`wam2-ts`, `wam2-poly-ts`, `wam2-fft-ts`) and faustwasm | GRAME | `@grame/faustwasm` is LGPL-3.0 (npm field) | Web: AudioWorklet node, WAM2 plugin, PWA | The quickest route from DSP code to a browser device. Can be compiled at runtime in the page or exported ahead of time. | (verified, Context7: https://github.com/grame-cncm/faustdoc/blob/master/docs/manual/deploying/index.html); (verified: https://github.com/grame-cncm/faustwasm); (verified, npm registry: https://registry.npmjs.org/@grame%2Ffaustwasm), 0.19.0, 2026-10-01 |
@@ -41,7 +41,7 @@ From the design spec's findings table, read for platform needs rather than sound
 | Surge XT browser port (PR #8597) | amilajack (contributor) | Surge is GPL-3.0 | Web (JUCE + Wasm AudioWorklet) | Shows a real open-source synth can be ported, and how much work it takes. The PR was closed unmerged on 2026-09-29. A maintainer wrote "there's zero chance of this being merged in this form". | (verified: https://github.com/surge-synthesizer/surge/pull/8597); (verified: https://github.com/surge-synthesizer/surge) |
 | WCLAP (CLAP compiled to WebAssembly) | signalsmith-clap-cpp (Geraint Luff) | Repo BSL-1.0; CLAP itself MIT | `.wclap.tar.gz` bundle holding `module.wasm`; a demo browser host exists | The one path I found by which a *CLAP* plugin runs in a browser: recompile from source with wasi-sdk or Emscripten, with a webview UI. It is early. The README names no production host. | (verified: https://github.com/geraintluff/signalsmith-clap-cpp); (verified: https://github.com/free-audio/clap), which lists the project as having "WebAssembly (WCLAP) build instructions" |
 | VST3 SDK | Steinberg | **MIT** from SDK 3.8. "Licensing under GPLv3 and the Steinberg proprietary license is no longer available." The trademark and logo rules still apply when you use the VST name or logo. | Native only (the page does not mention WebAssembly) | Licensing no longer blocks reading VST3 source. A compiled VST3 binary still cannot run in a browser. | (verified: https://github.com/steinbergmedia/vst3sdk); (verified: https://github.com/juce-framework/JUCE/blob/master/JUCE.spdx.json), which lists VST3 SDK 3.8.0 as MIT |
-| CLAP | free-audio | MIT | Native, plus WCLAP as above | `gui` extension, draft `webview` extension, `params` and `param-indication`. These are useful patterns for Recut's own device contract. | (verified: https://github.com/free-audio/clap) |
+| CLAP | free-audio | MIT | Native, plus WCLAP as above | `gui` extension, draft `webview` extension, `params` and `param-indication`. These are useful patterns for ReCut's own device contract. | (verified: https://github.com/free-audio/clap) |
 
 **The WAM2 plugin list as published.** The wam-community `plugins.json` files list 25 burns-audio entries and 33 wimmics entries, 58 in all.
 - Instruments: `synth101`, `modal`, `soundfont`, `drumsampler`, `audio_track`.
@@ -52,7 +52,7 @@ From the design spec's findings table, read for platform needs rather than sound
 
 The GitHub topic page also shows WAM-tagged browser synths: jariseon/webdx7, webOBXD and yoshimi (verified: https://github.com/topics/audio-worklet).
 
-**My read.** For an electro track this is thin. There is no 909/808-style drum synth, no polysynth built for stabs, and no mastering limiter in the list. The value of WAM for Recut is as a *contract*, not as a catalogue.
+**My read.** For an electro track this is thin. There is no 909/808-style drum synth, no polysynth built for stabs, and no mastering limiter in the list. The value of WAM for ReCut is as a *contract*, not as a catalogue.
 
 A 2024 seminar listing claims "over 40 WAM2 plugins" (verified, search summary: https://kth.se/navet/calendar/seminars-and-worksho/web-audio-modules-including-3d-vr-extensions-1.1340375). A 2023 AES paper reports new WAM hosts, "including two DAWs" (verified, search summary: https://aes2.org/publications/elibrary-page/?id=23110). The ACM WAM 2.0 paper says the SDK, API and repositories are MIT, version 2.0 dates from 2021, and hosts can schedule parameter changes and MIDI from either thread (verified, search summary: https://dl.acm.org/doi/fullHtml/10.1145/3487553.3524225).
 
@@ -72,11 +72,11 @@ A 2024 seminar listing claims "over 40 WAM2 plugins" (verified, search summary: 
   - Cmajor: GPLv3 or commercial, but the generated code belongs to the user.
   - Surge-style GPL-3.0 code can be ported but makes the derived device GPL. The Surge PR itself lists "Licensing and corresponding-source distribution" as an unfinished item.
 
-### Mapping Recut's device contract to WAM2
+### Mapping ReCut's device contract to WAM2
 
 I read this from `@webaudiomodules/api` `src/types.d.ts` in the 2.0.0-alpha.6 tarball (verified, npm registry: https://registry.npmjs.org/@webaudiomodules/api/-/api-2.0.0-alpha.6.tgz).
 
-| Recut today | WAM2 equivalent |
+| ReCut today | WAM2 equivalent |
 |---|---|
 | `Synths.create(ctx, type, opts)` (synchronous) | `await WAM.createInstance(groupId, audioCtx, initialState)` (asynchronous, after `initializeWamHost`) |
 | `inst.out` (AudioNode) | `wam.audioNode` (a `WamNode`, which extends `AudioNode`) |
@@ -132,14 +132,14 @@ Other event types: `wam-sysex`, `wam-mpe`, `wam-osc`, `wam-info`. MIDI data is e
 
 ### Recommendation for a stored, reloadable "recreated track"
 
-- **Canonical project format: Recut JSON shaped like DAWproject.** In beats, not seconds, with tempo in a separate track:
+- **Canonical project format: ReCut JSON shaped like DAWproject.** In beats, not seconds, with tempo in a separate track:
   - `tracks[]`: `{name, device:{type, params}, inserts:[{type, params}], sends, channel:{gain, pan}}`
   - `clips[]`: `{track, start, length, notes:[{time, duration, key, vel}]}`
   - `automation[]`: `{path:'bass.cutoff', unit:'Hz', interp:'linear'|'hold'|'expo', points:[{time, value}]}`
   - The `path` is the existing `seq.setParam` dotted path, so nothing in the engine changes its address scheme.
 - Keep today's pattern strings, melody tokens and section `set`/`ramp` as an **authoring shorthand** that compiles to that event list. They cannot hold transcribed micro-timing, varied velocities or curves, and the song currently derives chords from names (`progression: ['Bmaj9', ...]`).
 - **Export:**
-  - MIDI: run the arrangement through `scheduleAll` on a dry sequencer, capture every `trigger(tr, t, ev)` call, and write one SMF track per Recut track with `@tonejs/midi`.
+  - MIDI: run the arrangement through `scheduleAll` on a dry sequencer, capture every `trigger(tr, t, ev)` call, and write one SMF track per ReCut track with `@tonejs/midi`.
   - Automation: write CCs only for paths a user maps. Otherwise export a sidecar JSON. A full-fidelity exchange would be a DAWproject export (MIT), which desktop DAWs can open (the list above).
 - **Import:** SMF → notes per track. Stems and analysis curves → `automation[]` lanes. Assigning a SMF track to a device stays a human or heuristic step.
 - **Playback of automation.** The current `ramps()` writes one value per 16th step with `setTargetAtTime` (via `auto()` with `{at}`). For recreated curves, schedule `linearRampToValueAtTime` between stored points. Web Audio does not quantise automation event times to samples (next section).
@@ -148,7 +148,7 @@ Other event types: `wam-sysex`, `wam-mpe`, `wam-osc`, `wam-info`. MIDI data is e
 
 Browser support figures come from @mdn/browser-compat-data 8.1.7 (verified, npm registry: https://registry.npmjs.org/@mdn%2Fbrowser-compat-data). Wording comes from MDN and the spec through Context7.
 
-| Capability | Status | Consequence for Recut | Source |
+| Capability | Status | Consequence for ReCut | Source |
 |---|---|---|---|
 | AudioWorklet (`BaseAudioContext.audioWorklet`, `AudioWorkletNode`) | Chrome 66, Firefox 76, Safari 14.1 (BCD). `process()` is called "synchronously from the audio rendering thread, once for each block". `currentFrame` advances by 128 per block. `audioWorklet` is not available outside secure contexts. | Custom DSP (a better compressor or limiter, oversampled saturation, a real analog-style filter) becomes possible. `http://localhost` from `python3 -m http.server` counts as a secure context (recalled, not verified). | (verified, Context7: https://github.com/mdn/content/blob/main/files/en-us/web/api/audioworkletprocessor/process/index.md; https://github.com/mdn/content/blob/main/files/en-us/web/api/audioworkletnode/index.md; https://github.com/mdn/content/blob/main/files/en-us/web/api/audioworkletglobalscope/currentframe/index.md) |
 | SharedArrayBuffer and cross-origin isolation | SAB: Chrome 68, Firefox 79, Safari 15.2. COOP/COEP headers: Chrome 83, Firefox 79, Safari 15.2. COEP `credentialless`: Chrome 96, Firefox 119, not in Safari (BCD). Needs `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` (or `credentialless`), plus the `cross-origin-isolated` Permissions-Policy; check with `crossOriginIsolated`. | Plain `python3 -m http.server` does not send these headers (recalled, not verified), so SAB is off on the documented dev server. WAM works without SAB (section 1). Threaded Emscripten ports (the JUCE fork, possibly Surge) need the headers. | (verified, Context7: https://github.com/mdn/content/blob/main/files/en-us/web/http/reference/headers/cross-origin-opener-policy/index.md; https://github.com/mdn/content/blob/main/files/en-us/web/api/workerglobalscope/crossoriginisolated/index.md; https://github.com/mdn/content/blob/main/files/en-us/web/api/window/postmessage/index.md); (verified: https://github.com/anthem-audio/juce-with-wasm-subset) |
@@ -160,7 +160,7 @@ Browser support figures come from @mdn/browser-compat-data 8.1.7 (verified, npm 
 | ScriptProcessorNode | Deprecated (BCD) | Do not use for new DSP. | BCD |
 | Export formats | WAV is already done in JS (`Sequencer.wav`). WebCodecs `AudioEncoder` has no MP3 (above). `MediaRecorder`: Chrome 47, Firefox 25, Safari 14.1 (BCD). `showSaveFilePicker`: Chrome 86 only, experimental (BCD). | Keep the Blob download, which works everywhere. | BCD |
 | Visualisation APIs a device panel can use | `BiquadFilterNode.getFrequencyResponse` (Chrome 17, Firefox 25, Safari 6); `DynamicsCompressorNode.reduction` (Chrome 19, Firefox 25, Safari 6); `AnalyserNode.getFloatFrequencyData` (BCD) | Real filter and EQ curves and gain-reduction meters with no extra DSP (section 5). | BCD |
-| In-browser analysis libraries | `meyda` (MIT, 5.6.3, 2024-04-21); `essentia.js` (**AGPL-3.0**, 0.1.3, 2021-06-24); `@spotify/basic-pitch` (Apache-2.0, 1.0.1, 2022-08-05) | Handed to S5 and O1. Note the AGPL on essentia.js if Recut is ever distributed. | (verified, npm registry: https://registry.npmjs.org/meyda, https://registry.npmjs.org/essentia.js, https://registry.npmjs.org/@spotify%2Fbasic-pitch) |
+| In-browser analysis libraries | `meyda` (MIT, 5.6.3, 2024-04-21); `essentia.js` (**AGPL-3.0**, 0.1.3, 2021-06-24); `@spotify/basic-pitch` (Apache-2.0, 1.0.1, 2022-08-05) | Handed to S5 and O1. Note the AGPL on essentia.js if ReCut is ever distributed. | (verified, npm registry: https://registry.npmjs.org/meyda, https://registry.npmjs.org/essentia.js, https://registry.npmjs.org/@spotify%2Fbasic-pitch) |
 | WebGPU (for ML in the page) | `navigator.gpu`: Safari 26; Chrome support depends on platform (notes in BCD); Firefox only on some platforms (BCD notes) | In-browser stem separation is platform-dependent. Handed to S5. | BCD |
 
 **What a no-build-step site can use.** It can use:
@@ -178,7 +178,7 @@ Browser support figures come from @mdn/browser-compat-data 8.1.7 (verified, npm 
 **Verified.**
 - **Ableton Live 12, stem separation.** Separates any mono or stereo file into **Vocals, Drums, Bass, Others** with a local deep-learning model that needs no internet. Offers "High Speed" and "High Quality" modes. High Quality uses dedicated passes per stem; selecting "Others" means all stems are processed. (verified, Context7: https://www.ableton.com/en/live-manual/12/stem-separation)
 - **Ableton Live 12, audio-to-MIDI.** Convert Harmony (polyphonic, onto a piano Instrument Rack), Convert Melody (monophonic, onto a synth with a "Synth to Piano" macro), and Convert Drums (kick, snare and hi-hat onto a Drum Rack, using adjustable transient markers). (verified, Context7: https://www.ableton.com/en/live-manual/12/converting-audio-to-midi)
-- **DAWproject import and export** is in Bitwig Studio 5.0.9, Studio One 6.5, Cubase 14, Cubasis 3.7.1, VST Live 2.2 and n-Track Studio 10.2.2 (verified: https://github.com/bitwig/dawproject). This is the interchange route if a Recut project is to be opened in a desktop DAW.
+- **DAWproject import and export** is in Bitwig Studio 5.0.9, Studio One 6.5, Cubase 14, Cubasis 3.7.1, VST Live 2.2 and n-Track Studio 10.2.2 (verified: https://github.com/bitwig/dawproject). This is the interchange route if a ReCut project is to be opened in a desktop DAW.
 - **FL Studio.** I queried the FL Studio online manual through Context7 for stem separation and got only Edison and Slicex pages. **Not found** in that source. (The Context7 index of that manual is small, so this is not evidence of absence.)
 
 **Browser DAWs (verified).**
@@ -187,7 +187,7 @@ Browser support figures come from @mdn/browser-compat-data 8.1.7 (verified, npm 
 - **sequencer.party**: its author open-sourced a set of WAM plugins (verified, search summary: https://dl.acm.org/doi/fullHtml/10.1145/3487553.3524225).
 - **wam-examples**: includes "a very simple host built with parceljs" that loads plugins by URL (verified: https://github.com/webaudiomodules/wam-examples).
 
-**How Recut compares.** Four-stem separation and note-only audio-to-MIDI are now stock features in a mainstream DAW (Ableton above). Ableton's conversions put notes onto *generic* instruments (piano, synth, Drum Rack). None of the verified sources describes a DAW that recovers **synth patches, effect settings or automation curves** from audio. That is exactly stage 3 of the owner's pipeline, and it is where Recut would be new. It is also the least proven part (O1's topic).
+**How ReCut compares.** Four-stem separation and note-only audio-to-MIDI are now stock features in a mainstream DAW (Ableton above). Ableton's conversions put notes onto *generic* instruments (piano, synth, Drum Rack). None of the verified sources describes a DAW that recovers **synth patches, effect settings or automation curves** from audio. That is exactly stage 3 of the owner's pipeline, and it is where ReCut would be new. It is also the least proven part (O1's topic).
 
 ## 5. Per-device UI
 
@@ -198,16 +198,16 @@ Browser support figures come from @mdn/browser-compat-data 8.1.7 (verified, npm 
   - The plug-in's own interface can open in a separate window that stays in sync.
   - Racks expose Macro Controls.
   (verified, Context7: https://www.ableton.com/en/live-manual/12/working-with-instruments-and-effects; https://www.ableton.com/en/live-manual/12/using-push-2)
-  The pattern is two tiers: a uniform host-drawn panel for every device, plus an optional bespoke face. It is a good model for Recut.
+  The pattern is two tiers: a uniform host-drawn panel for every device, plus an optional bespoke face. It is a good model for ReCut.
 - **WAM2**: `createGui()` returns an `Element`, and several GUIs may control one WAM (verified: https://github.com/webaudiomodules/api). The SDK GUI convention is `gui.js` exporting `createElement(plugin)` that returns an `HTMLElement` (verified: https://github.com/webaudiomodules/sdk).
 - **Faust**: `webaudiowasm` and `pwa` targets export a node "with a prebuilt GUI" (verified, Context7: faustdoc deploying page above). That GUI is generic, generated from the DSP's UI declarations.
-- **CLAP**: a `gui` extension plus a draft `webview` extension (verified: https://github.com/free-audio/clap). signalsmith-clap-cpp uses webview UIs because "platform-native UI pointers can't be used from inside the WASM sandbox" (verified: https://github.com/geraintluff/signalsmith-clap-cpp). Plugin UIs are converging on HTML, which is what Recut already uses.
+- **CLAP**: a `gui` extension plus a draft `webview` extension (verified: https://github.com/free-audio/clap). signalsmith-clap-cpp uses webview UIs because "platform-native UI pointers can't be used from inside the WASM sandbox" (verified: https://github.com/geraintluff/signalsmith-clap-cpp). Plugin UIs are converging on HTML, which is what ReCut already uses.
 - **UI kits.**
   - `nexusui`: MIT, 2.1.6, last published 2020-08-29, so likely unmaintained (verified, npm registry: https://registry.npmjs.org/nexusui).
   - `webaudio-pianoroll`: Apache-2.0, a custom element (verified above).
   - `webaudio-controls` (g200kg knobs): the npm name `webaudio-controls` returned "Not found". Recalled only.
 
-**Practical options for Recut** (no build step, no image files):
+**Practical options for ReCut** (no build step, no image files):
 
 | Option | What it is | Cost | Gives each device its own look? |
 |---|---|---|---|
@@ -222,16 +222,16 @@ My recommendation is A+B+C with D's signature: one source of truth (the spec), o
 
 Numbered. The three I most want answered are marked ★.
 
-1. ★ **H1, H2, H3, H4, H5, S1, S2, S3, S4**: For each device you recommend, is the **source** available, and under which licence (GPL, MIT or other open source, Faust or Cmajor code, a published DSP paper), or is it a **closed binary**? Only source-available DSP can become a WAM, AudioWorklet or WCLAP. For closed devices, name the 3–6 parameters that define its character, so that a Recut reimplementation can copy their behaviour.
+1. ★ **H1, H2, H3, H4, H5, S1, S2, S3, S4**: For each device you recommend, is the **source** available, and under which licence (GPL, MIT or other open source, Faust or Cmajor code, a published DSP paper), or is it a **closed binary**? Only source-available DSP can become a WAM, AudioWorklet or WCLAP. For closed devices, name the 3–6 parameters that define its character, so that a ReCut reimplementation can copy their behaviour.
 2. ★ **S5 (with O1)**: For each separation and transcription tool, what exactly does it **output**: notes only, or also velocities, pitch bend, CC, onset strengths, chord labels? In what format (SMF, JSON, CSV)? Which of them run **in a browser** (ONNX/WebGPU/WASM, with model size) and which need a server or desktop?
 3. ★ **S1, S2, S3, S4**: Which effect parameters in the Guidance reference **move over time** (filter cutoff in the build, sidechain depth, reverb or delay sends in the break, master high-pass in the intro)? At what time resolution (per bar, per 16th, continuous)? This decides whether section `set`/`ramp` is enough or per-point automation lanes are needed.
 4. **H5**: Of the browser synth engines you found, which are WAM2 plugins, which are plain AudioWorklet or Web Audio code, and what are their licences? Do any cover a polysynth stab or a lead, which the 58 wam-community entries lack?
-5. **H1, H4**: Is there any open-source 808, 909 or other analog-drum model (code or circuit description) that would make a better Recut kick, clap or hat? Licence?
+5. **H1, H4**: Is there any open-source 808, 909 or other analog-drum model (code or circuit description) that would make a better ReCut kick, clap or hat? Licence?
 6. **S1**: Which compressor and limiter designs need lookahead or oversampling? Those need AudioWorklet, because `DynamicsCompressorNode` has a fixed, unspecified knee and timing behaviour (recalled).
 7. **S3**: Which saturation models need oversampling beyond `WaveShaperNode.oversample = '4x'`? Is there an open-source analog filter model (for example a ladder filter) in Faust or C++?
 8. **S2**: Is there an open-source algorithmic reverb (FDN or Dattorro style) in Faust or JS that could replace the generated-noise impulse response? Greyhole and kbverb appear in wam-community; what is their provenance?
 9. **S4**: For the 0.41 L/R correlation of the stabs, which widener or chorus designs are mono-compatible below about 150 Hz? Does any expose a correlation meter we could copy for the device face?
-10. **S5**: Does any transcription tool output **tempo maps and downbeats** (the reference starts at 0.58 s), so that imported MIDI lands on Recut's bar grid without manual offsetting?
+10. **S5**: Does any transcription tool output **tempo maps and downbeats** (the reference starts at 0.58 s), so that imported MIDI lands on ReCut's bar grid without manual offsetting?
 11. **O1**: For "create a new synth or processor when nothing fits", which parameter-estimation methods (differentiable DSP, black-box optimisation against renders) are proven, and do they assume a specific synth architecture?
 12. **All**: Flag every tool whose licence is AGPL or GPL (as found for essentia.js and JUCE), because bundling it in a web page counts as distribution.
 
