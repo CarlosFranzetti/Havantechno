@@ -2,17 +2,18 @@
 
 This file is **Now**: the state to read first when work resumes. It is rewritten as the project moves. What has been done, by date, is in `HISTORY.md`; what is to be done, in order, in `ROADMAP.md`; what is known and held, by subject, in `RESEARCH.md`. The earlier dumps that used to follow here are in `docs/archive/memory-dumps.md`, word for word.
 
-## Since the hand-over (2026-12-10 19:24 EST (00:24 UTC))
+## Since the hand-over (2026-12-10 23:02 EST (04:02 UTC))
 
 Newer than the hand-over section below where the two differ.
 
 - **A new session is coordinating**, working copy `/home/user/Recut`. The container is set up (`~/.recut/venv`, ngspice 42) and the owner's two recordings are at `local/guidance.mp3` and `local/modus.mp3` (git-ignored).
-- **`main` moved** to the tree with E1's finished `bandwidth` unit (ruling 19), after the whole suite passed on a quiet copy of commit `99bece9` (suite exit 0: selfcheck 565, fx 175, faces 2706, info 266, themes-browser 409, the rest as in the coordinator's log) and an independent verifier repeated E1's measurements. One line of the widener that E1 had changed without saying was put back by the coordinator. `themes-browser-check` failed 1 row of 409 once on the earlier tree and passed twice since; the row and the cause are not known.
-- **The unit is in no song yet**: R1 places it in V4. Nobody has listened to it.
-- **Deployed:** the Vercel project `recut` exists; production follows `main`, previews follow `preview`. Nobody has opened either from a session.
-- **The old name** is gone from the pages, the manual, `README.md`, `THIRD_PARTY.md` and the archived studio's headings (the owner's word of 10 December evening); the code that reads files saved under it, and the dated records, keep it.
-- **Running:** D1 (rulings 17 and 20, the imports of Guidance and Modus with stems) and M1 (ruling 20's scoring, then its open faults). Their work in progress is on `preview` in commits labelled WIP.
-- **Waiting on the owner, new:** whether the conversation's export (`local/recut-conversation.md`, uncommitted) goes into the public repository as it is, with the recordings' titles replaced, or not at all.
+- **The name is ReCut**, spelled so everywhere (the owner's word, 10 December evening): in every text (identifiers such as `RecutShell`, lower-case forms and the repository's address `CarlosFranzetti/Recut` are unchanged) and in the logo, whose wordmark N1 redrew with a capital R and C (viewBox now 402 wide). The earlier name is gone from every document, dated records included; it remains only in the six code files that read files saved under it. Every tracked image and the usage video were retaken; `tools/doc-shots.js` remakes `docs/screenshots/`.
+- **`main` is at `1f75a20`, "The ReCut look on main"** (10 December 21:12 EST): the spelling, the wordmark, the images, the video and the documents taken from `preview` at `c33a5ff`, **without the import work**, on the owner's word of 21:04 EST that only the ReCut look goes to main. Left on `main` as they were: `app/analysis/drumsteps.js`, `app/analysis/sections.js`, `app/engine/host.js`, `app/engine/importer.js`, `tools/import-run.js`, `tools/importer-check.js`, `tools/transcribe-check.js`. That commit says `tools/run-checks.sh --fast` exit 0 on its tree, Chromium checks not run. So `main` and `preview` differ in those files (M1's drum-reader work and D1's import work are on `preview` only), and **`preview` is not to be fast-forwarded onto `main`** until the owner says the import work goes too.
+- **`preview`**: the whole suite passed on a quiet copy of `c33a5ff` (suite exit 0: selfcheck 565, fx 175, faces 2706, info 266, importer 50, transcribe 136, themes-browser 409; drum score 100 pass, 3 fail). It carries E1's `bandwidth` unit (verified independently; also on `main`; in no song yet, R1 places it in V4), M1's drum-reader work (its five checks rerun by the coordinator; its score table not yet verified independently) and D1's import work as it stood when the usage limit stopped D1 in the middle of rulings 20 and 21.
+- **Deployed:** the Vercel project `recut` exists; production follows `main`, previews follow `preview`. Nobody has opened either from a session, and nobody has listened to anything.
+- **Agents:** the usage limit stopped D1 and the verifier of M1's table at about 22:30 EST on 10 December; both can be resumed in this session by a message. E1, M1 and N1 have handed back. Ceiling: three at once.
+- **Open, found this session:** the RC-909 panel's "ROM chips" line overlaps the line under it (not assigned); `themes-browser-check` failed one row once and has passed three times since (cause unknown); the fallback of `bandwidth` matches the worklet less closely at some settings than E1 said (-86.6 dB at one); two import pictures in `docs/screenshots/` now show a mix-only import; the conversation's export is in `docs/archive/recut-conversation.md` with the recordings' file names replaced.
+- **Rulings this session:** 21 (a swing up to 1.15 is kept when read from the drums stem; D1's, not finished).
 
 ## Hand-over to a new session (2026-12-10 13:20 EST (18:20 UTC))
 

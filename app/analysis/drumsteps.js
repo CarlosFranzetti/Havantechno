@@ -4,6 +4,8 @@
  *   Analysis.drumSteps.read(buffer, grid, o) -> {pieces: {kick, snare, chh, ohh, tom, cym, other: cells}, bars, lead, offset, hits, stats}
  *     grid: {bpm, offset, swing} (Analysis.grid.read, or known); cells: bars*16 entries, null or {vel}; vel 0.1..1
  *     hits: [{step, t, piece, vel, why}] one per piece and step, for display and for checks
+ *     o: {bars, fromBarOne (cells start at the grid's bar 1; o.bars then counts from bar 1), minAct, features}
+ *   Analysis.drumSteps.bandTracks(r) -> {kick, snare, hats}: cells for the three tracks an import builds from a drums stem
  *   Analysis.drumSteps.PIECES: the piece names; Analysis.drumSteps.VOICES: the RC-909 / RC-808 voice for each piece
  *
  * Method: each sixteenth of the grid is looked at around its time (swing included). Its attack spectrum (the rise in
@@ -17,9 +19,17 @@
  * the sound it follows is the kick); a swell under 90 Hz with no real rise above it on the step after a kick is not a
  * kick (its sub growing, or a sub-bass note bleeding into the drums stem); on a kick step a hat that falls 1.5 times
  * faster than the fastest hats elsewhere is the kick's click, and a weak snare must stand out from the kick's own;
- * a clap on some of the kicks is not merged into the kick. Ghost hits about 20 dB under the loudest are not read
- * (o.minAct, default 0.15 of a template's largest activation; 0.07 reads about two thirds of them, with some false
- * snares under reverb). No trained model: measured on the app's own 808, 909 and synth kits (tools/transcribe-score.js)
+ * a clap on some of the kicks is not merged into the kick. A template sounds on a step at 0.15 of its largest
+ * activation (o.minAct), the hat template at 0.07 (o.minActHat; since 11 December 2026: quiet hats beside loud ones,
+ * which the common floor missed; at 0.07 for every template the snare gains false hits under reverb). Rules of
+ * 11 December 2026: a clap or snare covered by a kick's click is read from the noise it leaves after the click
+ * (stats.lateNoise, stats.lateSnares); a tom where the snare template sounds too is the body of a snare with little
+ * noise (stats.snareBodies); a snare on the sixteenth after a snare, under half of it, is its ring (stats.snareTails).
+ * A closed hat on the same step as an open hat or a cymbal is not read apart from it, and a closed hat under a
+ * kick's click can be dropped with the click. On a shuffled grid (swing near 1) a sixteenth's window and its long
+ * low-band window stop short of the next step, and the sound a tail follows must carry a quarter of its own step.
+ * A snare of white noise reads as a snare and an open hat (above 5 kHz it is one). On HT-Demucs stems of the app's
+ * kits (truth known) the open/closed split and the toms are poor (F 0.39 and 0.28): use bandTracks' single hats row. No trained model: measured on the app's own 808, 909 and synth kits (tools/transcribe-score.js)
  * and on synthetic cases in tools/transcribe-check.js; simultaneous open and closed hats still read as open.
  * A bar 1 more than a 16th after the start is read from whole bars earlier: lead (bars) and offset say where cells start.
  * Requires Analysis.grid (grid.js).
@@ -65,7 +75,7 @@
     // the top band's power envelope (above 6 kHz, 3 ms mean), at about 11 kHz, for the decay of hats
     var esr = m.sr, hpx = hp6k(m.x, m.sr), hpE = new Float32Array(hpx.length), W3 = Math.max(1, Math.round(0.003 * esr)), acc = 0, qq;
     for (qq = 0; qq < hpx.length; qq++) { acc += hpx[qq] * hpx[qq]; if (qq >= W3) acc -= hpx[qq - W3] * hpx[qq - W3]; hpE[qq] = Math.max(0, acc / W3); }
-    var bars = o.bars > 0 ? (o.bars | 0) : Math.max(1, Math.ceil((m.duration - g.offset) / (16 * sd) - 0.3)), n = bars * 16;
+    var bars = o.bars > 0 ? (o.bars | 0) + (o.fromBarOne ? lead : 0) : Math.max(1, Math.ceil((m.duration - g.offset) / (16 * sd) - 0.3)), n = bars * 16;
     function mean(arr, t, a, c) { var i0 = Math.max(0, Math.round((t + a) / F.dt)), i1 = Math.min(F.n - 1, Math.round((t + c) / F.dt)), s = 0, q = 0; for (var i = i0; i <= i1; i++) { s += arr[i]; q++; } return q ? s / q : 0; }
     function peak(arr, t, a, c) { var i0 = Math.max(0, Math.round((t + a) / F.dt)), i1 = Math.min(F.n - 1, Math.round((t + c) / F.dt)), p = 0; for (var i = i0; i <= i1; i++) if (arr[i] > p) p = arr[i]; return p; }
     var bmax = []; for (j = 0; j < nb; j++) { var mx = 0; for (k = 0; k < F.n; k++) if (B[j][k] > mx) mx = B[j][k]; bmax.push(mx); }
@@ -76,14 +86,20 @@
       var t = G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k);
       if (t + 0.02 > m.duration) break;
       // the frame of the largest broadband rise within +-0.3 of a sixteenth is the hit's time
-      var best = t, bestR = -1, tt;
-      for (tt = t - 0.3 * sd; tt <= t + 0.3 * sd; tt += F.dt) {
+      // (on a swung grid the late side stops 0.45 of a sixteenth before the next step's place, so that a shuffled
+      // sixteenth's window does not reach the rise of the beat after it; on a straight grid that is past +-0.3 anyway)
+      var best = t, bestR = -1, tt, tHi = Math.max(t + 0.05 * sd, Math.min(t + 0.3 * sd, G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k + 1) - 0.45 * sd));
+      for (tt = t - 0.3 * sd; tt <= tHi; tt += F.dt) {
         var r = 0; for (j = 0; j < nb; j++) r += Math.max(0, db(mean(B[j], tt, 0, 0.012)) - db(mean(B[j], tt, -0.03, -0.008)));
         if (r > bestR) { bestR = r; best = tt; }
       }
+      // the long window of the low bands must not reach the next step's kick: on a shuffled sixteenth (the next step's
+      // place nearer than 0.8 of a sixteenth) it stops 30 ms before that place
+      var gapN = G.cellTime({ bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, k + 1) - t, lowWin = Math.min(LOWWIN, 0.6 * sd);
+      if (gapN < 0.8 * sd) lowWin = Math.min(lowWin, Math.max(0.02, t + gapN - best - 0.03));
       var f = { k: k, t: best, rise: [], lev: [], ring: [], tail: [], spec: [], flux: bestR };
       for (j = 0; j < NB; j++) {
-        var lowB = LOG_EDGES[j + 1] <= LOWHZ, pa = peak(LB[j], best, 0, lowB ? Math.min(LOWWIN, 0.6 * sd) : Math.min(0.03, 0.4 * sd)), pb = mean(LB[j], best, -win, -0.01);
+        var lowB = LOG_EDGES[j + 1] <= LOWHZ, pa = peak(LB[j], best, 0, lowB ? lowWin : Math.min(0.03, 0.4 * sd)), pb = mean(LB[j], best, -win, -0.01);
         f.spec.push(Math.sqrt(Math.max(0, pa - pb)));
       }
       for (j = 0; j < nb; j++) {
@@ -147,11 +163,12 @@
     stats.templates = names;
     var cmax = []; for (c = 0; c < K; c++) { var mxh = 0; for (k = 0; k < R.length; k++) { var e2 = H[k][c]; if (e2 > mxh) mxh = e2; } cmax.push(mxh); }
     // which template is active on which step
-    var act = [];
+    var act = [], share = [];
     feats.forEach(function (f, kk) {
       var tot = 0, part = [];
       for (c = 0; c < K; c++) { var e4 = 0; for (bb = 0; bb < nB; bb++) e4 += H[kk][c] * W[c][bb]; part.push(e4); tot += e4; }
-      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && e5 >= 0.03 * tot && H[kk][cc] >= (o.minAct || 0.15) * cmax[cc]; }));
+      share.push(part.map(function (e5) { return tot > 0 ? e5 / tot : 0; }));
+      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && e5 >= 0.03 * tot && H[kk][cc] >= (cc === 3 ? (o.minActHat || o.minAct || 0.07) : (o.minAct || 0.15)) * cmax[cc]; }));
     });
     // a template that sounds almost only together with a louder one is part of that sound (a kick split in two):
     // its hits on shared steps are dropped
@@ -178,7 +195,10 @@
       if (nAct < 4) continue;
       for (c2 = 0; c2 < K; c2++) {
         if (c2 === c || cent[c2] < cent[c] || cent[c2] > 2000) continue;               // a tail sits at or below the sound it follows
-        var fol = 0; for (k = 0; k < act.length; k++) if (act[k][c] && !act[k][c2] && ((k >= 1 && act[k - 1][c2]) || (k >= 2 && act[k - 2][c2] && act[k - 1][c] && !act[k - 1][c2]))) fol++;
+        // (the sound it follows must carry a quarter of its own step: a faint template on the step before every kick,
+        // under a hat there, is not that kick's attack)
+        var lead2 = function (q) { return q >= 0 && act[q][c2] && (o.noTailShare || share[q][c2] >= 0.25); };
+        var fol = 0; for (k = 0; k < act.length; k++) if (act[k][c] && !act[k][c2] && (lead2(k - 1) || (k >= 2 && lead2(k - 2) && act[k - 1][c] && !act[k - 1][c2]))) fol++;
         if (fol / nAct >= 0.5 && (tailOf[c] < 0 || energy[c2] > energy[tailOf[c]])) tailOf[c] = c2;
       }
     }
@@ -212,9 +232,12 @@
     stats.hatSplit = hatSplit && Math.round(hatSplit);
     var snareClick = [];
     for (c = 0; c < K; c++) {
-      var onK = []; if (names[c].name === 'snare') for (k = 0; k < act.length; k++) if (act[k][c] && kickOn(k)) onK.push(H[k][c]);
+      // what the snare template does on the kick's steps. A click sounds on every kick; a template that sounds on six
+      // kicks in ten or fewer is not the click (a kick with no click leaves it silent, and a snare on some kicks is a
+      // snare): then (-1) no margin over the other kicks is asked, only 0.3 of the template's loudest
+      var onK = [], nK = 0; if (names[c].name === 'snare') for (k = 0; k < act.length; k++) if (kickOn(k) && feats[k].flux >= (o.minRise == null ? 3 : o.minRise)) { nK++; if (act[k][c]) onK.push(H[k][c]); }
       onK.sort(function (a, c4) { return a - c4; });
-      snareClick.push(onK.length >= 4 ? onK[Math.floor(onK.length / 4)] : 0);
+      snareClick.push(nK >= 4 && onK.length <= 0.6 * nK ? -1 : (onK.length >= 4 ? onK[Math.floor(onK.length / 4)] : 0));
     }
     var levs = {}, kickStep = {}, gots = [], snPrev = null;
     feats.forEach(function (f, kk) {
@@ -235,7 +258,7 @@
         if ((p === 'tom' || p === 'other') && part[c] < 0.3 * tot) continue;   // a rare piece must carry the step
         // a kick's click is not a snare: on a kick step a snare that carries under a fifth of the step must stand out
         // from what the snare template does on the kick's other steps (1.1 times their lower quartile)
-        if (p === 'snare' && kickOn(kk) && part[c] < 0.2 * tot && !(snareClick[c] > 0 && H[kk][c] >= 1.1 * snareClick[c])) continue;
+        if (p === 'snare' && kickOn(kk) && part[c] < 0.2 * tot && !(snareClick[c] < 0 ? H[kk][c] >= 0.3 * cmax[c] : (snareClick[c] > 0 && H[kk][c] >= 1.1 * snareClick[c]))) continue;
         // a hat's mids are not a snare: on a hat step a weak snare (under 0.3 of its loudest) carrying under a quarter
         if (p === 'snare' && hatC >= 0 && act[kk][hatC] && !kickOn(kk) && H[kk][c] < 0.3 * cmax[c] && part[c] < 0.25 * tot) continue;
         // a snare's noise rings into the next sixteenth: under half the snare before it, it is that snare's
@@ -260,7 +283,8 @@
     // the widest empty space; the groups' means 8 dB and three times the spread inside them apart, 4 dB of empty space
     // between them, the smaller with two steps and a tenth): the upper group has a snare, and a weak snare read on the lower group is the click.
     var lateList = [], lateCut = null, lateTop = 0;
-    gots.forEach(function (q) { q.late = q.f.late != null && q.got.kick != null && q.got.chh == null && q.got.ohh == null && q.got.cym == null ? q.f.late : null; if (q.late != null) lateList.push(q.late); });
+    // (a step with nothing up there at all, attack or after, says nothing: under -60 dB re the stem's loudest, left out)
+    gots.forEach(function (q) { q.late = q.f.late != null && q.f.lateAbs - q.f.late > -60 && q.got.kick != null && q.got.chh == null && q.got.ohh == null && q.got.cym == null ? q.f.late : null; if (q.late != null) lateList.push(q.late); });
     if (lateList.length >= 6 && !o.noLate) {
       var ls = lateList.slice().sort(function (a, c5) { return a - c5; }), minG = Math.max(2, Math.floor(0.1 * ls.length)), bS = -1, bM = null, q4;
       for (var li = minG; li <= ls.length - minG; li++) if (bS < 0 || ls[li] - ls[li - 1] > ls[bS] - ls[bS - 1]) bS = li;       // the widest empty space
@@ -271,7 +295,7 @@
     gots.forEach(function (q) {
       var got = q.got, weak = got._weakSnare, any = false; delete got._weakSnare;
       if (lateCut != null && q.late != null) {
-        if (q.late >= lateCut && got.snare == null) { got.snare = Math.max(-20, q.late - lateTop); stats.lateSnares = (stats.lateSnares || 0) + 1; }
+        if (q.late >= lateCut && got.snare == null && q.f.lateAbs >= -40) { got.snare = Math.max(-20, q.late - lateTop); stats.lateSnares = (stats.lateSnares || 0) + 1; }
         else if (q.late < lateCut && got.snare != null && weak) { delete got.snare; stats.lateClicks = (stats.lateClicks || 0) + 1; }
       }
       Object.keys(got).forEach(function (p) { any = true; (levs[p] = levs[p] || []).push(got[p]); hits.push({ step: q.f.k, t: Math.round(q.f.t * 10000) / 10000, piece: p, lev: got[p] }); });
@@ -286,8 +310,28 @@
     });
     PIECES.forEach(function (p) { stats[p] = hits.filter(function (h) { return h.piece === p; }).length; });
     if (o.features) feats.forEach(function (f, kk) { f.H = H[kk].slice(); f.act = act[kk].slice(); });   // for checks and scratch work
+    // o.fromBarOne: the cells start at the grid's bar 1 (the lead bars were read, for the templates, and are left out)
+    if (o.fromBarOne && lead) {
+      PIECES.forEach(function (p) { cells[p] = cells[p].slice(lead * 16); });
+      hits = hits.filter(function (h) { return h.step >= lead * 16; }); hits.forEach(function (h) { h.step -= lead * 16; });
+      stats.leadBars = lead; bars -= lead; g = { bpm: g.bpm, offset: g.offset + lead * barSec, swing: g.swing }; lead = 0;
+      PIECES.forEach(function (p) { stats[p] = hits.filter(function (h) { return h.piece === p; }).length; });
+    }
     return { pieces: cells, bars: bars, lead: lead, offset: g.offset, hits: hits, stats: stats, features: o.features ? feats : undefined };
   }
+  // the three drum tracks an import builds from a drums stem (kick, snare, hats) out of a reading: the snare track is
+  // snares and claps (one piece here); the hats track is closed hats, open hats and cymbals on one row (the louder
+  // where two fall on a step). Toms and 'other' are not in any of the three.
+  function bandTracks(r) {
+    var n = r.bars * 16, out = { kick: [], snare: [], hats: [] }, k;
+    for (k = 0; k < n; k++) {
+      out.kick.push(r.pieces.kick[k] ? { vel: r.pieces.kick[k].vel } : null);
+      out.snare.push(r.pieces.snare[k] ? { vel: r.pieces.snare[k].vel } : null);
+      var v = 0; ['chh', 'ohh', 'cym'].forEach(function (p) { if (r.pieces[p][k] && r.pieces[p][k].vel > v) v = r.pieces[p][k].vel; });
+      out.hats.push(v ? { vel: v } : null);
+    }
+    return out;
+  }
 
-  A.drumSteps = { read: read, PIECES: PIECES, VOICES: VOICES, EDGES: EDGES };
+  A.drumSteps = { read: read, bandTracks: bandTracks, PIECES: PIECES, VOICES: VOICES, EDGES: EDGES };
 })();

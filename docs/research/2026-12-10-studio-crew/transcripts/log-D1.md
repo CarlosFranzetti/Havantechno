@@ -499,3 +499,117 @@ Ruling 20, second half (M1 posted the score table and the call at 19:13 EST):
   is the kick played; Importer.steps' count kept beside; no whole stem, Importer.steps; the reader made to fail, the
   fallback and the reason; a band without its bandKey. 47, exit 0. The rows test the wiring. On this check's made-up
   kit drumSteps reads the kick 32 of 32 but the snare 15 on steps 0, 4, 8 and the hats 48: told to M1.
+
+## 2026-12-10 23:21 EST (04:21 UTC): ruling 17 with stems, ruling 21, the final runs, the closing checks
+
+Written after the usage limit stopped me at about 22:30 EST; the work below was done between 19:27 and 20:25 EST, and
+the two final runs and the checks at 23:05 to 23:30 EST on a quiet machine. Nothing was half-written in code at the stop.
+How I know: each figure comes from the run named beside it. Nobody has listened to any of it; there is no ground truth for
+either recording.
+
+Commands (the same for every stems run; outputs under local/runs/, git-ignored):
+- `node tools/import-run.js --file local/guidance.mp3 --mode stems --stems local/stems/guidance --out
+  local/runs/guidance-stems --root local/serve-root --export 32:48`, and the same with modus.
+- Stems: local/stems/guidance/ and local/stems/modus/ (told to M1). Modus separated in 19 min 53 s wall, 45 min CPU,
+  residual -36.2 dB against the mix.
+
+Ruling 17 on Guidance WITH stems, what the first run showed (25 of 25, exit 0, before the changes below):
+- The snare track was held against bars 1-8 of its band, where the track plays nothing (its 273 steps begin in bar 38;
+  the band's loudest bars are the kick's knock). It read -65.97 LUFS and the match asked for +47.5 dB.
+  Fix: the 8 bars are chosen among the bars the track itself has a step in (barsPlayed); a render under -60 LUFS counts
+  as silent.
+- The six matched tracks together peaked at +5.17 dBFS over the whole song.
+- Each level render built every track and every audio lane and muted them: a muted track still plays all its voices.
+  Fix: the other tracks are left out of the render (kept and muted only when a track ducks another). The six per-track
+  matches went from about 44 s to about 13 s.
+- Two of six tracks on each song want more than the fader gives (Guidance snare +14.74 dB, Modus kick +12.82 dB; a
+  default bd909 or perc at gain 2 is still under a mastered record's drum). Clamping only that track left it 5 to 7 LU
+  under the others. Fix: every track comes down by what the neediest lacks (at most 4.04 dB, since a want over +12 dB
+  is not followed), so the built tracks keep their stems' balance; analysis.levelTrim.balanceDb, heldBy.
+- So an import's built tracks end UNDER their stems by one common amount: the balance trim plus the peak trim
+  (levelTrim.totalDb). "Within 1 LU of its stem" holds only less that amount. This is the ruling's two sentences
+  pulling against each other, and it is the coordinator's to rule: see "not sure" below.
+
+Final runs, quiet machine (load average under 2.5), both exit 0, 25 of 25:
+- Guidance: 127.972 BPM, 209 bars, 9 sections, bar 1 not settled, swing 0. Import 241.6 s; level match 89.4 s of it,
+  of which the whole-song render together 75.8 s.
+  Per track (LUFS over its 8 bars: stem, track at the fixed 0.8, track after; final gain):
+  - bass: -17.21, -16.37, -25.18; gain 0.29.
+  - kick: -11.29, -18.23, -19.26; gain 0.7101.
+  - snare: -18.71, -33.45, -29.48; gain 1.2716; wanted +14.74 dB, stays 2.8 LU under its place.
+  - hats: -22.75, -24.42, -30.72; gain 0.3871.
+  - other: -21.87, -26.72, -29.84; gain 0.5583.
+  - vocals: -37.62, -25.06, -45.47; gain 0.0752.
+  Every track 7.97 dB under its audio (balance 4.04 for the snare, peak 3.93: together they peaked at +2.93 dBFS).
+  Measured again in the reopened project, each track alone reads what the import says within 0.01 LU.
+  Exports of bars 33-48: as it plays -10.21 LUFS, -0.33 dBFS; instruments alone -18.48 LUFS, -4.16 dBFS, 0 clipped.
+- Modus: 125.276 BPM, 243 bars, 18 sections, bar 1 not settled, swing 1 (ruling 21). Import 278.7 s; level match
+  108.3 s, the render together 96.1 s.
+  - bass: -15, -18.42, -19.74; gain 0.6875.
+  - kick: -15.21, -28.03, -20.78; gain 1.846; wanted +12.82 dB, stays 0.83 LU under its place.
+  - snare: -21.48, -27.51, -26.22; gain 0.9284.
+  - hats: -21.47, -25.82, -26.21; gain 0.7652.
+  - other: -28.2, -17.98, -32.94; gain 0.143.
+  - vocals: -29.02, -24.13, -33.76; gain 0.2641.
+  Every track 4.74 dB under its audio (balance 4.04 for the kick, peak 0.7: together they peaked at -0.3 dBFS).
+  Exports of bars 33-48: as it plays -13.03 LUFS, -0.8 dBFS; instruments alone -18.01 LUFS, -2.54 dBFS, 0 clipped.
+- The timings were the same under load (89.8 s and 111.4 s at load 3 to 4), so the cost is the render, not the machine.
+  The earlier D1's Guidance import without the level match took 156.6 s.
+
+Ruling 20 on the two recordings (steps over the whole song, Analysis.drumSteps then Importer.steps on the band):
+- Guidance, 209 bars: kick 839, 828 (4.01 and 3.96 a bar); snare or clap 319, 1526 (1.53 and 7.30); hats 1334, 1757
+  (6.38 and 8.41). 10 "other" steps go to no track.
+- Modus, 243 bars, on the shuffled grid: kick 992, 1289 (4.08 and 5.30 a bar); snare or clap 800, 2183 (3.29 and
+  8.98); hats 1421, 1794 (5.85 and 7.38). 258 tom and 2 other steps go to no track. Read straight, before ruling 21:
+  kick 1012, snare 780, hats 1334.
+
+Ruling 21 (coordinator, 20:13 EST):
+- importer.js: `Importer.withGrid(tp, g, {from: 'drums' | 'mix'})`. From the drums stem a swing up to 1.15 is kept,
+  the grid reader's own "full shuffle, or triplets" line notwithstanding; another swing warning still refuses it.
+  From the mix alone the old rule stands (under 0.85, no warning), and the report now says a drums stem would settle
+  it. A kept swing of 0.85 or more sets `shuffled` and one report line: how many ms and what part of a sixteenth.
+- host.js: analyze says where the grid was read; the document's swing is at most 1 (the sequencer plays 0 to 1).
+- importer-check: three rows (refused from the mix; kept from the drums stem with the line; over 1.15 or another
+  warning not used). 50, exit 0.
+- What the rebuilt Modus drums then do: the song's swing is 1, so the engine plays every odd sixteenth 0.33 of a
+  sixteenth late, 39.5 ms at this tempo; the grid reader put the record's at about 42.8 ms. The kick now folds to a
+  regular pattern in the last two sections (2 bars, 10 steps; read straight they were 8 bars with 45 steps and 2 bars
+  with 14). Read back with the grid reader from the instruments export of bars 33-48: only 3 and 5 hits fall on the two
+  off-beat sixteenths there, too few for it to give a swing; their medians are 41.7 and 38.8 ms late (the stems'
+  export: 0 and 4 hits, 37.6 ms). That is a thin reading: it agrees with the arithmetic, it does not prove the feel.
+
+The left-out list (the open request):
+- Reasons in plain words: "too weak a change to trust: under 0.5", "too weak a change for a reading this crowded:
+  under 0.7, with more than one boundary per 12 bars read", "not on a 4-bar line".
+- When bar 1 is not settled: "; bar 1 is not settled, so the bar lines themselves may be a beat or a bar off and this
+  boundary may be a real one". Guidance shows it for bar 186.
+- When the reader's 4-bar lines do not start at bar 1, the reason says where they start (Guidance without stems read
+  "bar 193, not on the 4-bar grid", which looked like a mistake: its lines ran from bar 4).
+- The line says the figure after each bar is the reader's confidence. Rows in importer-check.
+
+tools/importer-check.js --levels (new): the browser path of rulings 17 and 20 on a 16-bar song of the engine's own with
+its solo renders as stems. 10 rows, exit 0, about 40 s. Not in tools/run-checks.sh (that file is not mine). It does not
+reach the peak trim (its song peaks at -2.96 dBFS): that branch is covered only by the two recordings' harness rows.
+
+Checks, each run directly at the end on the quiet machine:
+- selfcheck 565, importer-check 50, import-view-check 131, views-check 188, shell-files-check 227: exit 0.
+- browser-check PASS 56, exit 0. importer-check --levels 10, exit 0.
+- Also: shell-separate-check 97, separate-check 25, export-check 66, system-editor-check 145, transcribe-check 136,
+  analysis-check 26: exit 0.
+
+Not done:
+- tools/separate-check.js --full (the real HT-Demucs score) was not run; the changed separator ran on both recordings.
+- tools/README.md has no section on import-run.js; not mine to edit.
+- The dialog still shows a failed separation as a finished stage.
+- No selfcheck row reaches the level match (no OfflineAudioContext in Node).
+
+Not sure of:
+- Whether the built tracks should come down at all. As built, they keep the stems' balance and cannot clip, and sit 8
+  and 4.7 dB under their stems. Without the two trims each would be within 1 LU of its stem (bar the clamped one) and
+  together they would peak at about +5.2 dBFS on Guidance. `Host.analyze({levelTrim: false})` skips the render
+  together and the peak trim, and saves its 76 to 96 s; nothing in the app passes it.
+- Whether following the neediest track is right when its want is doubtful: Guidance's snare is a "perc" blip held
+  against a band that also holds the kick's knock, and it pulls every track down 4 dB.
+- applyRecreation reads only the first section's bars when a song has several sections (as before my change); with
+  ruling 20 it also runs the whole-stem drum read again (M1 timed that read at 6.8 s for 366 s of drums).
+- Sample peak only; no true-peak measure in the trim.

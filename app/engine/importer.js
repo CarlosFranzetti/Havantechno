@@ -5,8 +5,12 @@
  *   Importer.tempo(buffer) -> {bpm, confidence, offset, downbeatConfidence, peakRatio}
  *   Importer.steps(buffer, {bpm, offset, bars}) -> {bars, cells, stats}       // onsets to sixteenths with velocity
  *   Importer.notes(buffer, {bpm, offset, bars}) -> {bars, cells, stats}       // mono pitch track: note, len, slide, acc
- *   Importer.build(analysis, {buffers, existing}) -> {tracks, sections, bars}
- *   Importer.withGrid(tempo, gridRead) -> tempo with swing, beatKnown, downbeatKnown, barOneSettled (M1's grid rules)
+ *   Importer.build(analysis, {buffers, existing, spans, whole}) -> {tracks, sections, bars, spans, notes}
+ *     whole: {drums: the whole drums stem}: its kick, snare and hats tracks take their steps from Analysis.drumSteps
+ *     (ruling 20; Importer.steps on each band otherwise, and its count is kept in pattern.stats.importer); notes: lines
+ *     for the report's unverified list (which reader read the drums, and how many steps of each piece)
+ *   Importer.withGrid(tempo, gridRead, {from: 'drums' | 'mix'}) -> tempo with swing, shuffled, beatKnown, downbeatKnown,
+ *     barOneSettled (M1's grid rules; ruling 21: a full shuffle is kept when it is read from the drums stem)
  *   Importer.loudness(buffer, {start, end}) -> {lufs, measure, blocks}        // ITU-R BS.1770-4 integrated loudness
  *   Importer.fold(variant, {agree, maxBars, kind}) -> {bars, cells, agreement} | null
  *
@@ -508,6 +512,11 @@
     var b = String(el.stem || s).replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
     return b || 'element';
   }
+  // the voice of a drums-stem band whose bandKey is gone (the host drops it after the import): by the band's lower edge
+  function bandKeyOf(el) {
+    if (!el || !isArr(el.band)) return null;
+    return el.band[0] < 100 ? 'kick' : el.band[0] < 3000 ? 'snare' : 'hats';
+  }
   function uniqueName(base, used) {
     var n = base.replace(/[^A-Za-z0-9_-]+/g, '_') || 'track', name = n, k = 2;
     if (name === 'send' || name === 'master') name = n + '_' + (k++);
@@ -597,16 +606,24 @@
   // other (the caller picks the audio); (2) its bpm and beat phase are used only when g.beatKnown, else the Importer's
   // tempo stays; (3) its swing only when under 0.85 and no 'swing:' line in g.why; (4) its offset (bar 1) only when
   // g.downbeatKnown: otherwise the Importer's bar 1 is kept, moved to the grid's nearest beat when the beat is known.
-  // tp: Importer.tempo's result; g: Analysis.grid.read's (or null). -> a tempo object like tp plus swing, beatKnown,
-  // downbeatKnown, barOneSettled, grid {bpm, offset, swing, used: {tempo, swing, downbeat}}, notes [] (why lines).
-  function withGrid(tp, g) {
+  // tp: Importer.tempo's result; g: Analysis.grid.read's (or null); o.from: 'drums' when g was read from a drums stem
+  // (else the mix). -> a tempo object like tp plus swing, shuffled (true when a swing of 0.85 or more is kept),
+  // beatKnown, downbeatKnown, barOneSettled, grid {bpm, offset, swing, used: {tempo, swing, downbeat}}, notes [].
+  function withGrid(tp, g, o) {
+    o = o || {};
     var out = {}, k; for (k in tp) if (has(tp, k)) out[k] = tp[k];
     out.swing = 0; out.notes = [];
     out.importer = { bpm: tp.bpm, offset: tp.offset, confidence: tp.confidence };
     if (!g) { out.beatKnown = null; out.downbeatKnown = null; out.barOneSettled = !(tp.downbeatConfidence < 0.3); return out; }
     var why = isArr(g.why) ? g.why : [], swingWarn = why.some(function (w) { return /^swing:/.test(String(w)) && !/too few hits/.test(String(w)); });
     var useTempo = !!(g.beatKnown && g.bpm > 0), useBar = !!(useTempo && g.downbeatKnown && typeof g.offset === 'number');
-    var useSwing = !!(useTempo && g.swing > 0 && g.swing < 0.85 && !swingWarn);
+    // rule (3), as ruling 21 changed it (10 December, on M1's measurement of Modus: the odd sixteenths of its drums
+    // stem sit about a third of a sixteenth late, so the swing of 0.97 to 1 the grid reader gave was real, and dropping
+    // it rebuilt a shuffled record straight). From the drums stem (o.from 'drums') a swing up to 1.15 is kept, the
+    // reader's own "full shuffle, or triplets" line notwithstanding; any other swing warning still refuses it. From
+    // the mix alone the old rule stands: under 0.85 and no warning, since triplet hits of any part read the same there.
+    var fromDrums = o.from === 'drums', fullShuffleOnly = swingWarn && !why.some(function (w) { w = String(w); return /^swing:/.test(w) && !/too few hits/.test(w) && !/a full shuffle/.test(w); });
+    var useSwing = !!(useTempo && g.swing > 0 && (fromDrums ? g.swing <= 1.15 && (!swingWarn || fullShuffleOnly) : g.swing < 0.85 && !swingWarn));
     if (useTempo) {
       out.bpm = Math.round(g.bpm * 1000) / 1000;
       var beat = 60 / out.bpm, bar = 4 * beat;
@@ -619,8 +636,17 @@
         out.offset = Math.round(o2 * 10000) / 10000;
       }
     } else out.notes.push('the grid reader did not place the beat (' + (why[0] || 'no reason given') + '): the Importer\'s tempo is used');
-    if (useSwing) out.swing = Math.round(g.swing * 100) / 100;
-    else if (g.swing > 0) out.notes.push('swing ' + g.swing + ' read by the grid reader was not used (' + (g.swing >= 0.85 ? 'at or over 0.85' : swingWarn ? 'the reader warns about it' : 'the beat is not placed') + ')');
+    if (useSwing) {
+      out.swing = Math.round(g.swing * 100) / 100;
+      // how late, in words: swing s puts the odd sixteenths s x 0.33 of a sixteenth late (sequencer.js)
+      var lateMs = typeof g.swingMs === 'number' && g.swingMs > 0 ? g.swingMs : Math.round(out.swing * 0.33 * (15 / out.bpm) * 10000) / 10;
+      if (out.swing >= 0.85) {
+        out.shuffled = true;
+        out.notes.push('the record reads as shuffled: on the drums stem the off-beat sixteenths sit about ' + lateMs + ' ms late, ' + (Math.round(out.swing * 33) / 100) + ' of a sixteenth (swing ' + out.swing + '; 1 is a triplet shuffle). The song is set to ' +
+          (out.swing > 1 ? 'swing 1, the most the engine plays' : 'that swing') + ' and every pattern was read on the shuffled grid; if the record is straight with triplet hits, set the swing to 0');
+      } else out.notes.push('swing ' + out.swing + ' read ' + (fromDrums ? 'on the drums stem' : 'on the mix') + ' (the off-beat sixteenths about ' + lateMs + ' ms late) is used');
+    } else if (g.swing > 0) out.notes.push('swing ' + g.swing + ' read by the grid reader was not used (' +
+      (!useTempo ? 'the beat is not placed' : fromDrums ? (g.swing > 1.15 ? 'over 1.15' : 'the reader warns about it') : g.swing >= 0.85 ? 'at or over 0.85 on a reading from the mix alone: triplet hits on a straight grid read the same there, and a drums stem would settle it' : 'the reader warns about it') + ')');
     out.beatKnown = !!g.beatKnown; out.downbeatKnown = !!g.downbeatKnown; out.barOneSettled = useBar;
     out.downbeatConfidence = typeof g.downbeatConfidence === 'number' ? g.downbeatConfidence : tp.downbeatConfidence;
     out.grid = { bpm: g.bpm, offset: g.offset, swing: g.swing, used: { tempo: useTempo, swing: useSwing, downbeat: useBar } };
@@ -641,12 +667,13 @@
     var total = bars > 0 ? bars : r.bars, ph = r.phase || 0, all = r.boundaries.filter(function (x) { return x.bar > 0 && x.bar < total; });
     out.crowded = all.length > total / 12;
     var need = out.crowded ? 0.7 : 0.5;
-    var gridDoubt = o.downbeatKnown === false ? ' (bar 1 is not settled, so the grid itself may be a beat or a bar off)' : '';
+    var gridDoubt = o.downbeatKnown === false ? '; bar 1 is not settled, so the bar lines themselves may be a beat or a bar off and this boundary may be a real one' : '';
     all.forEach(function (x) {
       var low = !(x.confidence >= need), off = ((x.bar - ph) % 4 + 4) % 4 !== 0, why = [];
       if (!low && !off) { out.kept.push(x); return; }
-      if (low) why.push(out.crowded ? 'under 0.7 (a crowded reading)' : 'under 0.5');
-      if (off) why.push('not on the 4-bar grid' + gridDoubt);
+      if (low) why.push(out.crowded ? 'too weak a change for a reading this crowded: under 0.7, with more than one boundary per 12 bars read' : 'too weak a change to trust: under 0.5');
+      // the reader's 4-bar lines need not start at bar 1 (its phrase phase): bar 193 is off them when they run 4, 8, 12...
+      if (off) why.push('not on a 4-bar line' + (ph ? ' (the reader counts its 4-bar lines from bar ' + (((ph % 4) + 4) % 4 + 1) + ')' : '') + gridDoubt);
       var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; }); y.why = why.join(' and ');
       out.left.push(y);
     });
@@ -658,8 +685,8 @@
       r.sections.forEach(function (q) { if (q.start === s0) m = q; });
       out.spans.push({ start: s0, bars: s1 - s0, label: m ? m.label : String.fromCharCode(65 + Math.min(25, i)), name: m ? m.name : null, confidence: i ? out.kept[i - 1].confidence : 1 });
     });
-    out.notes.push('sections are a first guess (Analysis.sections, no model; nobody has listened): boundaries at ' + out.kept.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ')'; }).join(', ') +
-      (out.left.length ? '; left out: ' + out.left.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ', ' + x.why + ')'; }).join('; ') : ''));
+    out.notes.push('sections are a first guess (Analysis.sections, no model; nobody has listened; the figure after each bar is the reader\'s confidence, 0 to 1): boundaries at ' + out.kept.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ')'; }).join(', ') +
+      (out.left.length ? '. Left out: ' + out.left.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + '), ' + x.why; }).join('. Left out: ') : ''));
     return out;
   }
   // a track's read pattern over the whole song -> one variant per section letter (A, A2 and A3 share 'A') when that
@@ -688,7 +715,39 @@
     if (!Object.keys(variants).length) { variants.A = { bars: 1, cells: emptyCells(STEPS) }; play = play.map(function () { return 'A'; }); }
     return { variants: variants, play: play, folded: folded };
   }
-  // one element -> a track definition (o: {buffer, bpm, offset, bars, tempoConf, used, spans})
+  // ruling 20 (Studio Crew, 10 December; M1's call on the channel at 19:13 EST and final figures at 19:28 EST): the
+  // three tracks an import builds from a drums STEM take their steps from Analysis.drumSteps, read once on the whole
+  // stem, in place of Importer.steps on each band of it. Voice by voice, on M1's nine truth renders (the app's own
+  // kits, every trigger known, true grid; F of Importer.steps, then of drumSteps): kick 0.951, 0.993; snare 0.363,
+  // 0.906 (the 150 Hz to 5 kHz band read 699 hits for 156 true: kicks and hats sound in it); hats 0.875, 0.898. On
+  // HT-Demucs drums stems of the same mixes: kick 0.741, 0.801; snare 0.413, 0.657; hats 0.862, 0.882. Importer.steps
+  // is ahead only in recall (it reads nearly everything in a band). A band of the full mix (an import without stems)
+  // stays with Importer.steps: both read it equally poorly (kick 0.478, 0.464). The truth is the app's own
+  // instruments, not a record; nobody has listened. To give a voice back to Importer.steps, set its entry to false.
+  var DRUM_READER = { kick: true, snare: true, hats: true };
+  // the reading of one whole drums stem -> {kick, snare, hats: cells from bar 1, bars * 16 each, stats}, or null (and why)
+  function readDrumStem(buf, g, bars) {
+    var A = root.Analysis;
+    if (!A || !A.drumSteps || typeof A.drumSteps.bandTracks !== 'function' || !A.grid) return { why: 'Analysis.drumSteps is not loaded' };
+    try {
+      var r = A.drumSteps.read(buf, { bpm: g.bpm, offset: g.offset, swing: g.swing || 0 }, { bars: bars, fromBarOne: true }), t = A.drumSteps.bandTracks(r), n = bars * STEPS, out = { stats: r.stats || {} };
+      ['kick', 'snare', 'hats'].forEach(function (k) { var c = (t[k] || []).slice(0, n); while (c.length < n) c.push(null); out[k] = c; });
+      return out;
+    } catch (e) { return { why: 'Analysis.drumSteps failed (' + ((e && e.message) || e) + ')' }; }
+  }
+  // a drum element's steps: the whole-stem reading when one is given for its voice (dr: {cells, stats}), with what
+  // Importer.steps read on the band kept beside it (stats.importer: the count before the switch, and onGrid, the
+  // share of the band's onsets that sit on the grid, which is still what the pattern's confidence is made from)
+  function drumPattern(m, go, dr, unver) {
+    var own = steps(m, go);
+    if (!dr || !dr.cells) return own;
+    var n = own.cells.length, cells = dr.cells.slice(0, n), kept = 0;
+    while (cells.length < n) cells.push(null);
+    cells.forEach(function (c) { if (c) kept++; });
+    unver.push('steps read by Analysis.drumSteps on the whole drums stem (' + kept + ' steps; Importer.steps read ' + own.stats.kept + ' on this band)');
+    return { bars: own.bars, cells: cells, stats: { reader: 'Analysis.drumSteps', onsets: kept, kept: kept, onGrid: own.stats.onGrid, importer: own.stats } };
+  }
+  // one element -> a track definition (o: {buffer, bpm, offset, bars, tempoConf, used, spans, drumRead})
   function trackFor(el, o) {
     var rec = el.recreation && el.recreation.type && knownType(el.recreation.type) ? el.recreation : null, unver = [];
     var type = rec ? rec.type : 'sampler', percussive = !!(el.decisions && el.decisions.drumMachine) || el.role === 'drums';
@@ -706,7 +765,7 @@
         params = { buffer: el.source ? el.source.audio : '', start: r3(clamp(o.offset / m.duration, 0, 1)), gate: 0 };
         unver.push('no recreation was suggested: the track plays the stem from bar 1 (not a recreation)');
       } else if (percussive || el.recreation.params && el.recreation.params.slice) {
-        kind = 'drum'; method = 'steps'; pat = steps(m, go);
+        kind = 'drum'; method = 'steps'; pat = drumPattern(m, go, o.drumRead, unver);
         var sl = sliceOf(m, onsets(m));
         params = { buffer: el.source ? el.source.audio : '', start: sl.start, end: sl.end, gate: 0 };
         unver.push('the sampler plays one hit cut from the ' + (el.band ? 'whole stem (other bands sound in it too)' : 'stem') + ' at ' + sl.at + ' s');
@@ -719,7 +778,7 @@
       }
     } else if (isDrumType(type)) {
       kind = 'drum'; method = 'steps'; params = paramsFor(type, rec.params);
-      if (m) pat = steps(m, go); else unver.push('no audio for the element: empty pattern');
+      if (m) pat = drumPattern(m, go, o.drumRead, unver); else unver.push('no audio for the element: empty pattern');
     } else {
       kind = 'melody'; method = 'notes'; params = paramsFor(type, rec.params);
       var poly = type === 'juno' || (el.decisions && el.decisions.monoPoly && el.decisions.monoPoly.value === 'poly');
@@ -744,7 +803,7 @@
       element: el.id, stem: el.stem || null, band: el.band || null,
       recreation: { type: type, suggested: el.recreation ? el.recreation.type : null, confidence: el.recreation ? el.recreation.confidence : 'none', why: el.recreation ? (el.recreation.why || []).slice() : [] },
       decisions: decisionSummary(el.decisions || {}),
-      pattern: { method: method, confidence: pc.confidence, p: pc.p, stats: pat.stats || {}, folded: folded, bpm: o.bpm, offset: o.offset, lastBar: lastBar },
+      pattern: { method: method, reader: method === 'steps' ? ((pat.stats || {}).reader || 'Importer.steps') : undefined, confidence: pc.confidence, p: pc.p, stats: pat.stats || {}, folded: folded, bpm: o.bpm, offset: o.offset, lastBar: lastBar },
       unverified: unver
     };
     return def;
@@ -776,20 +835,34 @@
       if (spans.length < 2) spans = null;
     }
     var plays = spans ? spans.map(function () { return {}; }) : null;
+    // o.whole: {stem name: the whole stem's audio} for drums stems (not for a lone mix): read once each (ruling 20)
+    var whole = o.whole || {}, drumReads = {}, notes = [], swing = bpmO.swing > 0 ? bpmO.swing : 0;
     analysis.elements.forEach(function (el) {
-      var t = trackFor(el, { buffer: (o.buffers || {})[el.id] || null, bpm: bpm, offset: off, swing: bpmO.swing > 0 ? bpmO.swing : 0, bars: bars, tempoConf: bpmO.confidence, used: used, spans: spans });
+      var key = el.bandKey || bandKeyOf(el), dr = null;
+      if (el.stem && whole[el.stem] && key && DRUM_READER[key]) {
+        if (!has(drumReads, el.stem)) {
+          drumReads[el.stem] = readDrumStem(whole[el.stem], { bpm: bpm, offset: off, swing: swing }, bars);
+          var q = drumReads[el.stem], st = q.stats || {};
+          notes.push(q.why ? 'drum steps: ' + q.why + ', so each band of the ' + el.stem + ' stem is read by Importer.steps'
+                           : 'drum steps of the ' + el.stem + ' stem: ' + ['kick', 'snare', 'hats'].filter(function (k) { return DRUM_READER[k]; }).join(', ') + ' read by Analysis.drumSteps on the whole stem (no model; its truth is the app\'s own kits, not a record; nobody has listened): kick ' + (st.kick || 0) + ', snare or clap ' + (st.snare || 0) + ', closed hat ' + (st.chh || 0) + ', open hat ' + (st.ohh || 0) + ', cymbal ' + (st.cym || 0) + ' steps' +
+                             ((st.tom || st.other) ? '; ' + (st.tom || 0) + ' tom and ' + (st.other || 0) + ' other steps it read go to no track' : '') +
+                             ['kick', 'snare', 'hats'].filter(function (k) { return !DRUM_READER[k]; }).map(function (k) { return '; ' + k + ' stays with Importer.steps'; }).join(''));
+        }
+        if (drumReads[el.stem][key]) dr = { cells: drumReads[el.stem][key], stats: drumReads[el.stem].stats };
+      }
+      var t = trackFor(el, { buffer: (o.buffers || {})[el.id] || null, bpm: bpm, offset: off, swing: swing, bars: bars, tempoConf: bpmO.confidence, used: used, spans: spans, drumRead: dr });
       if (spans) { (t._play || []).forEach(function (k, i) { if (k) plays[i][t.name] = k; }); delete t._play; }
       else play[t.name] = 'A';
       tracks.push(t);
     });
-    if (!spans) return { tracks: tracks, sections: [{ name: o.section || 'import', bars: bars, play: play }], bars: bars };
+    if (!spans) return { tracks: tracks, sections: [{ name: o.section || 'import', bars: bars, play: play }], bars: bars, notes: notes };
     var taken = {}, secs = spans.map(function (sp, i) {
       var base = String(sp.name || sp.label || ('S' + (i + 1))), nm = base, k = 2;
       while (taken[nm]) nm = base + '_' + (k++);
       taken[nm] = true;
       return { name: nm, bars: sp.bars, play: plays[i] };
     });
-    return { tracks: tracks, sections: secs, bars: bars, spans: spans };
+    return { tracks: tracks, sections: secs, bars: bars, spans: spans, notes: notes };
   }
 
   root.Importer = { version: 1, tempo: tempo, steps: steps, notes: notes, build: build, withGrid: withGrid, sectionsFrom: sectionsFrom, fold: fold, loudness: loudness, onsets: function (b, o) { return onsets(input(b), o); },

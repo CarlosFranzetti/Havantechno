@@ -11,6 +11,16 @@
  *                                           the fraction of steps and notes recovered, writes tools/out/importer-truth/
  *                                           results.json. Exit 0 when it ran (the numbers are measurements, not a pass
  *                                           line), 2 on a harness error.
+ *   node tools/importer-check.js --levels   Rulings 17 and 20 where they run, in headless Chromium (about half a minute): a
+ *                                           16-bar song of the engine's own (909 kick, clap and hat, a tb303 line, at uneven
+ *                                           levels) is rendered, its solo renders are given as drums and bass stems to
+ *                                           Project.importTrack, and the rows hold the import's level match (each built track
+ *                                           within 1 LU of its own audio or named as clamped, no gain over the fader's 2, the
+ *                                           built tracks together under -1 dBFS over the whole song, measured again through
+ *                                           host.exportAudio) and the drum reader (Analysis.drumSteps for the three drum tracks;
+ *                                           the kick on its four beats). Prints "OK: N checks passed", exit 0; 1 on a failed
+ *                                           row; 2 on a harness error. The Node rows cannot reach this: there is no
+ *                                           OfflineAudioContext in Node, so the level match skips there.
  */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm'), http = require('http');
@@ -210,8 +220,16 @@ function nodeChecks() {
   check('grid: bar 1 not settled keeps the Importer\'s bar 1 (on the grid\'s beat) and says why', cL.g.downbeatKnown === false && cL.w.barOneSettled === false && Math.abs(dL - Math.round(dL)) < 0.05 && Math.abs(dL) < 0.5 && cL.w.notes.some(function (w) { return /^bar 1: not settled/.test(w); }),
     'grid offset ' + cL.g.offset + ', Importer ' + cL.tp.offset + ', used ' + cL.w.offset + '; ' + cL.w.notes.join(' / '));
   var gS = { bpm: 122, off: 0.03, bars: 12, jump: 0, bar1: 0, change: 0, swing: 1.0 }, cS = gridCase(gS);
-  check('grid: a swing read at 0.85 or more (a full shuffle) is refused: the song stays straight', cS.g.swing >= 0.85 && cS.w.swing === 0 && cS.w.notes.some(function (w) { return /was not used/.test(w); }),
+  check('grid: a swing read at 0.85 or more (a full shuffle) on the mix alone is refused: the song stays straight, and the report says a drums stem would settle it', cS.g.swing >= 0.85 && cS.w.swing === 0 && !cS.w.shuffled && cS.w.notes.some(function (w) { return /was not used \(at or over 0\.85 on a reading from the mix alone/.test(w); }),
     'grid swing ' + cS.g.swing + ', used ' + cS.w.swing + '; ' + cS.w.notes.join(' / '));
+  // ruling 21: the same reading from a drums stem is kept (Modus: the swing was real), and the report says how much
+  var wSD = I.withGrid(cS.tp, cS.g, { from: 'drums' }), sdS = 15 / wSD.bpm;
+  check('grid: the same full shuffle read from the drums stem is kept (up to 1.15), and the report says the record reads as shuffled and by how much', wSD.swing === Math.round(cS.g.swing * 100) / 100 && wSD.swing >= 0.85 && wSD.shuffled === true && wSD.grid.used.swing === true &&
+    wSD.notes.some(function (w) { return /^the record reads as shuffled: on the drums stem the off-beat sixteenths sit about [0-9.]+ ms late, 0\.3[0-9]? of a sixteenth \(swing /.test(w); }),
+    'played ' + (1.0 * 0.33 * sdS * 1000).toFixed(1) + ' ms late; ' + wSD.notes.join(' / '));
+  var wOver = I.withGrid({ bpm: 125, offset: 0.1, confidence: 0.8, downbeatConfidence: 0.2 }, { bpm: 125, offset: 0.1, beatKnown: true, downbeatKnown: false, swing: 1.2, why: [] }, { from: 'drums' });
+  var wWarn = I.withGrid({ bpm: 125, offset: 0.1, confidence: 0.8, downbeatConfidence: 0.2 }, { bpm: 125, offset: 0.1, beatKnown: true, downbeatKnown: false, swing: 0.9, why: ['swing: the off-beat sixteenths sit near a third of the beat (40 ms late): a full shuffle, or triplet hits read on a straight grid', 'swing: something else the reader warns about'] }, { from: 'drums' });
+  check('grid: from the drums stem a swing over 1.15, or one the reader warns about for another reason, is still not used', wOver.swing === 0 && /over 1\.15/.test(wOver.notes.join(' ')) && wWarn.swing === 0 && /the reader warns about it/.test(wWarn.notes.join(' ')), wOver.notes.concat(wWarn.notes).join(' / '));
   var g4 = { bpm: 122, off: 0.03, bars: 12, jump: 0, bar1: 0, change: 0, swing: 0.4 }, c4 = gridCase(g4);
   check('grid: a swing of 0.4 with no warning is used', Math.abs(c4.w.swing - 0.4) <= 0.1, 'grid swing ' + c4.g.swing + ', used ' + c4.w.swing);
   var c0 = I.withGrid({ bpm: 125, offset: 0.1, confidence: 0.8, downbeatConfidence: 0.2 }, { bpm: 131, offset: 0.3, beatKnown: false, downbeatKnown: false, swing: 0.3, why: ['beat phase: two sixteenths read alike as the beat'] });
@@ -256,9 +274,53 @@ function nodeChecks() {
   var whyOf = function (sf) { var w = {}; sf.left.forEach(function (x) { w[x.bar] = x.why; }); return w; }, cw = whyOf(crowd);
   var loose = I.sectionsFrom({ bars: 96, phase: 0, flat: false, sections: [{ start: 0, label: 'A' }, { start: 32, label: 'B' }], boundaries: [{ bar: 32, confidence: 0.9 }, { bar: 48, confidence: 0.37 }, { bar: 85, confidence: 0.99 }] }, 96, { downbeatKnown: false });
   var lw = whyOf(loose), note = loose.notes.join(' | ');
-  check('sections: each left-out boundary says why in plain words, and an off-grid one adds the grid doubt when bar 1 is not settled',
-    cw[16] === 'under 0.7 (a crowded reading)' && cw[13] === 'not on the 4-bar grid' && lw[48] === 'under 0.5' && lw[85] === 'not on the 4-bar grid (bar 1 is not settled, so the grid itself may be a beat or a bar off)' &&
-    note.indexOf('bar 86 (0.99, not on the 4-bar grid (bar 1 is not settled') >= 0 && note.indexOf('bar 49 (0.37, under 0.5)') >= 0, JSON.stringify(cw) + ' ' + JSON.stringify(lw));
+  var DOUBT = '; bar 1 is not settled, so the bar lines themselves may be a beat or a bar off and this boundary may be a real one';
+  check('sections: each left-out boundary says why in plain words, and one off the 4-bar lines adds the doubt about the bar lines when bar 1 is not settled',
+    cw[16] === 'too weak a change for a reading this crowded: under 0.7, with more than one boundary per 12 bars read' && cw[13] === 'not on a 4-bar line' && lw[48] === 'too weak a change to trust: under 0.5' && lw[85] === 'not on a 4-bar line' + DOUBT &&
+    note.indexOf('Left out: bar 86 (0.99), not on a 4-bar line; bar 1 is not settled') >= 0 && note.indexOf('Left out: bar 49 (0.37), too weak a change to trust: under 0.5') >= 0, JSON.stringify(cw) + ' ' + JSON.stringify(lw));
+  // the reader's 4-bar lines can start off bar 1 (its phrase phase): the reason says where they start, so "bar 193 is
+  // not on a 4-bar line" is not read as a mistake (Guidance without stems, 10 December: phase 3)
+  var phased = I.sectionsFrom({ bars: 208, phase: 3, flat: false, sections: [{ start: 0, label: 'A' }, { start: 63, label: 'B' }], boundaries: [{ bar: 63, confidence: 1 }, { bar: 192, confidence: 1 }] }, 208, { downbeatKnown: true });
+  check('sections: when the reader\'s 4-bar lines do not start at bar 1, a boundary off them says where they start', phased.kept.length === 1 && phased.kept[0].bar === 63 && phased.left.length === 1 && phased.left[0].why === 'not on a 4-bar line (the reader counts its 4-bar lines from bar 4)', JSON.stringify(whyOf(phased)));
+  // ruling 20 (Studio Crew D1, 10 December): a drums stem's three tracks take their steps from Analysis.drumSteps, read
+  // once on the whole stem (M1's call); without the whole stem, or when the reader fails, Importer.steps on each band
+  ['dsp', 'drumsteps'].forEach(function (f) { vm.runInThisContext(fs.readFileSync(path.join(REPO, 'app', 'analysis', f + '.js'), 'utf8'), { filename: f + '.js' }); });
+  var AD = globalThis.Analysis, dOff = 0.05, dBars = 8, dr8 = synthDrums(125, dOff, dBars, SR, { seed: 11 }), dDur = dr8.L.length / SR;
+  var DB = [['kick', 0, 150, 'bd909'], ['snare', 150, 5000, 'sd909'], ['hats', 6000, SR / 2, 'ch909']];
+  function drumAn() {
+    return { version: 1, source: { name: 'd', duration: dDur, sampleRate: SR }, bpm: { value: 125, confidence: 0.9, offset: dOff },
+             elements: DB.map(function (q) { return { id: 'drums-' + q[0], name: q[0] + ' band', stem: 'drums', band: [q[1], q[2]], bandKey: q[0], role: 'drums', decisions: { drumMachine: { value: '909', confidence: 'high', p: 0.9 } }, recreation: { type: q[3], confidence: 'high' }, source: { audio: 'd' } }; }) };
+  }
+  var dBufs = {}; DB.forEach(function (q) { dBufs['drums-' + q[0]] = { L: AD.dsp.band(dr8.L, q[1], q[2], SR, 4), R: null, sr: SR }; });
+  function stepsOf(t) { var v = t.variants.A, out = []; v.cells.forEach(function (c, i) { if (c) out.push(i % 16); }); return out.filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return a - b; }).join(','); }
+  function countOf(t) { return t.analysis.pattern.stats.kept; }
+  var bW = I.build(drumAn(), { buffers: dBufs, whole: { drums: { L: dr8.L, R: null, sr: SR } }, bars: dBars }), bN = I.build(drumAn(), { buffers: dBufs, bars: dBars });
+  // what the reader itself gives for this audio, called the way M1's call says: the import must hold exactly that. How well
+  // the reader reads is M1's to score (tools/transcribe-score.js, on the app's own kits); on this made-up kit of sines and
+  // noise it reads the kick exactly and names the noise snare partly as an open hat, and the row below does not hide it
+  var dDirect = AD.drumSteps.read({ L: dr8.L, R: null, sr: SR }, { bpm: 125, offset: dOff, swing: 0 }, { bars: dBars, fromBarOne: true }), dT = AD.drumSteps.bandTracks(dDirect), dCount = {};
+  ['kick', 'snare', 'hats'].forEach(function (k) { dCount[k] = dT[k].filter(Boolean).length; });
+  var rdW = bW.tracks.map(function (t) { return t.analysis.pattern.reader; }), rdN = bN.tracks.map(function (t) { return t.analysis.pattern.reader; });
+  check('drums: with the whole stem, kick, snare and hats are read by Analysis.drumSteps, and the report says which reader and how many steps',
+    rdW.join() === 'Analysis.drumSteps,Analysis.drumSteps,Analysis.drumSteps' && bW.notes.length === 1 && /read by Analysis\.drumSteps on the whole stem/.test(bW.notes[0]) && bW.notes[0].indexOf('kick ' + dCount.kick + ', snare or clap ' + dCount.snare + ', closed hat ') > 0 &&
+    bW.tracks.every(function (t) { return t.analysis.unverified.some(function (u) { return /^steps read by Analysis\.drumSteps/.test(u); }); }), rdW.join() + ' | ' + bW.notes.join(' / '));
+  check('drums: the three tracks hold what the reader read (the same count for each voice), and the kick is the kick that was played (on the four beats, 32 steps)',
+    countOf(bW.tracks[0]) === dCount.kick && countOf(bW.tracks[1]) === dCount.snare && countOf(bW.tracks[2]) === dCount.hats && stepsOf(bW.tracks[0]) === '0,4,8,12' && dCount.kick === 32,
+    bW.tracks.map(function (t) { return t.name + ' ' + stepsOf(t) + ' (' + countOf(t) + ')'; }).join('; ') + '; played: snare on 4,12 (16), hats on 2,6,10,14 (32)');
+  check('drums: what Importer.steps read on each band is kept beside it (the count before the switch), and the pattern\'s confidence still comes from the band\'s fit to the grid',
+    bW.tracks.every(function (t, i) { var st = t.analysis.pattern.stats; return st.importer && st.importer.kept === countOf(bN.tracks[i]) && st.onGrid === st.importer.onGrid && t.analysis.pattern.p > 0; }),
+    bW.tracks.map(function (t, i) { return t.name + ': drumSteps ' + countOf(t) + ', Importer.steps ' + countOf(bN.tracks[i]); }).join('; '));
+  check('drums: without the whole stem (an import with no stems) each band stays with Importer.steps and nothing is said about drumSteps',
+    rdN.join() === 'Importer.steps,Importer.steps,Importer.steps' && bN.notes.length === 0 && stepsOf(bN.tracks[0]) === '0,4,8,12', rdN.join());
+  var keepRead = AD.drumSteps.read; AD.drumSteps.read = function () { throw new Error('made to fail'); };
+  var bF = I.build(drumAn(), { buffers: dBufs, whole: { drums: { L: dr8.L, R: null, sr: SR } }, bars: dBars });
+  AD.drumSteps.read = keepRead;
+  check('drums: when the reader fails, Importer.steps reads each band and the report says why',
+    bF.tracks.every(function (t) { return t.analysis.pattern.reader === 'Importer.steps'; }) && bF.notes.length === 1 && /made to fail/.test(bF.notes[0]) && /Importer\.steps/.test(bF.notes[0]) && stepsOf(bF.tracks[0]) === '0,4,8,12', bF.notes.join(' / '));
+  // an element whose bandKey was dropped after the import (the host drops it) is read again the same way
+  var anK = drumAn(); anK.elements = [anK.elements[1]]; delete anK.elements[0].bandKey;
+  var bK = I.build(anK, { buffers: dBufs, whole: { drums: { L: dr8.L, R: null, sr: SR } }, bars: dBars });
+  check('drums: a band read again later (no bandKey) finds its voice by its band and reads the same steps', bK.tracks[0].analysis.pattern.reader === 'Analysis.drumSteps' && stepsOf(bK.tracks[0]) === stepsOf(bW.tracks[1]) && countOf(bK.tracks[0]) === dCount.snare, stepsOf(bK.tracks[0]));
   console.log(failed.length ? 'FAILED: ' + failed.length + ' of ' + (passed + failed.length) + ' checks' : 'OK: ' + passed + ' checks passed');
   process.exit(failed.length ? 1 : 0);
 }
@@ -266,6 +328,7 @@ function nodeChecks() {
 // ------------------------------------------------------------------ truth in headless Chromium
 var ENGINE = ['core', 'programs', 'synths', 'drums', 'worklets', 'classics', 'processors', 'songdoc', 'sequencer', 'song', 'host', 'project', 'importer'];
 var ANALYSIS = ['dsp', 'features', 'decide', 'drumlib', 'report'];
+var ANALYSIS_APP = ['dsp', 'features', 'decide', 'drumlib', 'report', 'grid', 'sections', 'drumsteps', 'pitch', 'chords', 'patterns'];   // app/index.html's list and order
 var MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
 function serve() {
   var page = '<!doctype html><meta charset="utf-8"><title>importer truth</title>' + ENGINE.map(function (f) { return '<script src="/app/engine/' + f + '.js"></script>'; }).join('') +
@@ -274,6 +337,7 @@ function serve() {
     var s = http.createServer(function (q, r) {
       var p = decodeURIComponent(q.url.split('?')[0]), H = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
       if (p === '/__importer__.html') { r.writeHead(200, Object.assign({ 'Content-Type': 'text/html' }, H)); return r.end(page); }
+      if (p === '/__levels__.html') { r.writeHead(200, Object.assign({ 'Content-Type': 'text/html' }, H)); return r.end(page.split('<script src="/app/analysis/')[0] + ANALYSIS_APP.map(function (f) { return '<script src="/app/analysis/' + f + '.js"></script>'; }).join('')); }
       var f = path.normalize(path.join(REPO, p));
       if (f.indexOf(REPO + path.sep) !== 0) { r.writeHead(403); return r.end(); }
       fs.readFile(f, function (e, d) { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, Object.assign({ 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }, H)); r.end(d); });
@@ -426,7 +490,82 @@ function pageTruth() {
   return work.then(function () { return results; });
 }
 
+// runs in the page (--levels): a song of the engine's own, imported with its solo renders as stems
+function pageLevels() {
+  var SR = 44100, B = 16, BPM = 124;
+  function cells(bars, list) { var c = []; for (var i = 0; i < bars * 16; i++) c.push(null); list.forEach(function (x) { c[x[0]] = x[1]; }); return c; }
+  function pat(str, bars) { var out = []; for (var b = 0; b < bars; b++) for (var i = 0; i < 16; i++) { var ch = str[i]; if (ch !== '.') out.push([b * 16 + i, { vel: ch === 'X' ? 1 : ch === 'o' ? 0.5 : 0.85 }]); } return out; }
+  var LINE = [[0, 33, 1], [2, 33, 1], [3, 45, 1], [4, 40, 2], [7, 36, 1], [8, 38, 1], [9, 43, 1], [11, 33, 3], [14, 45, 1]];
+  function line(bars) { var c = []; for (var i = 0; i < bars * 16; i++) c.push(null); for (var b = 0; b < bars; b++) LINE.forEach(function (q) { c[b * 16 + q[0]] = { note: q[1], len: q[2], vel: 0.85 }; }); return c; }
+  // uneven on purpose: a loud kick, a quiet hat, a quiet line: the import's fixed 0.8 cannot be right for all of them
+  var tracks = [
+    { name: 'kick', inst: 'bd909', kind: 'drum', gain: 1.0, variants: { A: { bars: B, cells: cells(B, pat('x...x...x...x...', B)) } } },
+    { name: 'clap', inst: 'cp909', kind: 'drum', gain: 0.5, variants: { A: { bars: B, cells: cells(B, pat('....x.......x...', B)) } } },
+    { name: 'hat', inst: 'ch909', kind: 'drum', gain: 0.2, variants: { A: { bars: B, cells: cells(B, pat('..x...x...x...x.', B)) } } },
+    { name: 'acid', inst: 'tb303', kind: 'melody', gain: 0.25, gate: 1, variants: { A: { bars: B, cells: line(B) } } }];
+  var play = {}; tracks.forEach(function (t) { play[t.name] = 'A'; });
+  var d = { v: 1, name: 'levels', bpm: BPM, swing: 0, key: null, progression: ['Am'], sends: {}, tracks: tracks, sections: [{ name: 's', bars: B, play: play }] };
+  function render(names) { var c = JSON.parse(JSON.stringify(d)); c.tracks = c.tracks.filter(function (t) { return names.indexOf(t.name) >= 0; }); return Sequencer.render(function (s) { Song.build(s, SongDoc.load(c)); }, { from: 0, to: B, sampleRate: SR, tail: 1 }); }
+  var bufs = {}, out = { rows: [] };
+  return render(['kick', 'clap', 'hat', 'acid']).then(function (m) { bufs.mix = m; return render(['kick', 'clap', 'hat']); }).then(function (b) { bufs.drums = b; return render(['acid']); }).then(function (b) {
+    bufs.bass = b;
+    var host = Host.create(), t0 = performance.now(), shell = { saveFile: function (o) { return Promise.resolve({ path: '/tmp/' + o.name }); } };
+    return Project.importTrack({ host: host, shell: shell, place: 'both', file: { name: 'song.wav', bytes: Sequencer.wav(bufs.mix) },
+      stems: ['drums', 'bass'].map(function (k) { return { name: k, source: { name: k + '.wav', bytes: Sequencer.wav(bufs[k]) } }; }) }).then(function (r) {
+      var an = host.analysis(), doc = host.document(), names = doc.tracks.map(function (t) { return t.name; });
+      out.seconds = Math.round((performance.now() - t0) / 100) / 10;
+      out.levels = an.levels || null; out.trim = an.levelTrim || null; out.levelSeconds = an.levelSeconds; out.unverified = an.unverified;
+      out.tracks = doc.tracks.map(function (t) { var v = t.variants || {}, k0 = Object.keys(v)[0], steps = []; if (k0 && t.type !== 'audio') v[k0].cells.forEach(function (c, i) { if (c && steps.indexOf(i % 16) < 0) steps.push(i % 16); });
+        return { name: t.name, inst: t.inst, type: t.type || null, gain: t.gain, muted: t.muted === true, reader: t.analysis && t.analysis.pattern ? t.analysis.pattern.reader || null : null, steps: steps.sort(function (a, b) { return a - b; }).join(','), element: t.analysis ? t.analysis.element : null }; });
+      // measured again, outside the import: each matched track alone over its bars, then the built tracks together over the song
+      var inst = doc.tracks.filter(function (t) { return t.type !== 'audio'; }).map(function (t) { return t.name; }), chain = Promise.resolve();
+      function exportWith(heard, from, to) { names.forEach(function (n) { host.mute(n, heard.indexOf(n) < 0); }); return host.exportAudio({ scope: { from: from, to: to }, what: 'mix', tailSeconds: 0 }).then(function (f) { return { lufs: f[0].lufs, peakDb: f[0].peakDb, clipped: f[0].clipped }; }); }
+      (an.levels || []).forEach(function (x) { if (x.silent || x.from == null) return; chain = chain.then(function () { return exportWith([x.track], x.from, x.to); }).then(function (m) { out.rows.push({ track: x.track, again: m }); }); });
+      return chain.then(function () { return exportWith(inst, 0, B); }).then(function (m) { out.together = m; return out; });
+    });
+  });
+}
+async function levels() {
+  var pw;
+  try { pw = require('playwright'); } catch (e) { try { pw = require(process.env.PLAYWRIGHT_PATH || '/opt/node22/lib/node_modules/playwright'); } catch (e2) { console.error('importer-check: Playwright not found'); process.exit(2); } }
+  var srv = await serve(), br = await pw.chromium.launch(), errs = [], passed = 0, failed = [];
+  function check(name, ok, detail) { if (ok) passed++; else failed.push(name); console.log((ok ? 'pass ' : 'FAIL ') + name + (detail !== undefined ? '  ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : '')); }
+  try {
+    var page = await br.newPage();
+    page.on('pageerror', function (e) { errs.push(e.message); });
+    page.on('console', function (m) { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto('http://127.0.0.1:' + srv.address().port + '/__levels__.html', { waitUntil: 'load' });
+    page.setDefaultTimeout(0);
+    var res = await page.evaluate(pageLevels), L = res.levels || [], trimDb = res.trim && typeof res.trim.totalDb === 'number' ? res.trim.totalDb : 0, byName = {};
+    res.tracks.forEach(function (t) { byName[t.name] = t; });
+    var built = res.tracks.filter(function (t) { return t.type !== 'audio'; }), againOf = {}; res.rows.forEach(function (r) { againOf[r.track] = r.again; });
+    check('levels: the match ran in the browser and left a row for every instrument track the import built', L.length === built.length && built.length >= 4 && typeof res.levelSeconds === 'number', built.map(function (t) { return t.name + ':' + t.inst; }).join(', ') + '; ' + res.levelSeconds + ' s of a ' + res.seconds + ' s import');
+    var open = L.filter(function (x) { return !x.silent && x.clamped == null; }), heard = L.filter(function (x) { return !x.silent; });
+    check('levels: each track keeps its place: by the import\'s figures it reads within 1 LU of its own audio, less what every track came down by', open.length >= 3 && open.every(function (x) { return Math.abs(x.after - (x.stemLufs + trimDb)) <= 1; }),
+      L.map(function (x) { return x.track + (x.silent ? ' silent' : ' ' + x.trackLufs + ' -> ' + x.after + ' for ' + x.stemLufs + (x.clamped != null ? ' (wanted ' + x.clamped + ' dB, ' + x.under + ' LU under its place)' : '')); }).join('; ') + '; every track ' + trimDb + ' dB (balance ' + (res.trim && res.trim.balanceDb) + ', peak ' + (res.trim && res.trim.db) + ')');
+    check('levels: the fader ends at 2: the track that wanted most sits there and the others came down by what it lacked, so no track is named as out of place', !!res.trim && res.trim.balanceDb < 0 && !!res.trim.heldBy && byName[res.trim.heldBy] && byName[res.trim.heldBy].gain * Math.pow(10, -res.trim.db / 20) > 1.99 && L.every(function (x) { return x.silent || x.clamped == null; }),
+      { heldBy: res.trim && res.trim.heldBy, gain: res.trim && byName[res.trim.heldBy] && byName[res.trim.heldBy].gain, balanceDb: res.trim && res.trim.balanceDb });
+    check('levels: the gain written is the track\'s level in the document, and none is over the fader\'s 2', L.every(function (x) { var t = byName[x.track]; return t && t.gain === x.gain && t.gain <= 2 && t.gain > 0; }), L.map(function (x) { return x.track + ' ' + x.gain; }).join(', '));
+    check('levels: measured again through host.exportAudio, each track alone reads what the import says (within 0.5 LU)', heard.length >= 3 && heard.every(function (x) { var a = againOf[x.track]; return a && Math.abs(a.lufs - x.after) <= 0.5; }),
+      heard.map(function (x) { var a = againOf[x.track] || {}; return x.track + ' ' + (typeof a.lufs === 'number' ? a.lufs.toFixed(2) : a.lufs) + ' for ' + x.after; }).join('; '));
+    check('levels: the built tracks were rendered together over the whole song, and what the import says of their peak holds when it is measured again (under -1 dBFS, no clipped sample)',
+      !!res.trim && res.trim.from === 0 && res.trim.to >= 16 && typeof res.trim.peakDb === 'number' && res.together.peakDb <= -1 + 0.2 && res.together.clipped === 0 && Math.abs(res.together.peakDb - (res.trim.peakDb + res.trim.db)) <= 0.3,
+      { trim: res.trim, again: res.together });
+    check('levels: the report says what was done in one line', res.unverified.some(function (u) { return /^levels matched to each track's own audio/.test(u) && /Played together over the whole song/.test(u) && /keep the balance of their stems/.test(u); }), res.unverified.filter(function (u) { return /^levels matched/.test(u); })[0]);
+    var drumT = built.filter(function (t) { return /^drums-/.test(String(t.element)); });
+    check('drums: with a drums stem the import reads kick, snare and hats with Analysis.drumSteps, and the report says so', drumT.length === 3 && drumT.every(function (t) { return t.reader === 'Analysis.drumSteps'; }) && res.unverified.some(function (u) { return /^drum steps of the drums stem: .*read by Analysis\.drumSteps/.test(u); }),
+      drumT.map(function (t) { return t.name + ' ' + t.reader; }).join(', '));
+    var kickT = drumT.filter(function (t) { return t.element === 'drums-kick'; })[0];
+    check('drums: the kick that was played (four to the bar) is the kick track\'s pattern', !!kickT && kickT.steps === '0,4,8,12', drumT.map(function (t) { return t.name + ' [' + t.steps + ']'; }).join(' ') + ' (played: kick 0,4,8,12; clap 4,12; hat 2,6,10,14)');
+    check('no page or console errors', errs.length === 0, errs.slice(0, 5));
+  } catch (e) { console.error('importer-check --levels: harness error: ' + (e && e.stack || e)); await br.close(); srv.close(); process.exit(2); }
+  await br.close(); srv.close();
+  console.log(failed.length ? 'FAILED: ' + failed.length + ' of ' + (passed + failed.length) + ' checks' : 'OK: ' + passed + ' checks passed');
+  process.exit(failed.length ? 1 : 0);
+}
+
 (async function truth() {
+  if (process.argv.indexOf('--levels') >= 0) return levels();
   if (process.argv.indexOf('--truth') < 0) return nodeChecks();
   var pw;
   try { pw = require('playwright'); } catch (e) { console.error('importer-check: Playwright not found'); process.exit(2); }

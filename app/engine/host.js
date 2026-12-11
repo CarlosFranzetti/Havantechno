@@ -1382,7 +1382,7 @@
             var bassSt = list.filter(function (x) { return x.name === 'bass'; })[0];
             try { gr = A.grid.read(pick.buf, bassSt ? { bass: bassSt.buf } : {}); } catch (e) { gridNote = 'the grid reader failed (' + ((e && e.message) || e) + '): the Importer\'s tempo is used'; }
           } else if (A.grid) gridNote = 'no drums stem or mix to read the grid from: the Importer\'s tempo is used';
-          tp = I.withGrid(tp, gr);
+          tp = I.withGrid(tp, gr, { from: pick && pick.name === 'drums' ? 'drums' : 'mix' });
         }
         prog('tempo', 1, 1, tp.bpm + ' BPM (confidence ' + tp.confidence + ')');
         var unver = (o.unverified || []).slice(), elements = [], reps = [], bufs = {}, alone = list.length === 1;
@@ -1429,7 +1429,7 @@
             } catch (e) { secRead = null; unver.push('the section reader failed (' + ((e && e.message) || e) + '): one section'); }
           }
           var bpmRec = { value: tp.bpm, confidence: tp.confidence, offset: tp.offset, downbeatConfidence: tp.downbeatConfidence, peakRatio: tp.peakRatio };
-          if (tp.barOneSettled != null) { bpmRec.swing = tp.swing || 0; bpmRec.beatKnown = tp.beatKnown; bpmRec.downbeatKnown = tp.downbeatKnown; bpmRec.barOneSettled = tp.barOneSettled; bpmRec.importer = tp.importer; if (tp.grid) bpmRec.grid = tp.grid; }
+          if (tp.barOneSettled != null) { bpmRec.swing = tp.swing || 0; if (tp.shuffled) bpmRec.shuffled = true; bpmRec.beatKnown = tp.beatKnown; bpmRec.downbeatKnown = tp.downbeatKnown; bpmRec.barOneSettled = tp.barOneSettled; bpmRec.importer = tp.importer; if (tp.grid) bpmRec.grid = tp.grid; }
           var analysis = cleanJson({ version: 1, source: src, bpm: bpmRec,
             elements: elements, separator: o.separator || null, stems: list.map(function (x) { return { name: x.name, audio: x.id }; }), unverified: unver });
           prog('build', 0, 1, '');
@@ -1443,14 +1443,19 @@
           var wantRec = o.recreations !== false, wantStems = !!o.stemTracks;
           var existing = ed.doc.tracks.map(function (t) { return t.name; }).filter(function (n) { return !oldTracks[n]; });
           var fresh = !existing.length;
-          var built = I.build(analysis, { buffers: bufs, existing: existing, section: fresh ? 'import' : uniqueSection('import'), spans: secRead && !secRead.flat ? secRead.spans : null });
+          // ruling 20: a real drums stem is also handed over whole, for Analysis.drumSteps (a lone mix is not: its bands
+          // stay with Importer.steps)
+          var whole = {};
+          list.forEach(function (x) { if (x.name === 'drums' && ROLES[x.name]) whole[x.name] = chans(x.buf); });
+          var built = I.build(analysis, { buffers: bufs, whole: whole, existing: existing, section: fresh ? 'import' : uniqueSection('import'), spans: secRead && !secRead.flat ? secRead.spans : null });
+          (built.notes || []).forEach(function (n) { analysis.unverified.push(n); });
           if (secRead) analysis.sectionRead = cleanJson({ kept: secRead.kept, left: secRead.left, crowded: secRead.crowded, flat: secRead.flat, spans: built.spans || null });
           ed.group(function () {
             snapshot(ed);
             Object.keys(oldTracks).forEach(function (n) { if (ed.track(n)) ed.removeTrack(n); });
             if (fresh) {
               ed.doc.bpm = tp.bpm;
-              if (tp.swing > 0) ed.doc.swing = tp.swing;
+              if (tp.swing > 0) ed.doc.swing = Math.min(1, tp.swing);     // the sequencer plays swing 0 to 1
               ed.doc.sections = [];
             }
             // the stems themselves, as audio on the timeline: bar 0 is the file's first downbeat
@@ -1486,7 +1491,7 @@
             ed.doc.analysis = analysis;
           });
           // ruling 17: each built track's level matched to its own stem (or band), inside the import's undo step
-          var lv = wantRec && o.matchTracks !== false ? matchTrackLevels(analysis, bufs, tp, function (d, t, note) { prog('build', 0.5 + 0.4 * d / Math.max(1, t), 1, note); }) : Promise.resolve(null);
+          var lv = wantRec && o.matchTracks !== false ? matchTrackLevels(analysis, bufs, tp, function (d, t, note) { prog('build', 0.5 + 0.4 * d / Math.max(1, t), 1, note); }, o.levelTrim) : Promise.resolve(null);
           return lv.then(function () {
             host.commit();
             prog('build', 1, 1, (wantRec ? built.tracks.length : 0) + ' instrument tracks' + (wantStems ? ', ' + list.length + ' audio' : ''));
@@ -1564,16 +1569,20 @@
     // ruling 17 (Studio Crew D1, 10 December): each instrument track the import built is rendered alone over the 8 bars
     // where its own audio (the stem, or the band of the mix) is loudest, and its gain is set so its integrated loudness
     // (ITU-R BS.1770-4, Importer.loudness) matches that audio's over the same bars; a second render checks it and corrects
-    // once when it is more than 1 LU off (a channel strip that is not linear). A match under -24 dB, or over what a
-    // track's level can give (the fader ends at 2: +7.96 dB from 0.8), is clamped and named. The gain is the track's level in the document (track.gain). No OfflineAudioContext (Node): the
+    // once when it is more than 1 LU off (a channel strip that is not linear). The fader ends at 2 (+7.96 dB from 0.8):
+    // when a track wants more, every track comes down by what it lacks, so the balance is kept. A want over +12 dB or
+    // under -24 dB is clamped and named. The gain is the track's level in the document (track.gain). No OfflineAudioContext (Node): the
     // fixed 0.8 stays and the report says so. Then the built tracks are rendered together over the whole song, and when
     // that peaks over -1 dBFS all of them come down by the same amount (D1, 10 December evening: on Guidance without
     // stems the matched kick, snare and hats clipped together at +1.3 dBFS).
-    // analysis.levels: [{track, gain, gainDb (both after the trim), from, to, stemLufs, trackLufs, after (before the
-    // trim), clamped (the gain the match wanted, when the track's level cannot give it) | silent}],
-    // analysis.levelTrim: {from, to, peakDb, ceilingDb, db (0 or negative), seconds}, analysis.levelSeconds.
-    var LEVEL_BARS = 8, LEVEL_MAX_DB = 12, LEVEL_MIN_DB = -24, LEVEL_CEIL_DB = -1, LEVEL_GAIN_MAX = 2;
-    function matchTrackLevels(analysis, bufs, tp, onStep) {
+    // analysis.levels: [{track, gain, gainDb (the final ones), from, to, stemLufs, trackLufs (at the fixed 0.8), after
+    // (what the track reads at its final gain: the second render plus the gain changes since, not rendered again),
+    // clamped (the gain the match wanted) and under (LU under its place) when the track does not keep its place
+    // | silent}], analysis.levelTrim: {from, to, peakDb, ceilingDb, db (the peak trim, 0 or negative), balanceDb (what
+    // every track came down by for the neediest, 0 or negative), totalDb (both), heldBy, seconds}, analysis.levelSeconds.
+    // Host.analyze's o.matchTracks false skips all of it; o.levelTrim false skips the render together and the trim.
+    var LEVEL_BARS = 8, LEVEL_MAX_DB = 12, LEVEL_MIN_DB = -24, LEVEL_CEIL_DB = -1, LEVEL_GAIN_MAX = 2, LEVEL_SILENT = -60;
+    function matchTrackLevels(analysis, bufs, tp, onStep, trim) {
       var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext, I = root.Importer;
       var jobs = (analysis.elements || []).filter(function (e) { var t = e.track && ed.track(e.track); return t && !isAudioDef(t) && bufs[e.id]; });
       if (!jobs.length) return Promise.resolve(null);
@@ -1581,9 +1590,23 @@
       var bpm = clamp(num(ed.doc.bpm, 120), 20, 400), barSec = 240 / bpm, off = num(tp.offset, 0), total = 0, t0 = Date.now(), out = [], LEAD = 0.05;
       (ed.doc.sections || []).forEach(function (sc) { total += sc.bars | 0; });
       var sr = (ctx && ctx.sampleRate) || 44100;
+      // how many steps the track plays in each bar of the song, from the sections' play maps and its variants
+      function barsPlayed(t) {
+        var outB = [];
+        (ed.doc.sections || []).forEach(function (sc) {
+          var key = sc.play && sc.play[t.name], v = key != null && t.variants ? t.variants[key] : null, vb = v && isArr(v.cells) ? Math.max(1, v.bars | 0 || Math.ceil(v.cells.length / 16)) : 0;
+          for (var b = 0; b < (sc.bars | 0); b++) { var n = 0; if (vb) for (var i = 0; i < 16; i++) if (v.cells[(b % vb) * 16 + i]) n++; outB.push(n); }
+        });
+        return outB;
+      }
       function renderOf(names, from, to) {
-        var doc = clone(ed.doc);
-        doc.tracks.forEach(function (t) { if (names.indexOf(t.name) >= 0) delete t.muted; else t.muted = true; });
+        // the other tracks are left out of the render, not muted in it: a muted track still plays every voice into its
+        // closed strip, and each audio lane a whole stem (on Guidance with stems six instruments and four lanes were
+        // rendered to hear one). Only when a track ducks another (def.duck: its triggers move the other's level) are
+        // they kept and muted, so that the level read is the level in the song.
+        var doc = clone(ed.doc), ducks = doc.tracks.some(function (t) { return isArr(t.duck) && t.duck.length; });
+        if (ducks) doc.tracks.forEach(function (t) { if (names.indexOf(t.name) >= 0) delete t.muted; else t.muted = true; });
+        else { doc.tracks = doc.tracks.filter(function (t) { return names.indexOf(t.name) >= 0; }); doc.tracks.forEach(function (t) { delete t.muted; }); }
         return Sequencer.render(function (s2) { buildSong(s2, doc); s2.seed = 1; }, { from: from, to: to, sampleRate: sr, tail: 0, seed: 1 });
       }
       function renderAlone(name, from, to) { return renderOf([name], from, to).then(function (b) { return I.loudness(b, { start: LEAD, end: LEAD + (to - from) * barSec }).lufs; }); }
@@ -1595,30 +1618,45 @@
           // per-bar energy of the track's own audio from bar 1; the loudest 8 bars (within the song)
           var nb = Math.max(1, Math.min(total || 1, Math.floor((m.x.length / m.sr - off) / barSec))), en = [];
           for (var b = 0; b < nb; b++) { var a0 = Math.max(0, Math.round((off + b * barSec) * m.sr)), a1 = Math.min(m.x.length, Math.round((off + (b + 1) * barSec) * m.sr)), s3 = 0; for (i = a0; i < a1; i++) s3 += m.x[i] * m.x[i]; en.push(s3); }
-          var W = Math.min(LEVEL_BARS, nb), best = -1, from = 0, run = 0;
-          for (b = 0; b < nb; b++) { run += en[b]; if (b >= W) run -= en[b - W]; if (b >= W - 1 && run > best) { best = run; from = b - W + 1; } }
+          // the 8 bars are chosen where the track itself plays: a bar counts with its audio's energy only when the track
+          // has a step in it. (The loudest bars of a band are not where a sparse track plays: on Guidance the snare
+          // track, 273 steps that begin in bar 38, was held against bars 1-8 of its band, where the kick's knock is,
+          // and the match asked for +47 dB.) A track with no step in any bar falls back to the audio's loudest bars.
+          var W = Math.min(LEVEL_BARS, nb), best = -1, from = 0, run = 0, plays = barsPlayed(t), any = plays.some(function (n) { return n > 0; });
+          for (b = 0; b < nb; b++) { run += any && !plays[b] ? 0 : en[b]; if (b >= W) run -= any && !plays[b - W] ? 0 : en[b - W]; if (b >= W - 1 && run > best) { best = run; from = b - W + 1; } }
           var to = from + W, ref = I.loudness(src, { start: Math.max(0, off + from * barSec), end: off + to * barSec }).lufs, g0 = num(t.gain, 0.8);
           onStep(ji, jobs.length, 'level of ' + t.name);
           if (!isFinite(ref)) { out.push({ track: t.name, gain: g0, silent: 'its audio is silent over bars ' + (from + 1) + ' to ' + to }); return; }
           return renderAlone(t.name, from, to).then(function (l1) {
-            if (!isFinite(l1)) { out.push({ track: t.name, gain: g0, from: from, to: to, stemLufs: r2(ref), silent: 'the track is silent over bars ' + (from + 1) + ' to ' + to }); return; }
+            if (!isFinite(l1) || l1 < LEVEL_SILENT) { out.push({ track: t.name, gain: g0, from: from, to: to, stemLufs: r2(ref), silent: 'the track is silent over bars ' + (from + 1) + ' to ' + to + (isFinite(l1) ? ' (it reads ' + r2(l1) + ' LUFS)' : '') }); return; }
             // the most a track's gain can give: the channel strip's fader ends at 2 (Processors.channel's spec), so from
-            // 0.8 that is +7.96 dB, under LEVEL_MAX_DB (a gain over 2 in the document was played as 2: the snare of
-            // Guidance without stems was written 3.18 and read 3.3 LU under its band, with no word of it)
-            var hiDb = Math.min(LEVEL_MAX_DB, 20 * Math.log(LEVEL_GAIN_MAX / g0) / Math.LN10);
-            var want = ref - l1, dB = clamp(want, LEVEL_MIN_DB, hiDb), g = g0 * Math.pow(10, dB / 20), want2 = want;
-            t.gain = Math.round(g * 10000) / 10000;
+            // 0.8 that is +7.96 dB (a gain over 2 in the document was played as 2: the snare of Guidance without stems
+            // was written 3.18 and read 3.3 LU under its band, with no word of it)
+            var hiDb = 20 * Math.log(LEVEL_GAIN_MAX / g0) / Math.LN10;
+            var want = ref - l1, dB = clamp(want, LEVEL_MIN_DB, hiDb);
+            t.gain = Math.round(g0 * Math.pow(10, dB / 20) * 10000) / 10000;
+            // a second render at that gain: a strip that is not linear shows here, and the gain wanted is corrected once
             return renderAlone(t.name, from, to).then(function (l2) {
-              var miss = ref - l2, l3 = l2;
-              if (isFinite(l2) && Math.abs(miss) > 1 && dB === want) { want2 = dB + miss; var dB2 = clamp(want2, LEVEL_MIN_DB, hiDb); t.gain = Math.round(g0 * Math.pow(10, dB2 / 20) * 10000) / 10000; l3 = l2 + (dB2 - dB); dB = dB2; }
-              var rec = { track: t.name, gain: t.gain, gainDb: r2(20 * Math.log(t.gain / g0) / Math.LN10), from: from, to: to, stemLufs: r2(ref), trackLufs: r2(l1), after: isFinite(l3) ? r2(l3) : null };
-              if (l3 !== l2) rec.afterBy = 'the second render read ' + r2(l2) + '; the correction after it is added, not rendered again';
-              if (want2 > hiDb || want2 < LEVEL_MIN_DB) rec.clamped = r2(want2);
-              out.push(rec);
+              var miss = ref - l2;
+              if (isFinite(l2) && Math.abs(miss) > 1 && dB === want) want = dB + miss;
+              out.push({ track: t.name, g0: g0, from: from, to: to, stemLufs: ref, trackLufs: l1, want: want, hiDb: hiDb, atDb: dB, at: isFinite(l2) ? l2 : l1 + dB });
             });
           });
         });
       }, Promise.resolve()).then(function () {
+        // the balance: a track that wants more than its fader gives would be left under the others (on both recordings
+        // two of the six: a default bd909 or perc at 2 is still under a mastered record's drum). So every track comes
+        // down by what the neediest one lacks, and that one sits at the fader's end: the built tracks keep the balance
+        // of their stems, lower. A want over +12 dB is not followed (it is clamped and named): a reading that far off
+        // is more likely a pattern that does not play where its audio does than a level.
+        var live = out.filter(function (x) { return !x.silent; }), down = 0, heldBy = null;
+        live.forEach(function (x) { x.wantC = clamp(x.want, LEVEL_MIN_DB, LEVEL_MAX_DB); if (x.wantC - x.hiDb > down) { down = x.wantC - x.hiDb; heldBy = x.track; } });
+        live.forEach(function (x) {
+          var t = ed.track(x.track); if (!t) return;
+          x.dB = clamp(x.wantC - down, LEVEL_MIN_DB, x.hiDb);
+          t.gain = Math.round(x.g0 * Math.pow(10, x.dB / 20) * 10000) / 10000;
+        });
+        analysis.levelTrim = { from: 0, to: total, peakDb: null, ceilingDb: LEVEL_CEIL_DB, db: 0, balanceDb: down ? -r2(down) : 0, totalDb: down ? -r2(down) : 0, heldBy: heldBy };
         // the built tracks together: a record's stems sum to a limited master, the rebuilt tracks at the same loudness
         // do not (their peaks are not limited), and an import's master has nothing switched on that holds a peak. So
         // the tracks are rendered together once over the whole song, and when the sample peak is over -1 dBFS every
@@ -1628,26 +1666,35 @@
         // instrument and an import gives a track no inserts, so the peak after the trim is the peak before plus the
         // trim; it is not rendered again.
         var names = jobs.map(function (e) { return e.track; });
-        if (!total || !out.some(function (x) { return !x.silent; })) return;
+        if (!total || trim === false || !live.length) return;
         onStep(jobs.length, jobs.length + 1, 'the built tracks together');
         var tT = Date.now();
         return renderOf(names, 0, total).then(function (buf) {
-          var pk = peakOf(buf), rec = { from: 0, to: total, peakDb: r2(20 * Math.log(Math.max(pk, 1e-9)) / Math.LN10), ceilingDb: LEVEL_CEIL_DB, db: 0, seconds: Math.round((Date.now() - tT) / 100) / 10 };
-          analysis.levelTrim = rec;
-          var ceil = Math.pow(10, LEVEL_CEIL_DB / 20);
+          var pk = peakOf(buf), rec = analysis.levelTrim, ceil = Math.pow(10, LEVEL_CEIL_DB / 20);
+          rec.peakDb = r2(20 * Math.log(Math.max(pk, 1e-9)) / Math.LN10); rec.seconds = Math.round((Date.now() - tT) / 100) / 10;
           if (!(pk > ceil)) return;
-          var k = ceil / pk;
-          rec.db = r2(20 * Math.log(k) / Math.LN10);
-          out.forEach(function (x) { var t = ed.track(x.track); if (!t) return; t.gain = Math.round(num(t.gain, 0.8) * k * 10000) / 10000; x.gain = t.gain; if (x.gainDb != null) x.gainDb = r2(x.gainDb + rec.db); });
+          var k = ceil / pk, kDb = 20 * Math.log(k) / Math.LN10;
+          rec.db = r2(kDb); rec.totalDb = r2(kDb - down);
+          out.forEach(function (x) { var t = ed.track(x.track); if (!t) return; t.gain = Math.round(num(t.gain, 0.8) * k * 10000) / 10000; if (x.silent) x.gain = t.gain; else x.dB += kDb; });
         });
       }).then(function () {
-        analysis.levels = out;
+        var tr = analysis.levelTrim || { db: 0, balanceDb: 0, totalDb: 0 };
+        analysis.levels = out.map(function (x) {
+          if (x.silent) return x;
+          var t = ed.track(x.track), rec = { track: x.track, gain: t ? t.gain : null, gainDb: r2(x.dB), from: x.from, to: x.to, stemLufs: r2(x.stemLufs), trackLufs: r2(x.trackLufs), after: r2(x.at + (x.dB - x.atDb)) };
+          // under: how far the track ends under its own audio beyond what every track came down by (0 when it keeps its place)
+          var under = (x.stemLufs + tr.totalDb) - (x.at + (x.dB - x.atDb));
+          if (x.want > LEVEL_MAX_DB || x.want < LEVEL_MIN_DB || Math.abs(under) > 1) { rec.clamped = r2(x.want); rec.under = r2(under); }
+          return rec;
+        });
         analysis.levelSeconds = Math.round((Date.now() - t0) / 100) / 10;
-        var line = 'levels matched to each track\'s own audio (8 bars where it is loudest; integrated loudness; nobody has listened): ' +
-          out.map(function (x) { return x.track + ' ' + (x.silent ? 'kept at ' + x.gain + ' (' + x.silent + ')' : 'gain ' + x.gain + ' (' + (x.gainDb >= 0 ? '+' : '') + x.gainDb + ' dB, bars ' + (x.from + 1) + '-' + x.to + (x.clamped != null ? ', as far as a track\'s level goes: the match wanted ' + (x.clamped >= 0 ? '+' : '') + x.clamped + ' dB, so it stays ' + r2(x.stemLufs - x.after) + ' LU under its audio' : '') + ')'); }).join('; ');
-        var tr = analysis.levelTrim;
-        if (tr && tr.db < 0) line += '; then every one lowered by ' + (-tr.db) + ' dB together, because played together over the whole song they peaked at ' + (tr.peakDb >= 0 ? '+' : '') + tr.peakDb + ' dBFS and nothing on an import\'s master holds a peak (the gains above are after it)';
-        else if (tr) line += '; played together over the whole song they peak at ' + tr.peakDb + ' dBFS';
+        function sg(v) { return (v >= 0 ? '+' : '') + v; }
+        var line = 'levels matched to each track\'s own audio (the 8 bars where that audio is loudest among the bars the track plays in; integrated loudness; a drum track\'s audio is a band of the drums, which holds the other drums\' sound in that range too; nobody has listened): ' +
+          analysis.levels.map(function (x) { return x.track + ' ' + (x.silent ? 'kept at ' + x.gain + ' (' + x.silent + ')' : 'gain ' + x.gain + ' (' + sg(x.gainDb) + ' dB, bars ' + (x.from + 1) + '-' + x.to + (x.clamped != null ? '; the match wanted ' + sg(x.clamped) + ' dB, which is not followed that far: it stays ' + x.under + ' LU ' + (x.under >= 0 ? 'under' : 'over') + ' its place' : '') + ')'); }).join('; ');
+        if (tr.balanceDb < 0) line += '. A track\'s level ends at 2 and ' + tr.heldBy + ' wanted more, so every track is ' + (-tr.balanceDb) + ' dB lower and the tracks keep the balance of their stems';
+        if (tr.db < 0) line += '. Played together over the whole song they peaked at ' + sg(tr.peakDb) + ' dBFS and nothing on an import\'s master holds a peak, so every one is ' + (-tr.db) + ' dB lower again';
+        else if (tr.peakDb != null) line += '. Played together over the whole song they peak at ' + tr.peakDb + ' dBFS';
+        if (tr.totalDb < 0) line += '. In all each track sits ' + (-tr.totalDb) + ' dB under its own audio (the gains above are the final ones)';
         analysis.unverified.push(line);
       }, function (e2) { analysis.unverified.push('matching the instrument tracks\' levels failed (' + ((e2 && e2.message) || e2) + '): the levels read so far are kept'); });
     }
@@ -1684,7 +1731,9 @@
       var sec = an.section ? ed.section(an.section) : null, bars = sec ? sec.bars : undefined;
       var el2 = clone(el); el2.recreation = { type: rec.type, params: rec.params || {}, confidence: 'chosen', why: ['chosen by the user'] };
       var others = ed.doc.tracks.map(function (t) { return t.name; }).filter(function (n) { return !old || n !== old.name; });
-      var def = I.build({ version: 1, bpm: an.bpm, source: an.source, elements: [el2] }, { buffers: audio ? (function () { var m = {}; m[el.id] = audio; return m; })() : {}, existing: others, bars: bars }).tracks[0];
+      // a band of a drums stem is read again as the import read it: by Analysis.drumSteps on the whole stem (ruling 20)
+      var whole = {}; if (b && el.band && el.stem === 'drums') whole[el.stem] = chans(b);
+      var def = I.build({ version: 1, bpm: an.bpm, source: an.source, elements: [el2] }, { buffers: audio ? (function () { var m = {}; m[el.id] = audio; return m; })() : {}, whole: whole, existing: others, bars: bars }).tracks[0];
       if (!audio && old) {                                        // no audio: keep the pattern, converted if needed
         var v = clone(old.variants), k;
         if (old.kind !== def.kind) for (k in v) if (has(v, k)) v[k].cells = v[k].cells.map(function (cl) {
