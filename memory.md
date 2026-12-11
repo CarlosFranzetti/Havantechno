@@ -2,6 +2,18 @@
 
 This file is **Now**: the state to read first when work resumes. It is rewritten as the project moves. What has been done, by date, is in `HISTORY.md`; what is to be done, in order, in `ROADMAP.md`; what is known and held, by subject, in `RESEARCH.md`. The earlier dumps that used to follow here are in `docs/archive/memory-dumps.md`, word for word.
 
+## Since the hand-over (2026-12-10 19:24 EST (00:24 UTC))
+
+Newer than the hand-over section below where the two differ.
+
+- **A new session is coordinating**, working copy `/home/user/Recut`. The container is set up (`~/.recut/venv`, ngspice 42) and the owner's two recordings are at `local/guidance.mp3` and `local/modus.mp3` (git-ignored).
+- **`main` moved** to the tree with E1's finished `bandwidth` unit (ruling 19), after the whole suite passed on a quiet copy of commit `99bece9` (suite exit 0: selfcheck 565, fx 175, faces 2706, info 266, themes-browser 409, the rest as in the coordinator's log) and an independent verifier repeated E1's measurements. One line of the widener that E1 had changed without saying was put back by the coordinator. `themes-browser-check` failed 1 row of 409 once on the earlier tree and passed twice since; the row and the cause are not known.
+- **The unit is in no song yet**: R1 places it in V4. Nobody has listened to it.
+- **Deployed:** the Vercel project `recut` exists; production follows `main`, previews follow `preview`. Nobody has opened either from a session.
+- **The old name** is gone from the pages, the manual, `README.md`, `THIRD_PARTY.md` and the archived studio's headings (the owner's word of 10 December evening); the code that reads files saved under it, and the dated records, keep it.
+- **Running:** D1 (rulings 17 and 20, the imports of Guidance and Modus with stems) and M1 (ruling 20's scoring, then its open faults). Their work in progress is on `preview` in commits labelled WIP.
+- **Waiting on the owner, new:** whether the conversation's export (`local/recut-conversation.md`, uncommitted) goes into the public repository as it is, with the recordings' titles replaced, or not at all.
+
 ## Hand-over to a new session (2026-12-10 13:20 EST (18:20 UTC))
 
 The owner is moving the work to a new cloud session that has only this repository. Read this section first; it is newer than the "Now" section below where the two differ.
