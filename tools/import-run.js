@@ -372,10 +372,10 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
           return h.exportAudio({ scope: { from: a.from, to: a.to }, what: 'mix', tailSeconds: 0 }).then(function (files) { var f = files[0]; putBack(); return { lufs: f.lufs, peakDb: f.peakDb, clipped: f.clipped }; }, function (e) { putBack(); throw e; });
         }, { track: rec.track, from: rec.from, to: rec.to });
         var row = { track: rec.track, bars: [rec.from, rec.to], gain: rec.gain, gainDb: rec.gainDb, stemLufs: rec.stemLufs, before: rec.trackLufs, afterAtImport: rec.after, clamped: rec.clamped == null ? null : rec.clamped,
-                    reopenedLufs: round(solo.lufs, 2), reopenedPeakDb: solo.peakDb, miss: round(solo.lufs - (rec.stemLufs + trimDb), 2) };
+                    reopenedLufs: round(solo.lufs, 2), reopenedPeakDb: solo.peakDb, miss: typeof solo.lufs === 'number' && isFinite(solo.lufs) ? round(solo.lufs - (rec.stemLufs + trimDb), 2) : null };
         report.levels.tracks.push(row);
         check('level of ' + rec.track + ': alone over bars ' + (rec.from + 1) + '-' + rec.to + ' it reads within 1 LU of its own audio' + (trimDb ? ' less the common trim' : '') + (rec.clamped != null ? ' (clamped: not required)' : ''),
-              rec.clamped != null || Math.abs(row.miss) <= 1, row);
+              rec.clamped != null || (row.miss != null && Math.abs(row.miss) <= 1), row);
       }
     }
 

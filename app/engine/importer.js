@@ -646,12 +646,13 @@
     var total = bars > 0 ? bars : r.bars, ph = r.phase || 0, all = r.boundaries.filter(function (x) { return x.bar > 0 && x.bar < total; });
     out.crowded = all.length > total / 12;
     var need = out.crowded ? 0.7 : 0.5;
-    var gridDoubt = o.downbeatKnown === false ? ' (bar 1 is not settled, so the grid itself may be a beat or a bar off)' : '';
+    var gridDoubt = o.downbeatKnown === false ? '; bar 1 is not settled, so the bar lines themselves may be a beat or a bar off and this boundary may be a real one' : '';
     all.forEach(function (x) {
       var low = !(x.confidence >= need), off = ((x.bar - ph) % 4 + 4) % 4 !== 0, why = [];
       if (!low && !off) { out.kept.push(x); return; }
-      if (low) why.push(out.crowded ? 'under 0.7 (a crowded reading)' : 'under 0.5');
-      if (off) why.push('not on the 4-bar grid' + gridDoubt);
+      if (low) why.push(out.crowded ? 'too weak a change for a reading this crowded: under 0.7, with more than one boundary per 12 bars read' : 'too weak a change to trust: under 0.5');
+      // the reader's 4-bar lines need not start at bar 1 (its phrase phase): bar 193 is off them when they run 4, 8, 12...
+      if (off) why.push('not on a 4-bar line' + (ph ? ' (the reader counts its 4-bar lines from bar ' + (((ph % 4) + 4) % 4 + 1) + ')' : '') + gridDoubt);
       var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; }); y.why = why.join(' and ');
       out.left.push(y);
     });
@@ -663,8 +664,8 @@
       r.sections.forEach(function (q) { if (q.start === s0) m = q; });
       out.spans.push({ start: s0, bars: s1 - s0, label: m ? m.label : String.fromCharCode(65 + Math.min(25, i)), name: m ? m.name : null, confidence: i ? out.kept[i - 1].confidence : 1 });
     });
-    out.notes.push('sections are a first guess (Analysis.sections, no model; nobody has listened): boundaries at ' + out.kept.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ')'; }).join(', ') +
-      (out.left.length ? '; left out: ' + out.left.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ', ' + x.why + ')'; }).join('; ') : ''));
+    out.notes.push('sections are a first guess (Analysis.sections, no model; nobody has listened; the figure after each bar is the reader\'s confidence, 0 to 1): boundaries at ' + out.kept.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + ')'; }).join(', ') +
+      (out.left.length ? '. Left out: ' + out.left.map(function (x) { return 'bar ' + (x.bar + 1) + ' (' + x.confidence + '), ' + x.why; }).join('. Left out: ') : ''));
     return out;
   }
   // a track's read pattern over the whole song -> one variant per section letter (A, A2 and A3 share 'A') when that
@@ -693,13 +694,14 @@
     if (!Object.keys(variants).length) { variants.A = { bars: 1, cells: emptyCells(STEPS) }; play = play.map(function () { return 'A'; }); }
     return { variants: variants, play: play, folded: folded };
   }
-  // ruling 20 (Studio Crew, 10 December; M1's figures and call on the channel, 19:13 EST): the three tracks an import
-  // builds from a drums STEM take their steps from Analysis.drumSteps, read once on the whole stem, in place of
-  // Importer.steps on each band of it. Voice by voice, on M1's nine truth renders (the app's own kits, every trigger
-  // known; F of Importer.steps, then of drumSteps): kick 0.951, 0.993; snare 0.363, 0.906 (the 150 Hz to 5 kHz band
-  // read 699 hits for 156 true: kicks and hats sound in it); hats 0.875, 0.890. On Demucs-separated versions of the
-  // same mixes: kick 0.667, 0.698; snare 0.466, 0.647; hats 0.871, 0.919. A band of the full mix (an import without
-  // stems) stays with Importer.steps: both read it equally poorly (kick 0.478, 0.464). The truth is the app's own
+  // ruling 20 (Studio Crew, 10 December; M1's call on the channel at 19:13 EST and final figures at 19:28 EST): the
+  // three tracks an import builds from a drums STEM take their steps from Analysis.drumSteps, read once on the whole
+  // stem, in place of Importer.steps on each band of it. Voice by voice, on M1's nine truth renders (the app's own
+  // kits, every trigger known, true grid; F of Importer.steps, then of drumSteps): kick 0.951, 0.993; snare 0.363,
+  // 0.906 (the 150 Hz to 5 kHz band read 699 hits for 156 true: kicks and hats sound in it); hats 0.875, 0.898. On
+  // HT-Demucs drums stems of the same mixes: kick 0.741, 0.801; snare 0.413, 0.657; hats 0.862, 0.882. Importer.steps
+  // is ahead only in recall (it reads nearly everything in a band). A band of the full mix (an import without stems)
+  // stays with Importer.steps: both read it equally poorly (kick 0.478, 0.464). The truth is the app's own
   // instruments, not a record; nobody has listened. To give a voice back to Importer.steps, set its entry to false.
   var DRUM_READER = { kick: true, snare: true, hats: true };
   // the reading of one whole drums stem -> {kick, snare, hats: cells from bar 1, bars * 16 each, stats}, or null (and why)

@@ -256,9 +256,14 @@ function nodeChecks() {
   var whyOf = function (sf) { var w = {}; sf.left.forEach(function (x) { w[x.bar] = x.why; }); return w; }, cw = whyOf(crowd);
   var loose = I.sectionsFrom({ bars: 96, phase: 0, flat: false, sections: [{ start: 0, label: 'A' }, { start: 32, label: 'B' }], boundaries: [{ bar: 32, confidence: 0.9 }, { bar: 48, confidence: 0.37 }, { bar: 85, confidence: 0.99 }] }, 96, { downbeatKnown: false });
   var lw = whyOf(loose), note = loose.notes.join(' | ');
-  check('sections: each left-out boundary says why in plain words, and an off-grid one adds the grid doubt when bar 1 is not settled',
-    cw[16] === 'under 0.7 (a crowded reading)' && cw[13] === 'not on the 4-bar grid' && lw[48] === 'under 0.5' && lw[85] === 'not on the 4-bar grid (bar 1 is not settled, so the grid itself may be a beat or a bar off)' &&
-    note.indexOf('bar 86 (0.99, not on the 4-bar grid (bar 1 is not settled') >= 0 && note.indexOf('bar 49 (0.37, under 0.5)') >= 0, JSON.stringify(cw) + ' ' + JSON.stringify(lw));
+  var DOUBT = '; bar 1 is not settled, so the bar lines themselves may be a beat or a bar off and this boundary may be a real one';
+  check('sections: each left-out boundary says why in plain words, and one off the 4-bar lines adds the doubt about the bar lines when bar 1 is not settled',
+    cw[16] === 'too weak a change for a reading this crowded: under 0.7, with more than one boundary per 12 bars read' && cw[13] === 'not on a 4-bar line' && lw[48] === 'too weak a change to trust: under 0.5' && lw[85] === 'not on a 4-bar line' + DOUBT &&
+    note.indexOf('Left out: bar 86 (0.99), not on a 4-bar line; bar 1 is not settled') >= 0 && note.indexOf('Left out: bar 49 (0.37), too weak a change to trust: under 0.5') >= 0, JSON.stringify(cw) + ' ' + JSON.stringify(lw));
+  // the reader's 4-bar lines can start off bar 1 (its phrase phase): the reason says where they start, so "bar 193 is
+  // not on a 4-bar line" is not read as a mistake (Guidance without stems, 10 December: phase 3)
+  var phased = I.sectionsFrom({ bars: 208, phase: 3, flat: false, sections: [{ start: 0, label: 'A' }, { start: 63, label: 'B' }], boundaries: [{ bar: 63, confidence: 1 }, { bar: 192, confidence: 1 }] }, 208, { downbeatKnown: true });
+  check('sections: when the reader\'s 4-bar lines do not start at bar 1, a boundary off them says where they start', phased.kept.length === 1 && phased.kept[0].bar === 63 && phased.left.length === 1 && phased.left[0].why === 'not on a 4-bar line (the reader counts its 4-bar lines from bar 4)', JSON.stringify(whyOf(phased)));
   // ruling 20 (Studio Crew D1, 10 December): a drums stem's three tracks take their steps from Analysis.drumSteps, read
   // once on the whole stem (M1's call); without the whole stem, or when the reader fails, Importer.steps on each band
   ['dsp', 'drumsteps'].forEach(function (f) { vm.runInThisContext(fs.readFileSync(path.join(REPO, 'app', 'analysis', f + '.js'), 'utf8'), { filename: f + '.js' }); });

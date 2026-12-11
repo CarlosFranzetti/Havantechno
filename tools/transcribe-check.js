@@ -253,6 +253,31 @@ function drumCase(o) {
   });
 })();
 
+// A kick with no click (a sine sweep) on every beat, a noise snare on beats 2 and 4 over it, hats on the off eighths
+// (D1's made-up kit, 11 December: the snare was read on 1 kick of 16, because the margin a snare must have over the
+// kick's click was taken from the snare's own steps; then, with the late-noise rule, on the kicks that had none).
+(function () {
+  var bpm = 125, sd = 15 / bpm, off = 0.05, bars = 8, x = buf(off + bars * 16 * sd + 0.5), T = { kick: [], snare: [] }, k, p = 0;
+  function add(t, dur, fn) { var i0 = Math.round(t * SR); for (var i = 0; i < dur * SR && i0 + i < x.length; i++) x[i0 + i] += fn(i / SR); }
+  for (k = 0; k < bars * 16; k++) {
+    var t = off + k * sd, st = k % 16;
+    if (st % 4 === 0) { (function () { var ph = 0; add(t, 0.25, function (u) { ph += 2 * Math.PI * (50 + 150 * Math.exp(-u / 0.03)) / SR; return 0.6 * Math.sin(ph) * Math.exp(-u / 0.1); }); })(); T.kick.push(k); }
+    if (st === 4 || st === 12) { add(t, 0.15, function (u) { return 0.6 * (rnd() * 0.6 + 0.4 * Math.sin(2 * Math.PI * 190 * u)) * Math.exp(-u / 0.05); }); T.snare.push(k); }
+    if (st % 4 === 2) add(t, 0.05, function (u) { var w = rnd(), d = w - p; p = w; return 0.25 * d * 0.5 * Math.exp(-u / 0.012); });
+  }
+  var r = A.drumSteps.read({ data: x, sampleRate: SR }, { bpm: bpm, offset: off, swing: 0 }, { bars: bars, fromBarOne: true }), got = { kick: [], snare: [] };
+  r.hits.forEach(function (q) { if (got[q.piece]) got[q.piece].push(q.step); });
+  ['kick', 'snare'].forEach(function (v) {
+    var tp = got[v].filter(function (q) { return T[v].indexOf(q) >= 0; }).length, P = got[v].length ? tp / got[v].length : 0, R = tp / T[v].length;
+    ok(P >= 0.9 && R >= 0.9, 'drums, a noise snare over a kick with no click on beats 2 and 4: the ' + v + ' on its steps only (P ' + P.toFixed(2) + ' R ' + R.toFixed(2) + ', read ' + got[v].length + ' for ' + T[v].length + ')');
+  });
+  var t3 = A.drumSteps.bandTracks(r);
+  ok(r.lead === 0 && r.bars === bars && t3.kick.length === bars * 16 && t3.snare.length === bars * 16 && t3.hats.length === bars * 16 && t3.kick.filter(Boolean).length === got.kick.length, 'drums: fromBarOne gives cells from bar 1 for the bars asked, and bandTracks three rows of that length (kick, snare, hats)');
+  var late = A.drumSteps.read({ data: x, sampleRate: SR }, { bpm: bpm, offset: off + 2 * 16 * sd, swing: 0 }, { fromBarOne: true }), plain = A.drumSteps.read({ data: x, sampleRate: SR }, { bpm: bpm, offset: off + 2 * 16 * sd, swing: 0 });
+  ok(plain.lead === 2 && late.lead === 0 && late.bars === plain.bars - 2 && late.pieces.kick.length === late.bars * 16 && Math.abs(late.offset - (off + 2 * 16 * sd)) < 1e-9 && late.hits.every(function (h) { return h.step >= 0 && h.step < late.bars * 16; }) && [0, 4, 8, 12].every(function (st) { return late.pieces.kick[st]; }),
+     'drums: with bar 1 two bars into the file, fromBarOne leaves the lead bars out (lead ' + plain.lead + ' without it; ' + late.bars + ' bars from bar 1 with it)');
+})();
+
 // ---------------------------------------------------------------- chords
 (function () {
   var bpm = 120, sd = 15 / bpm, off = 0.2, x = buf(off + 32 * sd + 0.5);
@@ -370,6 +395,23 @@ function boundScore(found, truth) { var used = {}, hit = 0, fal = 0; found.forEa
   });
   var F = madeSong({ plan: [['main', 32]] }), rf = A.sections.read(F.mix, F.grid);
   ok(rf.flat && rf.sections.length === 1 && rf.sections[0].bars === 32 && rf.sections[0].confidence <= 0.3, 'sections: a steady 32-bar loop is one section with low confidence (' + rf.sections.length + ' sections, confidence ' + rf.sections[0].confidence + ')');
+  // A stem that holds only leakage (11 December; the suspected cause of 22 sections on one recording's stems): a steady
+  // 48-bar loop with a fourth stem 40 dB under the mix that comes in for 2 to 5 bars and goes for 1 to 4. Measured
+  // against its own loudest bar (the earlier measure, o.stemRef 'own') it splits the loop; against the mix it does not.
+  (function () {
+    var S4 = madeSong({ plan: [['main', 48]] }), n4 = S4.mix.data.length, v4 = new Float32Array(n4), sd4 = 15 / 125, g4 = Math.pow(10, -40 / 20), rms = 0, i, bar = 0, on = true, lp = 0;
+    for (i = 0; i < n4; i++) rms += S4.mix.data[i] * S4.mix.data[i]; rms = Math.sqrt(rms / n4);
+    while (bar < 48) {
+      var len = on ? 2 + Math.floor((rnd() + 1) * 2) : 1 + Math.floor((rnd() + 1) * 2);
+      if (on) { var i0 = Math.round((0.3 + bar * 16 * sd4) * SR), i1 = Math.min(n4, Math.round((0.3 + (bar + len) * 16 * sd4) * SR)); for (i = i0; i < i1; i++) { lp = 0.9 * lp + 0.1 * rnd(); v4[i] = g4 * rms * 3 * lp * (0.6 + 0.4 * Math.sin(2 * Math.PI * 3 * i / SR)); } }
+      bar += len; on = !on;
+    }
+    var mix4 = new Float32Array(n4); for (i = 0; i < n4; i++) mix4[i] = S4.mix.data[i] + v4[i];
+    var in4 = { mix: { data: mix4, sampleRate: SR }, stems: { drums: S4.stems.drums, bass: S4.stems.bass, other: S4.stems.other, vocals: { data: v4, sampleRate: SR } } };
+    var rNow = A.sections.read(in4, S4.grid), rOwn = A.sections.read(in4, S4.grid, { stemRef: 'own' });
+    ok(rNow.flat && rNow.sections.length === 1, 'sections: a steady loop with a fourth stem of leakage 40 dB under the mix, in and out, stays one section (' + rNow.boundaries.length + ' boundaries; ' + rOwn.boundaries.length + ' when each stem is measured against its own loudest bar)');
+    ok(rOwn.boundaries.length >= 3, 'sections: the same input with o.stemRef \'own\' shows the fault the mix reference removes (' + rOwn.boundaries.map(function (x) { return x.bar; }).join(',') + ')');
+  })();
   var dr = F.mix.data.slice(), nd = dr.length; for (var i = 0; i < nd; i++) dr[i] *= 0.75 + 0.25 * i / nd;   // a slow 2.5 dB rise over the loop
   var rd = A.sections.read({ data: dr, sampleRate: SR }, F.grid);
   ok(rd.flat && rd.sections.length === 1, 'sections: the same loop rising 2.5 dB over 32 bars stays one section (' + rd.sections.length + ' sections)');

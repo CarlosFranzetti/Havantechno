@@ -11,7 +11,8 @@
  *       novelty measure. o.threshold (1.0): the novelty a boundary needs. o.snap (true): move a boundary to a multiple of
  *       8, else 4, bars when that bar is within one bar and its change is at least 70 % of the best bar's.
  *   Per bar: level in four bands (dB), spectral flux (onset density), the share of beats with a kick-like low rise, a
- *   12-bin chroma, and with stems each stem's level (dB) and whether it is on (within 30 dB of its loudest bar).
+ *   12-bin chroma, and with stems each stem's level (dB) and how far it is on, both against the mix's loudest bar (on
+ *   from 24 dB under it, off at 36 dB under it), so a stem that holds only leakage does not count as a part.
  *   Novelty at bar b: distance between the mean of bars [b-w, b) and of [b, b+w), on fixed scales (6 dB a unit, kick
  *   share 0.5, flux a factor 2, chroma 0.35, a stem switching on or off 1, each stem's terms divided by the square root of
    *   the number of stems), not normalised to the song, so a flat song
@@ -87,11 +88,17 @@
     var W = o.window > 0 ? o.window | 0 : 4, TH = o.threshold > 0 ? o.threshold : 1.0, MINB = o.minBars > 0 ? o.minBars | 0 : 4, OFF = o.offGrid > 0 ? o.offGrid : 1.5, HOLD = o.hold > 0 ? o.hold | 0 : 4, HOLDTOL = o.holdTol > 0 ? o.holdTol : 0.5, why = [];
     var FM = G.frames(I.mix, { hop: HOP }), P = barFeatures(FM, g, bars);
     var stemNames = Object.keys(I.stems), SP = {};
+    var loudestMix = -Infinity; P.forEach(function (f) { if (f.total > loudestMix) loudestMix = f.total; });
+    // A stem is measured against the MIX, not against its own loudest bar (11 December 2026): a stem that holds only
+    // leakage (the vocals stem of an instrumental, 40 dB under the mix, coming and going) used to count as a part
+    // switching on and off and split a steady loop into sections. A stem is on from 24 dB under the mix's loudest bar,
+    // off at 36 dB under it, in between in proportion; its level counts down to 30 dB under the mix's loudest bar.
+    // o.stemRef 'own' gives the earlier measure (each stem against its own loudest bar).
     stemNames.forEach(function (k) {
       var lv = barFeatures(G.frames(I.stems[k], { hop: HOP }), g, bars).map(function (f) { return f.total; }), mx = -Infinity;
       lv.forEach(function (v) { if (v > mx) mx = v; });
-      SP[k] = lv.map(function (v) { return { level: v, on: v > mx - 30 ? 1 : 0 }; });
-      SP[k].max = mx;
+      if (o.stemRef === 'own') { SP[k] = lv.map(function (v) { return { level: v, on: v > mx - 30 ? 1 : 0 }; }); SP[k].max = mx; }
+      else { SP[k] = lv.map(function (v) { return { level: v, on: Math.max(0, Math.min(1, (v - (loudestMix - 36)) / 12)) }; }); SP[k].max = loudestMix; }
     });
     var stemW = stemNames.length ? 1 / Math.sqrt(stemNames.length) : 0;   // all the stems together weigh about as much as one band of the mix
     var songKick = 0; P.forEach(function (f) { songKick = Math.max(songKick, f.kick); });

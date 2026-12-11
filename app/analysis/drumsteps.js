@@ -219,9 +219,12 @@
     stats.hatSplit = hatSplit && Math.round(hatSplit);
     var snareClick = [];
     for (c = 0; c < K; c++) {
-      var onK = []; if (names[c].name === 'snare') for (k = 0; k < act.length; k++) if (act[k][c] && kickOn(k)) onK.push(H[k][c]);
+      // what the snare template does on the kick's steps. A click sounds on every kick; a template that sounds on six
+      // kicks in ten or fewer is not the click (a kick with no click leaves it silent, and a snare on some kicks is a
+      // snare): then (-1) no margin over the other kicks is asked, only 0.3 of the template's loudest
+      var onK = [], nK = 0; if (names[c].name === 'snare') for (k = 0; k < act.length; k++) if (kickOn(k) && feats[k].flux >= (o.minRise == null ? 3 : o.minRise)) { nK++; if (act[k][c]) onK.push(H[k][c]); }
       onK.sort(function (a, c4) { return a - c4; });
-      snareClick.push(onK.length >= 4 ? onK[Math.floor(onK.length / 4)] : 0);
+      snareClick.push(nK >= 4 && onK.length <= 0.6 * nK ? -1 : (onK.length >= 4 ? onK[Math.floor(onK.length / 4)] : 0));
     }
     var levs = {}, kickStep = {}, gots = [], snPrev = null;
     feats.forEach(function (f, kk) {
@@ -242,7 +245,7 @@
         if ((p === 'tom' || p === 'other') && part[c] < 0.3 * tot) continue;   // a rare piece must carry the step
         // a kick's click is not a snare: on a kick step a snare that carries under a fifth of the step must stand out
         // from what the snare template does on the kick's other steps (1.1 times their lower quartile)
-        if (p === 'snare' && kickOn(kk) && part[c] < 0.2 * tot && !(snareClick[c] > 0 && H[kk][c] >= 1.1 * snareClick[c])) continue;
+        if (p === 'snare' && kickOn(kk) && part[c] < 0.2 * tot && !(snareClick[c] < 0 ? H[kk][c] >= 0.3 * cmax[c] : (snareClick[c] > 0 && H[kk][c] >= 1.1 * snareClick[c]))) continue;
         // a hat's mids are not a snare: on a hat step a weak snare (under 0.3 of its loudest) carrying under a quarter
         if (p === 'snare' && hatC >= 0 && act[kk][hatC] && !kickOn(kk) && H[kk][c] < 0.3 * cmax[c] && part[c] < 0.25 * tot) continue;
         // a snare's noise rings into the next sixteenth: under half the snare before it, it is that snare's
@@ -267,7 +270,8 @@
     // the widest empty space; the groups' means 8 dB and three times the spread inside them apart, 4 dB of empty space
     // between them, the smaller with two steps and a tenth): the upper group has a snare, and a weak snare read on the lower group is the click.
     var lateList = [], lateCut = null, lateTop = 0;
-    gots.forEach(function (q) { q.late = q.f.late != null && q.got.kick != null && q.got.chh == null && q.got.ohh == null && q.got.cym == null ? q.f.late : null; if (q.late != null) lateList.push(q.late); });
+    // (a step with nothing up there at all, attack or after, says nothing: under -60 dB re the stem's loudest, left out)
+    gots.forEach(function (q) { q.late = q.f.late != null && q.f.lateAbs - q.f.late > -60 && q.got.kick != null && q.got.chh == null && q.got.ohh == null && q.got.cym == null ? q.f.late : null; if (q.late != null) lateList.push(q.late); });
     if (lateList.length >= 6 && !o.noLate) {
       var ls = lateList.slice().sort(function (a, c5) { return a - c5; }), minG = Math.max(2, Math.floor(0.1 * ls.length)), bS = -1, bM = null, q4;
       for (var li = minG; li <= ls.length - minG; li++) if (bS < 0 || ls[li] - ls[li - 1] > ls[bS] - ls[bS - 1]) bS = li;       // the widest empty space
@@ -278,7 +282,7 @@
     gots.forEach(function (q) {
       var got = q.got, weak = got._weakSnare, any = false; delete got._weakSnare;
       if (lateCut != null && q.late != null) {
-        if (q.late >= lateCut && got.snare == null) { got.snare = Math.max(-20, q.late - lateTop); stats.lateSnares = (stats.lateSnares || 0) + 1; }
+        if (q.late >= lateCut && got.snare == null && q.f.lateAbs >= -40) { got.snare = Math.max(-20, q.late - lateTop); stats.lateSnares = (stats.lateSnares || 0) + 1; }
         else if (q.late < lateCut && got.snare != null && weak) { delete got.snare; stats.lateClicks = (stats.lateClicks || 0) + 1; }
       }
       Object.keys(got).forEach(function (p) { any = true; (levs[p] = levs[p] || []).push(got[p]); hits.push({ step: q.f.k, t: Math.round(q.f.t * 10000) / 10000, piece: p, lev: got[p] }); });
