@@ -104,7 +104,7 @@ panels' step keys do).
   `priority` row in classics.js from another agent before panels.js had its control; both passed again two minutes later.)
 
 ### Not verified
-- Electron itself (the shell adapter is checked with a fake `HavantechnoShell` in Node, not in a real Electron window), the
+- Electron itself (the shell adapter is checked with a fake `RecutShell` in Node, not in a real Electron window), the
   Download button (Chromium headless download not inspected), the clipboard write (Copy as text falls back to selecting).
 - Chords on the juno play as the lowest note until the sequencer reads `cell.notes` (W2's request to the coordinator).
 - Two Electron windows saving at the same moment (last write wins).
@@ -120,7 +120,7 @@ Presets.rename(type, id, name) -> bool;  Presets.remove(type, id) -> bool
 Presets.capture(host, track) -> params;  Presets.captureKit(host, machine) -> {voices}
 Presets.apply(host, track, id) -> bool        // patch, voice preset or kit; host.setParam per row; one undo step; before start too
 Presets.applyData(host, track, params) -> bool;  Presets.current(host, track, type?) -> id | null
-Presets.exportText(type, id) -> string        // {app: 'havantechno', format: 'preset', version: 1, type, name, params | voices}
+Presets.exportText(type, id) -> string        // {app: 'recut', format: 'preset', version: 1, type, name, params | voices}
 Presets.importText(text) -> {type, id, problems}   // throws Error with a readable message; JSON.parse only, never eval
 Presets.patterns.list / get / save / rename / remove / exportText / importText     // format: 'pattern', {..., pattern}
 Presets.patterns.capture(host, track) / apply(host, track, id, {tempo}) / current(host, track)

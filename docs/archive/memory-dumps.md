@@ -9,7 +9,7 @@ Each dump below has a date and time stamp in UTC.
 
 ### Repo and branch
 
-- This repo, branch `claude/song-synths-sequencer-processors-e79zyb`. Remote `CarlosFranzetti/Havantechno`.
+- This repo, branch `claude/song-synths-sequencer-processors-e79zyb`. Remote `CarlosFranzetti/Recut`.
 - Commits that make up the studio: `546a2c6` and `8ada6b8`. Later commits: `5c15f37` (a README cleanup, authored by the user), `6de79fc` (CLAUDE.md), `b7a1540` (README, PRD, future notes, this memory file).
 - The repo was created by the user. Creating it from this session returned 403, so it was attached with `add_repo`.
 
@@ -42,7 +42,7 @@ Each dump below has a date and time stamp in UTC.
 
 ## Dump 3 at 2026-10-23 16:44:28 UTC
 
-- The studio was moved to `olde Havantechno dub studio/` and is frozen there. A local symlink `studio/` (not in git) stays until the Faceplate agents finish.
+- The studio was moved to `olde Recut dub studio/` and is frozen there. A local symlink `studio/` (not in git) stays until the Faceplate agents finish.
 - Roundtable research is running in `docs/research/`: Gear Crew (gear and pipeline) has 12 round-1 reports and is in round 2; Faceplate (layout and device looks) has 12 round-1 reports and is in its discussion round, with a vote to follow.
 - `context history.md` now carries the periodic dumps (every 7 to 8 updates); this file is kept for the record.
 - Owner decisions still open: repo licence, offline vs in-browser analysis, audio files, hosting headers, whether to use the account's saved design system for mockups (default: no).

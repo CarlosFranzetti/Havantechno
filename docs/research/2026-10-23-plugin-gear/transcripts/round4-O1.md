@@ -6,7 +6,7 @@ Agent model: Opus. Date: 2026-10-23.
 - No web searches.
 - New this round: seven more numpy measurements of the reference MP3, labelled R1–R7 in section 5, alongside my round-2 M0–M9. The method and caveats are given with each. The scripts are in the session scratchpad: `r4_sub.py`, `r4_misc.py`, `r4_sec.py`, `r4_more.py`.
 
-**The owner's direction change** came in while I was writing: Havantechno becomes a Mac/PC desktop DAW. It affects section 3, which addresses it.
+**The owner's direction change** came in while I was writing: Recut becomes a Mac/PC desktop DAW. It affects section 3, which addresses it.
 
 **Notation.** Bar numbers are 0-based on the corrected grid: T0 = 0.568 s, 126 BPM, 1 bar = 1.9048 s. "Steps" are 0-based 16ths.
 
@@ -65,7 +65,7 @@ Band energy relative to 20–300 Hz, per section (M9, carried forward unchanged)
 
 ## 2. Element by element: what to change in the recreation
 
-"Agreed" means the round-3 agents named in brackets support it and no agent disputes it. "Contested" names the disagreement. All changes go in a new folder; `olde Havantechno dub studio/` is frozen (H3, H5).
+"Agreed" means the round-3 agents named in brackets support it and no agent disputes it. "Contested" names the disagreement. All changes go in a new folder; `olde Recut dub studio/` is frozen (H3, H5).
 
 **Kick**
 - **Agreed:**

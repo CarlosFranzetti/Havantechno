@@ -3,7 +3,7 @@ Agent model: Sonnet. Date: 2026-10-23.
 
 ## Scope
 
-A visual-identity system so that Havantechno's 13 synths and 10 processors each look distinct yet read as one product. It covers: device families, an accent hue per family, typography, panel materials (flat vs subtle depth), spacing and density, and how a track colour and a device colour coexist. Ableton's flat theme and Logic's skinned plugin windows are the two poles. Layout (F-H1, F-H2, F-H5), per-device panel contents (F-H3, F-H4), implementation (F-S2) and interaction (F-S5) belong to other agents. I touch them only where colour or type decides something.
+A visual-identity system so that Recut's 13 synths and 10 processors each look distinct yet read as one product. It covers: device families, an accent hue per family, typography, panel materials (flat vs subtle depth), spacing and density, and how a track colour and a device colour coexist. Ableton's flat theme and Logic's skinned plugin windows are the two poles. Layout (F-H1, F-H2, F-H5), per-device panel contents (F-H3, F-H4), implementation (F-S2) and interaction (F-S5) belong to other agents. I touch them only where colour or type decides something.
 
 ## What I looked at
 
@@ -31,7 +31,7 @@ A visual-identity system so that Havantechno's 13 synths and 10 processors each 
 1. Live is the flat pole. A Cubase-forum commenter describes Live at launch as "Simple colors and flat looking objects compared to mostly skeuomorphic design", with a GUI that has barely changed in about 24 years. (search excerpt: https://forums.steinberg.net/t/cubase-14-gui-design-regressions/953624?page=20) This is one user's opinion, not Ableton's.
 2. The same results show the usual Live complaint: some users find the flat grey look dull and ask for skins, and one 2009 poster wanted track colours so as to make "optical groups" for faster recognition. (search excerpt: https://forum.ableton.com/viewtopic.php?p=1680435) That thread is a forum opinion. The excerpt does not say which of the Ableton forum URLs held which remark, so treat the attribution to this URL as approximate.
 3. Live 12 introduced new themes. CDM reports "entirely new Themes, with a new approach to contrast and complimentary color that's easier on the eyes", and the default theme can follow the system light/dark setting. (search excerpt: https://cdm.link/ableton-live-12-everything-new/)
-4. The Live 12 manual has, per the search excerpt, a Theme & Colors section in Settings, where the older Look/Feel preferences were split into Display & Input and Theme & Colors. Its Theme part sets the theme, light/dark/follow-OS, a warm/cool/neutral tone, high contrast, and a Customization tab for grid-line opacity, brightness and colour intensity and hue. It also has automatic track colouring on/off, a default track colour and fewer auto-assigned colours. (search excerpt: https://www.ableton.com/en/live-manual/12/ — the excerpt did not name the exact sub-page, and I could not fetch the manual to confirm.) The useful idea for Havantechno is that theming is parameterised (tone, contrast, intensity, hue), not a fixed palette.
+4. The Live 12 manual has, per the search excerpt, a Theme & Colors section in Settings, where the older Look/Feel preferences were split into Display & Input and Theme & Colors. Its Theme part sets the theme, light/dark/follow-OS, a warm/cool/neutral tone, high contrast, and a Customization tab for grid-line opacity, brightness and colour intensity and hue. It also has automatic track colouring on/off, a default track colour and fewer auto-assigned colours. (search excerpt: https://www.ableton.com/en/live-manual/12/ — the excerpt did not name the exact sub-page, and I could not fetch the manual to confirm.) The useful idea for Recut is that theming is parameterised (tone, contrast, intensity, hue), not a fixed palette.
 5. Live's themes expose named colour tokens. The Max documentation says colour names are tokens that "reference specific colors across Live themes" and adapt to the active theme. (search excerpt: https://docs.cycling74.com/max8/refpages/live.colors) This is the same shape as CSS custom properties: components name a role, the theme supplies the value.
 6. A third-party Live 12 theme tool describes "semantic colors" adjusted with OKLCH controls. (search excerpt: https://deafmanskwx.gumroad.com/landing/embed) It supports using OKLCH for a family palette, but it is a product page, not Ableton documentation.
 7. Track colours in Live are a palette index; one community tool documents indices 0-69, and says so itself. (search excerpt: https://glama.ai/mcp/servers/rephlex187/Ableton-Live-MCP/tools/set_clip_color; community documentation, not Ableton's.)
@@ -149,7 +149,7 @@ Three tiers, selected by a `data-skin` attribute so a device can move between th
 
 - **flat** (default for all 23): `--panel` fill, 1px `--line` border, 4px radius, header with `--fam-wash` ground and a 2px `--fam-ink` underline. This is Ableton's pole, and it is what a 200-bar, 13-track screen needs: no per-pixel cost, no noise.
 - **plate** (optional): flat plus a faint top highlight (`linear-gradient(180deg, rgba(255,255,255,.04), transparent 40%)`) and a 1px inner top edge. CSS only. This is the subtle depth Material recommends for a dark UI (D1: lighten, don't shadow). Use it for the focused or expanded device, so depth means "this is the one you are editing".
-- **skin** (at most four hero devices, only if the group wants a Logic-like moment): a distinct panel ground (an SVG `<pattern>` or a gradient) and a different knob rendering. Candidates: compressor, reverb, kick, bass. This tier costs more per device and must be justified, because the skin must still pass the 3:1 contrast rule for controls (D2). Logic uses the skin tier to tell you which hardware a plug-in imitates (C4). Havantechno's compressor has no model selector, so I would not invent circuit types; a skin without a meaning would be decoration. (Unverified: whether the group wants any skin tier at all.)
+- **skin** (at most four hero devices, only if the group wants a Logic-like moment): a distinct panel ground (an SVG `<pattern>` or a gradient) and a different knob rendering. Candidates: compressor, reverb, kick, bass. This tier costs more per device and must be justified, because the skin must still pass the 3:1 contrast rule for controls (D2). Logic uses the skin tier to tell you which hardware a plug-in imitates (C4). Recut's compressor has no model selector, so I would not invent circuit types; a skin without a meaning would be decoration. (Unverified: whether the group wants any skin tier at all.)
 
 I recommend shipping flat and plate only at first, and adding skin per device only when a device earns it.
 
@@ -188,7 +188,7 @@ Two colours, two jobs, two positions, never competing for the same pixels:
 
 The device registry (name to family) can sit in one plain object next to the parameter specs, so adding a 24th device means one row. The hex values are computed approximations from OKLCH (E), not hand-tuned.
 
-## What Havantechno could borrow
+## What Recut could borrow
 
 - From Ableton: a flat, quiet chassis; theming as parameters (tone, contrast, intensity) over named colour tokens, not a fixed palette (B4, B5); a muted track colour that never shouts over the content.
 - From Logic: the face announces what the device is before you read the label (C2, C4). I reproduce that with a per-device glyph and live hero graph, not with painted skins; the optional skin tier is there if the group wants the fuller version.
@@ -197,7 +197,7 @@ The device registry (name to family) can sit in one plain object next to the par
 
 ## What would not fit (and why)
 
-- Full skeuomorphic skins for all 23 devices. Twenty-three painted panels is a big art budget with no source for how Logic does it; Logic's compressor skins carry meaning (a hardware model) that Havantechno's devices do not have (C3, C4).
+- Full skeuomorphic skins for all 23 devices. Twenty-three painted panels is a big art budget with no source for how Logic does it; Logic's compressor skins carry meaning (a hardware model) that Recut's devices do not have (C3, C4).
 - A free per-device colour picker. It would erase the family signal. Only the track colour is user-editable.
 - Hue as the only cue. Seven chromatic hues on one wheel cannot give 23 distinct colours, and they cannot survive colour-blindness or greyscale. Glyph, label and hero graph carry the rest.
 - Pure Ableton-style grey with no hue. It is what the current page nearly is, and it is the problem the owner's direction (D1 to D3 in `prd.md`) wants solved.

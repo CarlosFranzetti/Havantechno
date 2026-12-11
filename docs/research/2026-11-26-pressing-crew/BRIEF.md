@@ -8,7 +8,7 @@ Written by the coordinator, 26 November 2026 (ET).
 
 ## What exists
 
-Project save and open (`Project.save/open/autosave/restore`, a `.havantechno.json` document that references audio files by path), Export WAV of the whole song (16-bit), a sampler and a reference track for imported audio, the System Editor (arrangement) and Step View, a disabled "Mixer" button in the toolbar, the Electron shell (`app/shell/`, started with `npm start`; no packaging).
+Project save and open (`Project.save/open/autosave/restore`, a `.recut.json` document that references audio files by path), Export WAV of the whole song (16-bit), a sampler and a reference track for imported audio, the System Editor (arrangement) and Step View, a disabled "Mixer" button in the toolbar, the Electron shell (`app/shell/`, started with `npm start`; no packaging).
 
 ## What to build
 
@@ -35,9 +35,9 @@ host.outputDevices() -> Promise<[{id, label}]>
 Project.exportAudio({host, shell, ...exportAudio options}) -> Promise<[{name, path?}]>
 Project.saveBundle({host, shell}) -> Promise<{path}>;  Project.openBundle({shell, host}) -> Promise<doc|null>
 // V3, shell
-HavantechnoShell.pickDirectory({title}) -> Promise<path|null>
-HavantechnoShell.writeFile(path, bytes) -> Promise<true>;  HavantechnoShell.copyFile(src, dst) -> Promise<true>
-HavantechnoShell.joinPath(dir, name) -> string;  HavantechnoShell.appVersion() -> string
+RecutShell.pickDirectory({title}) -> Promise<path|null>
+RecutShell.writeFile(path, bytes) -> Promise<true>;  RecutShell.copyFile(src, dst) -> Promise<true>
+RecutShell.joinPath(dir, name) -> string;  RecutShell.appVersion() -> string
 // V2, interface
 Settings.get(key), Settings.set(key, value), Settings.open(tab), Settings.on('change', fn)   // new file app/ui/settings.js
 ```

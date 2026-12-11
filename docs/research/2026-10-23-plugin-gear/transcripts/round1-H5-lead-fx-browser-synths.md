@@ -99,7 +99,7 @@ Ranked. Costs are as stated in sources; prices not found unless noted.
 
 ## Questions for the Opus agents
 
-- O2: Can Havantechno host a WAM 2.0 plugin, and what is its parameter automation and preset format? I could not verify either.
+- O2: Can Recut host a WAM 2.0 plugin, and what is its parameter automation and preset format? I could not verify either.
 - O1: Is a riser best built from a moving noise bandpass (as now) or from a wavetable or granular sweep? Which would match the reference's riser timing?
 - O2: Licence policy. Is GPL-3 code (webOBXD, Texed) acceptable in the repo, or should the browser route stay on MIT libraries (Tone.js) and our own code?
 

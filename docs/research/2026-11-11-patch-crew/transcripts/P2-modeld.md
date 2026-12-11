@@ -144,7 +144,7 @@ Oversampled worklet cost: 3 voices of oscillators are shared (mono), so one ladd
 
 ## 8. Panel description for P4 (all PRIOR; no panel photograph or manual was seen)
 
-No maker logo, wordmark or model badge. Havantechno wordmark and "HVT-D" instead.
+No maker logo, wordmark or model badge. Recut wordmark and "HVT-D" instead.
 
 Overall: a Minimoog is a wooden case with the control panel tilted back about 20 degrees (a black hinged panel) above a keyboard, wooden "cheeks" at left and right. For a software window: a dark walnut frame (left and right cheek strips, about 6 to 8 percent of the width each) with a black panel between them; the keyboard and the pitch and mod wheels can be a simple strip below (wheels on the left, optional). Panel is matte black with white sans-serif silkscreen text, thin white lines bracketing the sections, section titles in capitals on small coloured or white label bars.
 

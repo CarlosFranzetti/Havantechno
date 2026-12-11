@@ -3,17 +3,17 @@ Agent model: Haiku 5.5. Date: 2026-10-23.
 
 ## Scope
 
-How Ableton Live and Logic Pro give each built-in effect its own panel: which element gets a graph, which gets knobs, how sidechain controls are shown, and what colour accents are used. Then, for Havantechno's 10 processors, which display element each one deserves, using only parameters that already exist in `studio/processors.js`.
+How Ableton Live and Logic Pro give each built-in effect its own panel: which element gets a graph, which gets knobs, how sidechain controls are shown, and what colour accents are used. Then, for Recut's 10 processors, which display element each one deserves, using only parameters that already exist in `studio/processors.js`.
 
 Coverage: the 5 Ableton devices and 5 Logic devices named in the BRIEF were searched. Many specifics are missing (see "Not found"). Web search budget: 12 of 12 used. Two page fetches were tried and failed (DNS lookup refused for help.apple.com and www.musictech.net), so every web fact below rests on a search excerpt. Nothing is marked "verified".
 
-Note for the coordinator: CLAUDE.md in the repo root now gives the studio path as `olde Havantechno dub studio/`. The files I read are at `studio/processors.js` (`/home/user/havantechno/studio/processors.js`). I did not check which path is current.
+Note for the coordinator: CLAUDE.md in the repo root now gives the studio path as `olde Recut dub studio/`. The files I read are at `studio/processors.js` (`/home/user/recut/studio/processors.js`). I did not check which path is current.
 
 ## What I looked at
 
-- `/home/user/havantechno/docs/screenshots/studio-playing.png`: the current track grid. Each track is a card with a 16-step row, M/S buttons, and slider rows with numeric readouts. Inserts appear as a one-line summary ("inserts: eq", "inserts: width") under a "synth parameters" disclosure.
-- `/home/user/havantechno/docs/screenshots/studio-rack.png`: "processors: sends and master". Each processor is a card of labelled sliders with numeric readouts. Cards named "master eq (eq3)", "master glue (compressor)" and similar have a "bypass" button. Sends are plain sliders too.
-- `/home/user/havantechno/studio/processors.js`, `BUILD.*.spec` entries (10 types). Parameters per type:
+- `/home/user/recut/docs/screenshots/studio-playing.png`: the current track grid. Each track is a card with a 16-step row, M/S buttons, and slider rows with numeric readouts. Inserts appear as a one-line summary ("inserts: eq", "inserts: width") under a "synth parameters" disclosure.
+- `/home/user/recut/docs/screenshots/studio-rack.png`: "processors: sends and master". Each processor is a card of labelled sliders with numeric readouts. Cards named "master eq (eq3)", "master glue (compressor)" and similar have a "bypass" button. Sends are plain sliders too.
+- `/home/user/recut/studio/processors.js`, `BUILD.*.spec` entries (10 types). Parameters per type:
   - filter: mode (string), cutoff 20–20000 Hz, q 0.05–20, gain −24–24 dB
   - saturator: drive 0–1, mix 0–1, tone 500–20000 Hz, trim 0–2
   - delay: time 0.01–2 s, division (string, e.g. "3/16"), bpm 40–300, feedback 0–0.95, mix 0–1, tone 300–20000 Hz, pingpong (bool), hp 20–5000 Hz
@@ -85,7 +85,7 @@ Note for the coordinator: CLAUDE.md in the repo root now gives the studio path a
 - Reverbs get an output or IR display (ChromaVerb's curve overlay, Hybrid Reverb's IR zoom).
 - Sidechain is a collapsible sub-panel with its own filter. It is not a separate device.
 
-### Havantechno: display proposal per processor (parameters only)
+### Recut: display proposal per processor (parameters only)
 
 | Processor | Params in spec | Display element | Knobs left on the face | Live or static |
 |---|---|---|---|---|
@@ -112,7 +112,7 @@ gain
 
 Widener note: a live correlation or vectorscope display cannot be built from `width` alone. It needs an AnalyserNode reading the output, which is not a parameter. So the widener's "correlation display" from the BRIEF is not achievable under the parameters-only rule. The static width diagram above is the parameter-only version.
 
-## What Havantechno could borrow
+## What Recut could borrow
 
 - Logic's Channel EQ analyser pattern: a live curve over the static curve, same scale, dB range you can drag. Good for eq3 later. Needs a live read, see Questions.
 - Echo's tunnel idea for delay: repeats as rings or ticks, with spacing equal to the delay time. It fits `time`/`division`/`feedback` directly.
@@ -122,7 +122,7 @@ Widener note: a live correlation or vectorscope display cannot be built from `wi
 
 ## What would not fit (and why)
 
-- Logic's per-circuit skins: Havantechno's compressor has one algorithm (DynamicsCompressorNode). There is no circuit selector to skin.
+- Logic's per-circuit skins: Recut's compressor has one algorithm (DynamicsCompressorNode). There is no circuit selector to skin.
 - Hybrid Reverb's IR zoom and import: the reverb is generated (`K.impulse`), not loaded from a file.
 - Sidechain EQ (Ableton): the sidechain has no filter parameter, so it cannot show one.
 - Tape Delay wow and flutter, Roar routing modes: no matching parameters.
@@ -142,7 +142,7 @@ Widener note: a live correlation or vectorscope display cannot be built from `wi
 - Ableton's device view generally uses a neutral dark-grey panel with small coloured accents. I did not confirm the colours or which devices use them.
 - Ableton's EQ Eight draws a curve with draggable band nodes. Auto Filter has a filter-response graph. Utility has a width control and a gain control. None of this was confirmed by a source.
 - Logic's classic plug-ins are skeuomorphic, with brushed-metal or wood-look faces. Not confirmed for Compressor in particular.
-- The reverb decay mapping in the Havantechno table (size and decay to an envelope) is my own proposal, not a DAW convention.
+- The reverb decay mapping in the Recut table (size and decay to an envelope) is my own proposal, not a DAW convention.
 
 ## Questions for the group
 
@@ -180,6 +180,6 @@ Search excerpts only. No page was fetched successfully (help.apple.com and www.m
 - https://developer.mozilla.org/en-US/docs/Web/API/DynamicsCompressorNode.reduction
 - https://docs.cycling74.com/reference/abl.dsp.tides~ (listed in results; not used for any claim)
 
-Local files read: `/home/user/havantechno/docs/research/2026-10-23-faceplate-layout/BRIEF.md`, `/home/user/havantechno/docs/screenshots/studio-playing.png`, `/home/user/havantechno/docs/screenshots/studio-rack.png`, `/home/user/havantechno/studio/processors.js`.
+Local files read: `/home/user/recut/docs/research/2026-10-23-faceplate-layout/BRIEF.md`, `/home/user/recut/docs/screenshots/studio-playing.png`, `/home/user/recut/docs/screenshots/studio-rack.png`, `/home/user/recut/studio/processors.js`.
 
 Not reached within the 12-search budget: EQ Eight, Auto Filter, Utility, Glue Compressor colour, Logic Space Designer, Phat FX, Stereo Delay, and any device colour accents.

@@ -31,7 +31,7 @@ Both batches are built and every module check passes on one tree. The sampler pl
 | `app/engine/drums.js`: 27 voices under `Drums`, the metal bank as one PeriodicWave per context, chokes, 909 sampled voices synthesized into buffers; `Synths.create` falls back to `Drums` | A12, A7 | drums-check 322; all 27 voices rendered non-silent in A12's Chromium test |
 | 27 drum faces from one table with five shared heroes, 808 and 909 skins, a dotted ring on every prior control | A3 | faces-check 2495 |
 | `fm` instrument (two operators, Chowning index, indexEnv, feedback approximation) and its face | A7, A3 | synths-check 169; Chromium sidebands at carrier ± n·modulator |
-| `programs.js` and `drums.js` in the load order; `HavantechnoShell.readText`; `.sfz` served | A6 | browser-check 26; Xvfb run by A6 |
+| `programs.js` and `drums.js` in the load order; `RecutShell.readText`; `.sfz` served | A6 | browser-check 26; Xvfb run by A6 |
 
 Final counts on one tree, run by the coordinator with exit codes read directly: selfcheck 392, synths 169, drums 322, system-editor 97, faces 2495, step-view 72, processors 92, widgets 157, browser 26.
 

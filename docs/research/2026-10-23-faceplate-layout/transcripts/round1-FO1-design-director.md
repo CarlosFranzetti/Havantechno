@@ -8,7 +8,7 @@ My topic is the principles behind the layouts, not a catalogue of panels. F-H1 t
 1. What is each DAW's layout optimised for, and where does that come from?
 2. Why do Ableton Live and Logic Pro differ, especially on device faces (flat and uniform vs skeuomorphic and per-plugin) and on windows (one fixed window vs floating plug-in windows)?
 3. What should a remixing DAW that starts from a source song borrow from each?
-4. Three layout concepts for Havantechno that differ from each other at the root.
+4. Three layout concepts for Recut that differ from each other at the root.
 
 I give the three concepts equal weight here. My one suggestion comes in round 2, after I have read the other eleven files.
 
@@ -20,7 +20,7 @@ I give the three concepts equal weight here. My one suggestion comes in round 2,
   - `studio.js` builds every control from the `spec` objects through `paramSliders`. It already detects log ranges (`max/min > 50`).
   - Section changes call `refreshPatterns`, which pushes `sec.set` values back into the sliders.
   - `selfcheck.js` loads only `core`, `synths`, `processors`, `sequencer` and `song`. It never loads `studio.js`, so a new UI cannot break the self-check unless it changes engine files.
-- Note: during this round, `CLAUDE.md` was changed to point at a folder named `olde Havantechno dub studio/`. That folder holds the same file names as `studio/`. I read `studio/`, as the brief says.
+- Note: during this round, `CLAUDE.md` was changed to point at a folder named `olde Recut dub studio/`. That folder holds the same file names as `studio/`. I read `studio/`, as the brief says.
 - 12 web searches, all used (listed under Sources). Every page fetch failed with a DNS error (roberthenke.com, musicradar.com, ccrma.stanford.edu). So every external fact below rests on a search-result excerpt and is marked that way.
 
 ## Why Ableton and Logic differ
@@ -55,7 +55,7 @@ CDM called it "probably the biggest UI overhaul Live has ever had – and yet yo
 - easier to read on stage than 3D or gradient styling (same forum excerpt);
 - Live "looks and works like a computer program" and everything on screen has a function (search excerpt: https://ethanhein.substack.com/p/user-interface-case-study-propellerheads-figure).
 
-**What Live optimises for, in my reading:** never losing your place. One window and fixed panels, so spatial memory never breaks. Selection drives the bottom panel. Every device uses the same grammar (title bar, on/off, knobs, meters), so an unfamiliar device can be read in seconds on a dark stage. The cost is that devices look alike. That is exactly what the Havantechno owner objects to in D1.
+**What Live optimises for, in my reading:** never losing your place. One window and fixed panels, so spatial memory never breaks. Selection drives the bottom panel. Every device uses the same grammar (title bar, on/off, knobs, meters), so an unfamiliar device can be read in seconds on a dark stage. The cost is that devices look alike. That is exactly what the Recut owner objects to in D1.
 
 ### Logic Pro: a studio that you can see
 
@@ -86,7 +86,7 @@ CDM called it "probably the biggest UI overhaul Live has ever had – and yet yo
 
 **The two share one move: selection drives a fixed panel.** In Live it is the Detail/Device View at the bottom. In Logic it is the Inspector on the left and the editors at the bottom. Both put the timeline in the middle. Both now have a clip grid beside it. They differ in whether a device's face is information (Live) or identity (Logic).
 
-The owner's D1 ("each device should have its own look") asks for Logic's identity. The single-screen browser setting asks for Live's discipline. Havantechno has to resolve that tension.
+The owner's D1 ("each device should have its own look") asks for Logic's identity. The single-screen browser setting asks for Live's discipline. Recut has to resolve that tension.
 
 ## What a remix DAW should borrow
 
@@ -95,7 +95,7 @@ A remix DAW differs from both references in one way. It always has two versions 
 **From Ableton:**
 1. **One window, fixed areas, no pop-ups.** In a browser tab, floating windows are worse than in Logic: there is no second monitor, and they fight the page scroll. Selection should drive a fixed panel.
 2. **Two views of the same tracks, where swapping the view never changes the sound.** For a remix the useful pair is not Session vs Arrangement but **Source vs Recreation** (or "both"). Each track plays one of them, as in Live, and Logic's split view lets you see both.
-3. **The left-to-right device chain.** Havantechno's engine is already serial: synth, then insert chain, then channel strip (sidechain, sends), then master. A horizontal strip shows that order spatially for free.
+3. **The left-to-right device chain.** Recut's engine is already serial: synth, then insert chain, then channel strip (sidechain, sends), then master. A horizontal strip shows that order spatially for free.
 4. **One control grammar.** Every face uses the same knob drag, double-click reset, value readout and on/off. Distinctness comes from layout, colour and a display, never from different interaction rules. F-S5 should set the grammar.
 
 **From Logic:**

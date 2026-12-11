@@ -4,7 +4,7 @@ Status: written from the code as it stands on `claude/song-synths-sequencer-proc
 
 ## 1. Purpose
 
-The first studio (archived in `legacy/dub-studio/`, and called the Havantechno studio when it was made) is a Web Audio page that recreates a Guidance-style electro track (126 BPM, key B). It has one synth per element, a 16-step sequencer that runs a 200-bar arrangement, a processor rack, and WAV export.
+The first studio (archived in `legacy/dub-studio/`, and called by the project's earlier name when it was made) is a Web Audio page that recreates a Guidance-style electro track (126 BPM, key B). It has one synth per element, a 16-step sequencer that runs a 200-bar arrangement, a processor rack, and WAV export.
 
 ## 2. Users
 
@@ -106,7 +106,7 @@ Earlier:
 ## 4d. Classic instruments and hardware-style windows (direction set 2026-11-11 ET)
 
 - **D15. Classic synths.** The DAW carries its own recreations of a TB-303 (`tb303`), a Minimoog Model D class mono (`modeld`) and a Juno-106 class poly (`juno`), built from circuit analyses, manuals and open-source emulations with every value tagged by its basis. They are both instruments to play and the targets the element classifier loads (D9, D10).
-- **D16. Hardware-style windows.** A device's floating window shows a panel modelled after the hardware, the way Arturia's and Roland Cloud's plugins do: the TR-808 and TR-909 as whole machines with their step keys, the 303, the Model D, the Juno. Layout, colour and control shapes follow the originals; no maker's logo or model badge appears; each carries the project's own mark and a plain model name (HVT-808 and so on with the Havantechno wordmark until 10 December 2026; since then the Recut logo and RC-808, RC-909, RC-303, RC-D, RC-106: section 6e).
+- **D16. Hardware-style windows.** A device's floating window shows a panel modelled after the hardware, the way Arturia's and Roland Cloud's plugins do: the TR-808 and TR-909 as whole machines with their step keys, the 303, the Model D, the Juno. Layout, colour and control shapes follow the originals; no maker's logo or model badge appears; each carries the project's own mark and a plain model name (HVT-808 and so on with the earlier wordmark until 10 December 2026; since then the Recut logo and RC-808, RC-909, RC-303, RC-D, RC-106: section 6e).
 
 ## 4e. Versions 0.2 and 0.3 (direction set 2026-11-26 ET)
 
@@ -133,7 +133,7 @@ The owner answered the questions put on 26 November:
 
 | # | Decision | Answer |
 |---|----------|--------|
-| 1 | The app's name | **Recut.** Applied on 27 November: the app's title, its files (`<name>.recut.json`, read alongside the older `.havantechno.json`), the desktop bridge (`RecutShell`), the application id and the installer names. **Havantechno** stays as the maker's mark on the instrument panels and pages, with the RC model names. The repository keeps its name until the owner renames it. |
+| 1 | The app's name | **Recut.** Applied on 27 November: the app's title, its files (`<name>.recut.json`, read alongside files with the older extension), the desktop bridge (`RecutShell`), the application id and the installer names. The earlier name stays as the maker's mark on the instrument panels and pages, with the RC model names. The repository keeps its name until the owner renames it. |
 | 2 | The owner's computer | A Mac with an Apple chip. |
 | 3 | Builds | An automatic build with installers attached to a draft release. |
 | 4 | Separation models with a non-commercial or missing licence | Optional downloads, labelled as such. |
@@ -147,6 +147,6 @@ The owner renamed the repository to Recut and wrote: "This is recut it used to b
 
 | # | Decision | Answer |
 |---|----------|--------|
-| 1 | The maker's mark | **Recut**, with its logo, everywhere: the Havantechno wordmark no longer appears on panels or pages. This replaces the last sentence of row 1 in section 6d. |
+| 1 | The maker's mark | **Recut**, with its logo, everywhere: the earlier wordmark no longer appears on panels or pages. This replaces the last sentence of row 1 in section 6d. |
 | 2 | The instruments' names | **The RC machines**: RC-303, RC-808, RC-909, RC-D, RC-106 (they were HVT-303 and so on). Read by the coordinator as a new prefix for the five model names; the owner has not yet confirmed that reading. |
 | 3 | What keeps the old names | Dated records only (`docs/research/`, `docs/archive/`, `docs/plans/`, `docs/specs/`, earlier entries of `HISTORY.md`) and the code that still opens files saved under the old name. |

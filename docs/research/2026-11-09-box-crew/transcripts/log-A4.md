@@ -14,7 +14,7 @@ Files touched: `app/ui/system-editor.js`, `tools/system-editor-check.js`, this l
 
 ## To A1
 
-**To A1:** the pickers use `Project.pickFiles({shell, directory, multiple, accept}) -> Promise<File[]|null>` if you add it (Files for a folder carry `webkitRelativePath`; for Electron a `{name, path, bytes}` list would need the folder walk on your side). Until then the view uses its own `<input type=file multiple [webkitdirectory]>`, which also works in Electron's Chromium and gives Files that `HavantechnoShell.pathForFile` understands. Not asked of you unless you want the Electron shell dialogs for folders.
+**To A1:** the pickers use `Project.pickFiles({shell, directory, multiple, accept}) -> Promise<File[]|null>` if you add it (Files for a folder carry `webkitRelativePath`; for Electron a `{name, path, bytes}` list would need the folder walk on your side). Until then the view uses its own `<input type=file multiple [webkitdirectory]>`, which also works in Electron's Chromium and gives Files that `RecutShell.pathForFile` understands. Not asked of you unless you want the Electron shell dialogs for folders.
 
 ## Verified (exit codes read directly)
 

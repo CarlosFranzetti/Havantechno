@@ -18,8 +18,8 @@ Evidence quality is low for layout. Only github.com pages could be fetched in th
 
 ### openDAW (open source, by André Michelle)
 - Licence: AGPL v3 or later, copyright 2025 André Michelle; a separate commercial licence exists for closed-source or incompatible use. (verified: https://github.com/f15u/opendaw) Note: this is the repo copy I could fetch; whether it is the upstream or a fork was not stated on the page.
-- Stack: README says it "tries to avoid external libraries and frameworks"; it lists jszip, markdown-it, d3-force, soundfont2, zod and ffmpeg.wasm; build needs Node.js 23+, TypeScript, Sass. (verified: https://github.com/f15u/opendaw) So the project itself needs a build step; Havantechno cannot reuse its source directly in a no-build repo.
-- Stock devices (README list): Vaporisateur (subtractive synth), Playfield (sample drum computer), Nano (sampler), Tape, Soundfont, MIDI Output, Stereo Tool, Delay, Crusher, Cheap Reverb, Revamp (EQ with spectrum analyser), Arpeggio, Pitch, Zeitgeist, Velocity, Fold, Tidal, Dattorro Reverb, plus a ported Compressor excluded from the commercial licence. (verified: https://github.com/f15u/opendaw) Device names are short, distinctive and jokey; the set maps closely onto Havantechno's synths and processors (kick/clap/hat versus Playfield; delay, reverb, compressor, EQ, saturation-like Crusher/Fold).
+- Stack: README says it "tries to avoid external libraries and frameworks"; it lists jszip, markdown-it, d3-force, soundfont2, zod and ffmpeg.wasm; build needs Node.js 23+, TypeScript, Sass. (verified: https://github.com/f15u/opendaw) So the project itself needs a build step; Recut cannot reuse its source directly in a no-build repo.
+- Stock devices (README list): Vaporisateur (subtractive synth), Playfield (sample drum computer), Nano (sampler), Tape, Soundfont, MIDI Output, Stereo Tool, Delay, Crusher, Cheap Reverb, Revamp (EQ with spectrum analyser), Arpeggio, Pitch, Zeitgeist, Velocity, Fold, Tidal, Dattorro Reverb, plus a ported Compressor excluded from the commercial licence. (verified: https://github.com/f15u/opendaw) Device names are short, distinctive and jokey; the set maps closely onto Recut's synths and processors (kick/clap/hat versus Playfield; delay, reverb, compressor, EQ, saturation-like Crusher/Fold).
 - Layout: reviewers say the timeline and device panel feel familiar to anyone who has used Ableton or Bitwig; it records and arranges audio and MIDI, mixes, and lets users write custom audio effects and MIDI processors in JavaScript. (search excerpt: https://bedroomproducersblog.com/2026/08/22/opendaw-review/ ; the same excerpt set also listed https://midnightrebels.com/no-signup-no-subscription-opendaws-browser-daw-model/ and https://create.routenote.com/blog/?p=18385, and I cannot tell which of them said which part)
 - Maturity: one source calls it a prototype ahead of a September 2026 launch with an event in Cologne on 3 October; another calls it early development. Projects are saved in the browser, so clearing site data loses them. (search excerpt: https://bedroomproducersblog.com/2026/08/22/opendaw-review/)
 - Rendering technology (DOM, SVG or Canvas): the README does not say; a search for it returned nothing about openDAW. Not found.
@@ -110,23 +110,23 @@ Free desktop with cables (Audiotool, per its own marketing):
     |      \__cable__> [Device]                     |
     +-----------------------------------------------+
 
-## What Havantechno could borrow
+## What Recut could borrow
 
-1. Selected-track device chain, shown in one strip: instrument face first, then that track's inserts, each with a bypass toggle (BandLab's chain with power toggle and drag-to-reorder; the same shape reviewers describe for openDAW). It fits Havantechno's data directly (one instrument plus per-track inserts and sends) and replaces 13 always-open slider lists with one open chain.
+1. Selected-track device chain, shown in one strip: instrument face first, then that track's inserts, each with a bypass toggle (BandLab's chain with power toggle and drag-to-reorder; the same shape reviewers describe for openDAW). It fits Recut's data directly (one instrument plus per-track inserts and sends) and replaces 13 always-open slider lists with one open chain.
 2. Each device as its own web component (custom element) with its own face, because that is exactly how WAM plugin GUIs are shipped. It gives per-device looks now and leaves a path for WAM plugins later without a host rewrite. The `wam-plugin` and "WAM Host" element pair is the existing precedent.
 3. Presets as the entry point, not parameters (BandLab's preset-first effects). For a remix DAW, "load source stem settings" can live in the same preset slot.
-4. A device browser with grid and list views and category groups (Audiotool), if Havantechno ever lets users add inserts beyond the fixed 10 processors.
+4. A device browser with grid and list views and category groups (Audiotool), if Recut ever lets users add inserts beyond the fixed 10 processors.
 5. Short, memorable device names with a character (openDAW's Vaporisateur, Playfield, Tidal, Fold). They help each face carry an identity.
 6. A spectrum or curve inside the EQ face (openDAW's Revamp is described as EQ with a spectrum analyser), which is the cheapest way to make one processor visibly different from the others.
 7. A hard cap on chain length (BandLab: 10) to keep the chain strip readable.
-8. Keep project state in the browser but offer export, since browser-only storage loses work when site data is cleared (openDAW warning). Havantechno already has WAV export; project save/export is the missing piece.
+8. Keep project state in the browser but offer export, since browser-only storage loses work when site data is cleared (openDAW warning). Recut already has WAV export; project save/export is the missing piece.
 
 ## What would not fit (and why)
 
-- Audiotool's free desktop with cables. Havantechno has a fixed signal flow (instrument, channel strip, sends, master), so cabling adds work and no musical choice. Also not verified how it looks.
-- Copying openDAW code. AGPL v3+ would extend to Havantechno if code were reused, and its build needs Node 23, TypeScript and Sass; Havantechno has no build step. Borrowing ideas and device vocabulary is fine; borrowing source is a licence decision for the owner.
+- Audiotool's free desktop with cables. Recut has a fixed signal flow (instrument, channel strip, sends, master), so cabling adds work and no musical choice. Also not verified how it looks.
+- Copying openDAW code. AGPL v3+ would extend to Recut if code were reused, and its build needs Node 23, TypeScript and Sass; Recut has no build step. Borrowing ideas and device vocabulary is fine; borrowing source is a licence decision for the owner.
 - GridSound code, same reasoning (AGPL-3.0 per one secondary source).
-- "One Knob" or one-to-two-dial effects (Soundation, BandLab's One Knob) as the whole interface. Soundation's effects are called rudimentary for exactly this reason; Havantechno's processors have 3 to 7 parameters each and the owner wants distinct faces, not simplified ones.
+- "One Knob" or one-to-two-dial effects (Soundation, BandLab's One Knob) as the whole interface. Soundation's effects are called rudimentary for exactly this reason; Recut's processors have 3 to 7 parameters each and the owner wants distinct faces, not simplified ones.
 - Membership-style gating of features (BandLab, Soundtrap, Amped Studio). Not relevant to a repo-hosted studio.
 - A VST remote bridge (Amped Studio): needs a native helper, which contradicts browser-only.
 
@@ -148,7 +148,7 @@ Free desktop with cables (Audiotool, per its own marketing):
 
 ## Questions for the group
 
-1. If the repo's own licence is not AGPL-compatible, we must treat openDAW and GridSound as look-only references. What is Havantechno's licence, or is it undecided? (F-O2 or the coordinator may know.)
+1. If the repo's own licence is not AGPL-compatible, we must treat openDAW and GridSound as look-only references. What is Recut's licence, or is it undecided? (F-O2 or the coordinator may know.)
 2. Is "selected-track chain at the bottom, one instrument face plus its inserts" acceptable as the main stage, given it hides 12 of 13 tracks' parameters at any moment? It trades overview for per-device faces.
 3. Should the face contract be written now so a WAM host could slot in later (F-S2, F-O2)?
 4. Can anyone with working page fetches get a real screenshot description of openDAW's device panel, Audiotool's desktop and Amped Studio's interface? I could not.

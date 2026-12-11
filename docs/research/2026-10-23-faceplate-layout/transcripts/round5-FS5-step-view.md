@@ -7,7 +7,7 @@ The owner now wants a Mac and PC desktop DAW, keeps the voted layout as one view
 
 What I looked at:
 - `REPORT.md` (the voted Strip Bench, as amended) and my own `round1-FS5-interaction.md` and `round2-FS5.md`.
-- The archived engine, read again for this round: `sequencer.js`, `song.js`, `synths.js` and `core.js` in `/home/user/havantechno/olde Havantechno dub studio/`. The repo's CLAUDE.md says that folder is frozen, so every engine change below is meant for the copy in the new build folder. Code facts are marked `(verified: <file> <lines>)`.
+- The archived engine, read again for this round: `sequencer.js`, `song.js`, `synths.js` and `core.js` in `/home/user/recut/olde Recut dub studio/`. The repo's CLAUDE.md says that folder is frozen, so every engine change below is meant for the copy in the new build folder. Code facts are marked `(verified: <file> <lines>)`.
 - 6 web searches (the full budget) on Logic's Step Sequencer, Elektron parameter locks and trig conditions, and Live 12's per-note chance. No page was fetched; each web fact rests on a search excerpt and is marked so. Nothing here was checked by using either product.
 
 Reference check, in one place so the rest of the file can lean on it:
@@ -194,4 +194,4 @@ URLs below were seen in search results this round; none was fetched, so every we
 
 Not found: Elektron's own manual text for parameter locks, trig conditions and the nudge range; how the Logic Mac Step Sequencer lays out subrows beyond "several edit modes for one row"; whether the other ten synths read every voice parameter inside `trigger` (I checked kick, bass and stab).
 
-Local files read: `/home/user/havantechno/docs/research/2026-10-23-faceplate-layout/REPORT.md`, `/home/user/havantechno/docs/research/2026-10-23-faceplate-layout/transcripts/round1-FS5-interaction.md`, `/home/user/havantechno/docs/research/2026-10-23-faceplate-layout/transcripts/round2-FS5.md`, and in `/home/user/havantechno/olde Havantechno dub studio/`: `sequencer.js`, `song.js`, `synths.js`, `core.js`.
+Local files read: `/home/user/recut/docs/research/2026-10-23-faceplate-layout/REPORT.md`, `/home/user/recut/docs/research/2026-10-23-faceplate-layout/transcripts/round1-FS5-interaction.md`, `/home/user/recut/docs/research/2026-10-23-faceplate-layout/transcripts/round2-FS5.md`, and in `/home/user/recut/olde Recut dub studio/`: `sequencer.js`, `song.js`, `synths.js`, `core.js`.

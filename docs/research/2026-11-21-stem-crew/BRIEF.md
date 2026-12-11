@@ -8,7 +8,7 @@ Written by the coordinator, 21 November 2026 (ET). Research and reasoning first;
 
 ## Where the app stands
 
-- `tools/separate.py` runs HT-Demucs (default) or MDX-Net and writes four stems; the Electron shell can call it (`HavantechnoShell.separate`). The drums stem is then split by frequency band, not separated. On the engine's own 16-bar render HT-Demucs scored SDR 24.0 / 17.7 / 19.4 dB (drums, bass, other); nothing is validated on a real record.
+- `tools/separate.py` runs HT-Demucs (default) or MDX-Net and writes four stems; the Electron shell can call it (`RecutShell.separate`). The drums stem is then split by frequency band, not separated. On the engine's own 16-bar render HT-Demucs scored SDR 24.0 / 17.7 / 19.4 dB (drums, bass, other); nothing is validated on a real record.
 - `app/analysis/` decides synth or sample, mono or poly, FM or subtractive, 808 or 909, reverb, and suggests a recreation by rule; `app/engine/importer.js` reads tempo, drum steps and mono notes. Known failures: pitched-part recreations wrong in the import test, hats misread, tempo from a bass line alone, no downbeat, poly parts read as mono, no parameter fitting.
 - Reports: `docs/research/2026-11-09-lab-crew/REPORT.md`, `docs/research/2026-11-11-dubplate-crew/transcripts/log-coordinator.md`.
 

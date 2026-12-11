@@ -3,15 +3,15 @@ Agent model: Sonnet. Date: 2026-10-23.
 
 ## Scope
 
-How to build a distinct panel ("face") for each of the 13 synths and 10 processors in plain HTML, CSS, SVG and JS with no build step, while the parameter spec stays the single source of truth. Covered: knob and slider implementations (SVG, Canvas, DOM) and existing libraries with licences; custom elements; per-device theming with CSS custom properties; meters and scopes with AnalyserNode; pointer, keyboard and touch input; ARIA; performance of many SVG panels. Ends with an architecture for Havantechno and one layout suggestion.
+How to build a distinct panel ("face") for each of the 13 synths and 10 processors in plain HTML, CSS, SVG and JS with no build step, while the parameter spec stays the single source of truth. Covered: knob and slider implementations (SVG, Canvas, DOM) and existing libraries with licences; custom elements; per-device theming with CSS custom properties; meters and scopes with AnalyserNode; pointer, keyboard and touch input; ARIA; performance of many SVG panels. Ends with an architecture for Recut and one layout suggestion.
 
 Not covered: the look of each face (F-S4, F-H3, F-H4), interaction conventions in depth (F-S5), other browser DAWs (F-S1).
 
 ## What I looked at
 
-- `BRIEF.md` (all of it) and both screenshots. `studio-playing.png`: a grid of identical cards, each with a 16-step row and five sliders (level, pan, send delay, send reverb, duck depth) and a collapsed "synth parameters" section. `studio-rack.png`: "processors: sends and master", a grid of boxes that are all label + slider + number, with a bypass button on master units. The screenshot header shows an older product name, not the `HAVANTECHNO STUDIO` that `studio/index.html` has now, so the screenshot predates a rename.
+- `BRIEF.md` (all of it) and both screenshots. `studio-playing.png`: a grid of identical cards, each with a 16-step row and five sliders (level, pan, send delay, send reverb, duck depth) and a collapsed "synth parameters" section. `studio-rack.png`: "processors: sends and master", a grid of boxes that are all label + slider + number, with a bypass button on master units. The screenshot header shows an older product name, not the `RECUT STUDIO` that `studio/index.html` has now, so the screenshot predates a rename.
 - `studio/core.js` (`Kit.defineParams`), `studio/studio.js`, `studio/index.html`, and the `spec:` objects in `synths.js` and `processors.js`. I also read `studio/selfcheck.js` and ran it: `OK: 161 checks passed` before any change. I changed nothing in `studio/`.
-- `CLAUDE.md` changed on disk while I worked. It now names a folder `olde Havantechno dub studio/` as the studio location. That folder exists next to `studio/` and `diff -rq` reports the two as identical, so everything below applies to both; I use the `studio/` paths from the BRIEF.
+- `CLAUDE.md` changed on disk while I worked. It now names a folder `olde Recut dub studio/` as the studio location. That folder exists next to `studio/` and `diff -rq` reports the two as identical, so everything below applies to both; I use the `studio/` paths from the BRIEF.
 - Web: 11 searches (of 12 planned) and 4 page fetches. Two fetches worked (GitHub pages for input-knob and webaudio-controls); the W3C APG page failed (DNS error) and npm `precision-inputs` returned 403.
 
 ## Findings
@@ -28,7 +28,7 @@ Not covered: the look of each face (F-S4, F-H3, F-H4), interaction conventions i
 
 ### F2. Existing knob and slider libraries (licences)
 
-| Library | What it is | Licence | Fit for Havantechno |
+| Library | What it is | Licence | Fit for Recut |
 |---|---|---|---|
 | webaudio-controls (the page I fetched is the `ryoyakawai` fork of `g200kg/webaudio-controls`) | Custom elements: `webaudio-knob`, `webaudio-slider`, `webaudio-switch`, `webaudio-param`, `webaudio-keyboard`. Skinning is mostly raster images (`src` attribute, stitched multi-frame images); without an image the look comes from a `colors` attribute. SVG not mentioned. | Apache-2.0 (verified: https://github.com/ryoyakawai/webaudio-controls). The author's 2013 blog also says Apache 2.0 (search excerpt: https://www.g200kg.com/archives/2013/08/webaudio-contro-1.html). | Permissive, but the raster-skin model fights per-device vector theming with CSS variables. The page did not say whether it is maintained. A search excerpt from a fork listing says the library was built on Polymer 1.x; I did not see that on the page itself, so (unverified). Good as a catalogue of widgets and attributes to copy, not as a dependency. |
 | input-knob (Google Chrome Labs) | One custom element that behaves like `<input type=range>`: `value`, `min`, `max`, `scale`, events `knob-move-start`, `knob-move-change`, `knob-move-end`; themed with CSS and `::part(rotator)`. | Apache-2.0; repository archived by its owner on Sep 27, 2023, read-only (verified: https://github.com/GoogleChromeLabs/input-knob) | Archived, rotates one element only (no value arc). Useful as a reference for the range-like API and `::part` theming. Not a dependency. |
@@ -65,11 +65,11 @@ Not covered: the look of each face (F-S4, F-H3, F-H4), interaction conventions i
 
 ### F6. Performance of many SVG panels
 
-- Search excerpts agree on the mechanism, not on numbers: every SVG element is a DOM node, a DOM change can trigger style, layout, paint and composite, and canvas wins for hundreds to thousands of animated objects (search excerpt: https://blog.logrocket.com/when-to-use-html5s-canvas-ce992b100ee8). The same results say SVG can do well when you change one attribute on a group instead of many nodes, and that canvas does not always win for few objects or large areas (search excerpts: https://news.ycombinator.com/item?id=2575219 and https://www.jointjs.com/blog/jointjs-performance-overview-testing-diagrams-with-100-000-nodes). All of it is anecdotal or dated; nothing measured on Havantechno.
+- Search excerpts agree on the mechanism, not on numbers: every SVG element is a DOM node, a DOM change can trigger style, layout, paint and composite, and canvas wins for hundreds to thousands of animated objects (search excerpt: https://blog.logrocket.com/when-to-use-html5s-canvas-ce992b100ee8). The same results say SVG can do well when you change one attribute on a group instead of many nodes, and that canvas does not always win for few objects or large areas (search excerpts: https://news.ycombinator.com/item?id=2575219 and https://www.jointjs.com/blog/jointjs-performance-overview-testing-diagrams-with-100-000-nodes). All of it is anecdotal or dated; nothing measured on Recut.
 - My estimate: about 193 controls x about 9 DOM nodes (svg, body, track, value arc, pointer, hidden input, label, value text) is roughly 1,700 nodes, plus 13 x 16 step cells. That is well under the "thousands of animated objects" in the excerpts, and nearly all of it is static: a knob changes only when moved, or on a section change. The things that animate every frame are meters, scopes and the step cursor, which should be few and sit on canvas or on one transformed element each.
 - So the main lever is not SVG vs canvas but **how many faces are fully rendered at once**. Rendering the full face only for the selected track (as Ableton's device view does) keeps the detailed DOM to one synth face + its inserts, about 15 to 40 controls. This is design reasoning, to be confirmed with a measurement (see Questions).
 
-## What Havantechno could borrow
+## What Recut could borrow
 
 An architecture in five parts. Everything is plain globals, loaded after `song.js` and before `studio.js`, in the repo's existing style.
 

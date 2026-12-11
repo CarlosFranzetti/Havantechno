@@ -1,4 +1,4 @@
-# Build Crew report: the first build of the Havantechno DAW
+# Build Crew report: the first build of the Recut DAW
 
 Coordinator's report, written 2026-10-24 from the crew's logs (`transcripts/log-A1.md` to `log-A11.md`), the coordinator's own log (`transcripts/log-coordinator.md`, every check run is recorded there with its exit code), the compiled conversation (`DISCUSSION.md`), the brief (`BRIEF.md`) and the contract (`app/CONTRACT.md`). Where a number comes from one agent's run and was not reproduced by the coordinator, this report says so. Nothing here is a new claim: each statement points at the log that carries it.
 

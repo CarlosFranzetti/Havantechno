@@ -3,17 +3,17 @@ Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23.
 
 ## Scope
 
-How Ableton Live and Logic Pro lay out (a) the mixer (track faders, pan, sends, returns, master, meters, solo/mute/arm), (b) the transport bar (play, stop, tempo, position, loop, metronome), and (c) the arrangement timeline (locators, loop brace, section markers, ruler, and how a roughly 200-bar song is navigated). Then a proposal for how Havantechno's transport, its nine sections and its mixer (level, pan, two sends, duck depth per track) could be laid out in plain HTML/CSS/JS.
+How Ableton Live and Logic Pro lay out (a) the mixer (track faders, pan, sends, returns, master, meters, solo/mute/arm), (b) the transport bar (play, stop, tempo, position, loop, metronome), and (c) the arrangement timeline (locators, loop brace, section markers, ruler, and how a roughly 200-bar song is navigated). Then a proposal for how Recut's transport, its nine sections and its mixer (level, pan, two sends, duck depth per track) could be laid out in plain HTML/CSS/JS.
 
 Budget: all 12 planned searches were used. No page was fetched successfully in this session, so every Ableton and Logic fact below rests on a search excerpt. Where an excerpt's page attribution was only inferred from the search result list, I say so in Sources. Several excerpts come from older versions (Live 9/10/11, Logic 9.1.6 and 10.1, the Logic iPad guide, a 2007 article). Those are marked with their version.
 
 ## What I looked at
 
-- BRIEF: `/home/user/havantechno/docs/research/2026-10-23-faceplate-layout/BRIEF.md` (read in full).
-- Screenshots (read): `/home/user/havantechno/docs/screenshots/studio-playing.png` and `/home/user/havantechno/docs/screenshots/studio-rack.png`. The BRIEF's `../../screenshots/` path resolves to `docs/screenshots/`, which is where the files are.
-- `/home/user/havantechno/studio/song.js` (read in full, 112 lines): nine sections, 200 bars, per-track sends and sidechain data, section `set`, `ramp` and `fx` entries.
+- BRIEF: `/home/user/recut/docs/research/2026-10-23-faceplate-layout/BRIEF.md` (read in full).
+- Screenshots (read): `/home/user/recut/docs/screenshots/studio-playing.png` and `/home/user/recut/docs/screenshots/studio-rack.png`. The BRIEF's `../../screenshots/` path resolves to `docs/screenshots/`, which is where the files are.
+- `/home/user/recut/studio/song.js` (read in full, 112 lines): nine sections, 200 bars, per-track sends and sidechain data, section `set`, `ramp` and `fx` entries.
 - Not read: `studio/studio.js`, `studio/index.html`, `studio/sequencer.js`. The claims about how the UI is built come from the screenshots and `song.js` only.
-- Note: `/home/user/havantechno/CLAUDE.md` changed on disk during this session. It now names the studio folder as `olde Havantechno dub studio/` in its serve and selfcheck commands. The BRIEF and the paths in this file use `studio/`, and `studio/song.js` exists and was read. Someone should confirm which folder name is current before round 2 paths are written.
+- Note: `/home/user/recut/CLAUDE.md` changed on disk during this session. It now names the studio folder as `olde Recut dub studio/` in its serve and selfcheck commands. The BRIEF and the paths in this file use `studio/`, and `studio/song.js` exists and was read. Someone should confirm which folder name is current before round 2 paths are written.
 - Web searches (12 of 12): listed under Sources.
 
 ## Findings
@@ -75,7 +75,7 @@ Budget: all 12 planned searches were used. No page was fetched successfully in t
 - Cycle from marker: the Marker List has commands to set the locators to a marker and enable the cycle. Holding Command while dragging a marker up into the top of the Bar ruler sets a cycle with the same position and length. Dragging a cycle down into the Marker track creates a marker. (search excerpt, Apple Logic Pro help, page not confirmed)
 - On iPad, double-tapping a marker and tapping Set Cycle sets the cycle to the marker's length. Markers cannot overlap. (search excerpt: https://support.apple.com/guide/logicpro-ipad/lpipcf2eb4a7/ipados, iPad only)
 
-### C. Havantechno as it is now (from screenshots and song.js)
+### C. Recut as it is now (from screenshots and song.js)
 
 - Top bar (screenshot, verified): title "aasssMaster STUDIO", a guidance label, a Pause/Stop pair, a BPM field (126), a swing slider (0.06), a position readout ("bar 42 · step 9 · mainA"), a single master level bar on the right, two export buttons ("Export section WAV", "Export song WAV"), and a status line ("engine ready · 200 bars · 381 s"). The 381 s is consistent with 200 bars at 126 BPM (200 × 4 × 60 / 126 ≈ 381 s).
 - Section chips row (screenshot, verified): nine chips, each with its length in bars (intro 16, intro2 8, build 16, mainA 32, mainA2 32, break 24, breakEnd 8, mainB 48, outro 16), plus a "loop section" checkbox. The chips are a horizontal list. They have no lengths drawn to scale, and there is no ruler, no loop brace and no locator.
@@ -88,7 +88,7 @@ Budget: all 12 planned searches were used. No page was fetched successfully in t
 
 ### D. Comparison for a 200-bar arrangement and section boundaries
 
-| Need | Ableton Live (search excerpts) | Logic Pro (search excerpts) | Havantechno now |
+| Need | Ableton Live (search excerpts) | Logic Pro (search excerpts) | Recut now |
 |---|---|---|---|
 | Whole-song overview | Overview strip with a box for the visible part; double-click to zoom out | Not found for the Arrangement; ruler scrolls and zooms | None; section chips in a row |
 | Section boundaries | Locators (set anywhere, quantised); loop brace (official text not found) | Arrangement markers abutting on an arrangement track; Marker track in global tracks | Chips only, not drawn to scale |
@@ -99,9 +99,9 @@ Budget: all 12 planned searches were used. No page was fetched successfully in t
 | Arm | Arm, exclusive by default (Live 11, Spanish) | Record Enable on each track header | None (no recording) |
 | Meters | Mixer output meters (per excerpt); master meters not found | Segmented meters, clip indicator, peak display, tap to reset (iPad) | One master bar |
 
-## What Havantechno could borrow
+## What Recut could borrow
 
-- Logic's clip indicator on the output strip (red when above 0 dB, resets on click) is a small, clear way to show the master clipping. Havantechno has only one master bar and no clip cue.
+- Logic's clip indicator on the output strip (red when above 0 dB, resets on click) is a small, clear way to show the master clipping. Recut has only one master bar and no clip cue.
 - Ableton's Overview strip, with a box for the visible window, is the clearest answer to 200 bars. A thin full-song bar above the arrangement, with the visible window marked, would do this in CSS.
 - Logic's arrangement markers that abut with no gap map directly onto the nine `sections` entries. Each section becomes one block whose width is its bar count.
 - Logic's cycle area in the ruler matches the existing "loop section" checkbox. Instead of a checkbox, the selected section can be given a brace over the ruler.
@@ -149,11 +149,11 @@ Why this shape: Ableton's Control Bar groups transport, tempo and position, so t
 
 ## What would not fit (and why)
 
-- Ableton's Session view and clip launching. Havantechno's content is a 16-step pattern per track plus a fixed arrangement, not clips that can be launched freely.
+- Ableton's Session view and clip launching. Recut's content is a 16-step pattern per track plus a fixed arrangement, not clips that can be launched freely.
 - Logic's Live Loops grid. The same reason as above.
-- Arm buttons per track. Havantechno does not record, so an arm would show a state that does nothing. Add arm only with a recording or input feature.
+- Arm buttons per track. Recut does not record, so an arm would show a state that does nothing. Add arm only with a recording or input feature.
 - A full Ableton-style crossfader (A/B assignment). The studio has no DJ-style groups, so it would be an unused control. The Cue Out idea is also DJ-oriented and does not fit yet.
-- Logic's full Mixer window with many aux strips. Havantechno has two named sends and one master, so a wide mixer with empty strips adds noise.
+- Logic's full Mixer window with many aux strips. Recut has two named sends and one master, so a wide mixer with empty strips adds noise.
 - A 200-bar ruler drawn at phone width without scrolling. A 360 px wide phone gives about 1.8 px per bar, too small for section names, so the arrangement needs a zoom or overview, as Ableton does.
 
 ## Build notes (plain HTML/CSS/SVG/JS, no build step)
@@ -175,7 +175,7 @@ Why this shape: Ableton's Control Bar groups transport, tempo and position, so t
 - Logic's aux strip default naming. (unverified)
 - The Logic Mac Cycle area colour in the current version (excerpts disagree: green in 9.1.6, yellow in newer). (unverified which is current)
 - Vertical `writing-mode` range inputs work in current Chrome, Firefox and Safari. (unverified; not checked)
-- Havantechno's `fx` bar values are relative to section start. (unverified; `sequencer.js` not read)
+- Recut's `fx` bar values are relative to section start. (unverified; `sequencer.js` not read)
 
 ## Questions for the group
 
@@ -218,8 +218,8 @@ Search excerpts (no page was fetched in this session):
 - https://support.apple.com/guide/logicpro-ipad/lpipcf2eb4a7/ipados (iPad)
 
 Local files (read in this session):
-- `/home/user/havantechno/docs/research/2026-10-23-faceplate-layout/BRIEF.md`
-- `/home/user/havantechno/docs/screenshots/studio-playing.png`
-- `/home/user/havantechno/docs/screenshots/studio-rack.png`
-- `/home/user/havantechno/studio/song.js`
-- `/home/user/havantechno/CLAUDE.md` (the `selfcheck.js` fake AudioContext note)
+- `/home/user/recut/docs/research/2026-10-23-faceplate-layout/BRIEF.md`
+- `/home/user/recut/docs/screenshots/studio-playing.png`
+- `/home/user/recut/docs/screenshots/studio-rack.png`
+- `/home/user/recut/studio/song.js`
+- `/home/user/recut/CLAUDE.md` (the `selfcheck.js` fake AudioContext note)

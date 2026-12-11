@@ -3,13 +3,13 @@ Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23.
 
 ## Scope
 
-The owner's follow-up: Havantechno becomes a Mac or PC desktop DAW. The voted layout (Strip Bench, `REPORT.md` section 3) stays as the "System Editor" view. Each piece of gear also gets its own floating window with its own look, as in Logic.
+The owner's follow-up: Recut becomes a Mac or PC desktop DAW. The voted layout (Strip Bench, `REPORT.md` section 3) stays as the "System Editor" view. Each piece of gear also gets its own floating window with its own look, as in Logic.
 
 This file covers the floating window for the 13 instruments: a common anatomy, a detailed design for kick, bass and stab, and a family note for the other ten. It also says what a desktop app allows that the browser face (round 1 and 2 of this group) did not.
 
 It does not cover the 10 processors (F-H4's area), the System Editor layout (already voted), or the stem pipeline.
 
-Evidence: no new web searches. Facts about Ableton Live and Logic Pro come from my round-1 file (`round1-FH3-instrument-faces.md`) and are marked as search excerpts there. Facts about Havantechno come from `studio/synths.js` (read in round 1; the parameter list below is copied from it). Design choices are marked as such.
+Evidence: no new web searches. Facts about Ableton Live and Logic Pro come from my round-1 file (`round1-FH3-instrument-faces.md`) and are marked as search excerpts there. Facts about Recut come from `studio/synths.js` (read in round 1; the parameter list below is copied from it). Design choices are marked as such.
 
 ## Window anatomy common to all
 

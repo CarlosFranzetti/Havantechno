@@ -5,7 +5,7 @@ Agent model: Opus. Date: 2026-10-23.
 
 How the current page is built and what ties it to the audio code, an architecture for per-device faces with no build step, how meters get data without hurting the scheduler, performance limits, a migration path that keeps `node studio/selfcheck.js` green at every step, and rough costs for three layout concepts. My code findings come from reading the repo, so they are verified against the files themselves. Web facts are marked as the BRIEF asks.
 
-Housekeeping: during this session, a folder `olde Havantechno dub studio/` appeared next to `studio/`, and CLAUDE.md now points to it. I compared them with `cmp`: all seven `.js` files are byte-identical, and both `index.html` files now carry the "olde Havantechno dub studio" title. Everything below applies to both folders. I use `studio/` as the BRIEF does.
+Housekeeping: during this session, a folder `olde Recut dub studio/` appeared next to `studio/`, and CLAUDE.md now points to it. I compared them with `cmp`: all seven `.js` files are byte-identical, and both `index.html` files now carry the "olde Recut dub studio" title. Everything below applies to both folders. I use `studio/` as the BRIEF does.
 
 ## What I looked at
 
@@ -268,7 +268,7 @@ All numbers are **rough estimates in developer-days** for one person who knows t
 
 **Ranking by cost:** A < B < C. Concept C's UI can sit on top of A or B later as one more view, because the face layer does not care which shell holds it.
 
-## What Havantechno could borrow
+## What Recut could borrow
 
 - From both DAWs: a device is a self-contained panel addressed by a stable id, and the shell decides where it appears. That is the registry plus `seq.devices()` design above.
 - From the Ableton-style chain: only the selected chain is live, which is also the cheapest rendering model.

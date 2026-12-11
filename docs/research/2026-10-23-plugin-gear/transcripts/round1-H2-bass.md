@@ -60,7 +60,7 @@ Browser-only candidates: AudiusProject/303 (browser, licence not found) and tb30
    What here can run in a browser, what has a Web Audio equivalent, what would need reimplementing
 
 - Run in a browser now: AudiusProject/303 (verified: vanilla JS with Web Audio, 16-step sequencer). No licence found, so it can be studied, not copied, until the owner checks.
-- Reimplementation in JS / AudioWorklet: the Open303 ladder/acid model (MIT, so it can be re-implemented with the licence notice kept) and the RAT-style drive from schwung-303 (GPL-3.0, so copying the code would bring GPL terms into Havantechno; re-deriving the math from the description is a separate question for the owner). The studio's own BUILD.bass already has a Web Audio biquad and a shared shaper, so the gap is in the filter model and envelope depth, not in what the Web Audio API can do.
+- Reimplementation in JS / AudioWorklet: the Open303 ladder/acid model (MIT, so it can be re-implemented with the licence notice kept) and the RAT-style drive from schwung-303 (GPL-3.0, so copying the code would bring GPL terms into Recut; re-deriving the math from the description is a separate question for the owner). The studio's own BUILD.bass already has a Web Audio biquad and a shared shaper, so the gap is in the filter model and envelope depth, not in what the Web Audio API can do.
 - Tone.js MonoSynth structure (licence not checked) maps directly onto the studio's existing bass: one oscillator, one filter, filter envelope, amp envelope.
 - Plugin hosting: WAM 2.0 is the browser standard for plugins (unverified). Not needed for the bass unless a third-party bass is hosted.
 - Not browser: all VST, AU, CLAP, hardware and Mz101 binaries (AGPL, no web build found).
@@ -81,7 +81,7 @@ Browser-only candidates: AudiusProject/303 (browser, licence not found) and tb30
 ## Questions for the Opus agents
 1. Filter envelope: the studio's bass has an env of 300 Hz on a cutoff of 220 Hz, so the cutoff moves from about 220 Hz to about 520 Hz and back. Does the reference's mid bass show a larger, faster filter sweep (measured as spectral centroid over each hit)? If yes, the env and decay params need a much larger range than the current spec suggests.
 2. Square layer: the song has `sub: 0`, so the square is silent. Should the reference's mid bass include a square (or pulse) layer, and if so is it an octave down (as the code has it) or on the same octave as the saws?
-3. Licence policy: may Havantechno take algorithms (not code) from GPL-3.0 (jc303, schwung-303, Surge XT, Helm) and AGPL-3.0 (Mz101) projects? The answer decides whether Mz101 and jc303 are references only or sources for code.
+3. Licence policy: may Recut take algorithms (not code) from GPL-3.0 (jc303, schwung-303, Surge XT, Helm) and AGPL-3.0 (Mz101) projects? The answer decides whether Mz101 and jc303 are references only or sources for code.
 
 ## Sources
 Fetched and read (verified):
@@ -124,7 +124,7 @@ Seen in search results (not fetched; claims labelled unverified where used):
 - https://plugindrop.net/posts/best-free-bass-synth-vst/
 
 Local files read:
-- /home/user/havantechno/docs/research/2026-10-23-plugin-gear/BRIEF.md
-- /home/user/havantechno/docs/superpowers/specs/2026-10-21-guidance-studio-design.md
-- /home/user/havantechno/studio/synths.js (BUILD.bass, around lines 216 to 240)
-- /home/user/havantechno/studio/song.js (bass track, line 45)
+- /home/user/recut/docs/research/2026-10-23-plugin-gear/BRIEF.md
+- /home/user/recut/docs/superpowers/specs/2026-10-21-guidance-studio-design.md
+- /home/user/recut/studio/synths.js (BUILD.bass, around lines 216 to 240)
+- /home/user/recut/studio/song.js (bass track, line 45)

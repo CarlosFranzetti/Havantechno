@@ -51,7 +51,7 @@ Not found / not searched (the search budget ran out):
 - Cytomic's own product page and FabFilter's own current product page: not found in results.
 
 ## Recommended gear list
-Ranked by value for rebuilding the Guidance ducking and glue in Havantechno. "Gear" here also means algorithms to copy, since the target is a browser.
+Ranked by value for rebuilding the Guidance ducking and glue in Recut. "Gear" here also means algorithms to copy, since the target is a browser.
 
 1. **Kickstart 2 (Cableguys), as a design reference, approx. EUR 14 / USD 16 (MusicTech, seen 2026-10-23).** It is the closest commercial twin to what the studio already does: MIDI trigger, curve shape, mix, band split. Use it to decide which controls to add to `sidechain` (curve shape, a low-band-only mode, mix). No licensing issue if only the controls are borrowed.
 2. **Duck / Duck 2 (Devious Machines), as a second reference, approx. GBP 20 / USD 27 (v1 listing, undated).** It adds three ideas that fit a scheduler-driven engine: lookahead/offset (free in a sequencer because trigger times are known ahead of the audio clock), MIDI-note filtering, and velocity-scaled depth.

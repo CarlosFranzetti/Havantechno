@@ -377,7 +377,7 @@ Each item: key references, what it does, when it is the right tool here.
   about 16.4 (MEMORY); keep a scalar build or the JS path as fallback. OfflineAudioContext renders use the same
   processors, so determinism holds if the WASM code uses no time or randomness of its own.
 - **Loader fit**: `worklets.js` adds `classics-processor.js` by URL. A WASM processor needs (a) the `.wasm` bytes served
-  next to it (Electron's `havantechno://` scheme and `tools/serve.js` must serve `application/wasm`, MEMORY) or embedded
+  next to it (Electron's `recut://` scheme and `tools/serve.js` must serve `application/wasm`, MEMORY) or embedded
   as base64 in a JS file in `FILES`, and (b) a `Worklets.load` step that compiles the module once per context and hands it
   to `Worklets.node` through `processorOptions`. Embedding keeps "no build step" for users while the repo holds the C
   source, the generated base64 file and a `tools/build-wasm.sh` with the exact clang line; a check must fail if the

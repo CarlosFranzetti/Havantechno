@@ -151,4 +151,4 @@ Seen in search results only (page not opened; facts are from the search summary)
 - https://www.weaponsounds.com/blogs/production-tips/mastering-techno-club-vs-streaming-lufs
 - https://www.masteringthemix.com/pages/how-loud-should-you-master
 
-Local files read: `/home/user/havantechno/docs/superpowers/specs/2026-10-21-guidance-studio-design.md`, `/home/user/havantechno/studio/processors.js` (limiter, widener, chorus builders).
+Local files read: `/home/user/recut/docs/superpowers/specs/2026-10-21-guidance-studio-design.md`, `/home/user/recut/studio/processors.js` (limiter, widener, chorus builders).

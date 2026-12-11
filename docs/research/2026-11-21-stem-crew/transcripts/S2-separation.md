@@ -181,7 +181,7 @@ Memory: Demucs needs at least 3 GB of GPU memory, about 7 GB at defaults (README
 
 ## 6. Recommended pipeline for this app, with licence position
 
-Context assumed: non-commercial, AGPL-3.0-or-later, a few users, desktop Electron, Python sidecar exists, no bundled model files today (models download to `~/.cache/havantechno/models`).
+Context assumed: non-commercial, AGPL-3.0-or-later, a few users, desktop Electron, Python sidecar exists, no bundled model files today (models download to `~/.cache/recut/models`).
 
 ### 6.0 The three licence problems that matter
 

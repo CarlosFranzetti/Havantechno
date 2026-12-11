@@ -1,6 +1,6 @@
 # log-A11: integration review (wave 2, step 1)
 
-Reviewer: A11 (Opus). Repo /home/user/havantechno, branch claude/song-synths-sequencer-processors-e79zyb, head 6ab1499 (working tree has uncommitted edits to tools/browser-check.js, tools/render.js, tools/score.py by their owners). I write only this file. No commits.
+Reviewer: A11 (Opus). Repo /home/user/recut, branch claude/song-synths-sequencer-processors-e79zyb, head 6ab1499 (working tree has uncommitted edits to tools/browser-check.js, tools/render.js, tools/score.py by their owners). I write only this file. No commits.
 
 ## Read
 

@@ -1,12 +1,12 @@
-# Faceplate report: how Havantechno should be laid out
+# Faceplate report: how Recut should be laid out
 
 Coordinator: the Fable session. Written 2026-10-23 17:01:54 UTC. Process: Roundtable (see `../README.md`). This report cites the group's transcripts in `transcripts/`, the compiled debate in `DISCUSSION.md` and the ballot in `VOTE.md`. Where it states a fact about Ableton Live or Logic Pro, the fact comes from an agent's file and carries that file's verification grade; most rest on search excerpts because page fetches failed in the research sandbox. Nothing here was verified by using either DAW.
 
-The mockups are on the canvas **Havantechno Layout Concepts**: https://claude.ai/artifact/Wy3gZLnLoShp6uzxrNVfP7 (private until shared). Five boards: the winner, the runner-up, the remix end-state, the Logic-shaped alternative, and a sheet of device faces.
+The mockups are on the canvas **Recut Layout Concepts**: https://claude.ai/artifact/Wy3gZLnLoShp6uzxrNVfP7 (private until shared). Five boards: the winner, the runner-up, the remix end-state, the Logic-shaped alternative, and a sheet of device faces.
 
 ## 1. The question and how it was answered
 
-With Ableton Live and Apple Logic Pro as references: what are the layout possibilities for Havantechno, and how does each device get its own face, in plain HTML, CSS, SVG and JS with no build step?
+With Ableton Live and Apple Logic Pro as references: what are the layout possibilities for Recut, and how does each device get its own face, in plain HTML, CSS, SVG and JS with no build step?
 
 Twelve agents (five Haiku, five Sonnet, two Opus) researched one topic each (round 1), read all twelve reports and each wrote reactions, one disagreement and one layout suggestion (round 2, `DISCUSSION.md`), then ranked three suggestions each (round 3, `VOTE.md`). The coordinator ruled before the ballot that the vote was for the first layout to ship on today's data (13 tracks, no stems) with a clear slot for the stem pipeline.
 
@@ -61,7 +61,7 @@ F-O2's estimates (`transcripts/round1-FO2-tech-lead.md`, `round2-FO2.md`), label
 - **Strip Bench on top of the base, 7 to 10 days.**
 - Matrix Bench is within a day or two of the same; Stem Bench adds the Compare tab and A/B and depends on stems that do not exist; Tracks and Editors costs 10 to 14 days and was not voted for.
 
-What to build first (F-O2): the device list and the registry with a generic face that reproduces today's sliders, then the drawing loop. That alone fixes two bugs: sliders that ignore section ramps, and a master rack that never refreshes. Build in a new folder, since `olde Havantechno dub studio/` is frozen; the self-check never loads `studio.js`, so no layout work can break its 161 checks (F-O1, F-O2). F-S2 proposes adding the face definitions to the self-check with a lint that every face parameter exists in the spec.
+What to build first (F-O2): the device list and the registry with a generic face that reproduces today's sliders, then the drawing loop. That alone fixes two bugs: sliders that ignore section ramps, and a master rack that never refreshes. Build in a new folder, since `olde Recut dub studio/` is frozen; the self-check never loads `studio.js`, so no layout work can break its 161 checks (F-O1, F-O2). F-S2 proposes adding the face definitions to the self-check with a lint that every face parameter exists in the spec.
 
 ## 7. Decisions the owner should make
 
@@ -85,7 +85,7 @@ Page fetches failed from the sandbox for nearly every DAW documentation page, so
 
 ## 11. Round 5 addendum: desktop, floating windows, the Step View
 
-After the vote the owner redirected the product: Havantechno is to be a **Mac or PC desktop DAW**, the voted layout is kept and named the **System Editor**, each piece of gear gets a **floating window with its own look** as in Logic, and a **Step View** is added in which every step of the sequencer can be modified. Six agents answered in a follow-up round (`transcripts/round5-*.md`). Two more boards are on the canvas: the floating windows over the System Editor, and the Step View.
+After the vote the owner redirected the product: Recut is to be a **Mac or PC desktop DAW**, the voted layout is kept and named the **System Editor**, each piece of gear gets a **floating window with its own look** as in Logic, and a **Step View** is added in which every step of the sequencer can be modified. Six agents answered in a follow-up round (`transcripts/round5-*.md`). Two more boards are on the canvas: the floating windows over the System Editor, and the Step View.
 
 **What the desktop changes (F-O1, F-O2).** F-O1 withdrew its case against floating windows, which was a browser argument; even Live floats plug-in windows and offers a second window, and Logic manages clutter with Link: Single, V to hide all, and screensets. Richer skins are now allowed in floating windows while docked faces stay flat. F-O1's recommended main window is **"one frame, two modes"**: the System Editor and the Step View are the same frame, switched by Tab (or Cmd/Ctrl+1 and 2), so nothing moves when the user switches; a Logic-style Inspector window (option B) was set aside because its close relative scored zero in the vote.
 

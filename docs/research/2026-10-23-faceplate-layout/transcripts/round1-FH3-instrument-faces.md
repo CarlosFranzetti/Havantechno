@@ -3,15 +3,15 @@ Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23.
 
 ## Scope
 
-How the DAW built-in instruments get distinct panels: Ableton Operator, Wavetable, Drift, Analog, Drum Synths, Simpler; Logic Alchemy, Retro Synth, ES2, Sculpture, Drum Synth, Quick Sampler. Then a proposal for Havantechno's 13 synths, grouped into families, each given a face built only from its existing parameters in `studio/synths.js`. Effect faces are F-H4's. Whole-window layout is F-H1 and F-H2's.
+How the DAW built-in instruments get distinct panels: Ableton Operator, Wavetable, Drift, Analog, Drum Synths, Simpler; Logic Alchemy, Retro Synth, ES2, Sculpture, Drum Synth, Quick Sampler. Then a proposal for Recut's 13 synths, grouped into families, each given a face built only from its existing parameters in `studio/synths.js`. Effect faces are F-H4's. Whole-window layout is F-H1 and F-H2's.
 
 Verification status: every fact below rests on a search excerpt. The one page fetch I tried (ableton.com manual) failed with `getaddrinfo ENOTFOUND`, so nothing is `verified:`. Where an excerpt does not say which of several returned URLs it came from, I list the candidates and say so.
 
 ## What I looked at
 
 - `BRIEF.md` (read in full).
-- Screenshots: `/home/user/havantechno/docs/screenshots/studio-playing.png` and `/home/user/havantechno/docs/screenshots/studio-rack.png`.
-- `/home/user/havantechno/studio/synths.js`: the `spec:` block of all 13 instruments. I did not read `studio.js`, `index.html` or `core.js`, so I do not know how the track-card sliders are generated.
+- Screenshots: `/home/user/recut/docs/screenshots/studio-playing.png` and `/home/user/recut/docs/screenshots/studio-rack.png`.
+- `/home/user/recut/studio/synths.js`: the `spec:` block of all 13 instruments. I did not read `studio.js`, `index.html` or `core.js`, so I do not know how the track-card sliders are generated.
 - Web search: 12 of 12 used (the budget is exhausted):
   1. Operator interface sections
   2. Wavetable device view
@@ -29,7 +29,7 @@ Verification status: every fact below rests on a search excerpt. The one page fe
 
 ## Findings
 
-### A. What Havantechno looks like now (from the screenshots)
+### A. What Recut looks like now (from the screenshots)
 
 - `studio-playing.png`: every track is an identical card. Each card has a name, a type label (`kick kick`), M and S buttons, a 16-step row, then the same five sliders (level, pan, send delay, send reverb, duck depth), then a collapsed "synth parameters" disclosure. Two cards add an extra line ("inserts: eq" under bass, "inserts: width" under stab). The only visible differences between instruments are the title and the slider values.
 - Sliders are the only control type. Values are in cyan. The Pause button and the title are in pink. The card background is dark.
@@ -123,7 +123,7 @@ Not answered directly by any excerpt. What the excerpts do show:
 - Logic's DMD puts a drum grid on the front, and Retro Synth gives each engine its own colour. So Logic separates by colour per engine and by container (a pad grid), and Ableton separates by name and by the rack.
 - The Quick Sampler Slice mode colour code (yellow and blue) shows that a display can carry meaning through colour.
 
-### F. Havantechno's 13 synths: parameter inventory (from `synths.js`)
+### F. Recut's 13 synths: parameter inventory (from `synths.js`)
 
 | Synth | Params | Kinds of control |
 |---|---|---|
@@ -145,7 +145,7 @@ Notes on the spec:
 - `level` appears both in the spec and on the track card (see A).
 - Some drawing inputs are code constants, not spec parameters: the six hat ring ratios, the 95 Hz start of the impact drop, the 40 ms kick and perc sweeps, and the 4 s riser default. The face can draw them, but they are not tweakable parameters.
 
-## What Havantechno could borrow
+## What Recut could borrow
 
 The borrowable idea from both DAWs is that a face is built around the thing the instrument does, not around a generic slider list. Ableton shows the sound's stages (oscillators → filter → modulators). Logic gives each engine a colour and a fixed three-band arrangement. Logic's DMD and Ableton's DS Rack both group drum voices into one rack-like unit.
 
@@ -233,7 +233,7 @@ Search excerpts (no page fetched successfully):
 - https://deafmanskwx.gumroad.com/l/mrrera
 
 Local files:
-- /home/user/havantechno/docs/research/2026-10-23-faceplate-layout/BRIEF.md
-- /home/user/havantechno/docs/screenshots/studio-playing.png
-- /home/user/havantechno/docs/screenshots/studio-rack.png
-- /home/user/havantechno/studio/synths.js
+- /home/user/recut/docs/research/2026-10-23-faceplate-layout/BRIEF.md
+- /home/user/recut/docs/screenshots/studio-playing.png
+- /home/user/recut/docs/screenshots/studio-rack.png
+- /home/user/recut/studio/synths.js

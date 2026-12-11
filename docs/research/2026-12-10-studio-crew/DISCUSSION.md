@@ -256,7 +256,7 @@ The brief's team table was written before the rename of 10 December: where it sa
 
 **Owner:** Quoted in the coordinator's log, after the owner declined the resumption: "This is recut it used to by havantepe rebrand very thing with the new logo and update all references to recut then update the graphics on all the machines to RC-Machines". (log-coordinator.md, 10:27 EST)
 
-**Coordinator (log):** Ruling 10, the coordinator's reading of the owner's words. The maker's mark is Recut with its logo, everywhere. The word HAVANTECHNO no longer appears on a panel or a page. RC-Machines is read as a new prefix for the five model names: RC-303, RC-808, RC-909, RC-D and RC-106. The owner has not confirmed that reading. Dated records keep the old names, and the storage keys keep their prefix. (log-coordinator.md, 10:27 EST, ruling 10)
+**Coordinator (log):** Ruling 10, the coordinator's reading of the owner's words. The maker's mark is Recut with its logo, everywhere. The word RECUT no longer appears on a panel or a page. RC-Machines is read as a new prefix for the five model names: RC-303, RC-808, RC-909, RC-D and RC-106. The owner has not confirmed that reading. Dated records keep the old names, and the storage keys keep their prefix. (log-coordinator.md, 10:27 EST, ruling 10)
 
 **Coordinator (log):** Done with no agent running: HVT became RC and hvt became rc in 68 living text files; the panel keys, the worklet processor names and the page globals changed. User presets saved under the old machine keys are read under the new ones. The panels draw the Recut logo at the places where the wordmark stood. Fifteen screenshots were retaken. (log-coordinator.md, 10:27 EST)
 
@@ -270,7 +270,7 @@ The brief's team table was written before the rename of 10 December: where it sa
 
 ## 16. The archived studio's folder moves to legacy/dub-studio (10:27 EST)
 
-**Coordinator (log):** The folder olde Havantechno dub studio was moved to legacy/dub-studio/, with every living path that names it. Its files are unchanged. The path-protection hook names the new folder. (log-coordinator.md, 10:27 EST)
+**Coordinator (log):** The folder olde Recut dub studio was moved to legacy/dub-studio/, with every living path that names it. Its files are unchanged. The path-protection hook names the new folder. (log-coordinator.md, 10:27 EST)
 
 **Coordinator (log):** This was done under ruling 4, with no agent running at the time. (log-coordinator.md, 10:27 EST)
 

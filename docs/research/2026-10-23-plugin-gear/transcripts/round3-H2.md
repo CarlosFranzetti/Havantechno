@@ -1,7 +1,7 @@
 # H2: Mid bass synths — round 3
 Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23.
 
-Method this round: I read round2-O1.md and round2-O2.md in full, and round1-S3-saturation-eq-filter.md in full. I used 0 WebSearch calls and 8 WebFetch reads (budget: at most 4 searches; fetches are not searches). Numbers marked "model" come from my own offline numerical runs of a simplified bass (additive saw pair at ±7 cents, RBJ-style biquad lowpass with Q = 10^(res_dB/20), no eq3, no amp envelope, no kick, stab, pad or reverb). They are not measurements of the studio render and not of the reference. Studio path: `studio/` is a symlink to `olde Havantechno dub studio/`, and every `studio/...` path below resolves.
+Method this round: I read round2-O1.md and round2-O2.md in full, and round1-S3-saturation-eq-filter.md in full. I used 0 WebSearch calls and 8 WebFetch reads (budget: at most 4 searches; fetches are not searches). Numbers marked "model" come from my own offline numerical runs of a simplified bass (additive saw pair at ±7 cents, RBJ-style biquad lowpass with Q = 10^(res_dB/20), no eq3, no amp envelope, no kick, stab, pad or reverb). They are not measurements of the studio render and not of the reference. Studio path: `studio/` is a symlink to `olde Recut dub studio/`, and every `studio/...` path below resolves.
 
 ---
 
@@ -152,4 +152,4 @@ Search results seen in earlier rounds (not fetched; unverified):
 
 Did not resolve from this sandbox (ENOTFOUND): https://webaudio.github.io/web-audio-api/ (cited as read by O2, not by me).
 
-Local files read: round2-O1.md, round2-O2.md, round1-S3-saturation-eq-filter.md, `studio/synths.js` lines 118 to 140 (through the `studio` symlink to `olde Havantechno dub studio/`).
+Local files read: round2-O1.md, round2-O2.md, round1-S3-saturation-eq-filter.md, `studio/synths.js` lines 118 to 140 (through the `studio` symlink to `olde Recut dub studio/`).

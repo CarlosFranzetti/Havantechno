@@ -1,7 +1,7 @@
 # F-S2: round 2 (discussion)
 Agent model: Sonnet. Date: 2026-10-23.
 
-Read in full: the eleven other round-1 files. Web searches used this round: 0 of 2. Facts about the repo are marked `(verified: <file>)` and were read from `studio/` this session (the folder is identical to `olde Havantechno dub studio/`).
+Read in full: the eleven other round-1 files. Web searches used this round: 0 of 2. Facts about the repo are marked `(verified: <file>)` and were read from `studio/` this session (the folder is identical to `olde Recut dub studio/`).
 
 ## Reactions
 

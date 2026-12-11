@@ -22,7 +22,7 @@ I read all twelve round-1 files in full (H1–H5, S1–S5, O1, and my own O2), p
 
 Most of the owner decisions in section 5 come from these clashes.
 
-The studio folder is now `olde Havantechno dub studio/`. `studio/` is a symlink to it, so every `studio/...` path below still resolves.
+The studio folder is now `olde Recut dub studio/`. `studio/` is a symlink to it, so every `studio/...` path below still resolves.
 
 ## 1. What the category reports confirm or contradict in my round 1
 
@@ -52,7 +52,7 @@ The studio folder is now `olde Havantechno dub studio/`. `studio/` is a symlink 
    - S5 adds that stem separation arrived in **Live 12.3, Suite only** (S, ableton.com and mixdownmag).
    - My Context7 read of the Live 12 manual confirmed the four stems and the two quality modes, but not the edition.
 8. **The device contract maps onto WAM.**
-   - H5 asks whether Havantechno can host a WAM. Answer: yes, through an adapter. `seq.addTrack` already accepts a ready-made instrument object.
+   - H5 asks whether Recut can host a WAM. Answer: yes, through an adapter. `seq.addTrack` already accepts a ready-made instrument object.
    - The open costs are async construction and creating every plugin again on the `OfflineAudioContext`.
 
 **Contradicted or qualified (corrections to my round 1)**
@@ -60,7 +60,7 @@ The studio folder is now `olde Havantechno dub studio/`. `studio/` is a symlink 
 9. **"No verified source describes recovering synth patches from audio."** Too strong. O1 found:
    - **Synplant 2 Genopatch**, which "crafts synth patches from audio recordings" (search grade).
    - **Syntheon**, which infers Vital presets from audio (Apache-2.0, fetched).
-   - Neither is a DAW, and both are locked to one engine. My corrected claim: no *DAW* does it, and no tool does it for an arbitrary synth. Havantechno's case — small in-house synths with offline render — is the one O1 judges practical, by search-based fitting.
+   - Neither is a DAW, and both are locked to one engine. My corrected claim: no *DAW* does it, and no tool does it for an arbitrary synth. Recut's case — small in-house synths with offline render — is the one O1 judges practical, by search-based fitting.
 10. **"There is no polysynth built for stabs."** True only of the wam-community list. H3 and H5 found browser polysynths outside it:
     - junox: Juno-60, AudioWorklet, GPL-3.0, F.
     - webOBXD: OB-X, WAM, GPL-3.0, F.
@@ -335,6 +335,6 @@ Carried over from my round 1 and cited above:
 - https://github.com/grame-cncm/faustwasm
 - https://github.com/surge-synthesizer/surge/pull/8597
 
-Local files read: the eleven round-1 transcripts in `transcripts/`, `/home/user/havantechno/prd.md`, `/home/user/havantechno/future.md`, and the repo root listing (no LICENSE or COPYING file).
+Local files read: the eleven round-1 transcripts in `transcripts/`, `/home/user/recut/prd.md`, `/home/user/recut/future.md`, and the repo root listing (no LICENSE or COPYING file).
 
 All other facts in sections 2 and 3 are taken from the named agents' round-1 files at the grade they gave. Their URLs are in those files' Sources sections.

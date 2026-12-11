@@ -20,8 +20,8 @@ I agree, and it settles how to use Concept C. The best part of C was showing the
 
 F-O2's coupling C3 (the 208 class toggles run inside the scheduler's `tick`) and C4 (sliders ignore ramps) matter for design, not only for code. A face that is the identity of a device must move when the arrangement moves it, otherwise it lies. So their steps 1 and 2 (device list, registry with a generic face, one rAF loop) come before any visual work, whichever layout wins.
 
-**F-S4**: "Logic's compressor skins carry meaning (a hardware model) that Havantechno's devices do not have."
-This answers my round-1 question 2 and retires my Concept B. The skeuomorphism I described in round 1 was justified by the meaning of each skin: the Compressor's Circuit Type picks a model compared to named hardware (my round 1, from the dummies.com excerpt; F-S4 C4 lists the same models). Havantechno's compressor is one `DynamicsCompressorNode` (F-H4, "What would not fit"), so a hardware plate would be decoration.
+**F-S4**: "Logic's compressor skins carry meaning (a hardware model) that Recut's devices do not have."
+This answers my round-1 question 2 and retires my Concept B. The skeuomorphism I described in round 1 was justified by the meaning of each skin: the Compressor's Circuit Type picks a model compared to named hardware (my round 1, from the dummies.com excerpt; F-S4 C4 lists the same models). Recut's compressor is one `DynamicsCompressorNode` (F-H4, "What would not fit"), so a hardware plate would be decoration.
 
 I adopt F-S4's three tiers as written:
 - flat for every device;
@@ -39,7 +39,7 @@ I had not seen this. It changes what a face must show. A knob needs a visible ow
 
 Otherwise a user tweaking `stab.cutoff` in `mainA` will think the face is broken. Their rule set 4 (a dot on the label, an arc behind the knob for a ramp) belongs in the face contract from the first version.
 
-**F-H4 and F-H3**: their per-device display tables (F-H4's table under "Havantechno: display proposal per processor", F-H3 section F onwards) are the content of my "signature display" idea. Both draw only from existing `spec` keys, so no engine work is needed. Every device's hero graph is now named, and each one agrees with F-S4's section 6 glyph table. I would treat the three tables as one list.
+**F-H4 and F-H3**: their per-device display tables (F-H4's table under "Recut: display proposal per processor", F-H3 section F onwards) are the content of my "signature display" idea. Both draw only from existing `spec` keys, so no engine work is needed. Every device's hero graph is now named, and each one agrees with F-S4's section 6 glyph table. I would treat the three tables as one list.
 
 ## Answers
 

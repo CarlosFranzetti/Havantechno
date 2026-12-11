@@ -428,3 +428,74 @@ Checks:
   host.analyze passes `tp.downbeatKnown` from Importer.withGrid. One importer-check row: 41, exit 0.
 - Ruling 17 (matchTrackLevels in host.js) was written before the stop. In Node there is no OfflineAudioContext, so it
   gives the skip line. It has not yet run on Guidance.
+
+## 2026-12-10 19:27 EST (00:27 UTC): a new D1 takes over; the separator on a fresh container; ruling 17 seen in a browser (no stems)
+
+A new agent, working from this log, the channel, the brief and the coordinator's log (rulings 17, 18, 20); the earlier
+D1 cannot be resumed. How I know: each figure comes from the run named beside it. Nobody has listened to any of it, and
+there is no ground truth for the two recordings (named only Guidance and Modus; they and everything cut from them stay
+under the git-ignored local/).
+
+The separator did not work here, and the import said nothing was wrong until its last lines:
+- Run: `node tools/import-run.js --file local/guidance.mp3 --mode stems --out local/runs/guidance-sep --root
+  local/serve-root --export 32:48` (the dialog's own "Separate into stems"). Exit 1, 17 of 20: no stem lanes.
+  The dialog's separate stage read "done" after 17 s and the import went on with the mix.
+- Cause (read in the installed package, `demucs/hf.py` and `pretrained.py`): this container's demucs is 4.1.0, which
+  takes `<signature>.safetensors` from the Hugging Face Hub into the Hub's cache. tools/separate.py loaded the model,
+  then looked for the weight file only under torch hub's `checkpoints/` to record its hash, did not find it and exited 1.
+- Change, tools/separate.py: `demucs_weight_files()` looks in both caches (no torch or demucs import); the sidecar's
+  `weights` and `--check`'s `htdemucsCached` use it. `--check` now says `htdemucsCached: true` here.
+- Not changed: the dialog shows a failed separation as a finished stage ("done") and falls back to the mix; the only
+  word of it is the first line of the report's unverified list. That is import-view.js and project.js; noted, not touched.
+- Guidance separated once, from the WAV the dialog had uploaded: `python tools/separate.py <upload>.wav --out
+  local/stems/guidance --model htdemucs`. 32 min 0 s wall, 44 min CPU, on four cores shared with two other agents
+  (load average about 10); residual -39.2 dB against the mix. ffmpeg's decode of the recording and Chromium's are the
+  same samples (largest difference 4e-6, lag 0), so Modus is separated from the MP3 directly.
+
+tools/import-run.js (mine):
+- A second run into the same --out waited for ever: the saved project has the same name as the last run's, and the
+  harness told a new file by its name. It now goes by modification time. (I stopped that run by hand; its processes
+  are gone.)
+- New level rows (default on, `--no-levels` skips): when the import matched levels (analysis.levels), each matched
+  track is exported alone, in the reopened project, over the bars the match used and must read within 1 LU of its own
+  audio less the common trim; a clamped match is listed, not failed. With --export, the instruments export must not
+  clip. `report.levels` holds the rows.
+
+Ruling 17 in a browser, first on Guidance WITHOUT stems (the run above, then `--mode mix` into local/runs/guidance-mix):
+- It runs. 9.6 s for three tracks (two 8-bar renders each), about 1.6 s a render.
+- What it gave, before any change of mine (gain from the fixed 0.8; LUFS over the 8 bars it chose):
+  - kick: +5.61 dB (gain 1.5261), bars 192-199; band -10.86, track before -16.47, after -10.86.
+  - snare: written +12 dB (gain 3.1849), bars 57-64; band -16.87, track before -28.17, after -20.21: 3.3 LU short.
+  - hats: +1.14 dB (gain 0.9122), bars 97-104; band -22.76, before -23.9, after -22.76.
+- Two faults:
+  1. A track's level stops at 2 (the channel strip's fader, processors.js `gain: {min: 0, max: 2}`), so a written gain of
+     3.18 plays as 2. The match allowed +12 dB, wrote a number the engine does not play, and did not say the snare stayed
+     3.3 LU under its band. Now the match is clamped at what the fader gives (+7.96 dB from 0.8), `clamped` carries
+     the gain it wanted, and the report line says how far under its audio the track stays.
+  2. The three matched tracks together clipped: instruments export of bars 33-48, peak +1.32 dBFS, 22 clipped samples
+     (ruling 17 says the sum must not clip). A record's stems sum to a limited master; rebuilt tracks at the same
+     loudness have their peaks, and an import's master has nothing on. Now the built tracks are rendered together once
+     over the whole song and, when the sample peak is over -1 dBFS, all are lowered by the same amount, and the report
+     says so (analysis.levelTrim). I first tried the 8 loudest bars by the stems' energy: trimmed on bars 76-83, and
+     bars 33-48 still clipped (+0.15 dBFS), so it is the whole song.
+- After (the saved project of the second `--mode mix` run; that run is the one I stopped, so it has no report.json):
+  kick gain 1.0922, snare 1.4314 (clamped: wanted +11.3 dB), hats 0.6528; together over the whole song they peaked at
+  +1.91 dBFS, so all came down 2.91 dB. The whole-song render took 54.3 s of the 66.3 s the level match took, on the
+  loaded machine. That cost is to be measured again on the stems run and on a quiet machine.
+- In the no-stems case the kick's "own audio" is everything under 150 Hz in the mix, bass included, so the kick is
+  matched to kick plus bass. Not changed: that is what a band is.
+
+Ruling 20, second half (M1 posted the score table and the call at 19:13 EST):
+- app/engine/importer.js: `Importer.build(analysis, {whole: {drums: the whole stem}})` reads the stem once with
+  `Analysis.drumSteps.read(buf, {bpm, offset, swing}, {bars, fromBarOne: true})` and `bandTracks`; the kick, snare and
+  hats tracks take those cells. `DRUM_READER = {kick, snare, hats}` holds the choice voice by voice, with M1's F figures
+  in its comment (all three go to drumSteps). Importer.steps still reads each band: its count is kept beside the new one
+  (`pattern.stats.importer`), its onGrid still feeds the pattern's confidence, and it is the pattern when there is no
+  drums stem, a voice is switched off, or the reader throws. `pattern.reader` names the reader; build returns `notes`,
+  one line per drums stem with the counts per piece, which host.analyze puts in the report's unverified list.
+- app/engine/host.js: analyze hands the drums stem over whole (not a lone mix: M1's figures say nothing is gained on
+  bands of a full mix); applyRecreation reads a drums band again the same way.
+- tools/importer-check.js, six rows: the readers and the report line; the tracks hold what the reader read and the kick
+  is the kick played; Importer.steps' count kept beside; no whole stem, Importer.steps; the reader made to fail, the
+  fallback and the reason; a band without its bandKey. 47, exit 0. The rows test the wiring. On this check's made-up
+  kit drumSteps reads the kick 32 of 32 but the snare 15 on steps 0, 4, 8 and the hats 48: told to M1.

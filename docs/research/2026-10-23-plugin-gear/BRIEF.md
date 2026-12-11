@@ -1,10 +1,10 @@
-# Research brief: what gear would recreate a source track inside Havantechno?
+# Research brief: what gear would recreate a source track inside Recut?
 
 Date: 2026-10-23. Coordinator: the Fable session. This file is the shared context for every research agent. Read it fully before searching.
 
-## What Havantechno is today
+## What Recut is today
 
-Havantechno is a browser-only Web Audio studio in this repo (`studio/`). No build step, no audio files, no plugin hosting. It recreates one reference track, "Guidance (Original Mix)" by havantepe (electro, 126 BPM, key B, 6:28), with:
+Recut is a browser-only Web Audio studio in this repo (`studio/`). No build step, no audio files, no plugin hosting. It recreates one reference track, "Guidance (Original Mix)" by havantepe (electro, 126 BPM, key B, 6:28), with:
 
 - 13 hand-written synths (`studio/synths.js`): kick, sub, bass, stab, clap, hat_closed, hat_open, shaker, perc, lead, pad, riser, impact. Each has a small parameter spec, e.g. kick {tune, punch, sweep, decay, click, drive}; bass {cutoff, env, res, decay, drive, sub}.
 - 10 processors (`studio/processors.js`): filter (lowpass/highpass/bandpass, cutoff, q, gain), saturator (drive, mix, tone), delay (tempo-synced ping-pong: time or division, feedback, mix, tone, hp), reverb (generated impulse: size, decay, damp, predelay, mix, hp), eq3 (low/mid/high bands with freq and Q), compressor (threshold, ratio, attack, release, knee, makeup), limiter (threshold, release, ceiling), sidechain ducker (depth, attack, hold, release), widener (width), chorus (rate, depth, mix).
@@ -17,7 +17,7 @@ The design spec with the measured analysis of the reference track is `docs/super
 
 1. **Each device has its own look**, the way a DAW shows a different panel per instrument and per effect, instead of identical slider lists.
 2. **The source track lives in the DAW as a modifiable track**, with every element separate and tweakable (the stems and the MIDI that drives them).
-3. **A remixing DAW pipeline:** take a source song → separate it into stems → transcribe the stems into MIDI and parameter data → load that into Havantechno → recreate the source song, either with the synths and processors that are already in the DAW, by modifying one of them, or by creating a new synth or processor when nothing fits.
+3. **A remixing DAW pipeline:** take a source song → separate it into stems → transcribe the stems into MIDI and parameter data → load that into Recut → recreate the source song, either with the synths and processors that are already in the DAW, by modifying one of them, or by creating a new synth or processor when nothing fits.
 
 The first attempt uses the Guidance track as the guide to what "recreating" means.
 

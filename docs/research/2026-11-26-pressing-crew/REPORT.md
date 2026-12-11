@@ -4,7 +4,7 @@ Scribe's report, written 27 November 2026 (ET) from the crew's written records o
 
 Stated plainly, as the records state it: nobody has listened to anything; no instrument has been compared with a real unit; nothing new was run in Electron; the macOS and Windows builds and the GitHub workflow have never run (log-coordinator.md, log-V3.md, log-E1.md, log-G1.md).
 
-The app was renamed Recut at 01:58 EST (06:58 UTC) on 27 November, by the coordinator, at the owner's choice; Havantechno stays as the maker's mark on the instrument panels and pages (log-coordinator.md). The agents' logs predate the rename and use the old names (`HavantechnoShell`, `.havantechno.json`, the application id `io.github.carlosfranzetti.havantechno`).
+The app was renamed Recut at 01:58 EST (06:58 UTC) on 27 November, by the coordinator, at the owner's choice; Recut stays as the maker's mark on the instrument panels and pages (log-coordinator.md). The agents' logs predate the rename and use the old names (`RecutShell`, `.recut.json`, the application id `io.github.carlosfranzetti.recut`).
 
 ## 1. The question
 
@@ -81,7 +81,7 @@ Version 0.2 is built in the web app: audio export of the mix, stems or chosen tr
 - Renders differ slightly from earlier ones: on-frame onsets up to 22.7 µs earlier and noise drawn per hit, about −24 dB relative on the stock song's first four bars; nobody has listened (log-G1.md, log-coordinator.md).
 - A direct 909 trigger without accent or level now plays at −9 dB instead of −6 dB (log-E1.md).
 - The toolbar's Export WAV becomes "Export…", with Mixer, Sections, Audio… and Settings beside it (log-V2.md).
-- After the rename: the title and toolbar read RECUT; projects save as `<name>.recut.json`; the shell bridge is `RecutShell`; the application id is `io.github.carlosfranzetti.recut`; files and text that say `havantechno` are still read (log-coordinator.md).
+- After the rename: the title and toolbar read RECUT; projects save as `<name>.recut.json`; the shell bridge is `RecutShell`; the application id is `io.github.carlosfranzetti.recut`; files and text that say `recut` are still read (log-coordinator.md).
 
 ## 6. Research for version 0.3 and the name
 

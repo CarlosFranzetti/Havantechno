@@ -3,7 +3,7 @@ Agent model: Sonnet. Date: 2026-10-23.
 
 ## Scope
 
-How a user touches the studio: knob and slider conventions (drag, fine control, reset, typed values), how Live and Logic display automation and modulation, the step grid versus the piano roll, touch support in browser DAWs, and then concrete interaction rules for Havantechno. I did not cover layout, visual style or implementation of the knob widget itself (F-S2 and F-S4 own those); where my rules need a widget feature I say so.
+How a user touches the studio: knob and slider conventions (drag, fine control, reset, typed values), how Live and Logic display automation and modulation, the step grid versus the piano roll, touch support in browser DAWs, and then concrete interaction rules for Recut. I did not cover layout, visual style or implementation of the knob widget itself (F-S2 and F-S4 own those); where my rules need a widget feature I say so.
 
 Evidence labels follow the BRIEF. Most Ableton and Logic facts below rest on search excerpts, because no page fetch was made. Facts about this repo are read from local files and marked `(verified: <path>)`.
 
@@ -27,7 +27,7 @@ Evidence labels follow the BRIEF. Most Ableton and Logic facts below rest on sea
 5. Section parameters come in two forms. `set {path: value}` is applied once at the first step of the section. `ramp [{param, from, to, bars:[a,b], curve}]` is applied on every step while the position is inside the bar range, with a linear or exponential curve. The song uses only a handful of paths: `stab.cutoff`, `kick.level`, `clap.level`, `master.hp.cutoff`, `master.lp.cutoff`. (verified: studio/sequencer.js lines 253, 280-290, 297-304; studio/song.js lines 72-95)
 6. Consequence for live tweaking: while a ramp is running, the engine calls `setParam` again every step, so a slider drag on that parameter is overwritten within one step. A `set` value is re-applied each time the section starts. Nothing in the engine marks a parameter as "held by the user". (verified: studio/sequencer.js lines 280-290, 297-304; inferred consequence)
 7. The page today: every slider is a plain `<input type=range>` with `oninput`. It shows only bar 1 of a multi-bar pattern (`p[0]`). For a melody it reads only step indexes 0-15, which is bar 1 of 4. It re-reads `sec.set` into the sliders when you jump to a section, but it does not follow ramps while playing. Some parameters use a log slider with a `Math.log` mapping. (verified: studio/studio.js lines 77-81, 131-146)
-8. The parameter specs carry `{min, max, value, unit}` per entry (CLAUDE.md, "defineParams"), so a default for double-click reset already exists if `value` is the default rather than the current value. I did not check which. (verified: /home/user/havantechno/CLAUDE.md; unchecked detail)
+8. The parameter specs carry `{min, max, value, unit}` per entry (CLAUDE.md, "defineParams"), so a default for double-click reset already exists if `value` is the default rather than the current value. I did not check which. (verified: /home/user/recut/CLAUDE.md; unchecked detail)
 
 ### B. Knob and slider conventions in the two references
 
@@ -61,7 +61,7 @@ Evidence labels follow the BRIEF. Most Ableton and Logic facts below rest on sea
 2. Browser DAWs: Soundtrap is reported to run in the browser on iPads and Android tablets (search excerpt: https://symposium.music.org/volume-59-no-1/technology-and-online-resource-reviews-1752877061/soundtrap-a-browser-based-digital-audio-workstation). BandLab's phone app is the touch-first product and the browser Mix Editor is the fuller editor with a piano roll (search excerpt: https://www.audeobox.com/learn/bandlab/bandlab-mobile-vs-desktop/). A directory page claims Soundtrap has multi-touch support, but it is a directory summary, not a primary source (unverified).
 3. Not found: any source on pinch-zoom, two-finger scroll or other gestures inside a browser DAW's piano roll, and anything on Amped Studio or Audiotool touch behaviour.
 
-## What Havantechno could borrow
+## What Recut could borrow
 
 Proposed interaction rules. Each rule says where it comes from.
 
@@ -114,7 +114,7 @@ Proposed interaction rules. Each rule says where it comes from.
 
 ## What would not fit (and why)
 
-- Logic's five automation modes (Read, Touch, Latch, Write, Trim, Relative; C6). They suit recording a performance. Havantechno's arrangement is data written as `set` and `ramp`, not a recorded stream, so a mode menu would invite confusion. Take the vocabulary (touch, latch, trim) for explanation only.
+- Logic's five automation modes (Read, Touch, Latch, Write, Trim, Relative; C6). They suit recording a performance. Recut's arrangement is data written as `set` and `ramp`, not a recorded stream, so a mode menu would invite confusion. Take the vocabulary (touch, latch, trim) for explanation only.
 - Live's separate Aut and Mod envelope buttons (C1). There is no modulation layer in the engine; only `set` and `ramp`. Keep "modulation" out of the UI until the engine has it.
 - Velocity per step with 127 values or gate as a percentage (D2). The notation has three levels and no gate per step. Offering more would be lost on save.
 - A full piano roll on every track. Drums and fixed-pitch tracks are rhythm only, and chord tracks take pitch from the progression, so the roll would show one row with nothing to edit.
@@ -173,4 +173,4 @@ URLs below were all seen in search results. Pages marked (excerpt) rest on the s
 - https://developer.mozilla.org/docs/Web/API/Element/setPointerCapture (excerpt)
 - https://symposium.music.org/volume-59-no-1/technology-and-online-resource-reviews-1752877061/soundtrap-a-browser-based-digital-audio-workstation (excerpt)
 - https://www.audeobox.com/learn/bandlab/bandlab-mobile-vs-desktop/ (excerpt)
-- Local files read: /home/user/havantechno/docs/screenshots/studio-playing.png, /home/user/havantechno/docs/screenshots/studio-rack.png, /home/user/havantechno/studio/sequencer.js, /home/user/havantechno/studio/song.js, /home/user/havantechno/studio/studio.js, /home/user/havantechno/CLAUDE.md
+- Local files read: /home/user/recut/docs/screenshots/studio-playing.png, /home/user/recut/docs/screenshots/studio-rack.png, /home/user/recut/studio/sequencer.js, /home/user/recut/studio/song.js, /home/user/recut/studio/studio.js, /home/user/recut/CLAUDE.md

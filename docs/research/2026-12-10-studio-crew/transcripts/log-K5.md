@@ -40,7 +40,7 @@ No path or link that should exist in the repository is missing. Everything below
 | tools/README.md | 40, 42, 44 | `/opt/pw-browsers/...`, `/usr/bin/ffmpeg` | Machine paths. |
 | tools/README.md, CLAUDE.md, app/README.md | 53, 40, 90 | `Sequencer.wav`, `host.wav`, `rr3.wav`, `v100.wav` | Function names and example file names, not files. |
 | RESEARCH.md | 109 | (see above) | |
-| README.md, ROADMAP.md, DEPLOY.md, memory.md | several | `/api/separate`, `/app/solo/303`, `/memory.md`, `/CLAUDE.md`, `/olde%20Havantechno%20dub%20studio/` | Served URLs. `/api/separate` is the rewrite in `vercel.json` line 11 to `/hosted/separate.json`, which exists. The others are site paths. |
+| README.md, ROADMAP.md, DEPLOY.md, memory.md | several | `/api/separate`, `/app/solo/303`, `/memory.md`, `/CLAUDE.md`, `/olde%20Recut%20dub%20studio/` | Served URLs. `/api/separate` is the rewrite in `vercel.json` line 11 to `/hosted/separate.json`, which exists. The others are site paths. |
 
 ### Table 2: old-path mentions outside `docs/archive/`, not describing the move
 

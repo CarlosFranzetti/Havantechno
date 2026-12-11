@@ -91,7 +91,7 @@ Note on the studio's stab width: `BUILD.stab` already puts the two saws of each 
 ## Questions for the Opus agents
 
 1. (For O1 or S4) Is the reference's stab width mostly from voice-level pan, or from a bus chorus? A render of `BUILD.stab` with and without a chorus, measured for L/R correlation against the reference's 0.41, would answer it. Who runs that test?
-2. (For O2) The repo has no LICENSE file (`Glob` on /home/user/havantechno found none). Before any GPL code (junox, Youth106, webOBXD, Dexed) is copied or ported into the studio, which licence should the studio carry? If GPL, the copied code and any derivative must be GPL. If not, only the analysis can be reimplemented.
+2. (For O2) The repo has no LICENSE file (`Glob` on /home/user/recut found none). Before any GPL code (junox, Youth106, webOBXD, Dexed) is copied or ported into the studio, which licence should the studio carry? If GPL, the copied code and any derivative must be GPL. If not, only the analysis can be reimplemented.
 
 ## Sources
 
