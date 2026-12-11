@@ -19,9 +19,14 @@
  * the sound it follows is the kick); a swell under 90 Hz with no real rise above it on the step after a kick is not a
  * kick (its sub growing, or a sub-bass note bleeding into the drums stem); on a kick step a hat that falls 1.5 times
  * faster than the fastest hats elsewhere is the kick's click, and a weak snare must stand out from the kick's own;
- * a clap on some of the kicks is not merged into the kick. Ghost hits about 20 dB under the loudest are not read
- * (o.minAct, default 0.15 of a template's largest activation; 0.07 reads about two thirds of them, with some false
- * snares under reverb). No trained model: measured on the app's own 808, 909 and synth kits (tools/transcribe-score.js)
+ * a clap on some of the kicks is not merged into the kick. A template sounds on a step at 0.15 of its largest
+ * activation (o.minAct), the hat template at 0.07 (o.minActHat; since 11 December 2026: quiet hats beside loud ones,
+ * which the common floor missed; at 0.07 for every template the snare gains false hits under reverb). Rules of
+ * 11 December 2026: a clap or snare covered by a kick's click is read from the noise it leaves after the click
+ * (stats.lateNoise, stats.lateSnares); a tom where the snare template sounds too is the body of a snare with little
+ * noise (stats.snareBodies); a snare on the sixteenth after a snare, under half of it, is its ring (stats.snareTails).
+ * A closed hat on the same step as an open hat or a cymbal is not read apart from it, and a closed hat under a
+ * kick's click can be dropped with the click. No trained model: measured on the app's own 808, 909 and synth kits (tools/transcribe-score.js)
  * and on synthetic cases in tools/transcribe-check.js; simultaneous open and closed hats still read as open.
  * A bar 1 more than a 16th after the start is read from whole bars earlier: lead (bars) and offset say where cells start.
  * Requires Analysis.grid (grid.js).
@@ -153,7 +158,7 @@
     feats.forEach(function (f, kk) {
       var tot = 0, part = [];
       for (c = 0; c < K; c++) { var e4 = 0; for (bb = 0; bb < nB; bb++) e4 += H[kk][c] * W[c][bb]; part.push(e4); tot += e4; }
-      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && e5 >= 0.03 * tot && H[kk][cc] >= (o.minAct || 0.15) * cmax[cc]; }));
+      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && (e5 >= 0.03 * tot || (cc === 3 && o.hatShare && f.hatRise >= o.hatShare)) && H[kk][cc] >= (cc === 3 ? (o.minActHat || o.minAct || 0.07) : (o.minAct || 0.15)) * cmax[cc]; }));
     });
     // a template that sounds almost only together with a louder one is part of that sound (a kick split in two):
     // its hits on shared steps are dropped

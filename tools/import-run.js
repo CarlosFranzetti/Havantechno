@@ -238,7 +238,9 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
     await page.screenshot({ path: path.join(OUT, '1-dialog.png') });
     var upDir = path.join(ROOT || REPO, 'tools', 'out', 'separation', 'uploads');
     var upBefore = {}; try { fs.readdirSync(upDir).forEach(function (d) { upBefore[d] = true; }); } catch (e) {}
-    var projBefore = {}; fs.readdirSync(OUT).forEach(function (n) { projBefore[n] = true; });
+    // what is in --out before the import: a project file saved again under the same name (a second run into the same
+    // folder) is told by its modification time, not by its name (D1, 10 December: such a run waited for ever)
+    var projBefore = {}; fs.readdirSync(OUT).forEach(function (n) { try { projBefore[n] = fs.statSync(path.join(OUT, n)).mtimeMs; } catch (e) { projBefore[n] = Infinity; } });
     // uploads the page makes: the file (sent to the separator, or kept as the reference's copy) and each supplied stem
     var wantUploads = 1 + list.length;
     var tStart = Date.now();
@@ -280,7 +282,7 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
         if (!shot && n.li.length) { shot = true; await page.screenshot({ path: path.join(OUT, '2-working.png') }).catch(function () {}); }
         if (n.err) { failText = n.status; break; }
       }
-      var got = fs.readdirSync(OUT).filter(function (x) { return !projBefore[x] && /\.json$/.test(x) && !/\.crdownload$/.test(x) && x !== 'report.json' && x !== 'analysis.json'; });
+      var got = fs.readdirSync(OUT).filter(function (x) { var mt = 0; try { mt = fs.statSync(path.join(OUT, x)).mtimeMs; } catch (e) {} return (projBefore[x] == null || mt > projBefore[x]) && /\.json$/.test(x) && !/\.crdownload$/.test(x) && x !== 'report.json' && x !== 'analysis.json'; });
       if (got.length && n && !n.modal) { saved = path.join(OUT, got[0]); break; }
       if (Date.now() > deadline) throw new Error('the import did not finish within --timeout-min');
       await new Promise(function (r) { setTimeout(r, 3000); });

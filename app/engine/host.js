@@ -1443,7 +1443,12 @@
           var wantRec = o.recreations !== false, wantStems = !!o.stemTracks;
           var existing = ed.doc.tracks.map(function (t) { return t.name; }).filter(function (n) { return !oldTracks[n]; });
           var fresh = !existing.length;
-          var built = I.build(analysis, { buffers: bufs, existing: existing, section: fresh ? 'import' : uniqueSection('import'), spans: secRead && !secRead.flat ? secRead.spans : null });
+          // ruling 20: a real drums stem is also handed over whole, for Analysis.drumSteps (a lone mix is not: its bands
+          // stay with Importer.steps)
+          var whole = {};
+          list.forEach(function (x) { if (x.name === 'drums' && ROLES[x.name]) whole[x.name] = chans(x.buf); });
+          var built = I.build(analysis, { buffers: bufs, whole: whole, existing: existing, section: fresh ? 'import' : uniqueSection('import'), spans: secRead && !secRead.flat ? secRead.spans : null });
+          (built.notes || []).forEach(function (n) { analysis.unverified.push(n); });
           if (secRead) analysis.sectionRead = cleanJson({ kept: secRead.kept, left: secRead.left, crowded: secRead.crowded, flat: secRead.flat, spans: built.spans || null });
           ed.group(function () {
             snapshot(ed);
@@ -1684,7 +1689,9 @@
       var sec = an.section ? ed.section(an.section) : null, bars = sec ? sec.bars : undefined;
       var el2 = clone(el); el2.recreation = { type: rec.type, params: rec.params || {}, confidence: 'chosen', why: ['chosen by the user'] };
       var others = ed.doc.tracks.map(function (t) { return t.name; }).filter(function (n) { return !old || n !== old.name; });
-      var def = I.build({ version: 1, bpm: an.bpm, source: an.source, elements: [el2] }, { buffers: audio ? (function () { var m = {}; m[el.id] = audio; return m; })() : {}, existing: others, bars: bars }).tracks[0];
+      // a band of a drums stem is read again as the import read it: by Analysis.drumSteps on the whole stem (ruling 20)
+      var whole = {}; if (b && el.band && el.stem === 'drums') whole[el.stem] = chans(b);
+      var def = I.build({ version: 1, bpm: an.bpm, source: an.source, elements: [el2] }, { buffers: audio ? (function () { var m = {}; m[el.id] = audio; return m; })() : {}, whole: whole, existing: others, bars: bars }).tracks[0];
       if (!audio && old) {                                        // no audio: keep the pattern, converted if needed
         var v = clone(old.variants), k;
         if (old.kind !== def.kind) for (k in v) if (has(v, k)) v[k].cells = v[k].cells.map(function (cl) {

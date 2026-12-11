@@ -8,7 +8,8 @@ var fs = require('fs'), path = require('path'), os = require('os'), cp = require
 var io = require('./transcribe-io.js');
 var L = io.load(), A = L.Analysis, I = L.Importer;
 var passed = 0, failed = [];
-function ok(c, msg) { if (c) passed++; else failed.push(msg); }
+var VERBOSE = process.argv.indexOf('--verbose') >= 0;   // --verbose prints every row
+function ok(c, msg) { if (VERBOSE) console.log((c ? 'ok: ' : 'NOT OK: ') + msg); if (c) passed++; else failed.push(msg); }
 function near(a, b, tol, msg) { ok(Math.abs(a - b) <= tol, msg + ' (got ' + a + ', want ' + b + ' +/- ' + tol + ')'); }
 
 var SR = 44100;
@@ -175,7 +176,7 @@ function barBeats(t, off, bpm) { var beat = 60 / bpm; return ((((t - off) / beat
 // ---------------------------------------------------------------- drums on hard material (the causes suspected on real stems)
 // Synthetic 8-bar loops at 128 BPM with known steps; scored per voice (kick; hats = chh, ohh, cym; clap = snare, other).
 function drumCase(o) {
-  var bpm = o.bpm || 128, sd = 15 / bpm, off = 0.1, bars = 8, x = buf(off + bars * 16 * sd + 1.5), hx = buf(off + bars * 16 * sd + 1.5), T = { kick: [], hat: [], clap: [] }, k;
+  var bpm = o.bpm || 128, sd = 15 / bpm, off = 0.1, bars = 8, x = buf(off + bars * 16 * sd + 1.5), hx = buf(off + bars * 16 * sd + 1.5), T = { kick: [], hat: [], clap: [] }, ghost = [], k;
   function add(y, t, dur, fn) { var i0 = Math.round(t * SR); for (var i = 0; i < dur * SR && i0 + i < y.length; i++) if (i0 + i >= 0) y[i0 + i] += fn(i / SR); }
   function kk(t, q) { var ph = 0, D = q.dur || 0.6; add(x, t, D, function (u) { var f = q.f1 + (q.f0 - q.f1) * Math.exp(-u / q.sweep); ph += 2 * Math.PI * f / SR; return q.a * Math.sin(ph) * Math.exp(-u / q.tau) * Math.min(1, u / 0.001, (D - u) / 0.03) + (q.click || 0) * rnd() * Math.exp(-u / (q.clickTau || 0.003)); }); }
   function hh(t, a, dec) { var p = 0, q = 0; add(hx, t, 0.5, function (u) { var n = rnd(), h = n - p; p = n; var h2 = h - q; q = h; return a * h2 * 0.5 * Math.exp(-u / dec) * Math.min(1, u / 0.0005); }); }
@@ -184,7 +185,7 @@ function drumCase(o) {
     var t = off + k * sd;
     if (o.kickAt(k)) { kk(t, o.kick); T.kick.push(k); }
     if (o.subAfter && o.kickAt(k - 1)) (function (tt) { var ph = 0; add(x, tt, 0.3, function (u) { ph += 2 * Math.PI * 49 / SR; return o.subAfter * Math.sin(ph) * Math.min(1, u / 0.02) * Math.exp(-u / 0.1); }); })(t);
-    var h = o.hatAt ? o.hatAt(k) : null; if (h) { hh(t, h[0], h[1]); if (!h[2]) T.hat.push(k); }
+    var h = o.hatAt ? o.hatAt(k) : null; if (h) { hh(t, h[0], h[1]); if (!h[2]) T.hat.push(k); else ghost.push(k); }
     if (o.clapAt && o.clapAt(k)) { cl(t, o.clapAmp || 0.8); T.clap.push(k); }
   }
   if (o.hatVerb) verb(hx, o.hatVerb[0], o.hatVerb[1]);
@@ -192,6 +193,9 @@ function drumCase(o) {
   var r = A.drumSteps.read({ data: x, sampleRate: SR }, { bpm: bpm, offset: off, swing: 0 }), got = { kick: {}, hat: {}, clap: {}, rest: {} };
   r.hits.forEach(function (q) { var st = q.step - 16 * r.lead, v = q.piece === 'kick' ? 'kick' : /hh|cym/.test(q.piece) ? 'hat' : /snare|other/.test(q.piece) ? 'clap' : 'rest'; got[v][st] = 1; });
   var out = {};
+  // a ghost hat (not required) that is read is neither a true hit nor a false one
+  out.ghosts = Object.keys(got.hat).map(Number).filter(function (st) { return ghost.indexOf(st) >= 0; }).length; out.ghostN = ghost.length;
+  ghost.forEach(function (st) { delete got.hat[st]; });
   ['kick', 'hat', 'clap'].forEach(function (v) { var rd = Object.keys(got[v]).map(Number), tp = rd.filter(function (st) { return T[v].indexOf(st) >= 0; }).length; out[v] = { P: rd.length ? tp / rd.length : (T[v].length ? 0 : 1), R: T[v].length ? tp / T[v].length : 1, read: rd.length, n: T[v].length }; });
   out.rest = Object.keys(got.rest).length;
   return out;
@@ -216,7 +220,7 @@ function drumCase(o) {
     ['ghost hats at -20 dB (not required)', { kick: K909, kickAt: function (k) { return k % 4 === 0; }, hatAt: function (k) { return k % 4 === 2 ? [0.4, 0.04] : (k % 2 === 1 ? [0.04, 0.02, true] : null); } }]
   ];
   cases.forEach(function (c) {
-    var s = drumCase(c[1]), f = function (v) { return v + ' P ' + s[v].P.toFixed(2) + ' R ' + s[v].R.toFixed(2) + ' (' + s[v].read + '/' + s[v].n + ')'; }, line = ' (' + f('kick') + '; ' + f('hat') + '; ' + f('clap') + '; other pieces ' + s.rest + ')';
+    var s = drumCase(c[1]), f = function (v) { return v + ' P ' + s[v].P.toFixed(2) + ' R ' + s[v].R.toFixed(2) + ' (' + s[v].read + '/' + s[v].n + ')'; }, line = ' (' + f('kick') + '; ' + f('hat') + '; ' + f('clap') + '; other pieces ' + s.rest + (s.ghostN ? '; ghost hats read ' + s.ghosts + ' of ' + s.ghostN : '') + ')';
     ok(s.kick.P >= 0.95 && s.kick.R >= 0.95, 'drums, ' + c[0] + ': every kick on its step and no other' + line);
     ok(s.hat.P >= 0.95 && s.hat.R >= 0.95, 'drums, ' + c[0] + ': the hats read, no kick click or tail read as a hat' + line);
     ok(s.clap.P >= 0.9 && s.clap.R >= 0.9 && s.rest <= 2, 'drums, ' + c[0] + ': claps where they are and nothing else invented' + line);

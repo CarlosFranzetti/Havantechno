@@ -259,6 +259,45 @@ function nodeChecks() {
   check('sections: each left-out boundary says why in plain words, and an off-grid one adds the grid doubt when bar 1 is not settled',
     cw[16] === 'under 0.7 (a crowded reading)' && cw[13] === 'not on the 4-bar grid' && lw[48] === 'under 0.5' && lw[85] === 'not on the 4-bar grid (bar 1 is not settled, so the grid itself may be a beat or a bar off)' &&
     note.indexOf('bar 86 (0.99, not on the 4-bar grid (bar 1 is not settled') >= 0 && note.indexOf('bar 49 (0.37, under 0.5)') >= 0, JSON.stringify(cw) + ' ' + JSON.stringify(lw));
+  // ruling 20 (Studio Crew D1, 10 December): a drums stem's three tracks take their steps from Analysis.drumSteps, read
+  // once on the whole stem (M1's call); without the whole stem, or when the reader fails, Importer.steps on each band
+  ['dsp', 'drumsteps'].forEach(function (f) { vm.runInThisContext(fs.readFileSync(path.join(REPO, 'app', 'analysis', f + '.js'), 'utf8'), { filename: f + '.js' }); });
+  var AD = globalThis.Analysis, dOff = 0.05, dBars = 8, dr8 = synthDrums(125, dOff, dBars, SR, { seed: 11 }), dDur = dr8.L.length / SR;
+  var DB = [['kick', 0, 150, 'bd909'], ['snare', 150, 5000, 'sd909'], ['hats', 6000, SR / 2, 'ch909']];
+  function drumAn() {
+    return { version: 1, source: { name: 'd', duration: dDur, sampleRate: SR }, bpm: { value: 125, confidence: 0.9, offset: dOff },
+             elements: DB.map(function (q) { return { id: 'drums-' + q[0], name: q[0] + ' band', stem: 'drums', band: [q[1], q[2]], bandKey: q[0], role: 'drums', decisions: { drumMachine: { value: '909', confidence: 'high', p: 0.9 } }, recreation: { type: q[3], confidence: 'high' }, source: { audio: 'd' } }; }) };
+  }
+  var dBufs = {}; DB.forEach(function (q) { dBufs['drums-' + q[0]] = { L: AD.dsp.band(dr8.L, q[1], q[2], SR, 4), R: null, sr: SR }; });
+  function stepsOf(t) { var v = t.variants.A, out = []; v.cells.forEach(function (c, i) { if (c) out.push(i % 16); }); return out.filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return a - b; }).join(','); }
+  function countOf(t) { return t.analysis.pattern.stats.kept; }
+  var bW = I.build(drumAn(), { buffers: dBufs, whole: { drums: { L: dr8.L, R: null, sr: SR } }, bars: dBars }), bN = I.build(drumAn(), { buffers: dBufs, bars: dBars });
+  // what the reader itself gives for this audio, called the way M1's call says: the import must hold exactly that. How well
+  // the reader reads is M1's to score (tools/transcribe-score.js, on the app's own kits); on this made-up kit of sines and
+  // noise it reads the kick exactly and names the noise snare partly as an open hat, and the row below does not hide it
+  var dDirect = AD.drumSteps.read({ L: dr8.L, R: null, sr: SR }, { bpm: 125, offset: dOff, swing: 0 }, { bars: dBars, fromBarOne: true }), dT = AD.drumSteps.bandTracks(dDirect), dCount = {};
+  ['kick', 'snare', 'hats'].forEach(function (k) { dCount[k] = dT[k].filter(Boolean).length; });
+  var rdW = bW.tracks.map(function (t) { return t.analysis.pattern.reader; }), rdN = bN.tracks.map(function (t) { return t.analysis.pattern.reader; });
+  check('drums: with the whole stem, kick, snare and hats are read by Analysis.drumSteps, and the report says which reader and how many steps',
+    rdW.join() === 'Analysis.drumSteps,Analysis.drumSteps,Analysis.drumSteps' && bW.notes.length === 1 && /read by Analysis\.drumSteps on the whole stem/.test(bW.notes[0]) && bW.notes[0].indexOf('kick ' + dCount.kick + ', snare or clap ' + dCount.snare + ', closed hat ') > 0 &&
+    bW.tracks.every(function (t) { return t.analysis.unverified.some(function (u) { return /^steps read by Analysis\.drumSteps/.test(u); }); }), rdW.join() + ' | ' + bW.notes.join(' / '));
+  check('drums: the three tracks hold what the reader read (the same count for each voice), and the kick is the kick that was played (on the four beats, 32 steps)',
+    countOf(bW.tracks[0]) === dCount.kick && countOf(bW.tracks[1]) === dCount.snare && countOf(bW.tracks[2]) === dCount.hats && stepsOf(bW.tracks[0]) === '0,4,8,12' && dCount.kick === 32,
+    bW.tracks.map(function (t) { return t.name + ' ' + stepsOf(t) + ' (' + countOf(t) + ')'; }).join('; ') + '; played: snare on 4,12 (16), hats on 2,6,10,14 (32)');
+  check('drums: what Importer.steps read on each band is kept beside it (the count before the switch), and the pattern\'s confidence still comes from the band\'s fit to the grid',
+    bW.tracks.every(function (t, i) { var st = t.analysis.pattern.stats; return st.importer && st.importer.kept === countOf(bN.tracks[i]) && st.onGrid === st.importer.onGrid && t.analysis.pattern.p > 0; }),
+    bW.tracks.map(function (t, i) { return t.name + ': drumSteps ' + countOf(t) + ', Importer.steps ' + countOf(bN.tracks[i]); }).join('; '));
+  check('drums: without the whole stem (an import with no stems) each band stays with Importer.steps and nothing is said about drumSteps',
+    rdN.join() === 'Importer.steps,Importer.steps,Importer.steps' && bN.notes.length === 0 && stepsOf(bN.tracks[0]) === '0,4,8,12', rdN.join());
+  var keepRead = AD.drumSteps.read; AD.drumSteps.read = function () { throw new Error('made to fail'); };
+  var bF = I.build(drumAn(), { buffers: dBufs, whole: { drums: { L: dr8.L, R: null, sr: SR } }, bars: dBars });
+  AD.drumSteps.read = keepRead;
+  check('drums: when the reader fails, Importer.steps reads each band and the report says why',
+    bF.tracks.every(function (t) { return t.analysis.pattern.reader === 'Importer.steps'; }) && bF.notes.length === 1 && /made to fail/.test(bF.notes[0]) && /Importer\.steps/.test(bF.notes[0]) && stepsOf(bF.tracks[0]) === '0,4,8,12', bF.notes.join(' / '));
+  // an element whose bandKey was dropped after the import (the host drops it) is read again the same way
+  var anK = drumAn(); anK.elements = [anK.elements[1]]; delete anK.elements[0].bandKey;
+  var bK = I.build(anK, { buffers: dBufs, whole: { drums: { L: dr8.L, R: null, sr: SR } }, bars: dBars });
+  check('drums: a band read again later (no bandKey) finds its voice by its band and reads the same steps', bK.tracks[0].analysis.pattern.reader === 'Analysis.drumSteps' && stepsOf(bK.tracks[0]) === stepsOf(bW.tracks[1]) && countOf(bK.tracks[0]) === dCount.snare, stepsOf(bK.tracks[0]));
   console.log(failed.length ? 'FAILED: ' + failed.length + ' of ' + (passed + failed.length) + ' checks' : 'OK: ' + passed + ' checks passed');
   process.exit(failed.length ? 1 : 0);
 }
