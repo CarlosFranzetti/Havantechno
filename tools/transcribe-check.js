@@ -175,9 +175,9 @@ function barBeats(t, off, bpm) { var beat = 60 / bpm; return ((((t - off) / beat
 // ---------------------------------------------------------------- drums on hard material (the causes suspected on real stems)
 // Synthetic 8-bar loops at 128 BPM with known steps; scored per voice (kick; hats = chh, ohh, cym; clap = snare, other).
 function drumCase(o) {
-  var bpm = 128, sd = 15 / bpm, off = 0.1, bars = 8, x = buf(off + bars * 16 * sd + 1.5), hx = buf(off + bars * 16 * sd + 1.5), T = { kick: [], hat: [], clap: [] }, k;
+  var bpm = o.bpm || 128, sd = 15 / bpm, off = 0.1, bars = 8, x = buf(off + bars * 16 * sd + 1.5), hx = buf(off + bars * 16 * sd + 1.5), T = { kick: [], hat: [], clap: [] }, k;
   function add(y, t, dur, fn) { var i0 = Math.round(t * SR); for (var i = 0; i < dur * SR && i0 + i < y.length; i++) if (i0 + i >= 0) y[i0 + i] += fn(i / SR); }
-  function kk(t, q) { var ph = 0, D = q.dur || 0.6; add(x, t, D, function (u) { var f = q.f1 + (q.f0 - q.f1) * Math.exp(-u / q.sweep); ph += 2 * Math.PI * f / SR; return q.a * Math.sin(ph) * Math.exp(-u / q.tau) * Math.min(1, u / 0.001, (D - u) / 0.03) + (q.click || 0) * rnd() * Math.exp(-u / 0.003); }); }
+  function kk(t, q) { var ph = 0, D = q.dur || 0.6; add(x, t, D, function (u) { var f = q.f1 + (q.f0 - q.f1) * Math.exp(-u / q.sweep); ph += 2 * Math.PI * f / SR; return q.a * Math.sin(ph) * Math.exp(-u / q.tau) * Math.min(1, u / 0.001, (D - u) / 0.03) + (q.click || 0) * rnd() * Math.exp(-u / (q.clickTau || 0.003)); }); }
   function hh(t, a, dec) { var p = 0, q = 0; add(hx, t, 0.5, function (u) { var n = rnd(), h = n - p; p = n; var h2 = h - q; q = h; return a * h2 * 0.5 * Math.exp(-u / dec) * Math.min(1, u / 0.0005); }); }
   function cl(t, a) { var w = 2 * Math.PI * 1200 / SR, r = 0.93, y1 = 0, y2 = 0; add(x, t, 0.3, function (u) { var e = 0; [0, 0.01, 0.02].forEach(function (d) { if (u >= d) e += Math.exp(-(u - d) / 0.008); }); if (u > 0.02) e += Math.exp(-(u - 0.02) / 0.08); var y = rnd() * e + 2 * r * Math.cos(w) * y1 - r * r * y2; y2 = y1; y1 = y; return a * y * 0.12; }); }
   for (k = 0; k < bars * 16; k++) {
@@ -185,7 +185,7 @@ function drumCase(o) {
     if (o.kickAt(k)) { kk(t, o.kick); T.kick.push(k); }
     if (o.subAfter && o.kickAt(k - 1)) (function (tt) { var ph = 0; add(x, tt, 0.3, function (u) { ph += 2 * Math.PI * 49 / SR; return o.subAfter * Math.sin(ph) * Math.min(1, u / 0.02) * Math.exp(-u / 0.1); }); })(t);
     var h = o.hatAt ? o.hatAt(k) : null; if (h) { hh(t, h[0], h[1]); if (!h[2]) T.hat.push(k); }
-    if (o.clapAt && o.clapAt(k)) { cl(t, 0.8); T.clap.push(k); }
+    if (o.clapAt && o.clapAt(k)) { cl(t, o.clapAmp || 0.8); T.clap.push(k); }
   }
   if (o.hatVerb) verb(hx, o.hatVerb[0], o.hatVerb[1]);
   for (k = 0; k < x.length; k++) x[k] += hx[k];
@@ -199,6 +199,7 @@ function drumCase(o) {
 (function () {
   var K909 = { f0: 220, f1: 50, sweep: 0.03, tau: 0.25, a: 0.9, click: 0.4 }, KLONG = { f0: 230, f1: 45, sweep: 0.06, tau: 0.45, a: 0.9, click: 0.05, dur: 1.2 };
   var off2 = function (k) { return k % 4 === 2 ? [0.3, 0.05] : null; };
+  var KBIG = { f0: 220, f1: 50, sweep: 0.03, tau: 0.25, a: 0.9, click: 0.9, clickTau: 0.012 };
   var cases = [
     ['a kick under a loud hat on the same step', { kick: K909, kickAt: function (k) { return k % 4 === 0; }, hatAt: function (k) { return [k % 4 === 0 ? 0.9 : 0.4, 0.03]; } }],
     ['a kick under a clap on the same step', { kick: K909, kickAt: function (k) { return k % 4 === 0; }, clapAt: function (k) { return k % 8 === 4 || k % 16 === 0; }, hatAt: off2 }],
@@ -207,6 +208,11 @@ function drumCase(o) {
     ['hats in a long reverb', { kick: K909, kickAt: function (k) { return k % 4 === 0; }, hatAt: function (k) { return k % 4 === 2 ? [0.4, 0.08] : null; }, hatVerb: [1.2, 0.6] }],
     ['a sub-bass swell on the step after each kick', { kick: K909, kickAt: function (k) { return k % 4 === 0; }, subAfter: 1, hatAt: off2 }],
     ['a kick with a bright click, hats off the beat', { kick: { f0: 220, f1: 50, sweep: 0.03, tau: 0.25, a: 0.9, click: 0.9 }, kickAt: function (k) { return k % 4 === 0; }, hatAt: off2 }],
+    // 11 December: the app's own song at 174 BPM read 0 of 16 claps (a kick whose click covers the clap's attack; the
+    // snare template was taken as part of the kick). What is left of the clap is its noise after the click.
+    ['a clap at half level under a kick with a long loud click, 174 BPM', { bpm: 174, kick: KBIG, kickAt: function (k) { return k % 4 === 0; }, clapAt: function (k) { return k % 8 === 4; }, clapAmp: 0.4, hatAt: off2 }],
+    ['a clap at half level under a kick with a long loud click, 98 BPM', { bpm: 98, kick: KBIG, kickAt: function (k) { return k % 4 === 0; }, clapAt: function (k) { return k % 8 === 4; }, clapAmp: 0.4, hatAt: off2 }],
+    ['the same kick with no clap, 174 BPM', { bpm: 174, kick: KBIG, kickAt: function (k) { return k % 4 === 0; }, hatAt: off2 }],
     ['ghost hats at -20 dB (not required)', { kick: K909, kickAt: function (k) { return k % 4 === 0; }, hatAt: function (k) { return k % 4 === 2 ? [0.4, 0.04] : (k % 2 === 1 ? [0.04, 0.02, true] : null); } }]
   ];
   cases.forEach(function (c) {
@@ -214,6 +220,32 @@ function drumCase(o) {
     ok(s.kick.P >= 0.95 && s.kick.R >= 0.95, 'drums, ' + c[0] + ': every kick on its step and no other' + line);
     ok(s.hat.P >= 0.95 && s.hat.R >= 0.95, 'drums, ' + c[0] + ': the hats read, no kick click or tail read as a hat' + line);
     ok(s.clap.P >= 0.9 && s.clap.R >= 0.9 && s.rest <= 2, 'drums, ' + c[0] + ': claps where they are and nothing else invented' + line);
+  });
+})();
+
+// An 808-style kit (11 December: on the app's 808 kit the snare read as a tom, 4 or 5 of 16 as a snare): the snare is
+// a low body with a little mid-band noise, a loud clap falls on some of them, a tom plays twice, closed hats on eighths.
+(function () {
+  var bpm = 126, sd = 15 / bpm, off = 0.1, bars = 8, x = buf(off + bars * 16 * sd + 1.5), T = { snare: [], tom: [] }, k;
+  function add(t, dur, fn) { var i0 = Math.round(t * SR); for (var i = 0; i < dur * SR && i0 + i < x.length; i++) x[i0 + i] += fn(i / SR); }
+  function kk(t) { var ph = 0; add(t, 0.5, function (u) { ph += 2 * Math.PI * (50 + 170 * Math.exp(-u / 0.03)) / SR; return 0.9 * Math.sin(ph) * Math.exp(-u / 0.2) * Math.min(1, u / 0.001) + 0.3 * rnd() * Math.exp(-u / 0.003); }); }
+  function sn(t) { var w = 2 * Math.PI * 2500 / SR, r = 0.8, y1 = 0, y2 = 0; add(t, 0.5, function (u) { var h = rnd() * Math.exp(-u / 0.05) + 2 * r * Math.cos(w) * y1 - r * r * y2; y2 = y1; y1 = h; return 0.5 * (Math.sin(2 * Math.PI * 180 * u) + 0.6 * Math.sin(2 * Math.PI * 330 * u)) * Math.exp(-u / 0.06) * Math.min(1, u / 0.001) + 0.045 * h; }); }
+  function tm(t) { var ph = 0; add(t, 0.5, function (u) { ph += 2 * Math.PI * (140 + 60 * Math.exp(-u / 0.04)) / SR; return 0.6 * Math.sin(ph) * Math.exp(-u / 0.15) * Math.min(1, u / 0.001); }); }
+  function hh(t, a) { var p = 0, q = 0; add(t, 0.3, function (u) { var n = rnd(), h = n - p; p = n; var h2 = h - q; q = h; return a * h2 * 0.5 * Math.exp(-u / 0.03) * Math.min(1, u / 0.0005); }); }
+  function cl(t, a) { var w = 2 * Math.PI * 1200 / SR, r = 0.93, y1 = 0, y2 = 0; add(t, 0.3, function (u) { var e = 0; [0, 0.01, 0.02].forEach(function (d) { if (u >= d) e += Math.exp(-(u - d) / 0.008); }); if (u > 0.02) e += Math.exp(-(u - 0.02) / 0.08); var y = rnd() * e + 2 * r * Math.cos(w) * y1 - r * r * y2; y2 = y1; y1 = y; return a * y * 0.12; }); }
+  for (k = 0; k < bars * 16; k++) {
+    var t = off + k * sd, bar = Math.floor(k / 16), st = k % 16;
+    if (st === 0 || st === 6 || st === 10) kk(t);
+    if (st === 4 || st === 12) { sn(t); T.snare.push(k); }
+    if (st === 12 && bar % 2 === 1) cl(t, 0.9);
+    if (st === 14 && bar % 2 === 1) { tm(t); T.tom.push(k); }
+    if (st % 2 === 0 && st !== 14) hh(t, 0.3);
+  }
+  var r = A.drumSteps.read({ data: x, sampleRate: SR }, { bpm: bpm, offset: off, swing: 0 }), got = { snare: [], tom: [] };
+  r.hits.forEach(function (q) { if (got[q.piece]) got[q.piece].push(q.step - 16 * r.lead); });
+  ['snare', 'tom'].forEach(function (v) {
+    var tp = got[v].filter(function (q) { return T[v].indexOf(q) >= 0; }).length, P = got[v].length ? tp / got[v].length : 0, R = tp / T[v].length;
+    ok(P >= 0.9 && R >= 0.9, 'drums, an 808-style snare (a low body, a little noise) under loud claps, with a tom: the ' + v + ' on its steps and not on the ' + (v === 'snare' ? 'tom\'s' : 'snare\'s') + ' (P ' + P.toFixed(2) + ' R ' + R.toFixed(2) + ', read ' + got[v].length + ' for ' + T[v].length + ')');
   });
 })();
 

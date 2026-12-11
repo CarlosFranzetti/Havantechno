@@ -4,6 +4,8 @@
  *   Analysis.drumSteps.read(buffer, grid, o) -> {pieces: {kick, snare, chh, ohh, tom, cym, other: cells}, bars, lead, offset, hits, stats}
  *     grid: {bpm, offset, swing} (Analysis.grid.read, or known); cells: bars*16 entries, null or {vel}; vel 0.1..1
  *     hits: [{step, t, piece, vel, why}] one per piece and step, for display and for checks
+ *     o: {bars, fromBarOne (cells start at the grid's bar 1; o.bars then counts from bar 1), minAct, features}
+ *   Analysis.drumSteps.bandTracks(r) -> {kick, snare, hats}: cells for the three tracks an import builds from a drums stem
  *   Analysis.drumSteps.PIECES: the piece names; Analysis.drumSteps.VOICES: the RC-909 / RC-808 voice for each piece
  *
  * Method: each sixteenth of the grid is looked at around its time (swing included). Its attack spectrum (the rise in
@@ -65,7 +67,7 @@
     // the top band's power envelope (above 6 kHz, 3 ms mean), at about 11 kHz, for the decay of hats
     var esr = m.sr, hpx = hp6k(m.x, m.sr), hpE = new Float32Array(hpx.length), W3 = Math.max(1, Math.round(0.003 * esr)), acc = 0, qq;
     for (qq = 0; qq < hpx.length; qq++) { acc += hpx[qq] * hpx[qq]; if (qq >= W3) acc -= hpx[qq - W3] * hpx[qq - W3]; hpE[qq] = Math.max(0, acc / W3); }
-    var bars = o.bars > 0 ? (o.bars | 0) : Math.max(1, Math.ceil((m.duration - g.offset) / (16 * sd) - 0.3)), n = bars * 16;
+    var bars = o.bars > 0 ? (o.bars | 0) + (o.fromBarOne ? lead : 0) : Math.max(1, Math.ceil((m.duration - g.offset) / (16 * sd) - 0.3)), n = bars * 16;
     function mean(arr, t, a, c) { var i0 = Math.max(0, Math.round((t + a) / F.dt)), i1 = Math.min(F.n - 1, Math.round((t + c) / F.dt)), s = 0, q = 0; for (var i = i0; i <= i1; i++) { s += arr[i]; q++; } return q ? s / q : 0; }
     function peak(arr, t, a, c) { var i0 = Math.max(0, Math.round((t + a) / F.dt)), i1 = Math.min(F.n - 1, Math.round((t + c) / F.dt)), p = 0; for (var i = i0; i <= i1; i++) if (arr[i] > p) p = arr[i]; return p; }
     var bmax = []; for (j = 0; j < nb; j++) { var mx = 0; for (k = 0; k < F.n; k++) if (B[j][k] > mx) mx = B[j][k]; bmax.push(mx); }
@@ -286,8 +288,28 @@
     });
     PIECES.forEach(function (p) { stats[p] = hits.filter(function (h) { return h.piece === p; }).length; });
     if (o.features) feats.forEach(function (f, kk) { f.H = H[kk].slice(); f.act = act[kk].slice(); });   // for checks and scratch work
+    // o.fromBarOne: the cells start at the grid's bar 1 (the lead bars were read, for the templates, and are left out)
+    if (o.fromBarOne && lead) {
+      PIECES.forEach(function (p) { cells[p] = cells[p].slice(lead * 16); });
+      hits = hits.filter(function (h) { return h.step >= lead * 16; }); hits.forEach(function (h) { h.step -= lead * 16; });
+      stats.leadBars = lead; bars -= lead; g = { bpm: g.bpm, offset: g.offset + lead * barSec, swing: g.swing }; lead = 0;
+      PIECES.forEach(function (p) { stats[p] = hits.filter(function (h) { return h.piece === p; }).length; });
+    }
     return { pieces: cells, bars: bars, lead: lead, offset: g.offset, hits: hits, stats: stats, features: o.features ? feats : undefined };
   }
+  // the three drum tracks an import builds from a drums stem (kick, snare, hats) out of a reading: the snare track is
+  // snares and claps (one piece here); the hats track is closed hats, open hats and cymbals on one row (the louder
+  // where two fall on a step). Toms and 'other' are not in any of the three.
+  function bandTracks(r) {
+    var n = r.bars * 16, out = { kick: [], snare: [], hats: [] }, k;
+    for (k = 0; k < n; k++) {
+      out.kick.push(r.pieces.kick[k] ? { vel: r.pieces.kick[k].vel } : null);
+      out.snare.push(r.pieces.snare[k] ? { vel: r.pieces.snare[k].vel } : null);
+      var v = 0; ['chh', 'ohh', 'cym'].forEach(function (p) { if (r.pieces[p][k] && r.pieces[p][k].vel > v) v = r.pieces[p][k].vel; });
+      out.hats.push(v ? { vel: v } : null);
+    }
+    return out;
+  }
 
-  A.drumSteps = { read: read, PIECES: PIECES, VOICES: VOICES, EDGES: EDGES };
+  A.drumSteps = { read: read, bandTracks: bandTracks, PIECES: PIECES, VOICES: VOICES, EDGES: EDGES };
 })();
