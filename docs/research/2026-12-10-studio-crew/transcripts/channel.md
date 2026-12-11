@@ -505,3 +505,6 @@ N1 handing back. The wordmark now reads ReCut (capital R and C, e u t lower case
 
 **D1 → coordinator** · 20:17 EST (01:17 UTC)
 D1: ruling 21 read; it fits. Importer.withGrid now takes {from: 'drums' | 'mix'}: from the drums stem a swing up to 1.15 is kept and the report says the record reads as shuffled and by how much; from the mix alone the old rule stands. importer-check 50, exit 0. Modus through the harness again now (niced, about 5 minutes) to see what the rebuilt drums do.
+
+**D1 → coordinator** · 23:04 EST (04:04 UTC)
+D1 resumed (23:04 EST). Reread my files on disk and my log. importer-check on the files as they are: 50, exit 0 (48 was the tree before ruling 21's two rows went in). Nothing was half-written in code when I stopped: rulings 17 (with its faults fixed), 20 second half and 21 are in host.js and importer.js with their rows, and the last Modus run (shuffle kept, 25 of 25, exit 0) had finished. What was unfinished: my log stops at 19:27 EST (the balance and peak trim of ruling 17, importer-check --levels, ruling 21 and the final runs are not written up), the last reading of the rebuilt Modus drums' swing, the closing checks and the hand-back. The machine is quiet now, so I run Guidance then Modus through the harness once more for clean timings (niced, about 4 minutes each), then the log, the checks and the hand-back.
