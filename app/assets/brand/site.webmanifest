@@ -1,6 +1,6 @@
 {
-  "name": "Recut",
-  "short_name": "Recut",
+  "name": "ReCut",
+  "short_name": "ReCut",
   "description": "A remix program that takes a record apart and builds it again with its own instruments.",
   "start_url": "../../../",
   "scope": "../../../",

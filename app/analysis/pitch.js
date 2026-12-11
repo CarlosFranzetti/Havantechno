@@ -1,4 +1,4 @@
-/* Recut analysis - pitch.js (M1, Import team, Studio Crew)
+/* ReCut analysis - pitch.js (M1, Import team, Studio Crew)
  * Global `Analysis.pitch`: a monophonic stem (bass line, lead) to notes on a grid.
  *
  *   Analysis.pitch.track(buffer, o) -> {dt, t0, f0: Float32Array (Hz, 0 = unvoiced), midi: Float32Array (NaN unvoiced), voicedProb}

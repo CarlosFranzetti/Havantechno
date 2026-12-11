@@ -1,6 +1,6 @@
 # Third-party code and material
 
-Recut is licensed under the GNU Affero General Public License v3.0 or later (see `LICENSE`). Code ported from other projects is listed here with its origin and licence. Add a row before porting anything.
+ReCut is licensed under the GNU Affero General Public License v3.0 or later (see `LICENSE`). Code ported from other projects is listed here with its origin and licence. Add a row before porting anything.
 
 | Component in this repo | Origin | Licence | Notes |
 |---|---|---|---|

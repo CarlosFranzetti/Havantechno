@@ -1,6 +1,6 @@
-/* Recut app - ui/panels.js
+/* ReCut app - ui/panels.js
  * Global `Panels`: hardware-style instrument panels for the floating device windows (Patch Crew, P4).
- * A panel is one SVG drawn after the original machine (looks, not marks: no maker's logo or model badge; the Recut
+ * A panel is one SVG drawn after the original machine (looks, not marks: no maker's logo or model badge; the ReCut
  * logo and a plain RC model name), whose controls are live: they write the same parameters as the faces.
  *
  *   Panels.define(key, def)                 def: {label, size: {w, h} (viewBox units), win: {w} (default window width, px),
@@ -45,16 +45,16 @@
   function isFn(f) { return typeof f === 'function'; }
   function doc() { return root.document; }
   function attrs(e, a) { if (a) for (var k in a) if (has(a, k) && a[k] != null) e.setAttribute(k, String(a[k])); return e; }
-  // The Recut logo's path data, the same as app/assets/brand/recut-logo.svg (viewBox 377 x 100): the mark, then the five
-  // letters of the wordmark as monoline paths, each [x offset, d] inside translate(118 25).
+  // The ReCut logo's path data, the same as app/assets/brand/recut-logo.svg (viewBox 402 x 100): the mark, then the five
+  // letters of the wordmark (capital R, e, capital C, u, t) as monoline paths, each [x offset, d] inside translate(118 25).
   var BRAND = {
-    w: 377,
+    w: 402,
     mark: 'M2 16.8 20 16.8 20 53.8 2 59.2ZM2 69.6 20 64.2 20 83.2 2 83.2ZM28 0.8 46 0.8 46 46 28 51.4ZM28 61.8 46 56.4 46 99.2 28 99.2ZM54 6.8 72 6.8 72 38.2 54 43.6ZM54 54 72 48.6 72 93.2 54 93.2ZM80 20.8 98 20.8 98 30.4 80 35.8ZM80 46.2 98 40.8 98 79.2 80 79.2Z',
-    word: [[0, 'M5 0V50M5 26C5 11 14 4.5 30 4.5'],
-           [41, 'M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37'],
-           [102, 'M45 14C41 8 34 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C34 45.5 41 42 45 36'],
-           [163, 'M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50'],
-           [224, 'M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31']]
+    word: [[0, 'M5 -14V50M5 -9.5H26C37 -9.5 44 -3 44 6.5C44 16 37 22.5 26 22.5H5M26 22.5L42.4 47.5'],
+           [60, 'M5 27H45C45 12 36 4.5 25 4.5C13 4.5 5 13 5 25C5 38 13 45.5 25 45.5C33 45.5 39 42 42 37'],
+           [121, 'M51 3C46 -5 38 -9.5 29 -9.5C15 -9.5 5 2 5 18C5 34 15 45.5 29 45.5C38 45.5 46 41 51 33'],
+           [188, 'M5 0V30C5 40 13 45.5 25 45.5C37 45.5 45 40 45 30M45 0V50'],
+           [249, 'M17 -14V37C17 45 22 45.5 31 45.5M3 4.5H31']]
   };
   function sv(tag, a, parent) { var e = attrs(doc().createElementNS(NS, tag), a); if (parent) parent.appendChild(e); return e; }
   function pt(cx, cy, r, deg) { var a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
@@ -702,14 +702,14 @@
         var t = sv('text', { x: f2(x), y: f2(y), 'text-anchor': 'middle' }, parent || svg);
         attrs(t, a); t.textContent = str; return t;
       },
-      // the Recut logo (mark in o.fill, wordmark in o.ink), drawn from the path data of app/assets/brand/recut-logo.svg.
+      // the ReCut logo (mark in o.fill, wordmark in o.ink), drawn from the path data of app/assets/brand/recut-logo.svg.
       // x, y: where a line of text of font-size o.size would sit (y is its baseline); o.anchor 'start' | 'end'.
       brand: function (parent, x, y, o) {
         o = o || {};
         var fs = o.size || 18, hh = fs * 1.5, k = hh / 100, w = BRAND.w * k;
         var x0 = o.anchor === 'end' ? x - w : (o.anchor === 'middle' ? x - w / 2 : x), y0 = y - fs * 0.36 - hh / 2;
-        var g = sv('g', { 'class': 'pn-brand', role: 'img', 'aria-label': 'Recut', transform: 'translate(' + f2(x0) + ' ' + f2(y0) + ') scale(' + (Math.round(k * 10000) / 10000) + ')' }, parent || svg);
-        sv('title', null, g).textContent = 'Recut';
+        var g = sv('g', { 'class': 'pn-brand', role: 'img', 'aria-label': 'ReCut', transform: 'translate(' + f2(x0) + ' ' + f2(y0) + ') scale(' + (Math.round(k * 10000) / 10000) + ')' }, parent || svg);
+        sv('title', null, g).textContent = 'ReCut';
         sv('path', { d: BRAND.mark, fill: o.fill || '#ff5fa2' }, g);
         var wg = sv('g', { transform: 'translate(118 25)', fill: 'none', stroke: o.ink || o.fill || '#d8d8e6', 'stroke-width': 9, 'stroke-linecap': 'butt', 'stroke-linejoin': 'miter' }, g);
         BRAND.word.forEach(function (l) { sv('path', { transform: 'translate(' + l[0] + ' 0)', d: l[1] }, wg); });
@@ -1340,7 +1340,7 @@
       P.el('rect', { x: 8, y: 6, width: 1184, height: 16, rx: 6, fill: '#3a3a3c' }, svg);                 // top rail
       for (var sx = 60; sx < 1200; sx += 270) P.el('circle', { cx: sx, cy: 14, r: 3.2, fill: '#8a8a8a' }, svg);
       P.el('rect', { x: 18, y: 30, width: 1164, height: 446, rx: 4, fill: C.face, stroke: '#000', 'stroke-width': 1 }, svg);
-      // the Recut logo top left over the select; model name in the strip below the voices
+      // the ReCut logo top left over the select; model name in the strip below the voices
       P.brand(svg, 30, 62, { anchor: 'start', fill: '#ff5fa2', ink: '#ece8dc', size: 19 });
 
       // ---- left block: instrument select, tempo

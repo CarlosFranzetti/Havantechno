@@ -1,4 +1,4 @@
-/* Recut app engine - project.js
+/* ReCut app engine - project.js
  * Global `Project`: song files. Contract: app/CONTRACT.md, "Project (A1)".
  *
  *   var json = Project.serialize(doc);  var doc = Project.parse(json);
@@ -45,14 +45,14 @@
   }
   function parse(json) {
     var o = typeof json === 'string' ? JSON.parse(json) : json;
-    if (!o || typeof o !== 'object') throw new Error('Project: not a Recut project');
+    if (!o || typeof o !== 'object') throw new Error('Project: not a ReCut project');
     if (o.app === APP || o.app === OLD_APP) {
       if (o.format !== FORMAT) throw new Error('Project: unsupported file format ' + o.format);
       if (!o.song) throw new Error('Project: the file has no song');
       return SD().load(o.song);
     }
     if (o.v === 1 && o.tracks) return SD().load(o);
-    throw new Error('Project: not a Recut project');
+    throw new Error('Project: not a ReCut project');
   }
   // when the file was saved, or null
   function savedAt(json) {
@@ -76,7 +76,7 @@
       try {
         var text = serialize(doc), name = fileName(o.name || (doc && doc.name)), sh = shellOf(o);
         if (fn(sh, 'saveFile')) {
-          asPromise(sh.saveFile({ name: name, text: text, filters: [{ name: 'Recut project', extensions: ['json'] }] })).then(function (r) {
+          asPromise(sh.saveFile({ name: name, text: text, filters: [{ name: 'ReCut project', extensions: ['json'] }] })).then(function (r) {
             if (r == null || r === false || (r && r.canceled)) { resolve(null); return; }      // the user cancelled the dialog
             var path = typeof r === 'string' ? r : (r.path || r.filePath || null);
             resolve({ name: path ? String(path).split(/[\\/]/).pop() : name, path: path });
@@ -130,7 +130,7 @@
     o = o || {};
     var sh = shellOf(o), p, filePath = null;
     if (fn(sh, 'openFile')) {
-      p = asPromise(sh.openFile({ filters: [{ name: 'Recut project', extensions: ['json'] }] })).then(function (r) {
+      p = asPromise(sh.openFile({ filters: [{ name: 'ReCut project', extensions: ['json'] }] })).then(function (r) {
         if (r == null || r === false || (r && r.canceled)) return null;
         if (typeof r === 'string') return r;
         if (typeof r.text === 'string') { filePath = r.path || null; return r.text; }

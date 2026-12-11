@@ -8,7 +8,7 @@ The owner, 11 November: "start with adding a 303 and a moog and afterwards a pol
 
 ## 2. Result in one paragraph
 
-All five instruments open in a floating window on a panel drawn after the hardware, carrying Havantechno's mark and a model name (HVT-808, HVT-909, HVT-303, HVT-D, HVT-106) and no maker's logo. The three synths are AudioWorklet instruments (`tb303`, `modeld`, `juno`) in one processor module, with a plain-node fallback for contexts without a worklet; they are in the "+ track" menu, render offline through the same chunked path as the rest of the song, and give the same samples twice. Every module check passes on one tree. What is measured against a reference, what is ported from open-source models and what is still a guess is listed below; no instrument has been compared with a real machine or with a recording of one.
+All five instruments open in a floating window on a panel drawn after the hardware, carrying ReCut's mark and a model name (HVT-808, HVT-909, HVT-303, HVT-D, HVT-106) and no maker's logo. The three synths are AudioWorklet instruments (`tb303`, `modeld`, `juno`) in one processor module, with a plain-node fallback for contexts without a worklet; they are in the "+ track" menu, render offline through the same chunked path as the rest of the song, and give the same samples twice. Every module check passes on one tree. What is measured against a reference, what is ported from open-source models and what is still a guess is listed below; no instrument has been compared with a real machine or with a recording of one.
 
 ## 3. What the research established
 

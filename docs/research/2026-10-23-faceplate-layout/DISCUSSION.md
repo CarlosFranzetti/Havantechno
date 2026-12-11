@@ -67,7 +67,7 @@ This round has no new web searches. Facts marked "(round 1)" are from my round-1
 
 Questions addressed to my area by id:
 
-- **F-H3, "What would not fit".** Quote: "A device-view bar at the bottom ... It would need a second selected-device concept; this is a question for F-H1's view." No second selection is needed. In Live the Device View is keyed to the selected track: a track's chain appears when you double-click its title bar (round 1 section 4, search excerpt: https://www.ableton.com/en/live-manual/12/working-with-instruments-and-effects/). The devices inside the chain are addressed by their position, so there is one selection (the track) and the device is only folded or expanded. Havantechno needs the same: select a track, see its chain.
+- **F-H3, "What would not fit".** Quote: "A device-view bar at the bottom ... It would need a second selected-device concept; this is a question for F-H1's view." No second selection is needed. In Live the Device View is keyed to the selected track: a track's chain appears when you double-click its title bar (round 1 section 4, search excerpt: https://www.ableton.com/en/live-manual/12/working-with-instruments-and-effects/). The devices inside the chain are addressed by their position, so there is one selection (the track) and the device is only folded or expanded. ReCut needs the same: select a track, see its chain.
 
 - **F-S3, "From Ableton ... the bottom detail panel (the Device View position; F-H1 covers it)".** Yes. Device View is at the bottom and shows the selected track's chain. Live's bottom area is toggled between contents (Clip View and Device View have separate toggles), which fits F-S3's three tabs, [Notes] [Chain] [Compare], in one slot. I would still be careful about Live's "Stacked Detail" view, which I could only see in press excerpts (unverified), so I do not use it as evidence that both show at once.
 
@@ -77,7 +77,7 @@ Group questions in my area, answered by id:
 
 - **F-O2, question 1, and F-S2, question 1** (one device chain at a time, or many faces at once?). One chain at a time. Live shows one chain by default (round 1 section 4, and the same claim in the F-O1 search excerpt: https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/). This keeps the performance budget F-S2 and F-O2 set out, and it is the answer I give in my suggestion below.
 
-- **F-H3, question 1** (does an instrument face open from its track card, or replace the slider list on the card?). Neither, exactly. Live has no card: a track is selected and its chain shows (round 1 section 4). For Havantechno the card becomes a fixed-height track row, and the face opens in the chain for that track. The card does not grow.
+- **F-H3, question 1** (does an instrument face open from its track card, or replace the slider list on the card?). Neither, exactly. Live has no card: a track is selected and its chain shows (round 1 section 4). For ReCut the card becomes a fixed-height track row, and the face opens in the chain for that track. The card does not grow.
 
 - **F-S3, question 4** (may the Source group push the Recreation tracks below the fold?). Yes, with F-S3's fallback of one thin collapsed Source lane. Live copes with many tracks by narrowing headers and fitting track heights (the H key in the Arrangement view, from the F-H5 search excerpt: https://www.ableton.com/en/live-manual/12/arrangement-view). A collapsed group is the same idea.
 
@@ -143,7 +143,7 @@ I agree, and it matches my round-1 build note that a generic Controls-view fallb
 I agree with the signal-order chain. I disagree with the "faces in a row" part, and this changes my view. Logic shows one editor for the current selection, not every device at once (my round-1 F3, from the Editors pane excerpts). So the chain should select what the pane shows, and only one device face is drawn at a time. This also keeps the performance budget that F-O2 sets.
 
 **F-S3 (remix information architecture).** Quoted: "Logic: the Step Sequencer edits a Pattern region, shown as an editor at the bottom of the window."
-This confirms my round-1 F3 finding, and it is the most useful point for Havantechno. It changes my view: the 16-step pattern should be drawn as a region on the track's lane, labelled with the variant it plays in each section, and opened in the bottom pane when selected. The step grid stops being a card of its own. F-S3's section matrix (`play` per section, plus a variant letter per cell) is the same idea from the data side.
+This confirms my round-1 F3 finding, and it is the most useful point for ReCut. It changes my view: the 16-step pattern should be drawn as a region on the track's lane, labelled with the variant it plays in each section, and opened in the bottom pane when selected. The step grid stops being a card of its own. F-S3's section matrix (`play` per section, plus a variant letter per cell) is the same idea from the data side.
 
 ## Answers
 
@@ -153,14 +153,14 @@ Questions addressed to my area by id, plus two group questions that bear on it.
 - **F-H1, question 1** (show only the selected track's chain, or all devices at once?). Answer: only the selected chain, with one face open at a time in the pane. Logic works the same way: the Editors area shows the editor for the current selection (search excerpt: https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcp2a07a994.html).
 - **F-H1, question 2** (grid first, or the 200-bar timeline first?). Answer: the timeline first. Logic opens onto the Tracks area, and the editors appear below it when something is selected (same excerpts). The step grid is then one editor among several, not the first screen.
 - **F-H5, question** (mixer as a vertical strip with level, pan, sends and duck, or sends and duck on each device face?). Logic keeps sends and inserts on the channel strip, and they can be edited there without opening the Mixer (search excerpt: https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcpe9cc3b1d.html). Answer: sends and duck depth belong on the strip. Device faces hold only the device's own parameters, and the sidechain envelope sits on the sidechain face. This matches F-H5's own proposal.
-- **F-FO1, question 1** (what is the main object: the song, the mix or the match?). From Logic, the main object is the project timeline of regions, with the Mixer as a separate view. The console is not the main object. For Havantechno I would say the song in time, with the match shown on each lane.
+- **F-FO1, question 1** (what is the main object: the song, the mix or the match?). From Logic, the main object is the project timeline of regions, with the Mixer as a separate view. The console is not the main object. For ReCut I would say the song in time, with the match shown on each lane.
 - **F-FO1, question 5** (for F-S1: do browser DAWs float plug-in windows, and how do they handle overlap?). Not my area. From Logic: plug-in windows float over the main window, and a Link control chooses one shared window or one window per plug-in (search excerpt: https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcpbc21a1fd.html). I found no source on overlap handling in a browser, so I pass this to F-S1.
 
 ## One disagreement
 
 **Disagreement with F-O1 and F-S4 on whether Logic's plug-in skins carry identity.** F-O1 says: "In Logic, the face tells you which sound you are getting." F-S4 says Logic "uses the skin tier to tell you which hardware a plug-in imitates", and that "the look encodes a sonic character". F-S4's own section C lists "Not found: what each skin looks like (colours, textures, knob styles)". My round-1 file (FH4) marks the same claim "Circuit skins: not confirmed". This round I searched for it once. The results say the interface "updates when you choose a model", and that not all parameters exist in every model (search excerpt: https://support.apple.com/guide/logicpro-ipad/lpip25f51558/ipados). None of the results mentions artwork, colour or texture per circuit. The sources support three things: model names tied to named hardware, a changing parameter set, and a general "highly skeuomorphic" description of the stock Compressor (the Splice post cited in round1-FS4 section C, item 2; I did not see it in my own results). They do not support a per-model visual identity.
 
-Why it matters: F-S4's "skin tier" and F-O1's Concept B both lean on this premise. I shared it in round 1, as a recalled point I had marked unverified. I now think the skin tier should be justified by design grounds (it is still a valid option), not by Logic. Havantechno's devices also have no model selector, so a per-model skin would have nothing to encode, as F-S4 itself notes.
+Why it matters: F-S4's "skin tier" and F-O1's Concept B both lean on this premise. I shared it in round 1, as a recalled point I had marked unverified. I now think the skin tier should be justified by design grounds (it is still a valid option), not by Logic. ReCut's devices also have no model selector, so a per-model skin would have nothing to encode, as F-S4 itself notes.
 
 ## My suggestion
 
@@ -203,7 +203,7 @@ I read all eleven other round-1 files in full (FH1, FH2, FH4, FH5, FS1 to FS5, F
 
 ## Reactions
 
-1. **F-O1 (design director).** Quote: "The cost is that devices look alike. That is exactly what the Havantechno owner objects to in D1."
+1. **F-O1 (design director).** Quote: "The cost is that devices look alike. That is exactly what the ReCut owner objects to in D1."
    I agree, and it changes my view. My round-1 file described family colour and a per-device graph as the identity layer, but did not say what the shared base should be. F-O1's rule gives the constraint: one control grammar for every face (same knob drag, same double-click reset, same readout, same on/off), with distinctness coming only from layout, colour and one signature display. I adopt that rule for all 13 synths. The faces will differ in grid and graph, never in how a knob behaves.
 
 2. **F-O2 (tech lead).** Quote: "Build first: steps 1 and 2. These are the device list plus a face registry with a generic face and one UI loop."
@@ -277,11 +277,11 @@ Does the group accept that the full instrument face is drawn for the selected tr
 
 ## F-H4: effect faces — round 2
 
-Agent model: Haiku 5.5. Date: 2026-10-23. Read all eleven other round-1 files in full, plus my own. No web searches this round. Code paths are read from `studio/processors.js` (the `studio/` symlink points to `olde Havantechno dub studio/`).
+Agent model: Haiku 5.5. Date: 2026-10-23. Read all eleven other round-1 files in full, plus my own. No web searches this round. Code paths are read from `studio/processors.js` (the `studio/` symlink points to `olde ReCut dub studio/`).
 
 ## Reactions
 
-**F-O1 (design director), agree and change my view.** Quote: "Not photoreal skins, but each device type gets its own layout, a family colour and one signature display." I agree, and it changes my round-1 table. I had listed effects by what the DAWs show. F-O1 turns that into a rule: every one of Havantechno's ten processors gets exactly one signature display, and the display is the face's identity. I now treat that as a requirement, not an option. The per-processor table in my round-1 file becomes the list of those ten displays.
+**F-O1 (design director), agree and change my view.** Quote: "Not photoreal skins, but each device type gets its own layout, a family colour and one signature display." I agree, and it changes my round-1 table. I had listed effects by what the DAWs show. F-O1 turns that into a rule: every one of ReCut's ten processors gets exactly one signature display, and the display is the face's identity. I now treat that as a requirement, not an option. The per-processor table in my round-1 file becomes the list of those ten displays.
 
 **F-O2 (tech lead), agree, with a correction to my own file and to F-O2's.** Quote: "A GR meter needs a small accessor in `processors.js`." I checked `studio/processors.js` again. The compressor, limiter and sidechain already store their node on the unit: `p.node = c;` at line 212 (compressor), `p.node = c;` at line 227 (limiter) and `p.node = g;` at line 242 (sidechain). So the reduction value is reachable without an engine change. F-O2's accessor is still the cleaner route, because a `p.reduction()` wrapper keeps the face away from engine internals (its C1). I adopt the accessor, but it can be a three-line wrapper, not new audio code. My round-1 claim that the GR value was "not reachable" was also wrong, and I withdraw it.
 
@@ -314,14 +314,14 @@ Two cannot be drawn cheaply in the parameter-only sense. The widener's stereo vi
 
 ## One disagreement
 
-**F-O1 claims that Logic's Compressor shows a different skin per circuit type, and recommends the same skin switch for Havantechno "as Logic's Compressor does" (Borrow from Logic, item 4; also "In Logic, the face tells you which sound you are getting").** I do not think the evidence supports this as a Logic lesson.
+**F-O1 claims that Logic's Compressor shows a different skin per circuit type, and recommends the same skin switch for ReCut "as Logic's Compressor does" (Borrow from Logic, item 4; also "In Logic, the face tells you which sound you are getting").** I do not think the evidence supports this as a Logic lesson.
 
 Reasons, from the files:
 - My round-1 file (F-H4, Logic Compressor section) found Apple's iPad guide saying only that "the interface updates when you choose a model" and that "not all parameters are available" in each model. No source I found describes different artwork, colour or graph per circuit. I marked the per-circuit skin claim "not confirmed".
 - F-S4 (section C, items 5 and 6) reached the same conclusion from its own search: "Not found: what each skin looks like", and "Not found: any statement that each Logic plugin has its own colour."
 - F-O1's own source for the look is a Splice post (`splice.com/blog/?p=16766`). It calls the stock Compressor "highly skeuomorphic", which describes the plug-in as a whole, not a change between circuit models.
 
-So what Logic demonstrably does is name the hardware each model imitates (the Studio FET to a UREI 1176, the Classic VCA to a dbx 160). That is a naming lesson, and it costs nothing for Havantechno. The skin switch should come off the list. Havantechno's compressor has one algorithm (`DynamicsCompressorNode`), so a switch would be decoration, as F-S4 says.
+So what Logic demonstrably does is name the hardware each model imitates (the Studio FET to a UREI 1176, the Classic VCA to a dbx 160). That is a naming lesson, and it costs nothing for ReCut. The skin switch should come off the list. ReCut's compressor has one algorithm (`DynamicsCompressorNode`), so a switch would be decoration, as F-S4 says.
 
 ## My suggestion
 
@@ -365,7 +365,7 @@ Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23. Read: all eleven ot
 - **F-S5:** "`kick: 'A'` appears on 9 lines of studio/song.js." I agree, and the count holds: all nine sections play kick `A`. That makes copy-on-write the only safe default for editing a variant (see Answers).
 - **F-O1:** "Main risk: vertical space. Timeline, lane pairs and a device strip ~180 px tall compete on a 900 px laptop screen." I agree, and it applies to my round-1 proposal as well, which stacked three bands. The matrix must use compact rows (13 rows at 24 px is about 312 px, my arithmetic), and the editor strip must stay short. I have kept the vertical budget in the suggestion below.
 - **F-S2:** "Strips over a Device Row." Its layout (compact track strips on top, a device row for the selected track, sends and master in a second area) is close to my round-1 Console Strip. I endorse that skeleton. My one difference is that the compact track list becomes the matrix rows, so the same rows carry the arrangement and the mixer controls.
-- **F-H1:** "A narrow track header in the grid. Live shows only the launch button and essential controls when a track is narrowed. For Havantechno this would be level, mute, solo and a mini 16-step row." I agree. It is the row header of the matrix, and it matches the Logic rule that track-header M/S and the channel strip stay linked (F-H2, F1 and F4).
+- **F-H1:** "A narrow track header in the grid. Live shows only the launch button and essential controls when a track is narrowed. For ReCut this would be level, mute, solo and a mini 16-step row." I agree. It is the row header of the matrix, and it matches the Logic rule that track-header M/S and the channel strip stay linked (F-H2, F1 and F4).
 
 ## Answers
 
@@ -430,10 +430,10 @@ I read the other eleven round-1 files in full. I used 2 searches this round to s
 I agree, and the browser-DAW evidence points the same way: every product where I found a panel position docks it. Amped Studio's VST Remote panel opens at the bottom of the screen (search excerpt: https://ampedstudio.com/blog/how-to-use-vst-plugins-inside-amped-studio/). BandLab opens effects from the selected track, at the bottom left per its help centre (round 1, search excerpt: https://help.bandlab.com/hc/en-us/articles/115002945473-Adding-Effects). This changes my view in one respect: in round 1 I listed Audiotool's free desktop as "would not fit" only because of cables. It also fails on F-O1's ground, because a free desktop is the one browser layout where devices can overlap, and I found nothing on how Audiotool handles that.
 
 **F-O2** — "Custom elements do work without a build step (recalled), but they add little over a plain `build()` function here."
-I withdraw the claim in my round-1 "What Havantechno could borrow" that each face should be a custom element. F-O2's `Faces.build(dev, host)` registry does the same job for Havantechno's own faces and keeps `faces*.js` loadable in the self-check vm. What I keep from round 1 is the narrower point: a face is a unit with a stable id, an audio side and a GUI side that a host mounts. That is the WAM contract (a plugin's GUI is a web component; search excerpt: https://aes2.org/publications/elibrary-page/?id=23110). So the registry should allow one entry type, a "foreign face", whose `el` is supplied by someone else and is drawn inside a neutral frame. It costs almost nothing now and keeps WAM possible later.
+I withdraw the claim in my round-1 "What ReCut could borrow" that each face should be a custom element. F-O2's `Faces.build(dev, host)` registry does the same job for ReCut's own faces and keeps `faces*.js` loadable in the self-check vm. What I keep from round 1 is the narrower point: a face is a unit with a stable id, an audio side and a GUI side that a host mounts. That is the WAM contract (a plugin's GUI is a web component; search excerpt: https://aes2.org/publications/elibrary-page/?id=23110). So the registry should allow one entry type, a "foreign face", whose `el` is supplied by someone else and is drawn inside a neutral frame. It costs almost nothing now and keeps WAM possible later.
 
 **F-S2** — "Only the selected track's faces are fully rendered, which is also the performance lever from F6."
-This is the same choice every browser DAW I found makes: one selected-track chain or panel, not 13 open at once. Amped Studio, BandLab and Soundtrap all work this way as far as the excerpts show (not exhaustive; layout detail was often "not found"). F-S2's "Strips over a Device Row" is therefore the safest base. One point it changes for me: F-S2's light-DOM decision is right for Havantechno's faces, but a WAM GUI would bring its own shadow DOM and its own look (F-S2 itself found a WAM example that reuses sprite-image knobs), so a foreign face will not follow `--fam-ink`. Show it in the neutral utility family and say so in the UI.
+This is the same choice every browser DAW I found makes: one selected-track chain or panel, not 13 open at once. Amped Studio, BandLab and Soundtrap all work this way as far as the excerpts show (not exhaustive; layout detail was often "not found"). F-S2's "Strips over a Device Row" is therefore the safest base. One point it changes for me: F-S2's light-DOM decision is right for ReCut's faces, but a WAM GUI would bring its own shadow DOM and its own look (F-S2 itself found a WAM example that reuses sprite-image knobs), so a foreign face will not follow `--fam-ink`. Show it in the neutral utility family and say so in the UI.
 
 **F-S3** — "That decision display is new ground."
 I agree, and I would go further: I found no browser DAW that shows a source stem next to the MIDI recreated from it. The nearest item is Soundation's drag-and-drop audio-to-MIDI conversion (search excerpt: https://soundation.rockpaperscissors.biz/artist/19187/press_clips/29516/white). So F-S3's Arrange screen has no browser precedent to copy and no known failure to avoid. It changes my view of risk: the Source group must degrade to one thin placeholder lane when there are no stems, or the screen is an empty frame today.
@@ -459,8 +459,8 @@ So the honest answer is that I found docked panels in every case where a positio
 
 **F-H1**, "A browser on the left that lists the 13 synths and 10 processors with Live 12's approach" (its borrowing item 3).
 
-I disagree with a permanent left browser column for Havantechno.
-- Havantechno's device set is fixed and small: 13 synths and 10 processors, of which only a few are inserts a user can choose. Live's browser exists because the library is large and grows. F-H1 itself lists "Havantechno has no content library to browse" under "would not fit" for Packs and Cloud, which is the same reason.
+I disagree with a permanent left browser column for ReCut.
+- ReCut's device set is fixed and small: 13 synths and 10 processors, of which only a few are inserts a user can choose. Live's browser exists because the library is large and grows. F-H1 itself lists "ReCut has no content library to browse" under "would not fit" for Packs and Cloud, which is the same reason.
 - The browser DAWs I found add a device from the place it will sit. BandLab uses a "+Fx" control under the track name or Add Effect in the Effects panel (round 1, search excerpt: https://help.bandlab.com/hc/en-us/articles/115002945473-Adding-Effects), and Soundtrap adds effects in its Effects Rack (search excerpt: https://blog.soundtrap.com/how-to-make-music-in-soundtrap/). Neither needs a browsing column.
 - A left column costs width on a laptop. F-O1 and F-H5 both need that width for the 200-bar ruler and the track strips; F-H5 notes that a ruler at phone width gives about 1.8 px per bar.
 Where I agree with F-H1: a browser becomes worth its width when stems and MIDI clips exist, because then there is a library of imported items. Build it then, as a drawer.
@@ -509,7 +509,7 @@ Should the layouts be judged as they would work for today's 13 tracks with no st
 ## F-S2: round 2 (discussion)
 Agent model: Sonnet. Date: 2026-10-23.
 
-Read in full: the eleven other round-1 files. Web searches used this round: 0 of 2. Facts about the repo are marked `(verified: <file>)` and were read from `studio/` this session (the folder is identical to `olde Havantechno dub studio/`).
+Read in full: the eleven other round-1 files. Web searches used this round: 0 of 2. Facts about the repo are marked `(verified: <file>)` and were read from `studio/` this session (the folder is identical to `olde ReCut dub studio/`).
 
 ## Reactions
 
@@ -669,7 +669,7 @@ I read all eleven other round-1 files in full. Web searches this round: none. Tw
 ## Reactions
 
 **F-O1** — "Distinctness comes from layout, colour and a display, never from different interaction rules."
-I agree, and it changes my round-1 weighting. In round 1 I offered a three-tier material ladder (flat, plate, skin) as if the skin tier were a live option. After reading F-O1 and F-H4 ("Havantechno's compressor has one algorithm ... There is no circuit selector to skin"), I demote it: the skin tier stays in the token system as a switch (`data-skin`) but nothing in the first build uses it. Identity comes from family hue, glyph and the hero display, in that order. F-O1's own six-family list (drums, bass/tonal, atmosphere, dynamics, space, tone) is close to my eight; the difference is that I split sweeps-and-hits (riser, impact) from drums and keep the one utility device (widener) neutral.
+I agree, and it changes my round-1 weighting. In round 1 I offered a three-tier material ladder (flat, plate, skin) as if the skin tier were a live option. After reading F-O1 and F-H4 ("ReCut's compressor has one algorithm ... There is no circuit selector to skin"), I demote it: the skin tier stays in the token system as a switch (`data-skin`) but nothing in the first build uses it. Identity comes from family hue, glyph and the hero display, in that order. F-O1's own six-family list (drums, bass/tonal, atmosphere, dynamics, space, tone) is close to my eight; the difference is that I split sweeps-and-hits (riser, impact) from drums and keep the one utility device (widener) neutral.
 
 **F-H3** — "Per-instrument colours with no family rule. Thirteen unrelated colours would not read as one system (F-S4's concern)."
 Agreed on the rule. But F-H3's own palette (drums amber, bass teal, stab rose, pad violet, lead lime, fx red) gives the keys family three hues, and red fx sits on the arm/record red while lime sits on the green "on" state. I keep one hue per family and let stab, pad and lead differ by glyph and hero graph, which F-H3 already specifies well (stab: stereo field; pad: slow swell; lead: glide arrow). I also adopt two of F-H3's graphs over my own guesses in the round-1 table: sub gets an envelope graph (attack, decay, glide) instead of a bare sine, and shaker a bandpass bell with attack/decay. perc keeps its pitch line plus noise tick.
@@ -685,7 +685,7 @@ Both fit my rules. It changes my track-colour section in one way: source lanes a
 
 ## Answers
 
-**F-O1, question 2** ("should 'own look' mean Ableton-flat with a family colour and a signature display, or Logic-style 'hardware' plates?"). The first. Flat chassis, one family hue as line and ink, one signature display per device. My evidence is cost and meaning: Logic's skins carry a meaning (the Compressor's circuit types name specific hardware, per the Apple and MusicTech excerpts in my round 1), and Havantechno's devices have no such models; F-H4 confirms the compressor has one algorithm. A plate (a faint top highlight and inner edge, pure CSS) is allowed as a "this is the selected device" cue, not as identity.
+**F-O1, question 2** ("should 'own look' mean Ableton-flat with a family colour and a signature display, or Logic-style 'hardware' plates?"). The first. Flat chassis, one family hue as line and ink, one signature display per device. My evidence is cost and meaning: Logic's skins carry a meaning (the Compressor's circuit types name specific hardware, per the Apple and MusicTech excerpts in my round 1), and ReCut's devices have no such models; F-H4 confirms the compressor has one algorithm. A plate (a faint top highlight and inner edge, pure CSS) is allowed as a "this is the selected device" cue, not as identity.
 
 **F-O2, question 6** ("how many families? I assumed about 5 templates"). Separate two numbers. Colour families: eight (drums, fx, time, keys, tone, bass, dynamics, utility); each costs one three-line CSS block and nothing else, so it does not scale the face cost. Layout templates are what cost days, and I would count seven: drum strike (6 devices), voice (sub, bass, lead, stab, pad: five devices, one template with per-device rows), sweep-and-hit (riser, impact), curve processor (filter, eq3, saturator), time processor (delay, reverb, chorus), dynamics (compressor, limiter, sidechain), and a trivial one for widener that can be the generic face. So F-O2's "about 5" is close; the colour count can be eight without adding to it. Colour families and templates should be two separate fields in the face data.
 
@@ -865,8 +865,8 @@ I agree, and it settles how to use Concept C. The best part of C was showing the
 
 F-O2's coupling C3 (the 208 class toggles run inside the scheduler's `tick`) and C4 (sliders ignore ramps) matter for design, not only for code. A face that is the identity of a device must move when the arrangement moves it, otherwise it lies. So their steps 1 and 2 (device list, registry with a generic face, one rAF loop) come before any visual work, whichever layout wins.
 
-**F-S4**: "Logic's compressor skins carry meaning (a hardware model) that Havantechno's devices do not have."
-This answers my round-1 question 2 and retires my Concept B. The skeuomorphism I described in round 1 was justified by the meaning of each skin: the Compressor's Circuit Type picks a model compared to named hardware (my round 1, from the dummies.com excerpt; F-S4 C4 lists the same models). Havantechno's compressor is one `DynamicsCompressorNode` (F-H4, "What would not fit"), so a hardware plate would be decoration.
+**F-S4**: "Logic's compressor skins carry meaning (a hardware model) that ReCut's devices do not have."
+This answers my round-1 question 2 and retires my Concept B. The skeuomorphism I described in round 1 was justified by the meaning of each skin: the Compressor's Circuit Type picks a model compared to named hardware (my round 1, from the dummies.com excerpt; F-S4 C4 lists the same models). ReCut's compressor is one `DynamicsCompressorNode` (F-H4, "What would not fit"), so a hardware plate would be decoration.
 
 I adopt F-S4's three tiers as written:
 - flat for every device;
@@ -884,7 +884,7 @@ I had not seen this. It changes what a face must show. A knob needs a visible ow
 
 Otherwise a user tweaking `stab.cutoff` in `mainA` will think the face is broken. Their rule set 4 (a dot on the label, an arc behind the knob for a ramp) belongs in the face contract from the first version.
 
-**F-H4 and F-H3**: their per-device display tables (F-H4's table under "Havantechno: display proposal per processor", F-H3 section F onwards) are the content of my "signature display" idea. Both draw only from existing `spec` keys, so no engine work is needed. Every device's hero graph is now named, and each one agrees with F-S4's section 6 glyph table. I would treat the three tables as one list.
+**F-H4 and F-H3**: their per-device display tables (F-H4's table under "ReCut: display proposal per processor", F-H3 section F onwards) are the content of my "signature display" idea. Both draw only from existing `spec` keys, so no engine work is needed. Every device's hero graph is now named, and each one agrees with F-S4's section 6 glyph table. I would treat the three tables as one list.
 
 ## Answers
 
@@ -1004,7 +1004,7 @@ Several suggestions (F-S3's Source over Recreation, my old Concept C, and parts 
 ## F-O2: Tech lead — round 2
 Agent model: Opus. Date: 2026-10-23.
 
-I read all eleven other round-1 files in full and re-checked several code claims against the repo. `studio/` is now a symlink to `olde Havantechno dub studio/`, so the paths are the same. I ran no web searches this round. Every cost below is a **rough estimate in developer-days for one person who knows the code, ±50%, not measured**. It sits on top of the shared base from my round-1 file: device list, face registry, generic face, widgets, meters and family faces, 12–19 days. Code facts are verified by reading the files named.
+I read all eleven other round-1 files in full and re-checked several code claims against the repo. `studio/` is now a symlink to `olde ReCut dub studio/`, so the paths are the same. I ran no web searches this round. Every cost below is a **rough estimate in developer-days for one person who knows the code, ±50%, not measured**. It sits on top of the shared base from my round-1 file: device list, face registry, generic face, widgets, meters and family faces, 12–19 days. Code facts are verified by reading the files named.
 
 **Correction to my round-1 file.** I wrote (C9) that the compressor and limiter keep their `DynamicsCompressorNode` private. F-H4 is right and I was wrong. `processors.js` sets `p.node = c` in both `BUILD.compressor` and `BUILD.limiter`, and `p.node = g` in `BUILD.sidechain` (verified: `processors.js`, the `build` functions of those three). Gain-reduction meters and the duck trace need no engine change. That removes one engine edit from my migration step 1.
 

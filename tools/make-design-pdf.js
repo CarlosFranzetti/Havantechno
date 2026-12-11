@@ -154,9 +154,9 @@ function page(conv, mode) {
   var toc = '<div class="toc"><h2>Contents</h2><ol>' + conv.toc.map(function (t) {
     return '<li class="l' + t.lvl + '"><a href="#' + t.id + '">' + t.num + '&nbsp;&nbsp;' + inline(t.title) + '</a></li>';
   }).join('') + '</ol></div>';
-  var title = '<div class="title">' + logo + '<h1>' + esc(conv.meta.title || 'Recut') + '</h1><div class="sub">' + esc(conv.meta.subtitle || '') + '</div><div class="date">' + esc(conv.meta.date || '') + '</div>' +
+  var title = '<div class="title">' + logo + '<h1>' + esc(conv.meta.title || 'ReCut') + '</h1><div class="sub">' + esc(conv.meta.subtitle || '') + '</div><div class="date">' + esc(conv.meta.date || '') + '</div>' +
     '<div class="note">Nobody has listened to the app’s sound with a view to judging it, and nothing has been compared with a real hardware unit. Every claim in this document comes from a file in the repository, named beside it.</div></div>';
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc((conv.meta.title || 'Recut') + ': ' + (conv.meta.subtitle || '')) + '</title><style>' + CSS + '</style></head><body>' + title + toc + conv.body + '</body></html>';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc((conv.meta.title || 'ReCut') + ': ' + (conv.meta.subtitle || '')) + '</title><style>' + CSS + '</style></head><body>' + title + toc + conv.body + '</body></html>';
 }
 
 function arg(name) { var k = process.argv.indexOf(name); return k > 0 ? process.argv[k + 1] : null; }
@@ -171,7 +171,7 @@ function arg(name) { var k = process.argv.indexOf(name); return k > 0 ? process.
     var pg = await browser.newPage();
     await pg.setContent(html, { waitUntil: 'load' });
     var footer = '<div style="width:100%;font-size:8px;font-family:Helvetica,Arial,sans-serif;color:#555;padding:0 20mm;display:flex;justify-content:space-between;">' +
-      '<span>Recut: the design and the creation process</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>';
+      '<span>ReCut: the design and the creation process</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>';
     await pg.pdf({
       path: OUT, format: 'A4', printBackground: true,
       margin: { top: '18mm', right: '20mm', bottom: '20mm', left: '20mm' },

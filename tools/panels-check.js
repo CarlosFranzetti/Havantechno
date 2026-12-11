@@ -120,7 +120,7 @@ var r = P.render(bd, host);
 ok(r && r.el && typeof r.update === 'function' && typeof r.resize === 'function' && typeof r.dispose === 'function', 'render returns {el, update, resize, dispose}');
 var svg = r.el.children[0];
 ok(svg.tagName === 'SVG' && svg.attrs.viewBox === '0 0 1200 760' && svg.attrs.preserveAspectRatio === 'xMidYMid meet', 'one scalable SVG with a fixed aspect');
-ok(/RC-808/.test(r.el.textContent) && /Recut/.test(r.el.textContent) && !/HAVANTECHNO/.test(r.el.textContent), 'model name RC-808 and the Recut logo are drawn');
+ok(/RC-808/.test(r.el.textContent) && /ReCut/.test(r.el.textContent) && !/HAVANTECHNO/.test(r.el.textContent), 'model name RC-808 and the ReCut logo are drawn');
 ok(!/Roland|TR-808|Rhythm Composer/i.test(r.el.textContent), 'no maker logo, TR-808 badge or "Rhythm Composer"');
 function sliders() { return r.el.find(function (n) { return n.attrs.role === 'slider'; }); }
 function byLabel(re) { return sliders().filter(function (n) { return re.test(n.attrs['aria-label'] || ''); })[0]; }

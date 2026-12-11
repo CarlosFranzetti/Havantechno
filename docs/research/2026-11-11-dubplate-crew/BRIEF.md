@@ -50,7 +50,7 @@ Project.importTrack({file, stems, shell, host, onProgress}) -> Promise<{doc, sav
 
 `onProgress({stage: 'decode'|'separate'|'tempo'|'analyse'|'build'|'save', done, total, note})`.
 
-Shell (D3): `HavantechnoShell.separate(path, {model}) -> Promise<{stems:[{name, path}], model, log}>` with `HavantechnoShell.onSeparateProgress(fn)`; rejects with a readable message when Python or the model is missing. Absent in the browser.
+Shell (D3): `RecutShell.separate(path, {model}) -> Promise<{stems:[{name, path}], model, log}>` with `RecutShell.onSeparateProgress(fn)`; rejects with a readable message when Python or the model is missing. Absent in the browser.
 
 ## Ground rules
 

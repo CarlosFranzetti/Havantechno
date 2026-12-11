@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Recut app engine - selfcheck.js
+/* ReCut app engine - selfcheck.js
  * Smoke test with a fake AudioContext. Run: node app/engine/selfcheck.js
  * Checks: every module loads without a window, instruments and processors build on a fake context and on no
  * context, the song builds, all 200 bars schedule with every track playing, ducking fires, params clamp,

@@ -36,11 +36,11 @@ No path or link that should exist in the repository is missing. Everything below
 | THIRD_PARTY.md | 14 | `stems.json` | Shorthand. The file written is `<name>-stems.json` (`tools/separate.py` line 437). |
 | RESEARCH.md | 18, 20, 80, 81 | `cdn.roland.com/...pdf`, `emusic-diy.org/...gif`, `cdn.inmusicbrands.com/...pdf` | External URLs written without `https://`. Not repository paths. |
 | RESEARCH.md | 109 | `juno106_service_manual.pdf` | File in the external `fraej/youth106` repository. |
-| docs/BUILD.md | 11, 21, 24, 35, 51, 53, 63, 67, 85 | `app-builder-lib/.../MacTargetHelper.js`, `/Applications/Recut.app`, `/opt/Recut`, `Info.plist`, `.icns`, `LICENSE.txt`, `SHA256SUMS.txt`, `resources/tools/`, `app-update.yml`, `scheme.json`, `out/` | Install locations or files inside the built package or electron-builder's own tree. `LICENSE.txt` is copied from `LICENSE` (`app/electron-builder.config.js` line 32); `SHA256SUMS.txt` is written by `.github/workflows/build.yml` line 149. |
+| docs/BUILD.md | 11, 21, 24, 35, 51, 53, 63, 67, 85 | `app-builder-lib/.../MacTargetHelper.js`, `/Applications/ReCut.app`, `/opt/ReCut`, `Info.plist`, `.icns`, `LICENSE.txt`, `SHA256SUMS.txt`, `resources/tools/`, `app-update.yml`, `scheme.json`, `out/` | Install locations or files inside the built package or electron-builder's own tree. `LICENSE.txt` is copied from `LICENSE` (`app/electron-builder.config.js` line 32); `SHA256SUMS.txt` is written by `.github/workflows/build.yml` line 149. |
 | tools/README.md | 40, 42, 44 | `/opt/pw-browsers/...`, `/usr/bin/ffmpeg` | Machine paths. |
 | tools/README.md, CLAUDE.md, app/README.md | 53, 40, 90 | `Sequencer.wav`, `host.wav`, `rr3.wav`, `v100.wav` | Function names and example file names, not files. |
 | RESEARCH.md | 109 | (see above) | |
-| README.md, ROADMAP.md, DEPLOY.md, memory.md | several | `/api/separate`, `/app/solo/303`, `/memory.md`, `/CLAUDE.md`, `/olde%20Havantechno%20dub%20studio/` | Served URLs. `/api/separate` is the rewrite in `vercel.json` line 11 to `/hosted/separate.json`, which exists. The others are site paths. |
+| README.md, ROADMAP.md, DEPLOY.md, memory.md | several | `/api/separate`, `/app/solo/303`, `/memory.md`, `/CLAUDE.md`, `/olde%20Recut%20dub%20studio/` | Served URLs. `/api/separate` is the rewrite in `vercel.json` line 11 to `/hosted/separate.json`, which exists. The others are site paths. |
 
 ### Table 2: old-path mentions outside `docs/archive/`, not describing the move
 

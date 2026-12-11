@@ -1,7 +1,7 @@
 # S2: delay and reverb — round 3
 Agent model: Sonnet. Date: 2026-10-23.
 
-Inputs read in full: `round2-O1.md`, `round2-O2.md`, `round1-H3-stab-pad.md`. I also re-read `song.js` and `K.impulse` in `olde Havantechno dub studio/` (the `studio/` path still resolves). I ran 2 of my 4 allowed web searches. WebFetch is still blocked here (DNS), so "verified" again means a search result at that URL supported the fact. Arithmetic labelled "my arithmetic" is mine, not a source's.
+Inputs read in full: `round2-O1.md`, `round2-O2.md`, `round1-H3-stab-pad.md`. I also re-read `song.js` and `K.impulse` in `olde ReCut dub studio/` (the `studio/` path still resolves). I ran 2 of my 4 allowed web searches. WebFetch is still blocked here (DNS), so "verified" again means a search result at that URL supported the fact. Arithmetic labelled "my arithmetic" is mine, not a source's.
 
 ## Answers
 

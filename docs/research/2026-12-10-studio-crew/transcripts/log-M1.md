@@ -216,3 +216,144 @@ There is no cap in my files; the equal counts are a coincidence.
 - Modus tom at 1.00 a bar is unexplained.
 - Modus stems give 22 boundaries.
 - importer.js does not call Analysis.drumSteps, so the Importer's drum figures are D1's.
+
+## 2026-12-10 19:13 EST (00:13 UTC): a new agent takes over; ruling 20, both drum readers scored on the same truth
+
+I am a new agent working from the records (this log, the channel, the coordinator's log, `memory.md`); the earlier M1 could not be resumed. Started 18:52 EST (23:52 UTC) on 10 December. Nobody has listened to anything below, and nothing has been compared with a real unit. The truth is the app's own instruments, not a record.
+
+**Rebuilt.** The truth renders: `node tools/transcribe-render.js --out <scratch>/truth` (12 cases, exit 0, latency 849 samples as before). A scratch script `compare.js` (in my scratchpad, not in the repository) that reads each drums stem two ways and scores both against the same truth hits:
+- Importer: what `host.analyze` does today. The stem is cut into three bands with `Analysis.dsp.band` (under 150 Hz, 150 Hz to 5 kHz, over 6 kHz; `BANDS` in `app/engine/host.js`), and `Importer.steps` reads each band on the grid.
+- drumSteps: `Analysis.drumSteps.read` on the whole stem, on the same grid.
+- A read hit counts when it is within half a sixteenth of a truth hit. Tracks: kick (truth: the kick), snare (truth: snare or clap), hats (truth: closed hat, open hat, cymbal, shaker; for drumSteps the pieces chh, ohh and cym on one row).
+
+**Scores, nine renders (909 kit, 808 kit, the demo song's drums; 98, 126, 174 BPM; 8 bars each), hits summed, true grid.** The first drumSteps column is the reader as I found it; the second is after the three rules below.
+
+| Track | Importer P / R / F | drumSteps as found | drumSteps now |
+|---|---|---|---|
+| kick | 0.927 / 0.976 / 0.951 | 0.993 / 0.993 / 0.993 | 0.993 / 0.993 / 0.993 |
+| snare and clap | 0.222 / 0.994 / 0.363 | 0.704 / 0.718 / 0.711 | 0.837 / 0.987 / 0.906 |
+| hats | 0.876 / 0.874 / 0.875 | 0.952 / 0.836 / 0.890 | 0.952 / 0.836 / 0.890 |
+
+On the grid the import reads itself (`Importer.tempo`, `Analysis.grid.read`, `Importer.withGrid`): kick 0.934 against 0.998, snare 0.366 against 0.890, hats 0.855 against 0.888 (Importer, then drumSteps now).
+
+Recall by truth voice inside its track, Importer then drumSteps now: kick 0.976, 0.993; snare 0.991, 0.981; clap 1.000, 1.000; closed hat 0.860, 0.813; open hat 0.935, 1.000; cymbal 1.000, 1.000.
+
+Where the Importer's false hits sit: in the snare band 183 on kicks, 195 on closed hats, 154 on open hats, 12 on the cowbell (699 read for 156 true); in the kick band 12 on toms and 9 on snares; in the hat band 60 on kicks, 12 on snares, 8 on the cowbell.
+
+Pieces only drumSteps names (now): closed hat P 1.000 R 0.500 F 0.667; open hat P 0.716 R 0.991 F 0.831; tom P 1.000 R 0.667 F 0.800 (was P 0.480 R 0.667); cymbal 0 of 12 (2 read); other 0 of 24 (8 read).
+
+On the nine full mixes, no stems (what an import without separation reads): kick F 0.478 Importer, 0.464 drumSteps; snare 0.164, 0.143; hats 0.755, 0.748. Neither is usable and neither is better.
+
+**Verdict posted to D1 and the coordinator (channel, 19:13 EST (00:13 UTC, 11 December)).** Kick: drumSteps (F +0.04). Snare: drumSteps (F +0.54). Hats as one track: drumSteps by 0.015, a tie on clean stems (fewer false hats, more quiet ones missed); taken for the 60 kick clicks the hat band reads. Stay as it is: one hats track, not a closed and an open one; no tom, cymbal or other track; an import without stems keeps `Importer.steps`; the sampler slice, instrument choice, folding, sections and confidence are D1's.
+
+**The call posted.** `r = Analysis.drumSteps.read(drumsBuf, {bpm, offset, swing}, {bars, fromBarOne: true}); t = Analysis.drumSteps.bandTracks(r)`; `t.kick`, `t.snare`, `t.hats` go to the elements with bandKey kick, snare, hats. Two additions in `drumsteps.js` for it: `o.fromBarOne` (cells start at the grid's bar 1, `o.bars` counts from bar 1) and `bandTracks(r)`.
+
+**Three rules added to `app/analysis/drumsteps.js`, each with its reproducing case first.**
+1. *The snare read 0 of 16 on one truth render (guidance-174).* Reproduced on the render and on synthetic audio. Cause: the demo song's kick has a loud broadband click that covers the clap's attack, so the snare template sounds on every kick step (0.72 to 1.00 of its loudest, clap or no clap) and `partOf` takes it as part of the kick; at 126 and 98 BPM the clap was only read through a 1.1 times margin. What the clap leaves is noise after the click: 4 to 11 kHz, 60 to 95 ms after the rise, sits 11 to 15 dB higher on the clap's kicks. Rule: on kick steps with no hat read, when that late level falls in two groups (split at the widest gap; means 8 dB and three times the inner spread apart; 4 dB of empty space; the smaller group two steps and a tenth), the upper group has a snare and a weak snare on the lower group is dropped. Demo song's drums now 16 of 16 at 98, 126 and 174 BPM (precision 1.00, 0.94, 1.00).
+2. *An 808-style snare read as a tom* (found in the scoring: 808 kit at 126 and 174 BPM, 5 and 4 of 16 snares, 16 toms read for 4). Cause: the snare's body takes the tom template, and its noise is under the activation floor because a loud clap sets the snare template's scale. Rule: a tom on a step where the snare template sounds at 0.07 of its loudest, with no kick there, is the snare's body. Now 16 of 16, toms 4 of 4 with none false.
+3. *A snare's ring read again on the next sixteenth* (909 kit at 126 BPM: 36 snares read for 20). Rule: a snare on the sixteenth right after a snare, under half its activation, is the tail. Now 26 read for 20. No synthetic case reproduces this one; the render is its case.
+
+Check rows added to `tools/transcribe-check.js` (synthetic audio): a clap at half level under a kick with a long loud click at 174 and at 98 BPM, the same kick with no clap (3 rows each), and an 808-style snare under loud claps with a tom (2 rows). With the three rules switched off (`o.noLate`, `o.noBody`, `o.noSnareTail`, kept as options) 4 of the new rows fail; with them, `node tools/transcribe-check.js`: OK, 128 checks passed, exit 0.
+
+**Separated stems with known truth.** HT-Demucs (`tools/separate.py --model htdemucs`) on the nine truth mixes, niced, in my scratchpad. Five done when this was written (the machine is shared with D1's separation of the recordings): kick F 0.667 Importer and 0.698 drumSteps, snare 0.466 and 0.647, hats 0.871 and 0.919. On the 808 kit the separated drums stem holds little of the kick (both readers under F 0.45 there; Demucs appears to send it to the bass stem, not checked by listening or by measuring the bass stem).
+
+## 2026-12-10 19:30 EST (00:30 UTC): the closed hat, ghost hats, separated truth stems, Guidance
+
+Nobody has listened. On the recording there is no truth.
+
+**The closed hat's lower F, reproduced and explained, not fixed.** The reader of main (`git show 4b1010b:app/analysis/drumsteps.js`) and the reader as I found it, on the same nine renders, each of the 600 true closed hats put in one class:
+
+| Class | Before 10 December | As found |
+|---|---|---|
+| read as a closed hat | 316 | 300 |
+| on the same step as an open hat or a cymbal (one hit is read, named open) | 142 | 142 |
+| not read, under a kick, snare or clap | 57 | 75 |
+| named open or cymbal (it falls in a ring) | 48 | 46 |
+| not read, alone | 37 (25 of them at velocity 0.5) | 37 |
+
+The 16 lost are closed hats under a kick, snare or clap (18 more lost there, 2 fewer named open). Ten of them are dropped with the kick's click by the 10 December click rule (a hat on a kick step that falls 1.5 times faster than the fastest hats elsewhere): measured later the same evening with that rule switched off in a scratch copy, 310 read as closed against 300. The other 6 come from the other 10 December changes and were not isolated. The click rule is what stopped 61 hats being read for 32 on the bright-click case, so I kept it. Most of the low recall is not a fault of the reader at all: 142 of the 600 are closed hats written on the same step as an open hat, which no reader can give as two hits. Two things tried and taken out again because they did not pay: naming a hit closed when it lands in a ring and the step ends lower than it began (closed hats F +0.007, open hats F -0.011), and letting a quiet hat through on its top-band rise alone (hats F 0.898 to 0.914 on clean stems, but precision 0.917 to 0.873 on separated stems and one check row failed: claps read as hats).
+
+**Ghost hats.** Cause: one activation floor for every template, 0.15 of its loudest step (-16.5 dB). The hat template now has its own floor, 0.07 (`o.minActHat`); the others keep 0.15, so the false snares that 0.07 for all gave under reverb do not come back. The check's ghost case (ghosts at -20 dB on every odd sixteenth): 0 of 64 read before, 23 of 64 now, none of the 32 full hats lost and none false; the 41 still missing sit right after a kick or a full hat. The row no longer counts a ghost that is read as a false hat. Truth renders: hats R 0.836 to 0.851, P 0.952 to 0.951, F 0.890 to 0.898; separated truth stems: F 0.875 to 0.881 (8 renders at the time).
+
+**Final scores with tonight's reader, nine renders, hits summed, Importer then drumSteps (P / R / F).**
+
+| Stems | Grid | Kick | Snare and clap | Hats |
+|---|---|---|---|---|
+| clean | true | 0.927 / 0.976 / 0.951, 0.993 / 0.993 / 0.993 | 0.222 / 0.994 / 0.363, 0.837 / 0.987 / 0.906 | 0.876 / 0.874 / 0.875, 0.951 / 0.851 / 0.898 |
+| clean | the import's own | 0.931 / 0.938 / 0.934, 0.997 / 1.000 / 0.998 | 0.225 / 0.974 / 0.366, 0.829 / 0.962 / 0.890 | 0.871 / 0.839 / 0.855, 0.954 / 0.851 / 0.900 |
+| HT-Demucs | true | 0.676 / 0.819 / 0.741, 0.829 / 0.774 / 0.801 | 0.266 / 0.923 / 0.413, 0.610 / 0.712 / 0.657 | 0.857 / 0.867 / 0.862, 0.917 / 0.851 / 0.882 |
+| HT-Demucs | the import's own | 0.716 / 0.816 / 0.763, 0.863 / 0.767 / 0.813 | 0.273 / 0.917 / 0.421, 0.633 / 0.718 / 0.673 | 0.863 / 0.839 / 0.851, 0.929 / 0.846 / 0.886 |
+
+Pieces only drumSteps names, clean stems then separated: closed hat F 0.680, 0.780; open hat 0.828, 0.393; tom 0.800, 0.276; cymbal 0 of 12 both; other 0 of 24 both. So on separated stems the open/closed split and the toms are not usable, which is why the import gets one hats row and no tom track.
+
+Where drumSteps is behind on separated stems: the 808 kit. Its separated drums stem holds little of the kick (Importer 35 of 84 kicks, drumSteps 20) and the 808 snare is read 12 of 48 by drumSteps against 36 of 48 by the Importer's band (at a precision of 0.24). Not looked into further.
+
+**Timing.** `Analysis.drumSteps.read` on 366 s of drums (192 bars): 6.8 s in Node with the machine loaded.
+
+**Guidance, D1's HT-Demucs stems (`local/stems/guidance`, read-only; no truth).** Grid read as the import reads it: 127.972 BPM, bar 1 not settled. Per bar, Importer bands: kick 3.98, snare 7.34, hats 8.45. drumSteps before today and now: kick 4.03 and 4.03; snare 1.31 and 1.31 (0.60 and 0.66 of the bars on beats 2 and 4, nothing on the kicks alone); closed hat 2.52 and 3.50; open hat 2.67 and 2.91. None of the three new snare rules fired on this stem; the lower hat floor added hats on the second sixteenth of beats 1 and 3 (0.26 and 0.45 of the bars), where the Importer's hat band also reads 0.40 and 0.58. Which count of hats is right is not known.
+
+## 2026-12-10 19:39 EST (00:39 UTC): D1's made-up kit, two more fixes, the scores as they stand
+
+D1 wired the call (channel 19:27 EST: `Importer.build` takes `o.whole {drums}`, reads it once, keeps `Importer.steps` beside each track and as the fallback) and reported a case: on his check's made-up kit (a sine kick on every beat, a white-noise snare with a 190 Hz tone on beats 2 and 4, hats on the off eighths) drumSteps read the snare on beats 1, 2 and 3 and 48 hats for 32. Reproduced with his `synthDrums` (`tools/importer-check.js`), then:
+
+1. *An old fault.* With the late-noise rule switched off the snare was read on 1 kick of 16. The margin a snare needs over the kick's click was taken from the snare template's own steps, so only the loudest snare passed it. A click sounds on every kick: when the snare template sounds on six kicks in ten or fewer it is not the click, and now needs only 0.3 of its loudest.
+2. *A fault of tonight's late-noise rule.* The sine kicks have nothing above 4 kHz, so the rule compared silence with silence and put a snare on beats 1 and 3. Steps with nothing up there (under -60 dB re the stem's loudest) are left out, and a late snare needs -40 dB.
+
+His kit now reads kick 32 of 32, snare 16 of 16 on beats 2 and 4. Still 48 hats for 32: an open hat is named on each snare. The snare is white noise, and above 5 kHz a white-noise burst and a snare with a hat on it look the same to this reader. Not fixed; told D1.
+
+Rows added to `tools/transcribe-check.js`: the kit's shape (kick and snare, 2 rows), `fromBarOne` and `bandTracks` (2 rows), and a `--verbose` flag that prints every row. `node tools/transcribe-check.js`: OK, 132 checks passed, exit 0.
+
+**Scores as they stand (these replace the table above for the snare; kick and hats did not move), nine renders, hits summed, Importer then drumSteps, P / R / F.**
+
+| Stems | Grid | Kick | Snare and clap | Hats |
+|---|---|---|---|---|
+| clean | true | 0.927 / 0.976 / 0.951, 0.993 / 0.993 / 0.993 | 0.222 / 0.994 / 0.363, 0.852 / 0.994 / 0.917 | 0.876 / 0.874 / 0.875, 0.951 / 0.851 / 0.898 |
+| clean | the import's own | 0.931 / 0.938 / 0.934, 0.997 / 1.000 / 0.998 | 0.225 / 0.974 / 0.366, 0.847 / 0.994 / 0.914 | 0.871 / 0.839 / 0.855, 0.954 / 0.851 / 0.900 |
+| HT-Demucs | true | 0.676 / 0.819 / 0.741, 0.829 / 0.774 / 0.801 | 0.266 / 0.923 / 0.413, 0.613 / 0.712 / 0.659 | 0.857 / 0.867 / 0.862, 0.917 / 0.851 / 0.882 |
+| HT-Demucs | the import's own | 0.716 / 0.816 / 0.763, 0.863 / 0.767 / 0.813 | 0.273 / 0.917 / 0.421, 0.633 / 0.718 / 0.673 | 0.863 / 0.839 / 0.851, 0.929 / 0.846 / 0.886 |
+
+Recall by truth voice inside its track, clean stems and true grid, Importer then drumSteps: kick 0.976, 0.993; snare 0.991, 0.991; clap 1.000, 1.000; closed hat 0.860, 0.830; open hat 0.935, 1.000; cymbal 1.000, 1.000. On the HT-Demucs stems: kick 0.819, 0.774; snare 0.889, 0.583; clap 1.000, 0.952; closed hat 0.853, 0.830; open hat 0.926, 1.000.
+
+The snare on the truth renders, the reader as I found it against now: F 0.711 to 0.917 on clean stems (mean of the per-render F 0.642 to 0.924).
+
+**Sections on the Guidance stems, D1's separation (no truth).** The same ten boundaries the earlier M1 logged on S1's separation: 48, 56, 64, 96, 128, 144, 152, 160, 185, 192.
+
+Checks at this point: transcribe-check 132, analysis-check 26, importer-check 48 (D1 is adding rows), each exit 0.
+
+## 2026-12-10 20:07 EST (01:07 UTC): Modus (the tom, swing, sections), the leakage stem, hand-back
+
+Nobody has listened to anything below. For the two recordings there is no truth: every figure from them is a reading, not a score. D1 separated them (HT-Demucs through `tools/separate.py`; stems under `local/stems/`, git-ignored); I read them in place and copied nothing.
+
+**Modus stems over-split: a cause found, reproduced on synthetic audio, fixed.** Reproducing case (now two rows in the check): a steady 48-bar loop with drums, bass and other, plus a fourth stem that holds only leakage 40 dB under the mix, on for 2 to 5 bars and off for 1 to 4. `Analysis.sections.read` split it at bars 7, 16, 28 and 41 with confidence up to 1 (and in 5 to 7 places at -25 to -50 dB). Cause: each stem's level and on/off were measured against that stem's own loudest bar, so leakage switching on and off weighed as much as a real part. Now each stem is measured against the mix's loudest bar (on from 24 dB under it, off at 36 dB under; `o.stemRef: 'own'` keeps the old measure for comparison). The loop stays one section at all four levels. Measured on D1's stems: the vocals stem is 36.4 dB under the sum of the four stems on Modus and 46.7 dB under on Guidance.
+- Modus, stems, old measure: 21 boundaries, 5 on odd bars (95, 105, 126, 161, 198). New: 18, none off the 4-bar grid: 16, 32, 40 (1), 56 (0.55), 96 (0.6), 120, 128 (1), 132 (0.92), 144, 160 (0.55), 172 (0.35), 192, 200, 204, 208 (1), 216 (0.54), 224 (0.81), 232 (0.83).
+- Guidance, stems: 10 before, 9 now (48 at 0.37 is gone; 96 went from 0.99 to 0.5, 144 from 1 to 0.6).
+- Whether 18 sections is right for Modus is not known.
+
+**The Modus tom at 1.00 a bar, explained as far as measuring goes.** Read on D1's stems at 125.276 BPM, straight grid (what the import uses). The 1.00 a bar had three parts:
+- 0.35 a bar on sixteenth 3: the low body of a hit that the reader also names a snare there (0.55 of the bars). With tonight's snare-body rule it is a snare only. Tom now 0.65 a bar.
+- 0.24 a bar on beat 1 with the kick, only in bars 120 to 143 and 192 to 239 (58 hits).
+- 0.22 a bar on sixteenth 13 in bars 0 to 36, 120 to 142 and 192 to 238 (54 hits), read as a kick part of the time (32 hits).
+What those low hits are (a tom, a second kick layer, bass in the drums stem) cannot be told without listening. The tom goes to no track of the import.
+
+**Modus is shuffled, and the import reads it straight.** The drums stem folded over the bar (bars 60 to 180, six bands, an eighth of a sixteenth resolution; scratch `modfold.js`): rises on the even sixteenths at x.00, and on the odd ones at 3.38, 7.38, 9.38, 11.38, 13.38 to 13.50 and 1.13 to 1.38. The odd sixteenths are about a third of a sixteenth late. So the earlier grid reading of swing 0.97 to 1.0 on Modus ("a full shuffle, or triplet hits read on a straight grid") was a shuffle. `Importer.withGrid` rule (3) does not use a swing at or over 0.85 (the earlier M1's advice), so the import reads Modus straight: the steps still land on the right sixteenths (found at the edge of the reader's window: 245 of 641 odd-sixteenth hits), but nothing rebuilt from it will shuffle. Posted to D1 and the coordinator with my advice: use the swing up to 1.15 when the grid reader gives it on the drums stem. The rule is the coordinator's to change; `importer.js` is D1's.
+
+Two faults of drumSteps on a shuffled grid, each with its case first (two rows in the check, a full shuffle at 100 and at 125 BPM read with swing 1):
+- The window of a shuffled sixteenth and the long low-band window reached the kick on the next beat: with swing 0.97 Modus gave 51 to 91 "kicks" on each of sixteenths 3, 7, 11 and 15. Both now stop short of the next step's place (the first 0.45 of a sixteenth before it, the second 30 ms before it; on a straight grid nothing changes). Modus with swing 0.97 now: kick 4.09 a bar, snare 3.31, closed hat 3.73, open hat 2.02 (straight: 4.18, 3.22, 3.56, 1.94).
+- In the synthetic shuffle at 100 BPM the kick was read on the sixteenth before the beat, 32 of 32: a faint template under the hat there was taken for the kick's attack and the kick for its tail. The sound a tail follows must now carry a quarter of its own step. With that guard off (`o.noTailShare`) the row fails (kick 1 right of 33).
+The truth-render scores did not move with these two changes.
+
+**The two recordings' drums with tonight's reader, per bar (no truth).** Guidance: kick 4.03, snare 1.53 (0.72 and 0.75 of the bars on beats 2 and 4; it was 1.31 before today), closed hat 3.50 (2.52), open hat 2.91 (2.67); Importer bands: kick 3.98, snare 7.34, hats 8.45. Modus: kick 4.18, snare 3.22 (2.95), closed hat 3.56 (2.69), open hat 1.94 (1.99), tom 0.65 (1.00); Importer bands: kick 5.33, snare 9.02, hats 7.41.
+
+**Files changed by me in this session:** `app/analysis/drumsteps.js`, `app/analysis/sections.js`, `tools/transcribe-check.js`, this log. Nothing else; `importer.js` and `host.js` not touched. Scratch (scripts, truth renders, separated truth stems): `/tmp/claude-0/s/929601625569/scratchpad/M1/`, outside the repository.
+
+**Checks, each run directly, at the end:** `node tools/transcribe-check.js` OK 136, exit 0 (117 when I started; 19 rows added); `node tools/analysis-check.js` OK 26, exit 0; `node tools/importer-check.js` OK 48, exit 0 (41 when I started; the new rows are D1's); `node app/engine/selfcheck.js` OK 565, exit 0; `node tools/import-view-check.js` OK 131, exit 0. Not run by me: anything that opens Chromium except `tools/transcribe-render.js`; `tools/run-checks.sh`.
+
+**Open in my files.**
+- Closed hats: 142 of 600 on the truth renders share a step with an open hat and cannot be read apart; 75 are lost under a kick, snare or clap (10 of those to the click rule); 46 fall in a ring and are named open.
+- Ghost hats right after a kick or a full hat are still not read (41 of 64 in the check's case).
+- The open/closed split and the toms are poor on separated stems (F 0.39 and 0.28 on HT-Demucs stems of the app's kits); cymbal and 'other' are read 0 of 12 and 0 of 24 even on clean stems.
+- On the separated 808 kit the reader finds 20 of 84 kicks and 12 of 48 snares (the Importer's bands 35 and 36, at low precision); not looked into.
+- A white-noise snare reads as a snare and an open hat.
+- The late-noise rule, the snare-body rule and the lower hat floor have fired on synthetic audio and the app's renders; on the two recordings only the body rule (86 times on Modus) and the hat floor changed anything, and whether for the better is not known.
+- `tools/transcribe-score.js` still scores snare and clap as one piece and its baseline is `Importer.steps` on the whole stem, not the three bands the import cuts; the voice-by-voice comparison lives only in my scratch `compare.js`. It should become a tool in `tools/` if the comparison is to be repeated.
+- `app/CONTRACT.md` and the manual do not yet name `fromBarOne`, `bandTracks`, `o.minActHat` or `o.stemRef` (not my files).

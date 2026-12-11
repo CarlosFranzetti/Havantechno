@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Recut - tools/fx-check.js (Effects team, E1). Run: node tools/fx-check.js [--quick]
+/* ReCut - tools/fx-check.js (Effects team, E1). Run: node tools/fx-check.js [--quick]
  * Measures the effect units' DSP (app/engine/worklets/fx-processor.js, the kernels the AudioWorklet processors run) in Node,
  * block by block exactly as the worklet calls them (128 frames, k-rate parameters), and checks the node side in processors.js
  * on the fake AudioContext of app/engine/selfcheck.js (the fallback path).

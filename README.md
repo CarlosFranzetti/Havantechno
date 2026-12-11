@@ -2,20 +2,19 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="app/assets/brand/recut-logo-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="app/assets/brand/recut-logo-light.svg">
-    <img src="app/assets/brand/recut-logo-light.svg" alt="Recut" width="320">
+    <img src="app/assets/brand/recut-logo-light.svg" alt="ReCut" width="320">
   </picture>
 </p>
 
-# Recut
+# ReCut
 
-Recut is a remix program that takes a record apart and builds it again with its own instruments. You give it a song:
+ReCut is a remix program that takes a record apart and builds it again with its own instruments. You give it a song:
 it separates the song into stems, reads the tempo and the first downbeat, and puts the stems on a timeline beside its
 own drum machines, synths and sampler, where you edit, mix and export. It runs in a web browser and as an Electron
 desktop app, in plain JavaScript with no build step, and it is written for the owner and a few friends, not for sale.
 
-The code is in `app/`. The name, the
-logo and the repository are all Recut, and the instruments are the RC machines. Projects and presets saved under the app's earlier name still open; new
-files are written as `<name>.recut.json`.
+The code is in `app/`. The instruments are the RC machines: RC-303, RC-D, RC-106, RC-808 and RC-909. Projects and
+presets saved under the app's earlier name still open; new files are written as `<name>.recut.json`.
 
 ![The System Editor playing the intro: section ruler, track rows, the kick's device chain](docs/screenshots/app-system-editor.png)
 
@@ -42,7 +41,7 @@ Version 0.2.0 (`app/package.json`). Each line names the file that implements it.
 Not working or not done: clips are not time-stretched, so a clip whose tempo differs from the song's drifts against the
 grid; the pages of the 303, D and 106 were reported to go silent after a few seconds where the 909 page does not, and
 that is being investigated (`docs/research/2026-12-10-studio-crew/BRIEF.md`); the app's toolbar folds below 760 px but
-the app has not been checked on a real phone; nothing has been run on macOS or Windows; nothing is deployed. What comes next
+the app has not been checked on a real phone; nothing has been run on macOS or Windows. What comes next
 is in [`ROADMAP.md`](ROADMAP.md); what has been done, by date, is in [`HISTORY.md`](HISTORY.md).
 
 ## Run it
@@ -82,7 +81,8 @@ to start the sound:
 | | |
 |---|---|
 | ![RC-303 page](docs/screenshots/solo-303-desktop.png) | ![RC-D page](docs/screenshots/solo-d-desktop.png) |
-| ![RC-106 page](docs/screenshots/solo-106-desktop.png) | ![RC-909 page on a phone](docs/screenshots/solo-909-phone.png) |
+| ![RC-106 page](docs/screenshots/solo-106-desktop.png) | ![RC-909 page](docs/screenshots/solo-909-desktop.png) |
+| ![RC-808 page](docs/screenshots/solo-808-desktop.png) | ![RC-909 page on a phone](docs/screenshots/solo-909-phone.png) |
 
 ## Import a track and separate stems
 
@@ -128,8 +128,8 @@ import through the real dialog, seen on screen to the end, is still to be done.
 | RC-808 | the TR-808 | Sixteen synthesized voices, scored against the service notes' tables as part of 27 drum voices (`app/engine/drums.js`). |
 | RC-909 | the TR-909 | Eleven synthesized voices, and the same voices played from recordings of a real 909 (the Rob Roy set) or, for the hats and cymbals, from images of its sample chips. Scored against the service notes' tables. |
 
-Together the drum voices pass 86 and fail 19 rows of `node tools/drums-score.js`; that is the baseline and the command
-exits 1 while any row fails.
+Together the drum voices pass 100 and fail 3 rows of `node tools/drums-score.js` (the three are 909 rows); that is the
+baseline and the command exits 1 while any row fails.
 
 The 909 panel has a switch at the top: **SYNTH** (always available), **SAMPLE** (the Rob Roy set in
 `app/assets/tr909-robroy/`, where each knob picks the nearest recorded setting) and **ROM** (the hats, crash and ride
@@ -137,33 +137,39 @@ from the three chip images, which are not in this repository; **LOAD ROM…** op
 by checksum and read inside the page, never uploaded). Each switch is one step of undo. Against the Rob Roy recordings the
 ROM hats measure about 0.4 octave darker. A kit and pattern menu does nothing on a sampled 909 kit yet.
 
-Panels carry the Recut logo and the model name (RC-303, RC-808, RC-909, RC-D, RC-106), never another maker's logo. Patterns and presets are original.
+Panels carry the ReCut logo and the model name (RC-303, RC-808, RC-909, RC-D, RC-106), never another maker's logo. Patterns and presets are original.
 
 ![A sampled 909 kit in the app, its panel open](docs/screenshots/app-909-sampled.png)
 
 ## Checks
 
 `tools/run-checks.sh` runs every check and prints one line each (exit code, name, last line); `--fast` leaves out the
-three that start headless Chromium. Set `RECUT_PYTHON=/root/.recut/venv/bin/python` (a Python with numpy and scipy) for
+ones that start headless Chromium. Set `RECUT_PYTHON=~/.recut/venv/bin/python` (a Python with numpy and scipy) for
 the separation check. Run checks directly and read the exit code: a pipe into `tail` hides it. `tools/fit-check.js` is
 unfinished and needs about 4 GB: do not run it.
 
-Counts measured by the coordinator on 10 December 2026, all exit 0:
+Counts from the coordinator's run of the whole suite on 10 December 2026 (evening), on a quiet copy of the tree, all
+exit 0:
 
 | Check | Count | Check | Count |
 |---|---|---|---|
-| `app/engine/selfcheck.js` | 504 | `tools/browser-check.js` | 47 |
-| `analysis-check` | 26 | `classics-check` | 174 |
-| `drums-check` | 372 | `export-check` | 66 |
-| `faces-check` | 2499 | `import-view-check` | 126 |
-| `importer-check` | 20 | `panels-check` | 273 |
-| `presets-check` | 1908 | `processors-check` | 92 |
-| `rom909-check` | 12 | `sampled909-check` | 116 |
+| `app/engine/selfcheck.js` | 565 | `tools/browser-check.js` | 56 |
+| `analysis-check` | 26 | `classics-check` | 198 |
+| `drums-check` | 382 | `export-check` | 66 |
+| `faces-check` | 2706 | `fx-check` | 175 |
+| `import-view-check` | 131 | `importer-check` | 41 |
+| `info-check` | 266 | `pages-audio-check` | 39 |
+| `panels-check` | 275 | `presets-check` | 1909 |
+| `processors-check` | 92 | `sampled909-check` | 116 |
 | `separate-check` | 25 | `shell-files-check` | 227 |
-| `shell-separate-check` | 97 | `solo-check` | 245 |
-| `step-view-check` | 102 | `synths-check` | 169 |
-| `system-editor-check` | 123 | `views-check` | 182 |
+| `shell-separate-check` | 97 | `site-check` | 113 |
+| `solo-check` | 245 | `step-view-check` | 102 |
+| `synths-check` | 169 | `system-editor-check` | 145 |
+| `themes-browser-check` | 409 | `themes-check` | 46 |
+| `transcribe-check` | 117 | `views-check` | 188 |
 | `widgets-check` | 157 | | |
+
+`themes-browser-check` failed one row in one earlier run the same day and has passed since; the cause is not known.
 
 `rom909-check` runs only where the owner's chip images are in the git-ignored `local/` folder. `tools/drums-score.js`
 is not a check: 100 pass and 3 fail is its baseline. The archived studio has its own: `node legacy/dub-studio/selfcheck.js`
@@ -203,14 +209,15 @@ files; its design notes are in [`docs/specs/2026-10-21-guidance-studio-design.md
 ## Branches
 
 `main` holds work the coordinator has verified. `preview` holds work in progress, including agents' unfinished files in
-commits labelled WIP. `main` is GitHub's default branch (read on 10 December 2026). Nothing is
-deployed: [`docs/DEPLOY.md`](docs/DEPLOY.md) describes the plan for Vercel, and no Vercel project exists yet.
+commits labelled WIP. `main` is GitHub's default branch (read on 10 December 2026). The web app is deployed on
+Vercel: production follows `main`, and each push to `preview` gets a preview deployment
+([`docs/DEPLOY.md`](docs/DEPLOY.md)). Nobody has listened to anything on the hosted site.
 
 ## Desktop builds
 
 [`docs/BUILD.md`](docs/BUILD.md) explains how to install and build the desktop app. A workflow
 (`.github/workflows/build.yml`) builds installers for macOS (Apple chip and Intel), Windows and Linux. The installers are
-not signed. Only a Linux build has been made and started, on 27 November, before the rename to Recut. The macOS and
+not signed. Only a Linux build has been made and started, on 27 November, before the rename to ReCut. The macOS and
 Windows builds and the workflow have never been run.
 
 ## How the work is done
@@ -221,7 +228,7 @@ are in `docs/research/`, and `docs/research/README.md` lists them.
 
 ## Licence
 
-Recut is licensed under the GNU Affero General Public License, version 3 or later (`LICENSE`). Some material is not under
+ReCut is licensed under the GNU Affero General Public License, version 3 or later (`LICENSE`). Some material is not under
 that licence or came from elsewhere; `THIRD_PARTY.md` lists each piece. In short:
 
 - **The Rob Roy TR-909 sample set** (`app/assets/tr909-robroy/`): its own terms (free to copy, not to be changed, not for profit). Leave it out of any commercial release.

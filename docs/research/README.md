@@ -10,7 +10,7 @@ Standing rules, repeated in every brief: cite only URLs actually seen, mark ever
 
 | Group | Date | Question | Folder | Status |
 |-------|------|----------|--------|--------|
-| Gear Crew | 2026-10-23 | What plugins, instruments, effects and analysis tools could recreate a source track inside Havantechno, and what runs in a browser? | `2026-10-23-plugin-gear/` | Complete: 12 reports, 2 critiques with measurements, 10 answers, 2 syntheses. See REPORT.md; the corrected measurement table is in transcripts/round4-O1.md. |
+| Gear Crew | 2026-10-23 | What plugins, instruments, effects and analysis tools could recreate a source track inside ReCut, and what runs in a browser? | `2026-10-23-plugin-gear/` | Complete: 12 reports, 2 critiques with measurements, 10 answers, 2 syntheses. See REPORT.md; the corrected measurement table is in transcripts/round4-O1.md. |
 | Build Crew | 2026-10-23 | Build the web and desktop app from the reports: Host, widgets, faces, System Editor, Step View, windows, Electron shell, audio fixes, scoring loop. | `2026-10-23-build-crew/` | Complete (2026-10-24). Wave 1 built `app/`; wave 2 reviewed, fixed and added the sampler. `DISCUSSION.md` (compiled from the logs) and `REPORT.md`. |
 | Ear Crew | 2026-10-24 | Make the recreation sound like the original, with every sound accounted for: five analysts measure the owner's file against the app, a cross-read settles disputes, a spec is built and scored in a render loop. | `2026-10-24-ear-crew/` | Round 3 paused after four scored passes (within 0.5 LU per section, 13 to 18 of 29 bands within 2 dB) for the owner to listen. `V3-SPEC.md`, `DISCUSSION.md` (35 threads), `REPORT.md`. |
 | Crate Crew | 2026-11-09 | Very minimal tracks (one synth, one drum machine; early electro) to target after Guidance, with documented gear. | `2026-11-09-crate-crew/` | Done: 38 candidates, ten picks; `REPORT.md`. The owner supplies the files. |
@@ -26,7 +26,7 @@ Standing rules, repeated in every brief: cite only URLs actually seen, mark ever
 | Cutting Crew | 2026-12-05 | Thirteen MP3s for the owner: the V3 fourth pass of 24 October, the renders since, the same material from today's tree, and a new V3 with the 909; titled, described and tagged. | `2026-12-05-cutting-crew/` | Delivered 5 December; the coordinator's log holds the checks. |
 | Operator Crew | 2026-12-08 | The standing brief of 8 December: one synthesizer at a time (303, Model D, 106), their documents, circuits and open emulations, and a UX review of the app. | `2026-12-08-operator-crew/` | Three agents (D1, B3, A7) were stopped by the usage limit on 8 December and resumed on 10 December; `REPORT.md` written 10 December from the records. |
 | Studio Crew | 2026-12-10 | First round run as teams, each with a lead who keeps a machine or feature across rounds: housekeeping and documents, the engine, import, the 303, 808, Model D and 106 teams, pages, effects, brand and plug-ins. | `2026-12-10-studio-crew/` | In progress. |
-| Faceplate | 2026-10-23 | How should the Havantechno DAW be laid out, and how does each device get its own look? Ableton Live and Logic Pro as references. | `2026-10-23-faceplate-layout/` | Complete: 12 reports, 12 discussion files, 12 ballots; Strip Bench won and is now the System Editor view. A round-5 follow-up (desktop, floating windows, Step View) is in transcripts/round5-*. See REPORT.md, DISCUSSION.md, VOTE.md and the canvas linked in the report. |
+| Faceplate | 2026-10-23 | How should the ReCut DAW be laid out, and how does each device get its own look? Ableton Live and Logic Pro as references. | `2026-10-23-faceplate-layout/` | Complete: 12 reports, 12 discussion files, 12 ballots; Strip Bench won and is now the System Editor view. A round-5 follow-up (desktop, floating windows, Step View) is in transcripts/round5-*. See REPORT.md, DISCUSSION.md, VOTE.md and the canvas linked in the report. |
 
 Each group folder holds `BRIEF.md`, `transcripts/` (one file per agent per round), and `REPORT.md` by the coordinator. Faceplate also has `DISCUSSION.md` and `VOTE.md`, the separate transcript of the group's debate and ballot.
 
@@ -317,3 +317,5 @@ Every file an agent wrote, as a record. Line counts at the time of this index.
 **`./`**
 
 - `README.md` (275 lines)
+
+**The earlier name.** On 10 December 2026 (evening) the owner had the app's earlier name replaced by ReCut in every document, the transcripts, briefs and reports here included (718 places in 121 files, done by the coordinator in one pass; the HVT model names were left). That is the one edit made to these records. Where a sentence speaks of a rename "from ReCut to ReCut", or of a folder `olde ReCut dub studio/`, the first name was the earlier one; `git log` has the original wording.

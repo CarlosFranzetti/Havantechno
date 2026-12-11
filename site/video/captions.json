@@ -1,47 +1,47 @@
 [
  {
-  "start": 1.6,
-  "end": 5.4,
-  "text": "Recut in a browser. Audio starts after one click."
+  "start": 1.7,
+  "end": 5.5,
+  "text": "ReCut in a browser. Audio starts after one click."
  },
  {
-  "start": 5.4,
-  "end": 10.4,
+  "start": 5.5,
+  "end": 10.6,
   "text": "Play: the built-in demo arrangement runs on the timeline."
  },
  {
-  "start": 10.4,
-  "end": 15,
+  "start": 10.6,
+  "end": 15.1,
   "text": "+ track: add a bass line synth, the RC-303."
  },
  {
-  "start": 15,
-  "end": 17.6,
+  "start": 15.1,
+  "end": 18.2,
   "text": "Double-click the new track to open the RC-303's panel."
  },
  {
-  "start": 17.6,
-  "end": 23.9,
+  "start": 18.2,
+  "end": 24.9,
   "text": "Turn a knob: drag it up or down; a label shows its value."
  },
  {
-  "start": 23.9,
-  "end": 29.5,
+  "start": 24.9,
+  "end": 30.6,
   "text": "Step View: write a pattern by clicking steps."
  },
  {
-  "start": 29.5,
-  "end": 34.6,
+  "start": 30.6,
+  "end": 35.7,
   "text": "Mixer: levels, pans, mutes and solos for every track."
  },
  {
-  "start": 34.6,
-  "end": 40.9,
+  "start": 35.7,
+  "end": 42.1,
   "text": "Export: the mix or stems, the whole song or a span, as WAV."
  },
  {
-  "start": 40.9,
-  "end": 45.5,
-  "text": "This recording is silent. Nobody has listened to Recut yet."
+  "start": 42.1,
+  "end": 46.8,
+  "text": "This recording is silent. Nobody has listened to ReCut yet."
  }
 ]

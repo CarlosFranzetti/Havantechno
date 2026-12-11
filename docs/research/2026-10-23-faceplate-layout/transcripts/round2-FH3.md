@@ -5,7 +5,7 @@ I read all eleven other round-1 files in full (FH1, FH2, FH4, FH5, FS1 to FS5, F
 
 ## Reactions
 
-1. **F-O1 (design director).** Quote: "The cost is that devices look alike. That is exactly what the Havantechno owner objects to in D1."
+1. **F-O1 (design director).** Quote: "The cost is that devices look alike. That is exactly what the ReCut owner objects to in D1."
    I agree, and it changes my view. My round-1 file described family colour and a per-device graph as the identity layer, but did not say what the shared base should be. F-O1's rule gives the constraint: one control grammar for every face (same knob drag, same double-click reset, same readout, same on/off), with distinctness coming only from layout, colour and one signature display. I adopt that rule for all 13 synths. The faces will differ in grid and graph, never in how a knob behaves.
 
 2. **F-O2 (tech lead).** Quote: "Build first: steps 1 and 2. These are the device list plus a face registry with a generic face and one UI loop."

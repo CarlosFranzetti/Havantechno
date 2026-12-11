@@ -1,6 +1,6 @@
 # Log S1 (Studio Crew, Stem lead)
 
-Agent S1. Piece: take two recordings the owner supplied, named here only "Guidance" and "Modus", through Recut's own
+Agent S1. Piece: take two recordings the owner supplied, named here only "Guidance" and "Modus", through ReCut's own
 import end to end, produce a project file with stems for each, and report how good the result is, with numbers.
 The recordings, their stems, excerpts and the project files made from them are kept outside the repository
 (a scratch folder outside the working tree); nothing from them is in this log beyond figures. Files owned: `tools/import-run.js`

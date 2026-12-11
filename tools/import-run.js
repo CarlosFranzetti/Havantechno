@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Import one audio file through Recut's real Import dialog, end to end, in headless Chromium (S1, Studio Crew,
+/* Import one audio file through ReCut's real Import dialog, end to end, in headless Chromium (S1, Studio Crew,
  * 2026-12-10; promoted from D1's scratch harness import-e2e.js of 8 December).
  *
  *   node tools/import-run.js --file <audio> --mode stems|mix --out <dir> [options]

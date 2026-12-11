@@ -4,7 +4,7 @@ Scribe's report, written 27 November 2026 (ET) from the crew's written records o
 
 Stated plainly, as the records state it: nobody has listened to anything; no instrument has been compared with a real unit; nothing new was run in Electron; the macOS and Windows builds and the GitHub workflow have never run (log-coordinator.md, log-V3.md, log-E1.md, log-G1.md).
 
-The app was renamed Recut at 01:58 EST (06:58 UTC) on 27 November, by the coordinator, at the owner's choice; Havantechno stays as the maker's mark on the instrument panels and pages (log-coordinator.md). The agents' logs predate the rename and use the old names (`HavantechnoShell`, `.havantechno.json`, the application id `io.github.carlosfranzetti.havantechno`).
+The app was renamed ReCut at 01:58 EST (06:58 UTC) on 27 November, by the coordinator, at the owner's choice; ReCut stays as the maker's mark on the instrument panels and pages (log-coordinator.md). The agents' logs predate the rename and use the old names (`RecutShell`, `.recut.json`, the application id `io.github.carlosfranzetti.recut`).
 
 ## 1. The question
 
@@ -64,7 +64,7 @@ Version 0.2 is built in the web app: audio export of the mix, stems or chosen tr
 **Run by the coordinator, exit codes read directly** (log-coordinator.md).
 - 26 November 20:01 EST (01:01 UTC), all exit 0: selfcheck 469; analysis 26; browser-check PASS (26); classics 131; drums 372; export 45; faces 2499; import-view 122; importer 20; panels 183; presets 1907; processors 92; rom909 12; sampled909 98; shell-files 172; shell-separate 92; solo 143; step-view 72; synths 169; system-editor 97; views 144; widgets 157. drums-score 86 pass, 19 fail (exit 1, unchanged). The coordinator also ran `tools/juno-bench.js`: left and right correlation 1.00 with the chorus off, 0.28 and 0.31 in modes I and II.
 - 27 November 01:50 EST (06:50 UTC), after G1 and G2: selfcheck 473, browser-check PASS (30), export 51, panels 202, sampled909 116, shell-files 227, solo 151, system-editor 105, the rest as before; drums-score unchanged. The coordinator checked by its own script that, in the 909 bundle built with the Rob Roy set and the owner's images, the three chips report verified and the ROM source is lit after start.
-- 01:58 EST (06:58 UTC), after the rename: selfcheck 475, presets 1908, export 51, browser-check PASS (30), the rest unchanged; the app opened in headless Chromium titled "Recut" with no errors, and the coordinator looked at the screenshot.
+- 01:58 EST (06:58 UTC), after the rename: selfcheck 475, presets 1908, export 51, browser-check PASS (30), the rest unchanged; the app opened in headless Chromium titled "ReCut" with no errors, and the coordinator looked at the screenshot.
 - The coordinator looked at `app-mixer.png` and `app-settings-audio.png`, and checked that `git ls-files` lists nothing under `local/` and no file named `tr909-rom-images.js`.
 
 **Measured only by the agents, not repeated by the coordinator** (log-coordinator.md says so for V1, V2, V3 and G1's figures).
@@ -81,13 +81,13 @@ Version 0.2 is built in the web app: audio export of the mix, stems or chosen tr
 - Renders differ slightly from earlier ones: on-frame onsets up to 22.7 µs earlier and noise drawn per hit, about −24 dB relative on the stock song's first four bars; nobody has listened (log-G1.md, log-coordinator.md).
 - A direct 909 trigger without accent or level now plays at −9 dB instead of −6 dB (log-E1.md).
 - The toolbar's Export WAV becomes "Export…", with Mixer, Sections, Audio… and Settings beside it (log-V2.md).
-- After the rename: the title and toolbar read RECUT; projects save as `<name>.recut.json`; the shell bridge is `RecutShell`; the application id is `io.github.carlosfranzetti.recut`; files and text that say `havantechno` are still read (log-coordinator.md).
+- After the rename: the title and toolbar read RECUT; projects save as `<name>.recut.json`; the shell bridge is `RecutShell`; the application id is `io.github.carlosfranzetti.recut`; files and text that say `recut` are still read (log-coordinator.md).
 
 ## 6. Research for version 0.3 and the name
 
 - R1 recommends a separate native host process slaved to the page's audio clock, with no audio device of its own, owning the plug-ins' editor windows; no native Node addon and no rewrite of the engine. Stages: an offline bounce through a plug-in with Pedalboard from the system's Python; a C++ sidecar that scans and bakes; live effects; instruments; editor windows; then CLAP and LV2. Not to attempt: VST2, hosting inside the app's own process, editors embedded in the page. Licences R1 read: the VST3 SDK is MIT, and "VST" may not be used in a product name; JUCE AGPLv3 or commercial. R1 loaded no plug-in and measured no latency (R1-plugin-hosting.md).
 - R2 recommends equal-length stems from the span's first bar, 24-bit by default, dither only at 16 bits; bundles with relative paths and hashes; unsigned builds on a draft release with notarisation off and no auto-update; audio settings limited to what Web Audio offers. It read that Windows and macOS block unsigned apps unless the user takes manual steps, and that GitHub release files may be up to 2 GiB with up to 1000 per release (R2-views-settings-distribution.md).
-- N1 proposed thirty names, ran one web search on each of fourteen, and shortlisted Recut, Stemma, Facsimile, Trazo and Retrace; trademarks and domains were not checked (N1-naming.md). The owner chose Recut (log-coordinator.md).
+- N1 proposed thirty names, ran one web search on each of fourteen, and shortlisted ReCut, Stemma, Facsimile, Trazo and Retrace; trademarks and domains were not checked (N1-naming.md). The owner chose ReCut (log-coordinator.md).
 
 ## 7. What is open or unverified
 

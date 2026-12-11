@@ -8,7 +8,7 @@ The coordinator's brief for the first build round of `docs/plans/2026-11-21-stra
 
 ## The app, in two lines
 
-Recut (called Havantechno until today; the repository and the instrument wordmark keep that name) is a remixing DAW in plain JavaScript globals with no build step, `app/` for the app and `tools/` for checks and benches. Names since today: `RecutShell`, `<name>.recut.json`, `recut://app/`, `RECUT_PYTHON`, `RECUT_MODELS`.
+ReCut (called ReCut until today; the repository and the instrument wordmark keep that name) is a remixing DAW in plain JavaScript globals with no build step, `app/` for the app and `tools/` for checks and benches. Names since today: `RecutShell`, `<name>.recut.json`, `recut://app/`, `RECUT_PYTHON`, `RECUT_MODELS`.
 
 ## Rules for every agent
 

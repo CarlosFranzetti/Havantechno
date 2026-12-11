@@ -1,10 +1,10 @@
-# Havantechno desktop build plan
+# ReCut desktop build plan
 
 Date: 2026-10-23. Derived from the Roundtable reports (`docs/research/2026-10-23-plugin-gear/REPORT.md`, `docs/research/2026-10-23-faceplate-layout/REPORT.md`) and the owner's decisions of the same day (`prd.md` 6b): Electron shell, AGPL-3.0-or-later, version 1 edits and saves songs, audio files allowed at runtime. All day counts below are the agents' rough estimates, labelled as such in their files, and are kept here only to order the work.
 
 ## Ground rules
 
-- New code lives in `app/`. The archived studio in `olde Havantechno dub studio/` is frozen and is the regression baseline: a converted song must schedule the same 3,200 steps with the same times and velocities.
+- New code lives in `app/`. The archived studio in `olde ReCut dub studio/` is frozen and is the regression baseline: a converted song must schedule the same 3,200 steps with the same times and velocities.
 - Plain JavaScript, no framework, no bundler in the engine. Electron is the only build dependency and arrives at milestone 3.
 - One write path: the UI and the arrangement both change parameters through `seq.setParam(path)` and change the song through named edit operations on one song document. Faces read `p.node` for meters. Parameter paths have at most three segments.
 - Every milestone keeps a Node self-check passing (`node app/selfcheck.js`), extended at each step.

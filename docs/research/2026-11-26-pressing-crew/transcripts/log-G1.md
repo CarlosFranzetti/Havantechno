@@ -16,7 +16,7 @@ the Host, Project and Shell parts of app/CONTRACT.md.
   where `types` is `Sampled909.typesIn(docOrSeq)`, or every sampled voice when no document is given.
 - If `"tr909-rom": true`: `Drums.loadRomsFrom(<assets>/tr909-rom/)`, once per page, when no document is given or the
   document has ch909, oh909, cr909 or rd909 with its `rom` row on (`Assets.romWanted(doc)`). In the Electron shell with
-  the ROM entry false, the owner's copy in `<userData>/roms/tr909/` is read through `HavantechnoShell.readRoms()` instead.
+  the ROM entry false, the owner's copy in `<userData>/roms/tr909/` is read through `RecutShell.readRoms()` instead.
   A set whose entry is false is never fetched (no 404 lines).
 - Resolves to `{manifest, robroy: null | {types, loaded, missing}, rom: null | {source: 'assets'|'shell', chips, status}}`.
 - Also: `Assets.manifest()`, `Assets.base()`, `Assets.setBase(url)`, `Assets.romWanted(x)`.
@@ -80,7 +80,7 @@ Script tags (G2 owns the pages). After drums.js, and before host.js; sampled909.
 
 ### 4. makeDirectory and bundles
 
-- `HavantechnoShell.makeDirectory(path)` (files.js guard, main.js `shell:makeDirectory`, preload): parent inside a
+- `RecutShell.makeDirectory(path)` (files.js guard, main.js `shell:makeDirectory`, preload): parent inside a
   granted folder or userData, the writeFile path rules, existing folder -> true, link or file -> refused, not recursive.
 - Project.saveBundle already used `makeDirectory` when present (V1), so no change was needed in project.js; openBundle
   resolves both layouts through `readFile(src, {base: folder})`.

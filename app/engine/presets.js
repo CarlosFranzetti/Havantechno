@@ -1,4 +1,4 @@
-/* Recut app engine - presets.js
+/* ReCut app engine - presets.js
  * Global `Presets`: a preset and pattern bank for the instruments (Showroom Crew, W1; frozen interface in
  * docs/research/2026-11-26-showroom-crew/BRIEF.md). Load after host.js (it uses only the Host's public calls) and before
  * ui/windows.js. Nothing throws without a DOM, an AudioContext or storage.
@@ -715,18 +715,18 @@
 
   // ------------------------------------------------------------------ export / import
   function parseText(text, format) {
-    if (typeof text !== 'string') throw new Error('Nothing to import: expected the text of a Recut ' + format + '.');
+    if (typeof text !== 'string') throw new Error('Nothing to import: expected the text of a ReCut ' + format + '.');
     if (text.length > MAX_TEXT) throw new Error('That text is too long to be a ' + format + ' (more than 1 MB).');
     var o;
-    try { o = JSON.parse(text.replace(/^﻿/, '').trim()); } catch (e) { throw new Error('That is not valid JSON, so it is not a Recut ' + format + ' (' + (e && e.message ? e.message : e) + ').'); }
+    try { o = JSON.parse(text.replace(/^﻿/, '').trim()); } catch (e) { throw new Error('That is not valid JSON, so it is not a ReCut ' + format + ' (' + (e && e.message ? e.message : e) + ').'); }
     // 'havantechno' was the app's name until 27 November 2026: text copied from it still imports
-    if (!isObj(o) || (o.app !== 'recut' && o.app !== 'havantechno')) throw new Error('That JSON is not from Recut (it has no "app": "recut").');
+    if (!isObj(o) || (o.app !== 'recut' && o.app !== 'havantechno')) throw new Error('That JSON is not from ReCut (it has no "app": "recut").');
     if (o.format !== format) {
       if (o.format === 'preset' || o.format === 'pattern') { var err = new Error('That is a ' + o.format + ', not a ' + format + ': import it as a ' + o.format + '.'); err.format = o.format; throw err; }
       throw new Error('Unknown format "' + o.format + '": expected a ' + format + '.');
     }
     if (!isNum(o.version) || o.version < 1) throw new Error('The ' + format + ' has no version number.');
-    if (o.version > VERSION) throw new Error('The ' + format + ' was made by a newer version of Recut (format version ' + o.version + ').');
+    if (o.version > VERSION) throw new Error('The ' + format + ' was made by a newer version of ReCut (format version ' + o.version + ').');
     if (typeof o.type !== 'string' || !o.type) throw new Error('The ' + format + ' does not say which instrument it is for.');
     o.type = newType(o.type);
     if (!knownType(o.type)) throw new Error('Unknown instrument type "' + o.type + '".');
@@ -1119,7 +1119,7 @@
     function button_(row, text, fn) { var b = el('button', 'pm-b', text); b.type = 'button'; b.addEventListener('click', function (ev) { ev.preventDefault(); fn(); }); row.appendChild(b); return b; }
     function download(name, text) {
       var sh = root.RecutShell;
-      if (sh && isFn(sh.saveFile)) return Promise.resolve(sh.saveFile({ name: name, text: text, filters: [{ name: 'Recut', extensions: ['json'] }] })).then(function (r) { return r ? 'Saved.' : 'Not saved.'; });
+      if (sh && isFn(sh.saveFile)) return Promise.resolve(sh.saveFile({ name: name, text: text, filters: [{ name: 'ReCut', extensions: ['json'] }] })).then(function (r) { return r ? 'Saved.' : 'Not saved.'; });
       try {
         var blob = new root.Blob([text], { type: 'application/json' }), url = root.URL.createObjectURL(blob), a = d.createElement('a');
         a.href = url; a.download = name; a.rel = 'noopener'; d.body.appendChild(a); a.click(); d.body.removeChild(a);

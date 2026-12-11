@@ -151,7 +151,7 @@ DISCUSSION.md compiled by the scribe (35 threads) and committed. The scribe's in
 
 ## 2026-10-24 06:02 EDT (10:02 UTC) — second session-limit stop; A9 resumed
 
-A9 was stopped by the account's session limit while starting the fourth score (reset 5:20 AM ET / 9:20 UTC). Resumed at 6:02 AM ET. The owner asked the session to leave AassMaster: that checkout is clean and fully pushed and is not touched; removing its folder needs a person's approval (a safety check refused the coordinator), and the session's GitHub tooling scope (fixed at session start) can only change in a new session started from Havantechno. All DAW work continues on Havantechno main.
+A9 was stopped by the account's session limit while starting the fourth score (reset 5:20 AM ET / 9:20 UTC). Resumed at 6:02 AM ET. The owner asked the session to leave AassMaster: that checkout is clean and fully pushed and is not touched; removing its folder needs a person's approval (a safety check refused the coordinator), and the session's GitHub tooling scope (fixed at session start) can only change in a new session started from ReCut. All DAW work continues on ReCut main.
 
 ## 2026-10-24 06:07 EDT (10:07 UTC) — A9's fourth score; the loop pauses
 

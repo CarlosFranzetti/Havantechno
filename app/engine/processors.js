@@ -1,4 +1,4 @@
-/* Recut studio - processors.js
+/* ReCut studio - processors.js
  * Global `Processors`: Web Audio effect units with a uniform shape.
  *
  *   var d = Processors.create(ctx, 'delay', {division: '3/16', bpm: 126, feedback: 0.45, mix: 0.2});
@@ -697,7 +697,7 @@
   }
   for (var fxt in FX_SPECS) if (FX_SPECS.hasOwnProperty(fxt)) BUILD[fxt] = { spec: FX_SPECS[fxt], build: fxBuild(fxt) };
 
-  // Factory presets for the effect units (original settings written for Recut). `key` names the track a chain spec would key
+  // Factory presets for the effect units (original settings written for ReCut). `key` names the track a chain spec would key
   // the unit from; it is not a parameter.
   var FX_PRESETS = {
     comp: [

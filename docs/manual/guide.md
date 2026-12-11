@@ -1,10 +1,10 @@
-# Recut instruction manual
+# ReCut instruction manual
 
-This manual says what Recut does today. Every statement comes from the app's source or from a document in this repository. Nobody has listened to the instruments in a considered way, and none has been compared with a real unit, so this manual describes what the controls do, not how anything sounds. Control labels are quoted as they appear on screen. Where a point could not be confirmed it says so.
+This manual says what ReCut does today. Every statement comes from the app's source or from a document in this repository. Nobody has listened to the instruments in a considered way, and none has been compared with a real unit, so this manual describes what the controls do, not how anything sounds. Control labels are quoted as they appear on screen. Where a point could not be confirmed it says so.
 
-## What Recut is
+## What ReCut is
 
-Recut is a remix program. It takes a record apart, or starts from nothing, and builds music with its own instruments: the RC-303, RC-808, RC-909, RC-D and RC-106 and a sampler. It runs in a web browser and as an Electron desktop app.
+ReCut is a remix program. It takes a record apart, or starts from nothing, and builds music with its own instruments: the RC-303, RC-808, RC-909, RC-D and RC-106 and a sampler. It runs in a web browser and as an Electron desktop app.
 
 ## Starting
 
@@ -24,7 +24,7 @@ The toolbar runs along the top. Below 760 px wide it folds behind **More ▾** (
 
 | Control | What it does |
 |---|---|
-| Recut logo | The app's mark. |
+| ReCut logo | The app's mark. |
 | **System Editor**, **Step View**, **Mixer**, **Sections** | The four views of one song. |
 | ⏮, **Play** / **Pause**, ■ | Rewind to the start; play or pause (the button changes its label); stop. |
 | **BPM** | Tempo, 40 to 240. Type a number and press Enter or leave the field. |
@@ -149,7 +149,7 @@ Press **Export**. Progress shows Rendering, Encoding, Saved or Skipped (silent).
 **Settings** (Ctrl or Cmd with a comma) has four tabs. Changes are saved as you make them.
 
 - **Audio**: Output (**Output device**, with **Show device names…** to let the browser name devices), **Sample rate**, **Latency** (Interactive, Balanced, Playback), a "What the engine reports" block (sample rate, base latency, output latency, state, output, synth engine), **Play test tone** (a 1 kHz tone at -18 dBFS for one second) and "Export defaults" (**Bit depth**, **Sample rate**, **Tail (seconds)**).
-- **Appearance**: **Theme** (System, Recut dark, Paper, High contrast, Tape, Graphite, Night), **Interface font**, **Numbers font**, **Text size** (Small, Default, Large) and **Reset appearance**. Fonts are those already on the computer; none are downloaded. Instrument panels keep their own look.
+- **Appearance**: **Theme** (System, ReCut dark, Paper, High contrast, Tape, Graphite, Night), **Interface font**, **Numbers font**, **Text size** (Small, Default, Large) and **Reset appearance**. Fonts are those already on the computer; none are downloaded. Instrument panels keep their own look.
 - **View**: **View on start**, **Density** (Compact, Normal, Large), **Interface zoom** (80 to 150 percent), **Meter fall**, **Peak hold**, and "Open on" for device windows.
 - **About**: version, whether it runs as a web page or the desktop app, the licence (AGPL-3.0-or-later) and **Show third-party notices**.
 

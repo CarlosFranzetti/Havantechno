@@ -1,4 +1,4 @@
-/* Recut app engine - host.js
+/* ReCut app engine - host.js
  * Global `Host`: the one object the UI talks to. The UI never touches the Sequencer or the AudioContext directly,
  * so a native engine can replace this file later. Contract: app/CONTRACT.md, "Host (A1)".
  *

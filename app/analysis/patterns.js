@@ -1,4 +1,4 @@
-/* Recut analysis - patterns.js (M1, Import team, Studio Crew)
+/* ReCut analysis - patterns.js (M1, Import team, Studio Crew)
  * Global `Analysis.patterns`: what the readers found -> SongDoc track definitions, and a type-1 standard MIDI file.
  *
  *   Analysis.patterns.drumTracks(drums, o) -> [track]       drums: Analysis.drumSteps.read(...) result

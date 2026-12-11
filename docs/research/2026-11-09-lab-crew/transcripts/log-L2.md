@@ -19,7 +19,7 @@ Builder: L2 (Opus), taking over from L1 (whose agent cannot be resumed). Opened 
 - `tools/analysis-check.js`: 15 synthetic checks and 21 on the V3 mainA3 solos in `tools/out/`.
   Run 2026-11-11: `node tools/analysis-check.js` -> `OK: 36 checks passed`, exit 0.
 - `tools/separate.py`: MDX-Net ONNX runner (UVR hash check, settings from UVR's model_data), `--model htdemucs` path.
-  Never run end to end by L1 as far as the disk shows (no models cached in `~/.cache/havantechno/models`, no
+  Never run end to end by L1 as far as the disk shows (no models cached in `~/.cache/recut/models`, no
   `tools/out/stems/`). Its docstring points to "log-L1.md" for licence quotes; that file does not exist. The licence
   check is therefore open and is done in this log (section 3).
 - So: decision A (identity, cap, formant) and decision D (presence, RT60, pre-delay, shared/specific) exist in JS and
@@ -169,7 +169,7 @@ an upper bound only); pre-delay on wet mixes (refused, as designed); a built-in 
 
 Input: L1's 16 bars of V3 (mainA3, `tools/out/app-mainA3-0-16-v3.wav`, 33.1 s) and the linear sum of its twelve
 solos (`l2/sep/linmix.wav`; truth stems: drums = kick, clap, hat_open, shaker, shaker_on, tick, burst, burst_r;
-bass = sub, bass; other = stab, pad). Models cached in the scratchpad (`HAVANTECHNO_MODELS`), stems written there.
+bass = sub, bass; other = stab, pad). Models cached in the scratchpad (`RECUT_MODELS`), stems written there.
 
 - `python3 tools/separate.py linmix.wav --out .../mdx` (models downloaded from the UVR release): exit 0, drums 45.4 s
   (including download), bass 25.4, other 25.0; wall 1 m 43 s. Real mix: exit 0, 1 m 36 s.

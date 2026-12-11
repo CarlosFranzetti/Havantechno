@@ -1,7 +1,7 @@
 # S1: sidechain, compression and glue — round 3
 Agent model: Sonnet. Date: 2026-10-23.
 
-What I read for this round: `round2-O1.md` and `round2-O2.md` in full, `round1-H1-kick-sub.md` in full, the `BUILD.sidechain` and `BUILD.compressor` code in `studio/processors.js`, and the Guidance track definitions in `studio/song.js` (the studio folder is now "olde Havantechno dub studio/"; `studio/` still resolves).
+What I read for this round: `round2-O1.md` and `round2-O2.md` in full, `round1-H1-kick-sub.md` in full, the `BUILD.sidechain` and `BUILD.compressor` code in `studio/processors.js`, and the Guidance track definitions in `studio/song.js` (the studio folder is now "olde ReCut dub studio/"; `studio/` still resolves).
 
 Searches this round: 2 of the allowed 4. Pages opened: none. I used the Context7 index of the Web Audio specification for the ramp formula (marked below). The Giannoulis/Massberg/Reiss and Faust results are search-result text only.
 
@@ -193,9 +193,9 @@ Nothing in H1's report conflicts with the ducking fit once those two points are 
 
 Opened or read this round:
 
-- `/home/user/havantechno/docs/research/2026-10-23-plugin-gear/transcripts/round2-O1.md`
-- `/home/user/havantechno/docs/research/2026-10-23-plugin-gear/transcripts/round2-O2.md`
-- `/home/user/havantechno/docs/research/2026-10-23-plugin-gear/transcripts/round1-H1-kick-sub.md`
+- `/home/user/recut/docs/research/2026-10-23-plugin-gear/transcripts/round2-O1.md`
+- `/home/user/recut/docs/research/2026-10-23-plugin-gear/transcripts/round2-O2.md`
+- `/home/user/recut/docs/research/2026-10-23-plugin-gear/transcripts/round1-H1-kick-sub.md`
 - `studio/processors.js` (`BUILD.sidechain`, `BUILD.compressor`, `master`) and `studio/song.js` (Guidance tracks)
 
 URLs (all appeared in a search result or a fetched page; those marked "search text" I did not open):

@@ -75,13 +75,13 @@ ATTRIBUTION = ('Separation: KUIELab-MDX-Net (Kim, Choi, Chung, Lee, Jung), weigh
 DEMUCS_ATTRIBUTION = 'Separation: Demucs v4 htdemucs (Meta Platforms), MIT.'
 STUB_ATTRIBUTION = 'Test stub (tools/separate.py): a band split for checks, not a separator.'
 LICENCE = {
-    'mdx': {'code': 'MIT (kuielab/mdx-net, mdx-net-submission); this runner is part of Recut, AGPL-3.0-or-later',
+    'mdx': {'code': 'MIT (kuielab/mdx-net, mdx-net-submission); this runner is part of ReCut, AGPL-3.0-or-later',
             'weights': 'CC BY 4.0 (Zenodo record 5717356, the KUIELab authors\' upload; UVR\'s files are byte-identical, '
                        'checked by full-file MD5)'},
     'htdemucs': {'code': 'MIT, Copyright (c) Meta Platforms, Inc. and affiliates (facebookresearch/demucs LICENSE)',
                  'weights': 'no separate licence statement found for the weight files; the Demucs README says '
                             '"Demucs is released under the MIT license" (read by L2 2026-11-11 and S2 2026-11-21)'},
-    'stub': {'code': 'Recut, AGPL-3.0-or-later', 'weights': 'none (no weights)'},
+    'stub': {'code': 'ReCut, AGPL-3.0-or-later', 'weights': 'none (no weights)'},
 }
 DIM_F, DIM_T, HOP = 2048, 512, 1024
 DEMUCS_NAME = 'htdemucs'

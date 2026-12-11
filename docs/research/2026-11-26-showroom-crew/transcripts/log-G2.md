@@ -112,5 +112,5 @@ that bundle the page opened on `bd909s` and requested the manifest and 152 WAVs,
 
 - Nobody listened: the switch was checked by type, undo count and master meter only.
 - The real ROM images were not used (rule); the verified ROM path ran with synthetic images and a patched checksum table.
-- The Electron havantechno:// scheme with the sampled set and the manifest; the panel in an Electron child window.
+- The Electron recut:// scheme with the sampled set and the manifest; the panel in an Electron child window.
 - Kits & patterns on a sampled kit (above).

@@ -1,4 +1,4 @@
-/* Recut analysis - sections.js (M1, Import team, Studio Crew)
+/* ReCut analysis - sections.js (M1, Import team, Studio Crew)
  * Global `Analysis.sections`: section boundaries of a whole song at bar resolution, on a known grid, with no model weights.
  *
  *   Analysis.sections.read(input, grid, o) -> {bars, sections: [{start, bars, label, name, confidence}], boundaries:

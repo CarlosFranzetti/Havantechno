@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /* tools/site-shots.js (N1, Brand team): takes the small screenshots the demo front page shows, in headless Chromium at
  * deviceScaleFactor 2, and stores compressed WebP copies under site/img/ (the page is 640 px wide in CSS, so 1280 px in
- * the file). One of the app (System Editor) and one per instrument page. Needs /usr/bin/ffmpeg for the WebP encoding.
+ * the file). One of the app (System Editor, the demo song) and one per instrument page. Needs /usr/bin/ffmpeg for the WebP encoding.
  * Usage: node tools/site-shots.js */
 'use strict';
 var fs = require('fs'), path = require('path'), cp = require('child_process'), http = require('http');
 var ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'site', 'img'), TMP = path.join(ROOT, 'tools', 'out', 'site-shots');
 var FFMPEG = process.env.FFMPEG || '/usr/bin/ffmpeg';
 var PAGES = [
-  ['app', '/app/', true], ['rc-303', '/app/solo/303.html'], ['rc-d', '/app/solo/d.html'], ['rc-106', '/app/solo/106.html'],
+  ['app', '/app/?demo=1', true], ['rc-303', '/app/solo/303.html'], ['rc-d', '/app/solo/d.html'], ['rc-106', '/app/solo/106.html'],
   ['rc-808', '/app/solo/808.html'], ['rc-909', '/app/solo/909.html']
 ];
 function serve() {

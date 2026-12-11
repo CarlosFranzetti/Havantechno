@@ -51,7 +51,7 @@ Owner: A8 (Haiku 5.5). Files: `app/engine/processors.js` (only), `tools/processo
 - `app/engine/processors.js`: decisions 1 to 8.
 - `tools/processors-check.js`: 54 checks (see verification). It reuses the fake context from `selfcheck.js` by reading its "fake Web Audio" section at run time, so `selfcheck.js` is not edited (A1 owns it).
 
-## Verification (run in /home/user/havantechno)
+## Verification (run in /home/user/recut)
 
 - `node --check app/engine/processors.js` → no output, exit 0.
 - `node --check tools/processors-check.js` → no output, exit 0.

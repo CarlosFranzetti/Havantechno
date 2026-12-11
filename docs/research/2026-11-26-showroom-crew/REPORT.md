@@ -2,7 +2,7 @@
 
 Scribe's report, written 27 November 2026 (ET) from the crew's written records only: `BRIEF.md` and `transcripts/log-W1.md`, `log-W2.md`, `log-W3.md`, `log-W4.md`, `log-G2.md` and `log-coordinator.md`. No check was run and nothing was measured for this report. What the coordinator ran itself is kept apart from what only an agent measured. Nobody has listened to any page, and no instrument has been compared with a real machine.
 
-G2 worked for both this crew and the Pressing Crew in a second wave; its log is in this folder. The app was renamed Recut on 27 November; the instrument pages keep the HAVANTECHNO wordmark and their HVT names (log-coordinator.md, 02:02 EST). Names in the agents' logs predate the rename.
+G2 worked for both this crew and the Pressing Crew in a second wave; its log is in this folder. The app was renamed ReCut on 27 November; the instrument pages keep the RECUT wordmark and their HVT names (log-coordinator.md, 02:02 EST). Names in the agents' logs predate the rename.
 
 ## 1. The question
 
@@ -65,7 +65,7 @@ All five instruments (HVT-303, HVT-D, HVT-106, HVT-808, HVT-909) have their own 
 - Instrument windows in the app have a working "Preset" menu (hidden for inserts, sends, master and channel windows) (log-W1.md).
 - A sequenced step can carry a chord on the juno (log-coordinator.md).
 - Told to the owner at 01:50 EST: 909 accents are 9 dB over a normal hit; the HVT-D takes the lowest note by default; the HVT-106's chorus has a little hiss and a darker top; the 909 has a source switch (log-coordinator.md).
-- After the rename the pages write preset and pattern text that says `recut`; text that says `havantechno` still imports (log-coordinator.md).
+- After the rename the pages write preset and pattern text that says `recut`; text that says `recut` still imports (log-coordinator.md).
 
 ## 6. What is open or unverified
 

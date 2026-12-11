@@ -29,7 +29,7 @@
   var doc = root.document;
 
   var THEMES = [
-    { id: 'default', label: 'Recut dark', scheme: 'dark', note: 'The original dark chassis.' },
+    { id: 'default', label: 'ReCut dark', scheme: 'dark', note: 'The original dark chassis.' },
     { id: 'light', label: 'Paper', scheme: 'light', note: 'Light grey and white, dark ink.' },
     { id: 'contrast', label: 'High contrast', scheme: 'dark', note: 'Black and white, strong outlines.' },
     { id: 'tape', label: 'Tape', scheme: 'dark', note: 'Warm brown-black, amber ink.' },

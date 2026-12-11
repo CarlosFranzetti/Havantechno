@@ -1,4 +1,4 @@
-/* Recut app engine - worklets/fx-processor.js (Effects team, E1)
+/* ReCut app engine - worklets/fx-processor.js (Effects team, E1)
  * AudioWorklet processors for the effect units, and the same DSP as plain kernels that Node can require (tools/fx-check.js).
  *
  *   rc-fx-comp      Compressor: feed-forward, peak or RMS detector, soft knee, attack / release (optional program-dependent

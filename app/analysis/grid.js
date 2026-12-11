@@ -1,4 +1,4 @@
-/* Recut analysis - grid.js (M1, Import team, Studio Crew)
+/* ReCut analysis - grid.js (M1, Import team, Studio Crew)
  * Global `Analysis.grid`: the beat grid of a mix or a stem: tempo, beat phase, bar 1 and swing, with an honest
  * "not known" when the audio does not decide. Plain ES5, no imports; loads in the browser and in Node.
  *

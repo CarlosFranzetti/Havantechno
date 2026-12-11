@@ -1,16 +1,16 @@
-# Faceplate: how should Havantechno look? (Roundtable brief)
+# Faceplate: how should ReCut look? (Roundtable brief)
 
 Date: 2026-10-23. Coordinator: the Fable session. Process: Roundtable (see `../README.md`). Read this whole file before searching.
 
 ## The product
 
-Havantechno is a browser-only Web Audio studio in this repo (`studio/`): 13 synths (kick, sub, bass, stab, clap, hat_closed, hat_open, shaker, perc, lead, pad, riser, impact), 10 processors (filter, saturator, delay, reverb, eq3, compressor, limiter, sidechain, widener, chorus), a 16-step sequencer with a 200-bar, 9-section arrangement, per-track inserts and sends, a master chain and WAV export. Plain JS, no build step, no framework. The current page (`studio/index.html`, `studio/studio.js`) is a grid of identical "strips": each track is a card with a 16-step row and a list of sliders generated from a parameter spec. Screenshots: `../../screenshots/studio-playing.png` and `../../screenshots/studio-rack.png`. Look at them.
+ReCut is a browser-only Web Audio studio in this repo (`studio/`): 13 synths (kick, sub, bass, stab, clap, hat_closed, hat_open, shaker, perc, lead, pad, riser, impact), 10 processors (filter, saturator, delay, reverb, eq3, compressor, limiter, sidechain, widener, chorus), a 16-step sequencer with a 200-bar, 9-section arrangement, per-track inserts and sends, a master chain and WAV export. Plain JS, no build step, no framework. The current page (`studio/index.html`, `studio/studio.js`) is a grid of identical "strips": each track is a card with a 16-step row and a list of sliders generated from a parameter spec. Screenshots: `../../screenshots/studio-playing.png` and `../../screenshots/studio-rack.png`. Look at them.
 
 The owner's direction (recorded in `../../../prd.md`, D1 to D3): each device should have its own look, the way a DAW shows a different panel per instrument and effect; the source track should live in the DAW as separate, tweakable stems with MIDI; the app should grow into a remixing DAW (source song → stems → MIDI → recreation). A sister group, Gear Crew (`../2026-10-23-plugin-gear/`), is researching the audio gear. You research the layout and the look.
 
 ## The question
 
-Using **Ableton Live** and **Apple Logic Pro** as the two references, what are the possibilities for the DAW layout of Havantechno, and how should each device get its own face? What can be built in plain HTML, CSS, SVG and JS with no build step? Each agent ends with **one concrete suggestion** for the layout; the group then discusses and votes.
+Using **Ableton Live** and **Apple Logic Pro** as the two references, what are the possibilities for the DAW layout of ReCut, and how should each device get its own face? What can be built in plain HTML, CSS, SVG and JS with no build step? Each agent ends with **one concrete suggestion** for the layout; the group then discusses and votes.
 
 ## Roster
 
@@ -26,7 +26,7 @@ Using **Ableton Live** and **Apple Logic Pro** as the two references, what are t
 | F-S3 | Sonnet | Information architecture for a remix DAW: what views the pipeline needs (source stems lane, MIDI piano roll or step grid, A/B source vs recreation, section markers, device chain), and how Ableton and Logic handle stems and audio-to-MIDI in their UI | `round1-FS3-remix-ia.md` |
 | F-S4 | Sonnet | Visual identity: a system so 13 synths and 10 processors each look distinct yet belong together (device families, colour, type, density, dark theme), with Ableton's flat theme and Logic's plugin skins as the two poles | `round1-FS4-visual-system.md` |
 | F-S5 | Sonnet | Interaction: knob drag conventions, fine control, double-click reset, automation and modulation display, the step grid vs the piano roll, how Ableton's Clip View and Logic's Step Sequencer do it, touch support | `round1-FS5-interaction.md` |
-| F-O1 | Opus | Design director: the principles behind both DAWs' layouts, why they differ, what a remix DAW should borrow, and three distinct layout concepts for Havantechno | `round1-FO1-design-director.md` |
+| F-O1 | Opus | Design director: the principles behind both DAWs' layouts, why they differ, what a remix DAW should borrow, and three distinct layout concepts for ReCut | `round1-FO1-design-director.md` |
 | F-O2 | Opus | Tech lead: what each concept costs against the current `studio.js`/`index.html`, a migration path that keeps the self-check passing, performance of many SVG panels, and what to build first | `round1-FO2-tech-lead.md` |
 
 ## Rounds
@@ -57,7 +57,7 @@ Agent model: <model>. Date: 2026-10-23.
 ## What I looked at
 ## Findings
    Concrete, sourced observations about layout, panels, controls, colour, hierarchy
-## What Havantechno could borrow
+## What ReCut could borrow
 ## What would not fit (and why)
 ## Build notes (plain HTML/CSS/SVG/JS, no build step)
 ## Recalled, not verified

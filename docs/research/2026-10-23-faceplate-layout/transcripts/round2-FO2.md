@@ -1,7 +1,7 @@
 # F-O2: Tech lead — round 2
 Agent model: Opus. Date: 2026-10-23.
 
-I read all eleven other round-1 files in full and re-checked several code claims against the repo. `studio/` is now a symlink to `olde Havantechno dub studio/`, so the paths are the same. I ran no web searches this round. Every cost below is a **rough estimate in developer-days for one person who knows the code, ±50%, not measured**. It sits on top of the shared base from my round-1 file: device list, face registry, generic face, widgets, meters and family faces, 12–19 days. Code facts are verified by reading the files named.
+I read all eleven other round-1 files in full and re-checked several code claims against the repo. `studio/` is now a symlink to `olde ReCut dub studio/`, so the paths are the same. I ran no web searches this round. Every cost below is a **rough estimate in developer-days for one person who knows the code, ±50%, not measured**. It sits on top of the shared base from my round-1 file: device list, face registry, generic face, widgets, meters and family faces, 12–19 days. Code facts are verified by reading the files named.
 
 **Correction to my round-1 file.** I wrote (C9) that the compressor and limiter keep their `DynamicsCompressorNode` private. F-H4 is right and I was wrong. `processors.js` sets `p.node = c` in both `BUILD.compressor` and `BUILD.limiter`, and `p.node = g` in `BUILD.sidechain` (verified: `processors.js`, the `build` functions of those three). Gain-reduction meters and the duck trace need no engine change. That removes one engine edit from my migration step 1.
 

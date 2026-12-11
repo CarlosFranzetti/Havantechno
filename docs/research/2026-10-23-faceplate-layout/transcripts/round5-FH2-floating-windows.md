@@ -3,7 +3,7 @@ Agent model: Haiku 5.5 (claude-haiku-5-5). Date: 2026-10-23.
 
 ## Scope
 
-How Logic Pro opens, links, shows, sizes, hides and clutters its floating plug-in windows, and what Ableton Live does instead. The aim is to give Havantechno, now a Mac or PC desktop DAW with a "System Editor" view and a per-device floating window with its own look, a set of window rules. Topics asked for: opening from the channel-strip slot and the Inspector, floating over the main window, linking to the selected track or staying pinned, size and position memory, stacking or tiling, the Link button, the Editor and Controls views in the header, the preset menu and bypass in the header, the keyboard shortcut to hide or show all windows, and clutter control.
+How Logic Pro opens, links, shows, sizes, hides and clutters its floating plug-in windows, and what Ableton Live does instead. The aim is to give ReCut, now a Mac or PC desktop DAW with a "System Editor" view and a per-device floating window with its own look, a set of window rules. Topics asked for: opening from the channel-strip slot and the Inspector, floating over the main window, linking to the selected track or staying pinned, size and position memory, stacking or tiling, the Link button, the Editor and Controls views in the header, the preset menu and bypass in the header, the keyboard shortcut to hide or show all windows, and clutter control.
 
 Evidence grade. I ran 8 web searches (the limit). No page fetch succeeded: every Apple page I tried failed with a DNS error in earlier rounds, and this round I did not try again. So every Logic and Live fact below is a search excerpt, marked `(search excerpt: <url>)`. The sources are mostly Logic Pro 9.1.6, 10.1 and 10.4 help pages, one 2019 article, and Ableton forum threads that run from 2005 to 2026. Current Logic (11 and 12) may use different menu names and defaults. Where two sources disagree, both are stated.
 
@@ -21,7 +21,7 @@ Evidence grade. I ran 8 web searches (the limit). No page fetch succeeded: every
 - Auto-open is a preference. Deselect "Open plug-in window on insertion" in the Mixer display preferences (9-9 in the 9.1.6 manual; the newer path is Logic Pro > Settings > View > Mixer). (search excerpt: https://help.apple.com/logicpro/mac/10.4/en.lproj/lgcpbc21a1fd.html; https://support.apple.com/en-bh/guide/logicpro/lgcpbc21a1fd/mac)
 - Click the centre of an insert slot to open its window. Double-click an assigned Insert or Instrument slot to reopen a closed one. Closing the window does not deactivate the plug-in. (search excerpt: https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcpbc21a1fd.html; the reopen rule is from the same family of pages, summary-level.)
 - Double-clicking the Channel EQ icon at the top of a channel strip adds Channel EQ to the first free slot and opens its window. (search excerpt: https://help.apple.com/logicpro/mac/9.1.6/en/logicpro/usermanual/chapter_10_section_2.html, summary-level.)
-- The Inspector: I found no source that says the Inspector opens a plug-in window. The Inspector shows the channel strips and their slots, and the Smart Controls button sits in the Control bar. (search excerpt: https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcp2a07a994.html, round 1.) So for Havantechno, the Inspector route is a design choice, not a Logic rule.
+- The Inspector: I found no source that says the Inspector opens a plug-in window. The Inspector shows the channel strips and their slots, and the Smart Controls button sits in the Control bar. (search excerpt: https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcp2a07a994.html, round 1.) So for ReCut, the Inspector route is a design choice, not a Logic rule.
 
 ### 2. The Link button (Logic)
 
@@ -76,7 +76,7 @@ Evidence grade. I ran 8 web searches (the limit). No page fetch succeeded: every
 - The unified layout is defended. A 2009 thread recalls Live's slogan of a unified UI "with no floating windows that interrupt your workflow". One reply says to set the parameters you use and then work from the live sliders. (search excerpt: https://forum.ableton.com/viewtopic.php?p=1000144; the summary attributes the 2009 post to this thread, but I did not read it.)
 - The summary of the forums: people who run many third-party plug-ins tend to want floating windows, and people who want a tidy single window are content with the bottom panel. This is anecdotal, and I found no poll. (search excerpts: as above.)
 
-## Window rules for Havantechno
+## Window rules for ReCut
 
 These are proposals built from the findings. Where a rule copies a Logic or Live behaviour, the source is in brackets. Where it has no source, it is marked "(proposal)".
 

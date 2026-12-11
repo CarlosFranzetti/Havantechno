@@ -120,7 +120,7 @@ together loudest) (kick 0.6, hat 0.3)'. Fix the code or the row, whichever is wr
 analysis scripts before host.js and importer.js after project.js, so you need no tag. One request from D2, now a
 ruling: Project.importTrack takes opts.signal (an AbortSignal); check it between stages and immediately before the
 save; when aborted, reject with an error whose name is 'AbortError', save nothing, and leave the host's current
-document as it was ... stop swallowing a throw from onProgress silently ... HavantechnoShell.separate(path, {model})
+document as it was ... stop swallowing a throw from onProgress silently ... RecutShell.separate(path, {model})
 -> {stems:[{name, path}], model, log, folder, cached?}; ... honour the signal by calling shell.cancelSeparate()."
 
 - **The velocity row was wrong, not the code.** It asked for the kick-and-snare step to read exactly 1.0; the noise in

@@ -1,4 +1,4 @@
-/* Recut analysis - chords.js (M1, Import team, Studio Crew)
+/* ReCut analysis - chords.js (M1, Import team, Studio Crew)
  * Global `Analysis.chords`: a polyphonic stem (pads, stabs, keys) to chords on a grid, with no model weights.
  *
  *   Analysis.chords.read(buffer, grid, o) -> {bars, lead, offset, cells, chords: [{step, t, notes, len, vel}], stats}

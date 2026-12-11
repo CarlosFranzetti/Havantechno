@@ -5,7 +5,7 @@ Agent model: Opus. Date: 2026-10-23.
 
 The owner changed direction after the vote:
 
-- Havantechno becomes a Mac or PC desktop DAW, not browser-only.
+- ReCut becomes a Mac or PC desktop DAW, not browser-only.
 - The voted layout, Strip Bench (`REPORT.md` section 3), is kept and is now called the **System Editor** view.
 - The owner wants more layout options "more like Logic", with **each piece of gear in its own floating window with its own look**.
 - The owner wants a **Step View**, similar in shape to the System Editor, where every step of the sequencer can be modified.
@@ -78,7 +78,7 @@ System mode at 1440 × 900 (each character is about 12 px):
 
 ```
 +----------------------------------------------------------------------------------------------------------------------+
-| HAVANTECHNO  > || []  126 BPM  sw .06  042.09 mainA  [ SYSTEM | step ]  A/B[src|rec|a+b] (off)  meter  clip   WAV    |  40
+| RECUT  > || []  126 BPM  sw .06  042.09 mainA  [ SYSTEM | step ]  A/B[src|rec|a+b] (off)  meter  clip   WAV    |  40
 | overview [===|########|============================================================================]  200 bars     |  20
 | ruler  |intro16 |i2 8|build16 |    mainA 32      |    mainA2 32     | break 24  |bE8|      mainB 48        |outro16|  24
 +--------------------------+-------------------------------------------------------------------------------------------+
@@ -103,7 +103,7 @@ Step mode is the same frame. The rows grow to show the selected section's steps 
 
 ```
 +----------------------------------------------------------------------------------------------------------------------+
-| HAVANTECHNO  > || []  126 BPM  sw .06  042.09 mainA  [ system | STEP ]  ...                                     WAV  |
+| RECUT  > || []  126 BPM  sw .06  042.09 mainA  [ system | STEP ]  ...                                     WAV  |
 | overview / ruler (same; the selected section is the one being edited)  [mainA ▾]  bar [1][2][3][4]                  |
 +--------------------------+-------------------------------------------------------------------------------------------+
 | ▌kick   A  used in 9 ⎘   | [X][.][.][.] [x][.][.][.] [X][.][.][.] [x][.][.][.]                                      |  32

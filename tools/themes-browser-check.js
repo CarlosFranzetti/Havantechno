@@ -172,7 +172,7 @@ const MEASURE = () => {
     await p.waitForTimeout(150);
     const r = await p.evaluate(() => ({ de: ['data-theme', 'data-font-ui', 'data-font-mono', 'data-text-size'].map((a) => document.documentElement.getAttribute(a)), st: Settings.get(), shown: [...document.querySelectorAll('.hvs-panel:not([hidden]) select')].map((s) => s.options[s.selectedIndex].textContent.split(' - ')[0]), rules: !!document.getElementById('hv-appearance-rules'), ts: document.documentElement.style.getPropertyValue('--ts') }));
     ok(r.de.join() === 'default,,,' || r.de.join() === 'default,null,null,null' || (r.de[0] === 'default' && !r.de[1] && !r.de[2] && !r.de[3]), 'Reset appearance puts the attributes back (' + r.de.join() + ')');
-    ok(r.st['view.theme'] === 'default' && r.st['view.fontUi'] === 'system' && r.st['view.fontMono'] === 'system' && r.st['view.textSize'] === 'default' && r.shown[0] === 'Recut dark' && !r.rules && r.ts === '', 'Reset appearance restores the stored values, the lists and drops the generated rules (' + r.shown.join() + ')');
+    ok(r.st['view.theme'] === 'default' && r.st['view.fontUi'] === 'system' && r.st['view.fontMono'] === 'system' && r.st['view.textSize'] === 'default' && r.shown[0] === 'ReCut dark' && !r.rules && r.ts === '', 'Reset appearance restores the stored values, the lists and drops the generated rules (' + r.shown.join() + ')');
     await p.context().close();
   }
   {   // System follows the operating system, live
@@ -301,7 +301,7 @@ const MEASURE = () => {
     const p = await open({ seed: { 'view.theme': 'light' } });
     await p.evaluate(() => Settings.open('about')); await p.waitForTimeout(200);
     const lg = await p.evaluate(() => { const l = document.querySelector('.hvs-logo'); const pa = l && l.querySelector('path'); return l && { name: l.getAttribute('aria-label'), role: l.getAttribute('role'), fill: getComputedStyle(pa).fill, h: l.getBoundingClientRect().height }; });
-    ok(lg && lg.name === 'Recut' && lg.role === 'img' && lg.h > 20, 'About shows the Recut logo with the name "Recut"');
+    ok(lg && lg.name === 'ReCut' && lg.role === 'img' && lg.h > 20, 'About shows the ReCut logo with the name "ReCut"');
     ok(lg && lg.fill === 'rgb(176, 18, 92)', 'the logo mark takes --brand of the theme (' + (lg && lg.fill) + ')');
     await p.screenshot({ path: path.join(OUT, 'settings-about-light.png') });
     await p.context().close();

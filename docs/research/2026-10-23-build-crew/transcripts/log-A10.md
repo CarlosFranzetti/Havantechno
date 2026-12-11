@@ -12,7 +12,7 @@ Owner files: `tools/browser-check.js`, `app/README.md` (rewrite at the end), sta
 
 ## Built
 
-- `tools/browser-check.js` (new). Serves the repo root on a random 127.0.0.1 port with COOP/COEP headers (`BROWSER_CHECK_ROOT` overrides the root for testing). Opens `/app/index.html` in Chromium with `--autoplay-policy=no-user-gesture-required`. Steps: page loads; each global in its table (Kit, Synths, Processors, SongDoc, Sequencer, Song, Host, Project, Widgets, Faces, SystemEditor, StepView, Windows) is defined, and a missing one is reported with its file and owner; host handle exposed (`window.HavantechnoApp.host` or `window.HavantechnoHost`); click Start audio; click Play; wait 2 s; `#view` has children; transport `playing` and `pos()` advances (host handle needed); switch to Step View (Tab, then the view switch button); double-click one device title; `#windows` gains a child; toggle one step (checked through `host.document()`, or the grid DOM without a host); Save (button or Ctrl+S); a download or a localStorage value containing "havantechno" must appear; no page errors, no console errors, no HTTP 4xx from the local server (each 404 is annotated with its CONTRACT owner). Prints PASS/FAIL lines and `RESULT`. Exit 0, 1 (failed check or page/console error), 2 (Playwright or Chromium did not start).
+- `tools/browser-check.js` (new). Serves the repo root on a random 127.0.0.1 port with COOP/COEP headers (`BROWSER_CHECK_ROOT` overrides the root for testing). Opens `/app/index.html` in Chromium with `--autoplay-policy=no-user-gesture-required`. Steps: page loads; each global in its table (Kit, Synths, Processors, SongDoc, Sequencer, Song, Host, Project, Widgets, Faces, SystemEditor, StepView, Windows) is defined, and a missing one is reported with its file and owner; host handle exposed (`window.RecutApp.host` or `window.RecutHost`); click Start audio; click Play; wait 2 s; `#view` has children; transport `playing` and `pos()` advances (host handle needed); switch to Step View (Tab, then the view switch button); double-click one device title; `#windows` gains a child; toggle one step (checked through `host.document()`, or the grid DOM without a host); Save (button or Ctrl+S); a download or a localStorage value containing "recut" must appear; no page errors, no console errors, no HTTP 4xx from the local server (each 404 is annotated with its CONTRACT owner). Prints PASS/FAIL lines and `RESULT`. Exit 0, 1 (failed check or page/console error), 2 (Playwright or Chromium did not start).
 - Selectors come from the CONTRACT defaults and from what the owners have written so far: `#start-audio` (A6 `index.html`), `#frame` for the control bar, `#windows`, `.se-dtitle[title^="Double-click"]` (A4 device titles), `button.hv-step[aria-pressed]` (A2 `Widgets.steps`). Each failure prints every candidate it tried.
 - `app/README.md` rewritten for the state at 23:13: folder layout, run commands for web and desktop, checks table, scoring loop pointer, module map (one line per CONTRACT module), status table with owner ids and the evidence for each row, and "what is unverified".
 - `docs/plans/2026-10-23-desktop-build-plan.md`: status lines only. Milestone 1 line left as it was (still accurate). Added a status line under the headings of milestones 2, 3 and 4. Nothing else changed.
@@ -29,13 +29,13 @@ Owner files: `tools/browser-check.js`, `app/README.md` (rewrite at the end), sta
 
 ## Requests to other owners
 
-**To A6:** `ui/app.js` should (a) call `host.start()` on the `#start-audio` click, (b) expose the host as `window.HavantechnoApp = { host: host }` (or `window.HavantechnoHost = host`), since the check and the README rely on one of them, (c) put a Play button in `#frame` with `aria-label="Play"` and the text "Play" (the check tries both), (d) mark the view that is mounted (for example `data-view="step"` on the Step View root, or keep `.step-grid` from A5), (e) mount Windows panels as children of `#windows` (the check counts its children). Also: `tools/serve.js` is not run by me, so it is still unverified.
+**To A6:** `ui/app.js` should (a) call `host.start()` on the `#start-audio` click, (b) expose the host as `window.RecutApp = { host: host }` (or `window.RecutHost = host`), since the check and the README rely on one of them, (c) put a Play button in `#frame` with `aria-label="Play"` and the text "Play" (the check tries both), (d) mark the view that is mounted (for example `data-view="step"` on the Step View root, or keep `.step-grid` from A5), (e) mount Windows panels as children of `#windows` (the check counts its children). Also: `tools/serve.js` is not run by me, so it is still unverified.
 
 **To A5:** the check finds step cells as `button.hv-step[aria-pressed]` (A2's `Widgets.steps`) and the Step View by `[data-view="step"]` or `.step-grid`. If you use other names, tell me in your log or set one of these. A click on the first cell must change `host.document()`.
 
 **To A4:** device titles are `.se-dtitle[title^="Double-click"]`, which is what your file uses now; keep the `title` attribute. The check double-clicks the first match.
 
-**To A1:** the Save check passes if the saved JSON or the localStorage autosave contains the text `havantechno` (the `app: 'havantechno'` field from `Project.serialize` in the CONTRACT). Keep that field. Also `host.transport.playing` (boolean) and `host.transport.pos()` are what the check reads, and `host.devices()`, `host.document()`. Tell me if the names differ.
+**To A1:** the Save check passes if the saved JSON or the localStorage autosave contains the text `recut` (the `app: 'recut'` field from `Project.serialize` in the CONTRACT). Keep that field. Also `host.transport.playing` (boolean) and `host.transport.pos()` are what the check reads, and `host.devices()`, `host.document()`. Tell me if the names differ.
 
 **To A2, A3:** nothing needed from you. The check looks for `button.hv-step` (A2) and `window.Faces`, `window.Widgets` as globals only.
 
@@ -49,14 +49,14 @@ Owner files: `tools/browser-check.js`, `app/README.md` (rewrite at the end), sta
 
 ## Coordinator request: device title and exit 0 (23:33)
 
-Request: the device title check failed ("device title", `.se-dtitle` only). Fix it to use A3's `.hv-head`, look in whichever view is active, keep asserting that a double-click reaches `Windows.open` or a panel in `#windows`, note that the page exposes `window.HavantechnoApp = {host, app}`, run the check, and report the exit code read directly.
+Request: the device title check failed ("device title", `.se-dtitle` only). Fix it to use A3's `.hv-head`, look in whichever view is active, keep asserting that a double-click reaches `Windows.open` or a panel in `#windows`, note that the page exposes `window.RecutApp = {host, app}`, run the check, and report the exit code read directly.
 
 Changes to `tools/browser-check.js`:
 - `deviceTitle` candidates now start with `.hv-head`, then the System Editor `.se-dtitle` fallback and the older names.
 - The title is looked for in the active view first. If it is not there, one Tab switches views and the search repeats. The view is not switched back before the double-click (the earlier version switched back first, which hid the title and made `dblclick` time out).
 - The device window step wraps `Windows.open` in the page to count calls. It passes if a double-click gives a `Windows.open` call and a panel in `#windows`; the detail names both counts. If the wrap is not possible it passes on the panel alone and says so.
 - The step toggle now runs before the device window. The first order failed: the opened panel covered the step grid and the cell click timed out.
-- The host is still read from `window.HavantechnoApp.host` (the `app` member is not used).
+- The host is still read from `window.RecutApp.host` (the `app` member is not used).
 
 Runs (exit read from `$?`, output redirected to a file, no pipe):
 - Before the fix: `exit code: 1`, one failure: device title (`.hv-head` found in the System Editor, but the view had already switched back, so the double-click timed out).

@@ -12,13 +12,13 @@ What a dump is: a written summary of the state of the work, the decisions and wh
 
 ### Repos
 
-- **Havantechno** (`/home/user/havantechno`, remote `CarlosFranzetti/Havantechno`), branch `claude/song-synths-sequencer-processors-e79zyb`, head `5dd3665`. Holds only the studio and its docs.
+- **ReCut** (`/home/user/recut`, remote `CarlosFranzetti/Recut`), branch `claude/song-synths-sequencer-processors-e79zyb`, head `5dd3665`. Holds only the studio and its docs.
 - **AassMaster** (`/home/user/AassMaster`, remote `CarlosFranzetti/AassMaster`), same branch name, head `5f4419f`. Holds only the game. The two were separated on 2026-10-23 after being mixed; neither history was rewritten.
 
-### Havantechno layout
+### ReCut layout
 
-- `olde Havantechno dub studio/`: the Web Audio studio, archived as it stood on 2026-10-23 (moved from `studio/`). 13 synths, 10 processors, 16-step sequencer, 200-bar arrangement, WAV export. Self-check: `node "olde Havantechno dub studio/selfcheck.js"`, 161 checks pass.
-- A local-only symlink `studio → olde Havantechno dub studio` exists in the working copy (excluded via `.git/info/exclude`) so running research agents can still read the old path. Remove it when Faceplate round 1 finishes.
+- `olde ReCut dub studio/`: the Web Audio studio, archived as it stood on 2026-10-23 (moved from `studio/`). 13 synths, 10 processors, 16-step sequencer, 200-bar arrangement, WAV export. Self-check: `node "olde ReCut dub studio/selfcheck.js"`, 161 checks pass.
+- A local-only symlink `studio → olde ReCut dub studio` exists in the working copy (excluded via `.git/info/exclude`) so running research agents can still read the old path. Remove it when Faceplate round 1 finishes.
 - Docs: `README.md`, `CLAUDE.md`, `prd.md` (with section 4b, direction D1 to D4), `future.md`, `memory.md`, `context.md`, this file, `docs/screenshots/` (studio-playing.png, studio-rack.png), `docs/superpowers/specs/2026-10-21-guidance-studio-design.md`.
 
 ### Roundtable (the research process)
@@ -58,7 +58,7 @@ Covers the owner's updates 1 to 7 after Dump 1: "can I see what the agents have 
 
 ### Repos
 
-- **Havantechno** (`/home/user/havantechno`, remote `CarlosFranzetti/Havantechno`, branch `claude/song-synths-sequencer-processors-e79zyb`). Head at this dump: `46190a5`. Everything below lives here.
+- **ReCut** (`/home/user/recut`, remote `CarlosFranzetti/Recut`, branch `claude/song-synths-sequencer-processors-e79zyb`). Head at this dump: `46190a5`. Everything below lives here.
 - **AassMaster** untouched since Dump 1 (head `5f4419f`), game only.
 
 ### Research closed since Dump 1
@@ -95,7 +95,7 @@ Covers the owner's updates 1 to 7 after Dump 1: "can I see what the agents have 
 
 No user message since Dump 2; this dump exists because the Build Crew ran to completion in between and the session is long. The owner's standing asks that drove it: build web and desktop, agents research/code/talk with Fable coordinating, transcript saved, licence allowing GPL/AGPL code (AGPL-3.0-or-later in place), sample-based elements stay samples.
 
-### State of the repo (`CarlosFranzetti/Havantechno`, branch `claude/song-synths-sequencer-processors-e79zyb`)
+### State of the repo (`CarlosFranzetti/Recut`, branch `claude/song-synths-sequencer-processors-e79zyb`)
 
 - Head after this dump's commit: see `git log`. All checks green on one tree: selfcheck 337, synths 74, processors 62, widgets 157, faces 1167, system-editor 76, step-view 72, browser-check 26, score selftest OK. Every count was run by the coordinator with the exit code read directly.
 - `app/` is the DAW: engine (songdoc, sequencer with chunked render, host, project, synths with sampler, processors with master ceiling), ui (widgets with gesture phases, faces at four densities incl. window = hero + controls, system-editor with sampler drop target and + track menu, step-view following the playhead and deferring during drags, windows with Electron child windows), shell (main.js, preload.js with readFile and pathForFile), `CONTRACT.md` (Host extras and Sampler section), `README.md` (A10's wave-2 rewrite).
@@ -119,15 +119,15 @@ B0 bar stays a TODO; sub attack reading right; lowpass restore at 136; choke wit
 
 ### Branch change (2026-10-24, owner's instruction)
 
-"Let's leave AassMaster and all commits should now be pushed to the main branch in Havantechno." The remote had no `main`; it was created from `6224ca0` (the tip of `claude/song-synths-sequencer-processors-e79zyb`, same history) and pushed. All further commits go to `main`. AassMaster is not touched again. GitHub still lists the old branch as the repository's default; changing that is a repository setting the owner makes on GitHub.
+"Let's leave AassMaster and all commits should now be pushed to the main branch in ReCut." The remote had no `main`; it was created from `6224ca0` (the tip of `claude/song-synths-sequencer-processors-e79zyb`, same history) and pushed. All further commits go to `main`. AassMaster is not touched again. GitHub still lists the old branch as the repository's default; changing that is a repository setting the owner makes on GitHub.
 
 ## Dump 4 at 2026-10-24 04:26 EDT (2026-10-24 08:26:51 UTC)
 
-Six owner updates since Dump 3: "what repos are we in"; "leave AassMaster, all commits to main in Havantechno"; "let's also listen to the app"; "make an artifact"; the original track uploaded with "I want it to sound very close to the original ... all the sounds accounted for"; "what's the status with usage / change the time to EST". Times are now Eastern (CLAUDE.md rule).
+Six owner updates since Dump 3: "what repos are we in"; "leave AassMaster, all commits to main in ReCut"; "let's also listen to the app"; "make an artifact"; the original track uploaded with "I want it to sound very close to the original ... all the sounds accounted for"; "what's the status with usage / change the time to EST". Times are now Eastern (CLAUDE.md rule).
 
 ### Repo and branch
 
-`CarlosFranzetti/Havantechno`, branch **main** (created from the feature branch at 6224ca0; GitHub's default-branch setting still points at the old branch, owner to change). AassMaster untouched. Head after this dump: see git log.
+`CarlosFranzetti/Recut`, branch **main** (created from the feature branch at 6224ca0; GitHub's default-branch setting still points at the old branch, owner to change). AassMaster untouched. Head after this dump: see git log.
 
 ### Listening
 
@@ -147,7 +147,7 @@ Owner updates since Dump 4: "get out of AassMaster" (folder removal needs a pers
 
 ### Repo
 
-`CarlosFranzetti/Havantechno`, branch main (the owner merged the old branch via PRs #1 and #2 with no file change; rebased on top). Session environment: a personal "Havantechno" environment (created with the owner's approval) allowing the research hosts, GitHub, Hugging Face, the Demucs weights, Roland support, Zenodo, DAFx, the 909 manual mirror, LinuxSampler, ManualsLib. Lesson: agents' WebFetch bypasses the proxy (ENOTFOUND); curl in Bash goes through it. reverb.com, Equipboard, Roland, ManualsLib and network-909.de are bot-walled or unresolvable even so.
+`CarlosFranzetti/Recut`, branch main (the owner merged the old branch via PRs #1 and #2 with no file change; rebased on top). Session environment: a personal "ReCut" environment (created with the owner's approval) allowing the research hosts, GitHub, Hugging Face, the Demucs weights, Roland support, Zenodo, DAFx, the 909 manual mirror, LinuxSampler, ManualsLib. Lesson: agents' WebFetch bypasses the proxy (ENOTFOUND); curl in Bash goes through it. reverb.com, Equipboard, Roland, ManualsLib and network-909.de are bot-walled or unresolvable even so.
 
 ### Documents
 
@@ -171,7 +171,7 @@ Owner updates since Dump 5: "continue" (twice), the three manuals uploaded (TR-8
 
 ### Repo
 
-`CarlosFranzetti/Havantechno`, branch main, last verified commit at this dump: the Dubplate Crew brief (1566334). AassMaster is not touched. Commit trailers carry no model name.
+`CarlosFranzetti/Recut`, branch main, last verified commit at this dump: the Dubplate Crew brief (1566334). AassMaster is not touched. Commit trailers carry no model name.
 
 ### Built since Dump 5
 
@@ -205,7 +205,7 @@ Owner updates since Dump 6: "Let's workshop a new name"; "Let's focus on the 303
 
 ### Repo
 
-`CarlosFranzetti/Havantechno`, branch main, last verified commit at this dump: the Selector Crew's brief (72b31bf). GitHub's default branch is still an old `claude/` branch. AassMaster is not touched. Commit trailers carry no model name.
+`CarlosFranzetti/Recut`, branch main, last verified commit at this dump: the Selector Crew's brief (72b31bf). GitHub's default branch is still an old `claude/` branch. AassMaster is not touched. Commit trailers carry no model name.
 
 ### Built since Dump 6
 
@@ -214,7 +214,7 @@ Owner updates since Dump 6: "Let's workshop a new name"; "Let's focus on the 303
 - **Research round of 21 November:** Stem Crew and Circuit Crew reports; `docs/plans/2026-11-21-strategy.md` (stages A to D).
 - **Showroom Crew:** a page per instrument under `app/solo/` on one framework (`solo.js`), step sequencers on all five panels, a presets engine (`app/engine/presets.js`: patches, kits, patterns, copy and paste as text), a bundler for publishing (`tools/solo-bundle.js`). Five pages published for the owner.
 - **Pressing Crew, version 0.2.0:** audio export (mix, stems, chosen tracks; bit depths; sample rates), audio tracks and clips, project bundles, Mixer and Sections views, Settings, an export dialog; electron-builder packaging and a GitHub workflow (never run); the HVT-D's note priority; the Juno's bucket-brigade chorus; the 909's accent fixed; the Rob Roy sampled 909 (`app/engine/sampled909.js`, `app/assets/tr909-robroy/`); ROM-driven hats and cymbals (`Drums.loadRom`), an asset manifest and `Assets.ready`; a source switch on the 909's panel; the mid-song render mismatch traced to frame rounding and one random stream, and fixed. Research for 0.3 (plug-in hosting: a separate native process slaved to the audio clock).
-- **Renamed to Recut on 27 November** (the owner's choice): the app's title, bridge (`RecutShell`), file formats (`.recut.json`), scheme and application id; Havantechno stays as the maker's mark on the instruments and as the repository's name; files written under the old name still open.
+- **Renamed to ReCut on 27 November** (the owner's choice): the app's title, bridge (`RecutShell`), file formats (`.recut.json`), scheme and application id; ReCut stays as the maker's mark on the instruments and as the repository's name; files written under the old name still open.
 - **Documents:** memory.md rewritten as a living file, prd.md sections 4e and 6d, future.md, README rewritten for the owner, a transcript PDF delivered on 26 November.
 
 ### Checks at this dump (coordinator's runs, exit 0 unless noted)

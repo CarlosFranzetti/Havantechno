@@ -1,4 +1,4 @@
-# Recut brand files
+# ReCut brand files
 
 The logo of the app. Original artwork, hand-written SVG: no font is embedded and no third-party image is used. Since
 10 December 2026 it is also the mark on the instrument panels and pages (`P.brand` in `app/ui/panels.js` draws it from the
@@ -7,8 +7,11 @@ same path data).
 **The mark** is a splice: four waveform bars, cut on a slant, the upper halves slipped up and the lower halves slipped
 down, so the record is taken apart along one line and put back together a little out of true. It is a single
 colour with no gradient, outline or effect, so it reads in one ink on dark and on light. **The wordmark** is the word
-"recut" in lower case, drawn as monoline paths (stroke 9 on an x-height of 50, plain ends), so it does not depend on
-any font.
+"ReCut" with a capital R and a capital C (e, u and t are lower case), drawn as monoline paths (stroke 9 on an x-height
+of 50, capitals 64 high, the height of the t; plain ends), so it does not depend on any font. Until 10 December 2026
+the wordmark was all lower case and the logo's box was 377 by 100; with the two capitals it is 402 by 100 (the mark is
+unchanged), and every copy of the path data (`P.brand`, `LOGO_SVG` in `app/ui/app.js` and `app/solo/solo.js`, the
+inline SVGs in `app/index.html`, `app/solo/303.html` and `app/ui/settings.js`) carries the same five letters.
 
 | File | What it is |
 |---|---|
@@ -21,7 +24,7 @@ any font.
 | `favicon.ico` | 16, 32 and 48 px, PNG inside (a copy sits at the repository root, where browsers ask for it). |
 | `apple-touch-icon.png` | 180 px, full-bleed square (iOS rounds it). |
 | `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Web app icons; the maskable one keeps the mark inside the 80 % safe circle. |
-| `site.webmanifest` | Name Recut, colours read from `app/ui/theme.css`, the three icons above. |
+| `site.webmanifest` | Name ReCut, colours read from `app/ui/theme.css`, the three icons above. |
 | `social-preview.png` | 1280 by 640, the logo and one line, for the repository and the site's Open Graph image. |
 
 `app/build/make-brand-files.js` regenerates every raster and container file above, and for the desktop builds `app/build/icon.png` (1024), `icon.ico` (16 to 256), `icon.icns` (PNG entries icp4 to ic14) and `icons/<N>x<N>.png` (Linux), all from the same path data as `recut-mark.svg`: `node app/build/make-brand-files.js`. The older `make-icon.js` draws only `icon.png`, with a slightly different mark size.

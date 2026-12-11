@@ -16,8 +16,8 @@ var hasCert = !!(process.env.CSC_LINK || process.env.CSC_NAME);
 
 module.exports = {
   appId: 'io.github.carlosfranzetti.recut',
-  productName: 'Recut',
-  copyright: 'Copyright (c) Recut contributors. AGPL-3.0-or-later.',
+  productName: 'ReCut',
+  copyright: 'Copyright (c) ReCut contributors. AGPL-3.0-or-later.',
   asar: true,
   publish: null,
   directories: { buildResources: 'build', output: 'dist' },
@@ -33,7 +33,7 @@ module.exports = {
     { from: '../THIRD_PARTY.md', to: 'THIRD_PARTY.md' },
     { from: '../docs/manual', to: 'docs/manual', filter: ['**/*.md'] }
   ],
-  artifactName: 'Recut-${version}-${os}-${arch}.${ext}',
+  artifactName: 'ReCut-${version}-${os}-${arch}.${ext}',
   mac: {
     category: 'public.app-category.music',
     icon: 'build/icon.icns',
@@ -44,14 +44,14 @@ module.exports = {
     gatekeeperAssess: false,
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',
-    extendInfo: { NSMicrophoneUsageDescription: 'Recut asks for audio access only so that it can list your audio output devices by name. It does not record.' }
+    extendInfo: { NSMicrophoneUsageDescription: 'ReCut asks for audio access only so that it can list your audio output devices by name. It does not record.' }
   },
   win: { icon: 'build/icon.ico', target: [{ target: 'nsis', arch: ['x64'] }] },
   nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true },
   linux: {
     category: 'AudioVideo;Audio;Midi',
     icon: 'build/icons',
-    maintainer: 'Recut contributors <noreply@example.invalid>',
+    maintainer: 'ReCut contributors <noreply@example.invalid>',
     synopsis: 'A remix DAW',
     target: [{ target: 'AppImage', arch: ['x64'] }, { target: 'deb', arch: ['x64'] }]
   }

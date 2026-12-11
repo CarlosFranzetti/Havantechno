@@ -1,4 +1,4 @@
-# C1: UX review of Recut and the five instrument pages
+# C1: UX review of ReCut and the five instrument pages
 
 Written 9 December 2026 (00:50 UTC, 19:50 ET on 8 December) by C1 (Sonnet). No code was changed. Nobody has listened to anything in this repository; every statement about sound below is a meter reading (`RecutApp.host.meter(...)`), and everything else is what was on screen.
 

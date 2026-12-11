@@ -1,10 +1,10 @@
 # F-H4: effect faces — round 2
 
-Agent model: Haiku 5.5. Date: 2026-10-23. Read all eleven other round-1 files in full, plus my own. No web searches this round. Code paths are read from `studio/processors.js` (the `studio/` symlink points to `olde Havantechno dub studio/`).
+Agent model: Haiku 5.5. Date: 2026-10-23. Read all eleven other round-1 files in full, plus my own. No web searches this round. Code paths are read from `studio/processors.js` (the `studio/` symlink points to `olde ReCut dub studio/`).
 
 ## Reactions
 
-**F-O1 (design director), agree and change my view.** Quote: "Not photoreal skins, but each device type gets its own layout, a family colour and one signature display." I agree, and it changes my round-1 table. I had listed effects by what the DAWs show. F-O1 turns that into a rule: every one of Havantechno's ten processors gets exactly one signature display, and the display is the face's identity. I now treat that as a requirement, not an option. The per-processor table in my round-1 file becomes the list of those ten displays.
+**F-O1 (design director), agree and change my view.** Quote: "Not photoreal skins, but each device type gets its own layout, a family colour and one signature display." I agree, and it changes my round-1 table. I had listed effects by what the DAWs show. F-O1 turns that into a rule: every one of ReCut's ten processors gets exactly one signature display, and the display is the face's identity. I now treat that as a requirement, not an option. The per-processor table in my round-1 file becomes the list of those ten displays.
 
 **F-O2 (tech lead), agree, with a correction to my own file and to F-O2's.** Quote: "A GR meter needs a small accessor in `processors.js`." I checked `studio/processors.js` again. The compressor, limiter and sidechain already store their node on the unit: `p.node = c;` at line 212 (compressor), `p.node = c;` at line 227 (limiter) and `p.node = g;` at line 242 (sidechain). So the reduction value is reachable without an engine change. F-O2's accessor is still the cleaner route, because a `p.reduction()` wrapper keeps the face away from engine internals (its C1). I adopt the accessor, but it can be a three-line wrapper, not new audio code. My round-1 claim that the GR value was "not reachable" was also wrong, and I withdraw it.
 
@@ -37,14 +37,14 @@ Two cannot be drawn cheaply in the parameter-only sense. The widener's stereo vi
 
 ## One disagreement
 
-**F-O1 claims that Logic's Compressor shows a different skin per circuit type, and recommends the same skin switch for Havantechno "as Logic's Compressor does" (Borrow from Logic, item 4; also "In Logic, the face tells you which sound you are getting").** I do not think the evidence supports this as a Logic lesson.
+**F-O1 claims that Logic's Compressor shows a different skin per circuit type, and recommends the same skin switch for ReCut "as Logic's Compressor does" (Borrow from Logic, item 4; also "In Logic, the face tells you which sound you are getting").** I do not think the evidence supports this as a Logic lesson.
 
 Reasons, from the files:
 - My round-1 file (F-H4, Logic Compressor section) found Apple's iPad guide saying only that "the interface updates when you choose a model" and that "not all parameters are available" in each model. No source I found describes different artwork, colour or graph per circuit. I marked the per-circuit skin claim "not confirmed".
 - F-S4 (section C, items 5 and 6) reached the same conclusion from its own search: "Not found: what each skin looks like", and "Not found: any statement that each Logic plugin has its own colour."
 - F-O1's own source for the look is a Splice post (`splice.com/blog/?p=16766`). It calls the stock Compressor "highly skeuomorphic", which describes the plug-in as a whole, not a change between circuit models.
 
-So what Logic demonstrably does is name the hardware each model imitates (the Studio FET to a UREI 1176, the Classic VCA to a dbx 160). That is a naming lesson, and it costs nothing for Havantechno. The skin switch should come off the list. Havantechno's compressor has one algorithm (`DynamicsCompressorNode`), so a switch would be decoration, as F-S4 says.
+So what Logic demonstrably does is name the hardware each model imitates (the Studio FET to a UREI 1176, the Classic VCA to a dbx 160). That is a naming lesson, and it costs nothing for ReCut. The skin switch should come off the list. ReCut's compressor has one algorithm (`DynamicsCompressorNode`), so a switch would be decoration, as F-S4 says.
 
 ## My suggestion
 

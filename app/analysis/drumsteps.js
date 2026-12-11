@@ -1,4 +1,4 @@
-/* Recut analysis - drumsteps.js (M1, Import team, Studio Crew)
+/* ReCut analysis - drumsteps.js (M1, Import team, Studio Crew)
  * Global `Analysis.drumSteps`: a drum stem (or a drum loop) to steps per piece, on a grid.
  *
  *   Analysis.drumSteps.read(buffer, grid, o) -> {pieces: {kick, snare, chh, ohh, tom, cym, other: cells}, bars, lead, offset, hits, stats}

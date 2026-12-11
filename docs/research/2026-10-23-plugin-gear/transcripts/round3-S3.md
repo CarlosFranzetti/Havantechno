@@ -163,8 +163,8 @@ Fetched or seen in this round (search summaries unless noted):
 - https://github.com/ZL-Audio/ZLEqualizer and https://github.com/GareBear99/FreeEQ8 (fetched in round 1)
 
 Local files read:
-- /home/user/havantechno/docs/research/2026-10-23-plugin-gear/transcripts/round2-O1.md
-- /home/user/havantechno/docs/research/2026-10-23-plugin-gear/transcripts/round2-O2.md
-- /home/user/havantechno/docs/research/2026-10-23-plugin-gear/transcripts/round1-H2-bass.md
-- /home/user/havantechno/docs/research/2026-10-23-plugin-gear/transcripts/round1-O1-whys-and-hows.md (the bass and kick simulation notes)
-- /home/user/havantechno/studio/synths.js (`BUILD.bass`, `voice`), `studio/song.js` (tracks, sections 1–5), `studio/sequencer.js` (`setParam`), `studio/core.js` (`defineParams`, `shaperCurve`), `studio/processors.js` (master chain)
+- /home/user/recut/docs/research/2026-10-23-plugin-gear/transcripts/round2-O1.md
+- /home/user/recut/docs/research/2026-10-23-plugin-gear/transcripts/round2-O2.md
+- /home/user/recut/docs/research/2026-10-23-plugin-gear/transcripts/round1-H2-bass.md
+- /home/user/recut/docs/research/2026-10-23-plugin-gear/transcripts/round1-O1-whys-and-hows.md (the bass and kick simulation notes)
+- /home/user/recut/studio/synths.js (`BUILD.bass`, `voice`), `studio/song.js` (tracks, sections 1–5), `studio/sequencer.js` (`setParam`), `studio/core.js` (`defineParams`, `shaperCurve`), `studio/processors.js` (master chain)

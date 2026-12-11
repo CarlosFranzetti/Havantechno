@@ -48,7 +48,7 @@ Peaks match by construction; the RMS does not (below), because the recordings' e
 
 ## Loading
 
-- Base URL: `new URL('../assets/tr909-robroy/', <this script's folder>)`, from `document.currentScript` as worklets.js does; measured as `http://127.0.0.1:<port>/app/assets/tr909-robroy/` from both /app/ (script at engine/) and /app/solo/909.html (script at ../engine/). Electron's havantechno:// scheme: not measured (it needs fetch support on that scheme, as the worklet modules already do).
+- Base URL: `new URL('../assets/tr909-robroy/', <this script's folder>)`, from `document.currentScript` as worklets.js does; measured as `http://127.0.0.1:<port>/app/assets/tr909-robroy/` from both /app/ (script at engine/) and /app/solo/909.html (script at ../engine/). Electron's recut:// scheme: not measured (it needs fetch support on that scheme, as the worklet modules already do).
 - Fetch once per page per URL, decode per context (a copy, as decoding detaches the ArrayBuffer). `create()` asks for its own voice's files only (52 for the snare, 6 for a hat); `load(ctx, {types})` for the voices given (all 11 by default). A hit whose recording is not decoded is silent and counted in `inst._missed`; later hits play once it arrives. A failed fetch is asked again by a later load.
 - Absent folder (a commercial release): every fetch 404s or fetch is missing, `load` resolves `{loaded: [], missing: [152 files]}`, `available()` stays false, voices are silent, nothing throws; without the script tag nothing in the app changes (bd909s is then an unknown type, as before).
 - `loadFiles(ctx, files)`: File / Blob with a name (FileList from an input with webkitdirectory works: the folder part of the name is dropped), `{name, data|buffer|arrayBuffer}`, or a map `{NAME: ArrayBuffer}`; names case-insensitive. The bytes are kept for the page, so a later OfflineAudioContext decodes them too (checked).
@@ -124,7 +124,7 @@ Choke by measurement (oh at max decay, HHODA, at 50 ms; ch at 150 ms; RMS in 160
 
 ## Not verified
 
-- The Electron havantechno:// scheme (fetch of the WAVs there) and the solo pages playing a sampled kit (only the base URL was measured from /app/solo/).
+- The Electron recut:// scheme (fetch of the WAVs there) and the solo pages playing a sampled kit (only the base URL was measured from /app/solo/).
 - Live AudioContext playback through Host.start (needs V1's lines); only OfflineAudioContext renders were measured.
 - Which HANDCLP file is the higher velocity (named order taken; the tails suggest it may be the reverse).
 - Whether a real 909's knob scale is linear in drums.js's units: the mapping is linear over the synthesized range, so a preset written for the synthesized voice lands on the nearest recording by panel position, not by matched sound.

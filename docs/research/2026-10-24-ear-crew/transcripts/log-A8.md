@@ -50,7 +50,7 @@ Nothing was added to `Processors.master()`. Its defaults are the wave-2 values (
 - **Not changed:** the noise voice in `synths.js` (A7's file). If A7 prefers a `stereo` flag on the voice, that is the alternative; I did not need it. Or two tracks panned ±1 (E3's suggestion), which needs no processor change.
 - Note for A7: the burst track's `chain` should be `[{type:'decorrelate', name:'dec'}]` (time default 0.011). It must come before any stereo-sensitive insert.
 
-## Verification (exit codes read directly, run in /home/user/havantechno)
+## Verification (exit codes read directly, run in /home/user/recut)
 
 - `node --check app/engine/processors.js`: exit 0.
 - `node --check tools/processors-check.js`: exit 0.
@@ -127,7 +127,7 @@ Documented next to the specs as comments in `BUILD.compressor`, `BUILD.limiter` 
 
 - All existing parameters keep their automation: the regression in section 1 of processors-check (every existing parameter, every archived type) passes. The limiter's new clamp and the compressor's new trim node are not connected to any existing parameter's automation; the trim is at unity by default.
 
-### Checks (exit codes read directly, run in /home/user/havantechno)
+### Checks (exit codes read directly, run in /home/user/recut)
 
 - `node --check app/engine/processors.js`: exit 0.
 - `node --check tools/processors-check.js`: exit 0.

@@ -7,7 +7,7 @@ Build Crew, wave 1, 2026-10-23. Owner files: `app/engine/synths.js`, `app/engine
 - Read `app/CONTRACT.md` (Audio fixes A7/A8, engine facts, logs rules), `BRIEF.md`.
 - Read `round4-O1.md` sections 1 and 2 (kick, sub, bass, hats, arrangement rows), `round3-H1.md` (kick envelope, drone duck), `round3-S1.md` (duck curve, sidechain params, retrigger note).
 - Read `synths.js`, `song.js`, `sequencer.js` (`addTrack`, `trigger`, note and gate handling), `selfcheck.js` (fake context, sections 3 and 4), `core.js` (`defineParams`, `Kit.target`), and `processors.js` `BUILD.sidechain` (read only).
-- Found: `olde Havantechno dub studio/synths.js` is identical to `app/engine/synths.js` at start, so it is a usable baseline for default-behaviour equivalence. `core.js` is identical too.
+- Found: `olde ReCut dub studio/synths.js` is identical to `app/engine/synths.js` at start, so it is a usable baseline for default-behaviour equivalence. `core.js` is identical too.
 - Other logs at start: `log-A10.md` (nothing addressed to A7). At the end: `log-A1.md` (nothing addressed to A7).
 
 ## Decisions
@@ -37,7 +37,7 @@ Build Crew, wave 1, 2026-10-23. Owner files: `app/engine/synths.js`, `app/engine
 
 ## Verification
 
-Commands and output (run in `/home/user/havantechno`):
+Commands and output (run in `/home/user/recut`):
 
 ```
 $ node --check app/engine/synths.js && node --check app/engine/song.js && node --check tools/synths-check.js

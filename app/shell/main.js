@@ -1,4 +1,4 @@
-/* Recut Electron main process.
+/* ReCut Electron main process.
  * - Serves app/ through the standard, secure custom scheme recut://app/ (stable origin, so
  *   localStorage persists and device child windows are same-origin with the main window).
  *   Set RECUT_URL=http://localhost:8000/app/index.html to load the dev server instead.
@@ -171,7 +171,7 @@ function createMainWindow() {
   mainWin = new BrowserWindow({
     x: b ? b.x : undefined, y: b ? b.y : undefined,
     width: b ? b.width : 1440, height: b ? b.height : 900, minWidth: 900, minHeight: 600,
-    backgroundColor: '#111114', title: 'Recut', autoHideMenuBar: true,
+    backgroundColor: '#111114', title: 'ReCut', autoHideMenuBar: true,
     webPreferences: webPrefs()
   });
   if (state.main && state.main.maximized) mainWin.maximize();
@@ -184,7 +184,7 @@ function createMainWindow() {
     if (!id || !sameOrigin(details.url)) return { action: 'deny' };
     var nb = clampBounds(state.devices[id]);
     var opts = {
-      parent: mainWin, title: 'Recut', backgroundColor: '#111114', autoHideMenuBar: true,
+      parent: mainWin, title: 'ReCut', backgroundColor: '#111114', autoHideMenuBar: true,
       minimizable: false, show: true, webPreferences: webPrefs()
     };
     if (nb) { opts.x = nb.x; opts.y = nb.y; opts.width = nb.width; opts.height = nb.height; }

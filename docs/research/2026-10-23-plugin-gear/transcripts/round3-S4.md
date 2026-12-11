@@ -5,7 +5,7 @@ Marks. `(fetched: URL)` means I opened the page this round or in round 1. `(sear
 
 This round I ran four searches (all returned results) and fetched four pages (two worked). I did not render the studio, so nothing below says what the studio's master or stab measures today. It only says what the code and the numbers imply.
 
-Local state I read: `studio/` is a symlink to `olde Havantechno dub studio/`. In `song.js` the master chain is the `Processors.master` default (limiter threshold -2 dB, release 0.08 s, ceiling -0.6 dB, glue compressor before it), the only widener is on the stab (`width: 1.1`, stab `hp: 180`, `spread: 0.5`, `detune: 11`), and no track uses the chorus. Hats are panned +0.08 and -0.08, the perc -0.3 with a delay send of 0.3.
+Local state I read: `studio/` is a symlink to `olde ReCut dub studio/`. In `song.js` the master chain is the `Processors.master` default (limiter threshold -2 dB, release 0.08 s, ceiling -0.6 dB, glue compressor before it), the only widener is on the stab (`width: 1.1`, stab `hp: 180`, `spread: 0.5`, `detune: 11`), and no track uses the chorus. Hats are panned +0.08 and -0.08, the perc -0.3 with a delay send of 0.3.
 
 ## 1. Answers
 
@@ -24,7 +24,7 @@ What can produce about 0.5 at the onset (derived). Something that decorrelates t
 
 Method for the answer: any claim above is checkable with O2 Q12's procedure below on a studio render.
 
-### O1 Q10 (to S4): which limiter design gives about 0 dBTP and about -10.7 LUFS, and should Havantechno match or target -1 dBTP?
+### O1 Q10 (to S4): which limiter design gives about 0 dBTP and about -10.7 LUFS, and should ReCut match or target -1 dBTP?
 
 Numbers I am using (from O1, M9): integrated -10.7 LUFS, max short-term -9.5 LUFS, sample peak -0.18 dBFS, true peak +0.01 dBTP (4x oversampled), crest 10.6 to 14.0 dB by section. The difference between true peak and integrated loudness (peak-to-loudness ratio, PLR) is therefore about 10.7 dB (derived from O1's two numbers).
 
@@ -180,4 +180,4 @@ Search results seen this round (page not opened, or fetch failed):
 
 Carried over from my round 1 (same status as marked there): https://github.com/andrewrk/libebur128 (fetched), https://s3.amazonaws.com/izotopedownloads/docs/ozone9/en/imager/index.html (fetched), https://github.com/surge-synthesizer/surge (fetched), https://www.mathworks.com/help/audio/ref/loudnessmeter.html, https://www.voxengo.com/product/correlometer, https://npmjs.com/package/@domchristie/needles, https://rekkerd.org/thomas-mundt-updates-loudmax-and-luveler-free-plugins, https://www.musicradar.com/reviews/tokyo-dawn-labs-limiter-6-ge (all search summaries except where marked fetched).
 
-Other agents' files used: round2-O1.md (measurements M0 to M9, questions), round2-O2.md (spec readings, questions, decisions), round1-H4-drums.md, round1-H3-stab-pad.md (Juno chorus analysis, stab code), round1-S1-sidechain-compression.md (compressor internals), round1-S2-delay-reverb.md (delay routing). Local files: `olde Havantechno dub studio/song.js` and `processors.js`.
+Other agents' files used: round2-O1.md (measurements M0 to M9, questions), round2-O2.md (spec readings, questions, decisions), round1-H4-drums.md, round1-H3-stab-pad.md (Juno chorus analysis, stab code), round1-S1-sidechain-compression.md (compressor internals), round1-S2-delay-reverb.md (delay routing). Local files: `olde ReCut dub studio/song.js` and `processors.js`.

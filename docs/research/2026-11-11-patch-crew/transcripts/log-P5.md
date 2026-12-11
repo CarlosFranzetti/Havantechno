@@ -43,7 +43,7 @@ explicit writes (below); the fallback is a separate, approximate implementation.
 - `Worklets` (app/engine/worklets.js): `Worklets.load(ctx) -> Promise<boolean>` adds the module(s) to that context once
   (cached per context in a WeakMap), `Worklets.ready(ctx)` is synchronous, `Worklets.node(ctx, name, opts)` returns an
   `AudioWorkletNode` or null (never throws). The module URL is resolved from the URL of worklets.js itself
-  (`document.currentScript`), so it works from the browser server and from Electron's `havantechno://app/` scheme.
+  (`document.currentScript`), so it works from the browser server and from Electron's `recut://app/` scheme.
 - `Host.start` awaits `Worklets.load(ctx)` before its first live rebuild; `Sequencer.render` awaits it on the new
   OfflineAudioContext before it builds the song on it (this also covers `Host.render`, which goes through it). A load
   that fails or a context without `audioWorklet` resolves false; the instruments then build the fallback and the
@@ -85,7 +85,7 @@ Hooks (each minimal):
 - `app/engine/host.js`: FAMILY tb303 bass, modeld bass, juno keys; `host.start` resumes in the gesture, awaits `Worklets.load(ctx)`, then sets live and rebuilds (start is now asynchronous whenever worklets.js is loaded; every caller already awaits the promise); `host.audition(track, {midi, vel, dur})` (coordinator's request for P4's panel keyboards).
 - `app/engine/sequencer.js` render(): awaits `Worklets.load(octx)` before building the song on the OfflineAudioContext (covers Host.render). The build moved into an inner function; scheduling unchanged.
 - `app/index.html`: worklets.js and classics.js after drums.js. `app/engine/selfcheck.js` load list (+ 3 audition rows: 392 -> 395). `tools/system-editor-check.js` load list. `app/CONTRACT.md` load-order line and a "Classics" section. `THIRD_PARTY.md`: Open303, ImprovedMoog, CA-72 data rows.
-- Electron: `app/shell/main.js` serves every file under app/ (checked; not edited), so `havantechno://app/engine/worklets/classics-processor.js` resolves; the module URL is derived from worklets.js's own script URL. Not run in Electron.
+- Electron: `app/shell/main.js` serves every file under app/ (checked; not edited), so `recut://app/engine/worklets/classics-processor.js` resolves; the module URL is derived from worklets.js's own script URL. Not run in Electron.
 
 `host.audition` while the transport runs: the note goes to the same instrument object the sequencer drives, at ctx.currentTime, without ev.step. On the monos it joins the event planner: it can make the next sequenced note legato (Model D: if it is still held; 303: never, it has no slide flag), its gate is cut or extended by sequenced notes, and the step-length estimate is untouched. On drums or polys it simply adds a voice. No document change, no undo entry; false when audio has not started or the track is unknown.
 
