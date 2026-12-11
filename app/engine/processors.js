@@ -473,7 +473,7 @@
       mg.connect(p._wet);
       p.onParam = function (n, v, o) {
         if (n === 'width') { auto(ctx, sW.gain, v, o); auto(ctx, sWn.gain, -v, o); }
-        else if (n === 'monoBelow') { auto(ctx, hpS.frequency, Math.max(v, 20), o); auto(ctx, sA.gain, v > 20.5 ? 0 : 1, o); auto(ctx, sB.gain, v > 20.5 ? 1 : 0, o); }
+        else if (n === 'monoBelow') { auto(ctx, hpS.frequency, Math.max(v, 20), o); auto(ctx, sA.gain, v > 0 ? 0 : 1, o); auto(ctx, sB.gain, v > 0 ? 1 : 0, o); }
       };
     }
   };
