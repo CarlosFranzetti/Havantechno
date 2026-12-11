@@ -158,7 +158,7 @@
     feats.forEach(function (f, kk) {
       var tot = 0, part = [];
       for (c = 0; c < K; c++) { var e4 = 0; for (bb = 0; bb < nB; bb++) e4 += H[kk][c] * W[c][bb]; part.push(e4); tot += e4; }
-      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && (e5 >= 0.03 * tot || (cc === 3 && o.hatShare && f.hatRise >= o.hatShare)) && H[kk][cc] >= (cc === 3 ? (o.minActHat || o.minAct || 0.07) : (o.minAct || 0.15)) * cmax[cc]; }));
+      act.push(part.map(function (e5, cc) { return f.flux >= (o.minRise == null ? 3 : o.minRise) && e5 >= 0.03 * tot && H[kk][cc] >= (cc === 3 ? (o.minActHat || o.minAct || 0.07) : (o.minAct || 0.15)) * cmax[cc]; }));
     });
     // a template that sounds almost only together with a louder one is part of that sound (a kick split in two):
     // its hits on shared steps are dropped
