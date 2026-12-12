@@ -509,8 +509,15 @@ function pageLevels() {
   var bufs = {}, out = { rows: [] };
   return render(['kick', 'clap', 'hat', 'acid']).then(function (m) { bufs.mix = m; return render(['kick', 'clap', 'hat']); }).then(function (b) { bufs.drums = b; return render(['acid']); }).then(function (b) {
     bufs.bass = b;
-    var host = Host.create(), t0 = performance.now(), shell = { saveFile: function (o) { return Promise.resolve({ path: '/tmp/' + o.name }); } };
-    return Project.importTrack({ host: host, shell: shell, place: 'both', file: { name: 'song.wav', bytes: Sequencer.wav(bufs.mix) },
+    var shell = { saveFile: function (o) { return Promise.resolve({ path: '/tmp/' + o.name }); } }, host0 = Host.create(), host, t0, tp = performance.now();
+    function stemList() { return ['drums', 'bass'].map(function (k) { return { name: k, source: { name: k + '.wav', bytes: Sequencer.wav(bufs[k]) } }; }); }
+    // not asked (the default since 12 December 2026): the same import with no level match
+    return Project.importTrack({ host: host0, shell: shell, place: 'both', file: { name: 'song.wav', bytes: Sequencer.wav(bufs.mix) }, stems: stemList() }).then(function () {
+      var a0 = host0.analysis(), d0 = host0.document();
+      out.plain = { seconds: Math.round((performance.now() - tp) / 100) / 10, levels: a0.levels || null, levelSeconds: a0.levelSeconds == null ? null : a0.levelSeconds, trim: a0.levelTrim || null,
+        said: (a0.unverified || []).some(function (u) { return /^levels matched/.test(u); }), gains: d0.tracks.filter(function (t) { return t.type !== 'audio'; }).map(function (t) { return t.name + ' ' + t.gain; }) };
+      host = Host.create(); t0 = performance.now();
+    return Project.importTrack({ host: host, shell: shell, place: 'both', matchTracks: true, file: { name: 'song.wav', bytes: Sequencer.wav(bufs.mix) },
       stems: ['drums', 'bass'].map(function (k) { return { name: k, source: { name: k + '.wav', bytes: Sequencer.wav(bufs[k]) } }; }) }).then(function (r) {
       var an = host.analysis(), doc = host.document(), names = doc.tracks.map(function (t) { return t.name; });
       out.seconds = Math.round((performance.now() - t0) / 100) / 10;
@@ -522,6 +529,7 @@ function pageLevels() {
       function exportWith(heard, from, to) { names.forEach(function (n) { host.mute(n, heard.indexOf(n) < 0); }); return host.exportAudio({ scope: { from: from, to: to }, what: 'mix', tailSeconds: 0 }).then(function (f) { return { lufs: f[0].lufs, peakDb: f[0].peakDb, clipped: f[0].clipped }; }); }
       (an.levels || []).forEach(function (x) { if (x.silent || x.from == null) return; chain = chain.then(function () { return exportWith([x.track], x.from, x.to); }).then(function (m) { out.rows.push({ track: x.track, again: m }); }); });
       return chain.then(function () { return exportWith(inst, 0, B); }).then(function (m) { out.together = m; return out; });
+    });
     });
   });
 }
@@ -539,6 +547,9 @@ async function levels() {
     var res = await page.evaluate(pageLevels), L = res.levels || [], trimDb = res.trim && typeof res.trim.totalDb === 'number' ? res.trim.totalDb : 0, byName = {};
     res.tracks.forEach(function (t) { byName[t.name] = t; });
     var built = res.tracks.filter(function (t) { return t.type !== 'audio'; }), againOf = {}; res.rows.forEach(function (r) { againOf[r.track] = r.again; });
+    var PL = res.plain || {};
+    check('levels: not asked, the import runs no level match: no rows, no trim, no line in the report, and the built tracks keep the gain they were built with', PL.levels === null && PL.levelSeconds === null && PL.trim === null && PL.said === false && (PL.gains || []).length >= 4,
+      { seconds: PL.seconds, gains: PL.gains, withTheMatch: res.seconds });
     check('levels: the match ran in the browser and left a row for every instrument track the import built', L.length === built.length && built.length >= 4 && typeof res.levelSeconds === 'number', built.map(function (t) { return t.name + ':' + t.inst; }).join(', ') + '; ' + res.levelSeconds + ' s of a ' + res.seconds + ' s import');
     var open = L.filter(function (x) { return !x.silent && x.clamped == null; }), heard = L.filter(function (x) { return !x.silent; });
     check('levels: each track keeps its place: by the import\'s figures it reads within 1 LU of its own audio, less what every track came down by', open.length >= 3 && open.every(function (x) { return Math.abs(x.after - (x.stemLufs + trimDb)) <= 1; }),

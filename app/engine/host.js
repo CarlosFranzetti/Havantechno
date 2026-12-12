@@ -1490,8 +1490,10 @@
             analysis.elements.forEach(function (e) { delete e.bandKey; });
             ed.doc.analysis = analysis;
           });
-          // ruling 17: each built track's level matched to its own stem (or band), inside the import's undo step
-          var lv = wantRec && o.matchTracks !== false ? matchTrackLevels(analysis, bufs, tp, function (d, t, note) { prog('build', 0.5 + 0.4 * d / Math.max(1, t), 1, note); }, o.levelTrim) : Promise.resolve(null);
+          // ruling 17: each built track's level matched to its own stem (or band), inside the import's undo step. Only when
+          // asked (o.matchTracks true; the owner's word of 12 December 2026): it renders the whole song once and adds 90 to
+          // 110 s to an import of a full record. Not asked, the built tracks keep the gain Importer.build gave them.
+          var lv = wantRec && o.matchTracks === true ? matchTrackLevels(analysis, bufs, tp, function (d, t, note) { prog('build', 0.5 + 0.4 * d / Math.max(1, t), 1, note); }, o.levelTrim) : Promise.resolve(null);
           return lv.then(function () {
             host.commit();
             prog('build', 1, 1, (wantRec ? built.tracks.length : 0) + ' instrument tracks' + (wantStems ? ', ' + list.length + ' audio' : ''));
@@ -1580,7 +1582,7 @@
     // clamped (the gain the match wanted) and under (LU under its place) when the track does not keep its place
     // | silent}], analysis.levelTrim: {from, to, peakDb, ceilingDb, db (the peak trim, 0 or negative), balanceDb (what
     // every track came down by for the neediest, 0 or negative), totalDb (both), heldBy, seconds}, analysis.levelSeconds.
-    // Host.analyze's o.matchTracks false skips all of it; o.levelTrim false skips the render together and the trim.
+    // Host.analyze runs it only with o.matchTracks true; o.levelTrim false skips the render together and the trim.
     var LEVEL_BARS = 8, LEVEL_MAX_DB = 12, LEVEL_MIN_DB = -24, LEVEL_CEIL_DB = -1, LEVEL_GAIN_MAX = 2, LEVEL_SILENT = -60;
     function matchTrackLevels(analysis, bufs, tp, onStep, trim) {
       var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext, I = root.Importer;

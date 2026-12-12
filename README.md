@@ -95,7 +95,8 @@ to start the sound:
 
 The analysis also writes a **Report**: whether a part looks like a synth or a sample, mono or poly, an 808 or a 909, and
 which of the app's instruments it suggests. These are first guesses with confidence levels, tested only on the app's own
-renders. No instrument track is built from them unless you tick the box in the import dialog.
+renders. No instrument track is built from them unless you tick the box in the import dialog. A second box
+matches each built track's level to its stem; it is off unless ticked, because it renders the whole song once.
 
 **Separation needs a one-time set-up on your computer** (it runs there, not on a server). From the repository folder:
 

@@ -451,6 +451,8 @@
       var place = o.place === 'both' || o.place === 'recreations' ? o.place : 'stems';
       return host.analyze(list, { onProgress: o.onProgress, separator: separator, unverified: unverified, maxSeconds: o.maxSeconds,
                                  stemTracks: place !== 'recreations', recreations: place !== 'stems',
+                                 // the level match of the built tracks to their stems: only when asked (o.matchTracks true)
+                                 matchTracks: o.matchTracks === true && place !== 'stems',
                                  // what the separator left out of the stems, as its own lane, so the lanes add up to the file
                                  extraAudio: residualSrc && stems && stems.length ? [{ name: 'residual', source: residualSrc }] : undefined,
                                  // the file itself, for the section reader (the mix with the stems; Studio Crew D1, 10 December)

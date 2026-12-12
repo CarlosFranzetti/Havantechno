@@ -28,7 +28,10 @@
  *                           stay muted), the audio lanes only ("audio", instrument tracks muted) and the instrument
  *                           tracks only ("instruments", audio lanes muted); 24-bit WAVs, no tail. Mutes and saved
  *                           mutes are put back after each export
- *   --no-levels             skip the level rows. By default, when the import matched the instrument tracks' levels to their
+ *   --levels                tick the dialog's second box, "Match each instrument track's level to its stem" (with
+ *                           --place both). Without it the import runs no level match (the owner's word of 12 December
+ *                           2026) and a row holds that it left none
+ *   --no-levels             skip the level rows. When the import matched the instrument tracks' levels to their
  *                           stems (analysis.levels, ruling 17), each such track is exported alone over the bars the
  *                           match used and must read what the import says it reads (within 0.5 LU) and within 1 LU of
  *                           its stem, less what the import says every track came down by (analysis.levelTrim.totalDb);
@@ -52,9 +55,10 @@ var path = require('path'), fs = require('fs'), cp = require('child_process'), n
 var REPO = path.resolve(__dirname, '..');
 function arg(name, def) { var i = process.argv.indexOf('--' + name); return i > 0 && i + 1 < process.argv.length ? process.argv[i + 1] : def; }
 var FILE = arg('file'), MODE = arg('mode', 'stems'), OUTA = arg('out'), STEMS = arg('stems', null);
+var LEVELS = process.argv.indexOf('--levels') > 0;
 var PLACE = arg('place', 'both'), PLAY = Number(arg('play', 5)), EXPORT = arg('export', null), TIMEOUT = Number(arg('timeout-min', 300)) * 60000;
 if (!FILE || !OUTA || (MODE !== 'stems' && MODE !== 'mix') || (PLACE !== 'both' && PLACE !== 'stems')) {
-  console.error('usage: node tools/import-run.js --file <audio> --mode stems|mix --out <dir> [--stems <dir>] [--place both|stems] [--play s] [--export a:b] [--root dir] [--timeout-min m] [--port n]');
+  console.error('usage: node tools/import-run.js --file <audio> --mode stems|mix --out <dir> [--stems <dir>] [--place both|stems] [--levels] [--play s] [--export a:b] [--root dir] [--timeout-min m] [--port n]');
   process.exit(2);
 }
 var file = path.resolve(FILE), OUT = path.resolve(OUTA);
@@ -233,6 +237,7 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
       say('stems given: ' + JSON.stringify(report.stemsGiven));
     }
     if (PLACE === 'both') await page.check('#iv-place-both');
+    if (PLACE === 'both' && LEVELS) await page.check('#iv-match-levels');
     await page.waitForSelector('.iv-dlg button:text-is("' + label + '")', { timeout: 60000 });
     report.dialogLine = await page.evaluate(function () { var e = document.querySelector('.iv-sepstate'); return e ? e.textContent : null; });
     say('dialog: ' + report.dialogLine);
@@ -355,6 +360,7 @@ function round(x, d) { var k = Math.pow(10, d == null ? 3 : d); return typeof x 
     // loudness (host.exportAudio's own figure) is held against the stem's: within 1 LU, after the common trim the import
     // says it applied (analysis.levelTrim), unless the match was clamped. Skipped with --no-levels.
     var LV = st.analysis && st.analysis.levels, trimDb = st.analysis && st.analysis.levelTrim ? (typeof st.analysis.levelTrim.totalDb === 'number' ? st.analysis.levelTrim.totalDb : (st.analysis.levelTrim.db || 0)) : 0;
+    if (PLACE === 'both') check(LEVELS ? 'level match: asked for with --levels, it ran and left a row per built track' : 'level match: not asked for, so the import ran none', LEVELS ? !!(LV && LV.length) : !(LV && LV.length) && !(st.analysis && st.analysis.levelTrim), LEVELS ? (LV || []).length : 'no analysis.levels');
     if (LV && LV.length && process.argv.indexOf('--no-levels') < 0) {
       report.levels = { seconds: st.analysis.levelSeconds, trim: st.analysis.levelTrim || null, tracks: [] };
       say('level match at import: ' + st.analysis.levelSeconds + ' s for ' + LV.length + ' track(s)' + (trimDb ? ', every track ' + trimDb + ' dB (balance ' + (st.analysis.levelTrim.balanceDb || 0) + ', peak ' + (st.analysis.levelTrim.db || 0) + ')' : ''));

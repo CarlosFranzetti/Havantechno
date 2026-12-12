@@ -105,6 +105,8 @@ A keyed compressor (the `comp` unit) cannot yet be given its key from the interf
 
 A box reads "Also build instrument tracks from the analysis (a rough first guess; they come in muted, so the song plays as the stems do; press M on one to hear it)". Left off, only audio is placed. Ticked, the app also builds instrument tracks that the analysis suggests.
 
+Under it a second box reads "Match each instrument track's level to its stem (renders the whole song once: a minute or two more for a full record)". It is greyed until the first box is ticked, and it is off unless you tick it. Ticked, the import measures each built track against its own stem, sets the track's level so the built tracks keep the balance of their stems, and lowers them together if they would clip; the report says what it did. Left off, the built tracks come in at the level they were built with and you set them by ear or in the Mixer. On the two records it was timed on, the match added about 90 and 110 seconds to imports that took about 150 and 170 seconds without it.
+
 **Stem separation needs the local Python separator and is not available on the hosted page.** It runs on your own computer, in the desktop app or through the local server. A hosted copy of the app has no separator, so there you place the mix, or add stems you made elsewhere.
 
 While it works the dialog lists the stages: Decode the audio, Separate stems, Estimate the tempo, Analyse each element, Build tracks, Save the project. **Cancel** (or Esc) restores the project as it was. When it ends, a message says the analysis is under **Report**. The report guesses what made each part (a synth or a sample, mono or poly, which of the app's instruments it suggests), each with a confidence. Those are first guesses.

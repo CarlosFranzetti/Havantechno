@@ -349,9 +349,12 @@ function toast(t) { toasts.push(String(t)); }
       ok(/Drop stem files/.test(dialog().textContent) && !!button(/^Skip/) && !!button(/^Pick stem files/), 'browser: a stems step with drop, pick and skip');
       var ss = byClass(dialog(), 'iv-sepstate')[0], body0 = byClass(dialog(), 'iv-dlg-body')[0];
       ok(!!ss && body0 && body0.children[0] === ss && /^Stem separation: not set up\./.test(ss.textContent) && /setup-separation\.sh/.test(ss.textContent) && !hasClass(ss, 'ready'), 'browser without a separator: the first line says separation is not set up and how (C1 finding 4)');
+      var pb0 = sb.document.getElementById('iv-place-both'), ml0 = sb.document.getElementById('iv-match-levels');
+      ok(!!pb0 && !!ml0 && pb0.checked === false && ml0.checked === false && ml0.disabled === true, 'two boxes: build instrument tracks (off), and match their levels (off, greyed until the first is ticked)');
       button(/^Skip/).click();
       return ticks();
     }).then(function () {
+      ok(imports[0].place === 'stems' && imports[0].matchTracks === false, 'by default the import is asked for the stems only and for no level match');
       ok(imports.length === 1 && imports[0].file === file && imports[0].stems === undefined && imports[0].host === h, 'skip passes no stems (the engine reads the mix)');
       ok(typeof imports[0].onProgress === 'function', 'onProgress is passed');
       var li = dialog().find(function (n) { return n.tagName === 'LI'; });
@@ -369,6 +372,39 @@ function toast(t) { toasts.push(String(t)); }
       ok(res && res.saved && !dialog(), 'success closes the dialog and resolves the result');
       ok(done.length === 1, 'onDone is called once (the app opens the report there)');
       ok(toasts.some(function (t) { return /saved as render\.recut\.json/.test(t); }), 'toast names the saved project');
+    });
+  }).then(function () {
+    // the level match is asked for only with its box ticked, and its box needs the first one
+    imports.length = 0;
+    var pm = IV.importTrack(h, { toast: toast });
+    return ticks().then(function () {
+      var pb = sb.document.getElementById('iv-place-both'), ml = sb.document.getElementById('iv-match-levels');
+      pb.checked = true; pb.fire('change');
+      var enabled = ml.disabled === false;
+      ml.checked = true; ml.fire('change');
+      pb.checked = false; pb.fire('change');
+      ok(enabled && ml.checked === false && ml.disabled === true, 'ticking the first box frees the second; unticking the first clears and greys the second');
+      pb.checked = true; pb.fire('change');
+      button(/^Skip/).click();
+      return ticks();
+    }).then(function () {
+      ok(imports.length === 1 && imports[0].place === 'both' && imports[0].matchTracks === false, 'instrument tracks asked for without the level match: matchTracks is false');
+      sb.Project._defer.res({ doc: {}, saved: { name: 'render.recut.json' }, analysis: h.an });
+      return pm;
+    }).then(function () {
+      imports.length = 0;
+      var pm2 = IV.importTrack(h, { toast: toast });
+      return ticks().then(function () {
+        var pb = sb.document.getElementById('iv-place-both'), ml = sb.document.getElementById('iv-match-levels');
+        ok(pb.checked === false && ml.checked === false && ml.disabled === true, 'a new import starts with both boxes off again');
+        pb.checked = true; pb.fire('change'); ml.checked = true; ml.fire('change');
+        button(/^Skip/).click();
+        return ticks();
+      }).then(function () {
+        ok(imports.length === 1 && imports[0].place === 'both' && imports[0].matchTracks === true, 'both boxes ticked: the import is asked for the level match');
+        sb.Project._defer.res({ doc: {}, saved: { name: 'render.recut.json' }, analysis: h.an });
+        return pm2;
+      });
     });
   }).then(function () {
     // browser path: stems picked by file name

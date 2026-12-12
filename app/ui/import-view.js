@@ -707,13 +707,20 @@
     // ---- step 2: stems
     // what goes on the timeline: the stems as audio (the default), and with the box ticked also the instrument tracks
     // the analysis suggests (a rough first pass)
-    var placeBoth = false;
+    var placeBoth = false, matchLevels = false;
+    // the second box (the owner's word of 12 December 2026): the level match of the built tracks runs only when asked,
+    // because it renders the whole song once; it means nothing without the first box, so it is greyed until that is ticked
     function placeBox() {
-      var id = 'iv-place-both', wrap = el('p', 'iv-place');
+      var id = 'iv-place-both', id2 = 'iv-match-levels', wrap = el('div', 'iv-placewrap'), p1 = el('p', 'iv-place'), p2 = el('p', 'iv-place iv-match');
       var cb = el('input', null, null, { type: 'checkbox', id: id }); cb.id = id; cb.checked = placeBoth;
-      on(cb, 'change', function () { placeBoth = !!cb.checked; });
-      wrap.appendChild(cb);
-      wrap.appendChild(el('label', null, ' Also build instrument tracks from the analysis (a rough first guess; they come in muted, so the song plays as the stems do; press M on one to hear it)', { 'for': id }));
+      var cb2 = el('input', null, null, { type: 'checkbox', id: id2 }); cb2.id = id2; cb2.checked = placeBoth && matchLevels; cb2.disabled = !placeBoth;
+      on(cb, 'change', function () { placeBoth = !!cb.checked; cb2.disabled = !placeBoth; if (!placeBoth) { cb2.checked = false; matchLevels = false; } });
+      on(cb2, 'change', function () { matchLevels = !!cb2.checked && placeBoth; });
+      p1.appendChild(cb);
+      p1.appendChild(el('label', null, ' Also build instrument tracks from the analysis (a rough first guess; they come in muted, so the song plays as the stems do; press M on one to hear it)', { 'for': id }));
+      p2.appendChild(cb2);
+      p2.appendChild(el('label', null, ' Match each instrument track\u2019s level to its stem (renders the whole song once: a minute or two more for a full record)', { 'for': id2 }));
+      wrap.appendChild(p1); wrap.appendChild(p2);
       return wrap;
     }
     function stemsStep(web) {
@@ -899,7 +906,7 @@
         if (R.cancelled) throw cancelErr();
         return root.Project.importTrack({
           file: file, stems: stemList, shell: useShell, host: host,
-          place: placeBoth ? 'both' : 'stems', separate: mode === 'separate' ? undefined : false,
+          place: placeBoth ? 'both' : 'stems', matchTracks: placeBoth && matchLevels, separate: mode === 'separate' ? undefined : false,
           signal: R.abort ? R.abort.signal : undefined,
           onProgress: function (ev) {
             if (ev && ev.stage && ev.stage !== 'separate') R.separating = false;
