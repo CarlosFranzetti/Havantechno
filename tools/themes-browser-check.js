@@ -122,7 +122,10 @@ const MEASURE = () => {
     for (const v of VIEWS) {
       await show(a, v); await show(b, v);
       let pa = await a.screenshot(), pb = await b.screenshot();
-      for (let k = 0; k < 3 && !pa.equals(pb); k++) { pa = await a.screenshot(); pb = await b.screenshot(); }   // a moving readout can differ by a pixel between two shots
+      // a moving readout can differ by a pixel between two shots: on 12 December 2026 the row failed with 3 pixels of the toolbar's
+      // output meter (x 999 to 1001, y 40 to 41 at 1280 by 800) one level apart, more often on a slow machine. The test stays an
+      // exact one; it is given more tries, a pause apart, to catch the two pages at rest
+      for (let k = 0; k < 12 && !pa.equals(pb); k++) { await a.waitForTimeout(200); pa = await a.screenshot(); pb = await b.screenshot(); }
       if (!pa.equals(pb)) { fs.writeFileSync(path.join(OUT, 'diff-' + v + '-with.png'), pa); fs.writeFileSync(path.join(OUT, 'diff-' + v + '-without.png'), pb); }
       ok(pa.equals(pb), 'default theme, ' + v + ' view: identical to the page without appearance.js, byte for byte (' + pa.length + ' bytes)');
     }
